@@ -5,6 +5,12 @@ import { normalizeDeadlockTeam } from '../tournaments/services/deadlock-verify.j
 type DeadlockSide = 'amber' | 'sapphire';
 import { SERVER_CREDIT } from './art.js';
 import { buildAmbientAndTrophyModule } from './backdrop-3d.js';
+import {
+  buildDeadlockCoachReport,
+  COACH_STYLE,
+  renderDeadlockCoachSection,
+  type DeadlockCoachReport,
+} from './deadlock-coach.js';
 import { buildThreeImportMap } from './greta-stage.js';
 import { scanModelInventory } from './models.js';
 import { escape } from './render.js';
@@ -406,6 +412,8 @@ export interface DeadlockAdvancedStats {
   historyCount: number;
 }
 
+export type { DeadlockCoachReport } from './deadlock-coach.js';
+
 export interface DeadlockPlayerCard {
   accountId: number;
   name: string;
@@ -434,6 +442,7 @@ export interface DeadlockPlayerCard {
     damagePerMin: number;
   };
   advanced: DeadlockAdvancedStats;
+  coach: DeadlockCoachReport;
   topHeroes: DeadlockHeroSummary[];
   recentMatches: DeadlockMatchSummary[];
   mates: DeadlockMateSummary[];
@@ -1252,6 +1261,52 @@ export function buildDeadlockPlayerCard(input: {
       true,
     );
 
+  const sides = {
+    amber: summarizeSide(sortedMatches, 'amber'),
+    sapphire: summarizeSide(sortedMatches, 'sapphire'),
+  };
+  const recent20 = periods.find((p) => p.key === 'last20');
+  const coach = buildDeadlockCoachReport({
+    totalMatches,
+    winrate: allWinrate,
+    recent20Winrate: recent20 && recent20.matches > 0 ? recent20.winrate : null,
+    recent20Delta: recent20?.deltaVsAll ?? null,
+    recent20Matches: recent20?.matches ?? 0,
+    avgKills,
+    avgDeaths,
+    avgAssists,
+    kda,
+    deathsPerMin,
+    networthPerMin,
+    damagePerMin,
+    damagePerSoul,
+    objDamagePerMin,
+    lastHitsPerMin,
+    deniesPerMatch,
+    accuracyPct,
+    critPct,
+    mitigationSharePct,
+    mvpPodiumPct: mvpRated > 0 ? round1((mvpPodium / mvpRated) * 100) : null,
+    mvpRatedMatches: mvpRated,
+    archetype: arch.name,
+    sides,
+    durations,
+    heroes: topHeroes,
+    mates,
+    history: sortedMatches.map((m) => ({
+      heroId: Math.trunc(safeNum(m.hero_id)),
+      startTime: Math.max(0, Math.trunc(safeNum(m.start_time))),
+      durationSec: Math.max(0, Math.trunc(safeNum(m.match_duration_s))),
+      win: resolveMatchWin(m),
+      abandoned: safeNum(m.abandoned_time_s) > 0,
+      kills: Math.max(0, Math.trunc(safeNum(m.player_kills))),
+      deaths: Math.max(0, Math.trunc(safeNum(m.player_deaths))),
+      assists: Math.max(0, Math.trunc(safeNum(m.player_assists))),
+      netWorth: Math.max(0, Math.trunc(safeNum(m.net_worth))),
+      lastHits: Math.max(0, Math.trunc(safeNum(m.last_hits))),
+    })),
+  });
+
   return {
     accountId,
     name: profile?.personaname?.trim() || `Игрок #${accountId}`,
@@ -1301,10 +1356,7 @@ export function buildDeadlockPlayerCard(input: {
       archetypeHint: arch.hint,
       radar,
       periods,
-      sides: {
-        amber: summarizeSide(sortedMatches, 'amber'),
-        sapphire: summarizeSide(sortedMatches, 'sapphire'),
-      },
+      sides,
       durations,
       damageMix: {
         players: sumPlayerDmg,
@@ -1318,6 +1370,7 @@ export function buildDeadlockPlayerCard(input: {
       heatmap,
       historyCount: sortedMatches.length,
     },
+    coach,
     topHeroes,
     recentMatches,
     mates,
@@ -1484,7 +1537,7 @@ export function createDeadlockStatsService(options: {
     async getPlayerCard(accountId, opts = {}) {
       const now = Date.now();
       const canForce = Boolean(opts.forceRefresh) && now - (lastForced.get(accountId) ?? 0) >= REFRESH_COOLDOWN_MS;
-      const cacheKey = `deadlock:player:v2:${accountId}`;
+      const cacheKey = `deadlock:player:v3:${accountId}`;
       if (canForce) lastForced.set(accountId, now);
 
       let loaded = false;
@@ -1986,7 +2039,7 @@ export const STATS_CLIENT_SCRIPT = String.raw`(function () {
       toggleHeroFilter(row.getAttribute('data-hero-id') || '', row.getAttribute('data-hero-name') || '', false);
     });
   });
-  document.querySelectorAll('.main-card[data-hero-id]').forEach(function (cardBtn) {
+  document.querySelectorAll('.main-card[data-hero-id], .pool-chip[data-hero-id]').forEach(function (cardBtn) {
     cardBtn.addEventListener('click', function () {
       toggleHeroFilter(cardBtn.getAttribute('data-hero-id') || '', cardBtn.getAttribute('data-hero-name') || '', true);
     });
@@ -2586,6 +2639,7 @@ export function renderDeadlockStatsPage(options: {
   <div class="hc-right">
     ${impactHtml}
     ${rankHtml}
+    <a class="chip" href="#dlCoachSec">✦ Разбор</a>
     <a class="chip" href="/deadlock/player/${card.accountId}?refresh=1">↻ Обновить</a>
   </div>
 </section>
@@ -2661,6 +2715,8 @@ ${mainsHtml}
     </div>
   </section>
 </div>
+
+${renderDeadlockCoachSection(card.coach)}
 
 <div class="viz-row-2">
   <section class="panel">
@@ -2763,7 +2819,7 @@ ${mainsHtml}
 <meta name="theme-color" content="#03060f">
 ${FONT_LINKS}
 ${buildThreeImportMap(inv.hasLocalThree)}
-<style>${STATS_STYLE}</style>
+<style>${STATS_STYLE}\n${COACH_STYLE}</style>
 </head>
 <body>
 <canvas id="ambientGL" class="ambient-gl" aria-hidden="true"></canvas>

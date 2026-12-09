@@ -247,4 +247,48 @@ describe('статистика игрока Deadlock', () => {
     expect(html).toContain('/leaderboard/deadlock');
     expect(html).toContain('/draft/1');
   });
+
+  it('строит персональный разбор тренера: победы/поражения, сессии, якорь пула и советы', () => {
+    const now = new Date('2026-12-09T12:00:00Z');
+    const base = Math.floor(now.getTime() / 1000) - 20 * 3600;
+    const history = [
+      { match_id: 1, hero_id: 87, start_time: base, match_duration_s: 1800, match_result: 0, player_team: 0, player_kills: 8, player_deaths: 2, player_assists: 16, net_worth: 40_000, last_hits: 140, denies: 5 },
+      { match_id: 2, hero_id: 87, start_time: base + 2200, match_duration_s: 1900, match_result: 0, player_team: 0, player_kills: 9, player_deaths: 2, player_assists: 14, net_worth: 42_000, last_hits: 150, denies: 4 },
+      { match_id: 3, hero_id: 79, start_time: base + 4400, match_duration_s: 2300, match_result: 1, player_team: 0, player_kills: 2, player_deaths: 7, player_assists: 8, net_worth: 35_000, last_hits: 100, denies: 2 },
+      { match_id: 4, hero_id: 79, start_time: base + 7000, match_duration_s: 2400, match_result: 1, player_team: 0, player_kills: 3, player_deaths: 8, player_assists: 9, net_worth: 36_000, last_hits: 102, denies: 1 },
+    ];
+    const card = buildDeadlockPlayerCard({
+      accountId: 88,
+      profile: { account_id: 88, personaname: 'CoachTest' },
+      rank: null,
+      heroStats: [
+        { hero_id: 87, matches_played: 40, wins: 24, time_played: 76_000, kills: 240, deaths: 120, assists: 560, networth_per_min: 1130, damage_per_min: 590, obj_damage_per_min: 82, accuracy: 0.54, crit_shot_rate: 0.24 },
+        { hero_id: 79, matches_played: 25, wins: 8, time_played: 48_000, kills: 70, deaths: 130, assists: 260, networth_per_min: 1050, damage_per_min: 420, obj_damage_per_min: 60, accuracy: 0.49 },
+      ],
+      matchHistory: history,
+      mateStats: [],
+      mateProfiles: new Map(),
+      heroes: {},
+      now,
+    });
+
+    expect(card.coach.confidence).toBe('high');
+    expect(card.coach.winLoss.wins).toBe(2);
+    expect(card.coach.winLoss.losses).toBe(2);
+    expect(card.coach.sessions).toMatchObject({ count: 1, maxInSession: 4 });
+    expect(card.coach.heroAdvice.climb[0]?.name).toBe('Nurse Harrow');
+    expect(card.coach.heroAdvice.review[0]?.name).toBe('Rem');
+    expect(card.coach.focusAreas.some((f) => f.key === 'hero-anchor')).toBe(true);
+    expect(card.coach.focusAreas.some((f) => f.key === 'low-obj')).toBe(true);
+    expect(card.coach.focusAreas.some((f) => f.key === 'deaths')).toBe(true);
+    expect(card.coach.actionPlan.length).toBeGreaterThanOrEqual(2);
+
+    const html = renderDeadlockStatsPage({
+      result: { card, cached: false, stale: false, storedAt: now.toISOString() },
+    });
+    expect(html).toContain('id="dlCoachSec"');
+    expect(html).toContain('Разбор тренера');
+    expect(html).toContain('Победы vs поражения');
+    expect(html).toContain('Просадка на Rem');
+  });
 });
