@@ -1,6 +1,21 @@
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  buildMatchDetail,
+  computeCompareReport,
+  computeDuoPlan,
+  parseGlobalHeroMeta,
+  parseHeroCounters,
+  parseHeroSynergies,
+} from '../../../src/modules/web/deadlock-meta.js';
+import {
+  DUO_CLIENT_SCRIPT,
+  MATCH_CLIENT_SCRIPT,
+  renderDeadlockComparePage,
+  renderDeadlockDuoPage,
+  renderDeadlockMatchPage,
+} from '../../../src/modules/web/deadlock-pages-extra.js';
+import {
   buildDeadlockPlayerCard,
   createDeadlockStatsService,
   DEADLOCK_HERO_FALLBACK_CATALOG,
@@ -290,5 +305,102 @@ describe('статистика игрока Deadlock', () => {
     expect(html).toContain('Разбор тренера');
     expect(html).toContain('Победы vs поражения');
     expect(html).toContain('Просадка на Rem');
+  });
+
+  it('считает мету, личные баны, сравнение 1v1, дуо-синергии и разбор матча', () => {
+    expect(() => new vm.Script(DUO_CLIENT_SCRIPT)).not.toThrow();
+    expect(() => new vm.Script(MATCH_CLIENT_SCRIPT)).not.toThrow();
+
+    const meta = parseGlobalHeroMeta([
+      { hero_id: 1, matches: 1000, wins: 500, total_kills: 7000, total_deaths: 6000, total_assists: 9000, total_shots_hit: 4000, total_shots_missed: 6000 },
+      { hero_id: 15, matches: 1000, wins: 520, total_kills: 8000, total_deaths: 6000, total_assists: 8000, total_shots_hit: 4500, total_shots_missed: 5500 },
+      { hero_id: 31, matches: 1000, wins: 510, total_kills: 8500, total_deaths: 6000, total_assists: 8500 },
+    ]);
+    const synergies = parseHeroSynergies([
+      { hero_id1: 1, hero_id2: 15, matches_played: 5000, wins: 2800 },
+      { hero_id1: 1, hero_id2: 31, matches_played: 4000, wins: 2040 },
+    ]);
+    const counters = parseHeroCounters([
+      { hero_id: 1, enemy_hero_id: 31, matches_played: 3000, wins: 1320 },
+    ]);
+    const resolve = (id: number) => DEADLOCK_HERO_FALLBACK_CATALOG[id] ?? null;
+
+    const cardA = buildDeadlockPlayerCard({
+      accountId: 1,
+      profile: { account_id: 1, personaname: 'Alpha' },
+      rank: { badge: 92 },
+      heroStats: [
+        { hero_id: 1, matches_played: 30, wins: 19, kills: 240, deaths: 100, assists: 260, networth_per_min: 1350, damage_per_min: 960, obj_damage_per_min: 170, accuracy: 0.48 },
+        { hero_id: 15, matches_played: 10, wins: 5, kills: 60, deaths: 50, assists: 80, networth_per_min: 1180, damage_per_min: 720 },
+      ],
+      matchHistory: [
+        { match_id: 777, hero_id: 1, start_time: 1_796_700_000, match_duration_s: 1900, match_result: 0, player_team: 0, player_kills: 10, player_deaths: 2, player_assists: 11, net_worth: 42_000 },
+      ],
+      mateStats: [{ mate_id: 2, matches_played: 14, wins: 9 }],
+      mateProfiles: new Map([[2, { account_id: 2, personaname: 'Beta' }]]),
+      heroes: {},
+      globalMeta: meta,
+      counters,
+    });
+    const cardB = buildDeadlockPlayerCard({
+      accountId: 2,
+      profile: { account_id: 2, personaname: 'Beta' },
+      rank: { badge: 84 },
+      heroStats: [
+        { hero_id: 15, matches_played: 25, wins: 15, kills: 170, deaths: 95, assists: 220, networth_per_min: 1240, damage_per_min: 810, obj_damage_per_min: 130, accuracy: 0.42 },
+      ],
+      matchHistory: [],
+      mateStats: [],
+      mateProfiles: new Map(),
+      heroes: {},
+      globalMeta: meta,
+      counters,
+    });
+
+    expect(cardA.topHeroes[0]?.metaDelta).toBe(13.3);
+    expect(cardA.metaSummary.personalBans[0]?.enemyName).toBe('Lash');
+    const playerHtml = renderDeadlockStatsPage({ result: { card: cardA, cached: false, stale: false, storedAt: '2026-12-09T12:00:00Z' } });
+    expect(playerHtml).toContain('Личный бан-лист');
+    expect(playerHtml).toContain('id="dlPrimeGrid"');
+    expect(playerHtml).toContain('Эффективность пула');
+    expect(playerHtml).toContain('/deadlock/match/777?focus=1');
+    expect(playerHtml).toContain('/deadlock/duo?a=1&b=2');
+
+    const cmp = computeCompareReport(cardA, cardB);
+    expect(cmp.winsA).toBeGreaterThan(cmp.winsB);
+    expect(cmp.sharedHeroes[0]?.name).toBe('Bebop');
+    expect(renderDeadlockComparePage({ cardA, cardB, report: cmp })).toContain('Наложение радаров');
+
+    const duo = computeDuoPlan(cardA, cardB, synergies, meta, resolve);
+    expect(duo.shared?.matches).toBe(14);
+    expect(duo.conflicts[0]?.name).toBe('Bebop');
+    expect(duo.poolCombos[0]).toMatchObject({ duoWinrate: 56, synergyLift: 4 });
+    expect(renderDeadlockDuoPage({ cardA, cardB, plan: duo })).toContain('Конфликт мейнов');
+
+    const detail = buildMatchDetail(
+      {
+        match_info: {
+          match_id: 777,
+          duration_s: 1800,
+          winning_team: 1,
+          start_time: 1_796_700_000,
+          mid_boss: [{ team_claimed: 1, destroyed_time_s: 1500 }],
+          players: [
+            { account_id: 1, hero_id: 1, team: 0, kills: 8, deaths: 4, assists: 5, net_worth: 38_000, last_hits: 140, denies: 5, level: 30, stats: [{ time_stamp_s: 900, net_worth: 22_000 }, { time_stamp_s: 1800, net_worth: 38_000, player_damage: 32_000, boss_damage: 6000, player_healing: 4000, gold_lane_creep: 18_000 }] },
+            { account_id: 2, hero_id: 15, team: 1, kills: 11, deaths: 2, assists: 9, net_worth: 44_000, last_hits: 165, denies: 8, level: 33, mvp_rank: 1, stats: [{ time_stamp_s: 900, net_worth: 14_000 }, { time_stamp_s: 1800, net_worth: 44_000, player_damage: 41_000, boss_damage: 9500, player_healing: 2500, gold_player: 16_000 }] },
+          ],
+        },
+      },
+      new Map([[1, 'Alpha'], [2, 'Beta']]),
+      resolve,
+    );
+    expect(detail).not.toBeNull();
+    expect(detail?.winner).toBe('sapphire');
+    expect(detail?.comebackSouls).toBe(8000);
+    expect(detail?.midBosses).toHaveLength(1);
+    const matchHtml = renderDeadlockMatchPage({ matchId: 777, match: detail, focusAccountId: 2 });
+    expect(matchHtml).toContain('Перевес по душам');
+    expect(matchHtml).toContain('Камбэк');
+    expect(matchHtml).toContain('MVP #1');
   });
 });

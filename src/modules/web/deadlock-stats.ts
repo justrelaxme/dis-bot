@@ -11,6 +11,30 @@ import {
   renderDeadlockCoachSection,
   type DeadlockCoachReport,
 } from './deadlock-coach.js';
+import {
+  buildMatchDetail,
+  computeCompareReport,
+  computeDuoPlan,
+  computePersonalBans,
+  parseGlobalHeroMeta,
+  parseHeroCounters,
+  parseHeroSynergies,
+  type CompactPairStat,
+  type CompareReport,
+  type DeadlockMatchDetail,
+  type DuoPlanReport,
+  type GlobalHeroMeta,
+  type PersonalBanTip,
+  type RawGlobalHeroStat,
+  type RawHeroCounter,
+  type RawHeroSynergy,
+  type RawMatchMetadataResponse,
+} from './deadlock-meta.js';
+import {
+  renderDeadlockComparePage,
+  renderDeadlockDuoPage,
+  renderDeadlockMatchPage,
+} from './deadlock-pages-extra.js';
 import { buildThreeImportMap } from './greta-stage.js';
 import { scanModelInventory } from './models.js';
 import { escape } from './render.js';
@@ -40,6 +64,7 @@ const PROFILE_TTL_MS = 3 * 60_000;
 const PROFILE_STALE_MS = 15 * 60_000;
 const SEARCH_TTL_MS = 60_000;
 const HEROES_TTL_MS = 6 * 3_600_000;
+const MATCH_TTL_MS = 60 * 60_000;
 const REFRESH_COOLDOWN_MS = 30_000;
 const FETCH_TIMEOUT_MS = 15_000;
 const MAX_HEROES = 16;
@@ -276,6 +301,9 @@ export interface DeadlockHeroSummary {
   lastPlayed: number;
   mvpCounts: [number, number, number];
   mvpTotal: number;
+  metaWinrate: number | null;
+  metaDelta: number | null;
+  metaAccuracyPct: number | null;
 }
 
 export interface DeadlockMatchSummary {
@@ -414,6 +442,12 @@ export interface DeadlockAdvancedStats {
 
 export type { DeadlockCoachReport } from './deadlock-coach.js';
 
+export interface DeadlockMetaSummary {
+  weightedDelta: number | null;
+  accuracyDelta: number | null;
+  personalBans: PersonalBanTip[];
+}
+
 export interface DeadlockPlayerCard {
   accountId: number;
   name: string;
@@ -443,6 +477,8 @@ export interface DeadlockPlayerCard {
   };
   advanced: DeadlockAdvancedStats;
   coach: DeadlockCoachReport;
+  metaSummary: DeadlockMetaSummary;
+  primeSamples: [number, number][];
   topHeroes: DeadlockHeroSummary[];
   recentMatches: DeadlockMatchSummary[];
   mates: DeadlockMateSummary[];
@@ -770,10 +806,14 @@ export function buildDeadlockPlayerCard(input: {
   enemyStats?: readonly RawMateStats[];
   mateProfiles: ReadonlyMap<number, RawSteamProfile>;
   heroes: Readonly<Record<number, HeroMeta>>;
+  globalMeta?: Readonly<Record<number, GlobalHeroMeta>>;
+  counters?: readonly CompactPairStat[];
   partialWarnings?: readonly string[];
   now?: Date;
 }): DeadlockPlayerCard {
   const { accountId, profile, rank, heroStats, matchHistory, mateStats, mateProfiles, heroes } = input;
+  const globalMeta = input.globalMeta ?? {};
+  const counters = input.counters ?? [];
   const enemyStats = input.enemyStats ?? [];
   const now = input.now ?? new Date();
 
@@ -901,6 +941,9 @@ export function buildDeadlockPlayerCard(input: {
         lastPlayed: Math.max(0, Math.trunc(safeNum(row.last_played))),
         mvpCounts,
         mvpTotal: mvpCounts[0] + mvpCounts[1] + mvpCounts[2],
+        metaWinrate: null as number | null,
+        metaDelta: null as number | null,
+        metaAccuracyPct: null as number | null,
       };
     })
     .sort((a, b) => b.matches - a.matches || b.winrate - a.winrate || a.name.localeCompare(b.name, 'ru'))
@@ -1034,6 +1077,9 @@ export function buildDeadlockPlayerCard(input: {
             lastPlayed: h.lastPlayed,
             mvpCounts: [0, 0, 0] as [number, number, number],
             mvpTotal: 0,
+            metaWinrate: null as number | null,
+            metaDelta: null as number | null,
+            metaAccuracyPct: null as number | null,
           };
         })
         .sort((a, b) => b.matches - a.matches || b.winrate - a.winrate || a.name.localeCompare(b.name, 'ru'))
@@ -1261,6 +1307,35 @@ export function buildDeadlockPlayerCard(input: {
       true,
     );
 
+  let metaDeltaSum = 0;
+  let metaDeltaWeight = 0;
+  let metaAccSum = 0;
+  let metaAccWeight = 0;
+  for (const h of topHeroes) {
+    const gm = globalMeta[h.heroId];
+    if (!gm) continue;
+    h.metaWinrate = gm.winrate;
+    h.metaDelta = round1(h.winrate - gm.winrate);
+    h.metaAccuracyPct = gm.accuracyPct;
+    metaDeltaSum += h.metaDelta * h.matches;
+    metaDeltaWeight += h.matches;
+    if (h.accuracyPct !== null && gm.accuracyPct !== null) {
+      metaAccSum += (h.accuracyPct - gm.accuracyPct) * h.matches;
+      metaAccWeight += h.matches;
+    }
+  }
+  const metaSummary: DeadlockMetaSummary = {
+    weightedDelta: metaDeltaWeight > 0 ? round1(metaDeltaSum / metaDeltaWeight) : null,
+    accuracyDelta: metaAccWeight > 0 ? round1(metaAccSum / metaAccWeight) : null,
+    personalBans: computePersonalBans(topHeroes, counters, globalMeta, (id) => resolveHeroMeta(id, heroes)),
+  };
+  const primeSamples: [number, number][] = [];
+  for (const m of sortedMatches) {
+    const ts = Math.trunc(safeNum(m.start_time));
+    const w = resolveMatchWin(m);
+    if (ts > 0 && w !== null) primeSamples.push([ts, w ? 1 : 0]);
+  }
+
   const sides = {
     amber: summarizeSide(sortedMatches, 'amber'),
     sapphire: summarizeSide(sortedMatches, 'sapphire'),
@@ -1371,6 +1446,8 @@ export function buildDeadlockPlayerCard(input: {
       historyCount: sortedMatches.length,
     },
     coach,
+    metaSummary,
+    primeSamples,
     topHeroes,
     recentMatches,
     mates,
@@ -1383,6 +1460,10 @@ export function buildDeadlockPlayerCard(input: {
 export interface DeadlockStatsService {
   getPlayerCard(accountId: number, options?: { forceRefresh?: boolean }): Promise<DeadlockStatsResult>;
   searchPlayers(query: string): Promise<DeadlockSearchHit[]>;
+  resolveAccountQuery(raw: string): Promise<number | null>;
+  getCompare(accountIdA: number, accountIdB: number): Promise<{ cardA: DeadlockPlayerCard; cardB: DeadlockPlayerCard; report: CompareReport }>;
+  getDuoPlan(accountIdA: number, accountIdB: number): Promise<{ cardA: DeadlockPlayerCard; cardB: DeadlockPlayerCard; plan: DuoPlanReport }>;
+  getMatchDetail(matchId: number): Promise<DeadlockMatchDetail | null>;
 }
 
 export function createDeadlockStatsService(options: {
@@ -1451,6 +1532,60 @@ export function createDeadlockStatsService(options: {
     }
   }
 
+  async function loadGlobalHeroMeta(): Promise<Record<number, GlobalHeroMeta>> {
+    try {
+      const res = await cache.swr<Record<number, GlobalHeroMeta>>('deadlock:analytics:hero-stats:v1', {
+        ttlMs: HEROES_TTL_MS,
+        staleMs: HEROES_TTL_MS * 2,
+        load: async () => {
+          const rows = await fetchJson<RawGlobalHeroStat[]>(`${DEADLOCK_API_BASE}/analytics/hero-stats`, true);
+          const parsed = parseGlobalHeroMeta(rows);
+          if (Object.keys(parsed).length === 0) throw new Error('Empty global hero stats');
+          return parsed;
+        },
+      });
+      return res.value;
+    } catch {
+      return {};
+    }
+  }
+
+  async function loadHeroCounters(): Promise<CompactPairStat[]> {
+    try {
+      const res = await cache.swr<CompactPairStat[]>('deadlock:analytics:counters:v1', {
+        ttlMs: HEROES_TTL_MS,
+        staleMs: HEROES_TTL_MS * 2,
+        load: async () => {
+          const rows = await fetchJson<RawHeroCounter[]>(`${DEADLOCK_API_BASE}/analytics/hero-counter-stats?min_matches=200`, true);
+          const parsed = parseHeroCounters(rows);
+          if (parsed.length === 0) throw new Error('Empty hero counter stats');
+          return parsed;
+        },
+      });
+      return res.value;
+    } catch {
+      return [];
+    }
+  }
+
+  async function loadHeroSynergies(): Promise<CompactPairStat[]> {
+    try {
+      const res = await cache.swr<CompactPairStat[]>('deadlock:analytics:synergies:v1', {
+        ttlMs: HEROES_TTL_MS,
+        staleMs: HEROES_TTL_MS * 2,
+        load: async () => {
+          const rows = await fetchJson<RawHeroSynergy[]>(`${DEADLOCK_API_BASE}/analytics/hero-synergy-stats?min_matches=200`, true);
+          const parsed = parseHeroSynergies(rows);
+          if (parsed.length === 0) throw new Error('Empty hero synergy stats');
+          return parsed;
+        },
+      });
+      return res.value;
+    } catch {
+      return [];
+    }
+  }
+
   async function fetchFreshPlayerCard(accountId: number): Promise<DeadlockPlayerCard> {
     const warnings: string[] = [];
     const safe = async <T>(label: string, fallback: T, task: Promise<T>): Promise<T> => {
@@ -1462,7 +1597,7 @@ export function createDeadlockStatsService(options: {
       }
     };
 
-    const [steamList, rank, heroStats, matchHistory, mateStats, enemyStats, heroes] = await Promise.all([
+    const [steamList, rank, heroStats, matchHistory, mateStats, enemyStats, heroes, globalMeta, counters] = await Promise.all([
       safe<RawSteamProfile[]>(
         'профиль Steam',
         [],
@@ -1492,6 +1627,8 @@ export function createDeadlockStatsService(options: {
         () => [] as RawMateStats[],
       ),
       loadHeroesMap(),
+      loadGlobalHeroMeta(),
+      loadHeroCounters(),
     ]);
 
     if (warnings.length >= 5) {
@@ -1529,64 +1666,124 @@ export function createDeadlockStatsService(options: {
       enemyStats,
       mateProfiles,
       heroes,
+      globalMeta,
+      counters,
       partialWarnings: warnings,
     });
   }
 
+  const getPlayerCard: DeadlockStatsService['getPlayerCard'] = async (accountId, opts = {}) => {
+    const now = Date.now();
+    const canForce = Boolean(opts.forceRefresh) && now - (lastForced.get(accountId) ?? 0) >= REFRESH_COOLDOWN_MS;
+    const cacheKey = `deadlock:player:v4:${accountId}`;
+    if (canForce) lastForced.set(accountId, now);
+
+    let loaded = false;
+    const result = await cache.swr<DeadlockPlayerCard>(cacheKey, {
+      ttlMs: canForce ? 0 : PROFILE_TTL_MS,
+      staleMs: canForce ? 0 : PROFILE_STALE_MS,
+      load: async () => {
+        loaded = true;
+        return fetchFreshPlayerCard(accountId);
+      },
+    });
+    return {
+      card: result.value,
+      cached: !loaded,
+      stale: result.stale,
+      storedAt: result.storedAt.toISOString(),
+    };
+  };
+
+  const searchPlayers: DeadlockStatsService['searchPlayers'] = async (query) => {
+    const clean = query.trim();
+    if (clean.length < 2) return [];
+    const key = `deadlock:search:v1:${clean.toLowerCase()}`;
+    const res = await cache.swr<DeadlockSearchHit[]>(key, {
+      ttlMs: SEARCH_TTL_MS,
+      staleMs: SEARCH_TTL_MS * 3,
+      load: async () => {
+        const url = `${DEADLOCK_API_BASE}/players/steam-search?search_query=${encodeURIComponent(clean)}&limit=8`;
+        const rows = await fetchJson<RawSteamProfile[]>(url, true);
+        return rows
+          .filter((row) => typeof row.account_id === 'number')
+          .map((row) => {
+            const id = row.account_id!;
+            const rank = formatRankFromPayload(
+              typeof row.last_team_avg_badge === 'number' ? { badge: row.last_team_avg_badge } : null,
+              id,
+              true,
+            );
+            return {
+              accountId: id,
+              name: row.personaname?.trim() || `Игрок #${id}`,
+              avatarUrl: safeHttpUrl(row.avatarmedium ?? row.avatar ?? row.avatarfull),
+              countryCode: row.countrycode?.trim().toUpperCase() || null,
+              matchesLast30d:
+                typeof row.matches_played_last_30d === 'number' ? Math.max(0, Math.trunc(row.matches_played_last_30d)) : null,
+              rankLabel: rank?.label ?? null,
+              rankTier: rank?.tier ?? null,
+            };
+          });
+      },
+    });
+    return res.value;
+  };
+
   return {
-    async getPlayerCard(accountId, opts = {}) {
-      const now = Date.now();
-      const canForce = Boolean(opts.forceRefresh) && now - (lastForced.get(accountId) ?? 0) >= REFRESH_COOLDOWN_MS;
-      const cacheKey = `deadlock:player:v3:${accountId}`;
-      if (canForce) lastForced.set(accountId, now);
-
-      let loaded = false;
-      const result = await cache.swr<DeadlockPlayerCard>(cacheKey, {
-        ttlMs: canForce ? 0 : PROFILE_TTL_MS,
-        staleMs: canForce ? 0 : PROFILE_STALE_MS,
-        load: async () => {
-          loaded = true;
-          return fetchFreshPlayerCard(accountId);
-        },
-      });
-      return {
-        card: result.value,
-        cached: !loaded,
-        stale: result.stale,
-        storedAt: result.storedAt.toISOString(),
-      };
+    getPlayerCard,
+    searchPlayers,
+    async resolveAccountQuery(raw) {
+      const parsed = parseDeadlockAccountId(raw);
+      if (parsed !== null) return parsed;
+      const hits = await searchPlayers(raw);
+      return hits[0]?.accountId ?? null;
     },
-
-    async searchPlayers(query) {
-      const clean = query.trim();
-      if (clean.length < 2) return [];
-      const key = `deadlock:search:v1:${clean.toLowerCase()}`;
-      const res = await cache.swr<DeadlockSearchHit[]>(key, {
-        ttlMs: SEARCH_TTL_MS,
-        staleMs: SEARCH_TTL_MS * 3,
+    async getCompare(accountIdA, accountIdB) {
+      const [resA, resB] = await Promise.all([getPlayerCard(accountIdA), getPlayerCard(accountIdB)]);
+      return { cardA: resA.card, cardB: resB.card, report: computeCompareReport(resA.card, resB.card) };
+    },
+    async getDuoPlan(accountIdA, accountIdB) {
+      const [resA, resB, synergies, meta, heroes] = await Promise.all([
+        getPlayerCard(accountIdA),
+        getPlayerCard(accountIdB),
+        loadHeroSynergies(),
+        loadGlobalHeroMeta(),
+        loadHeroesMap(),
+      ]);
+      const plan = computeDuoPlan(resA.card, resB.card, synergies, meta, (id) => resolveHeroMeta(id, heroes));
+      return { cardA: resA.card, cardB: resB.card, plan };
+    },
+    async getMatchDetail(matchId) {
+      if (!Number.isSafeInteger(matchId) || matchId <= 0) return null;
+      const res = await cache.swr<DeadlockMatchDetail | null>(`deadlock:match:v1:${matchId}`, {
+        ttlMs: MATCH_TTL_MS,
+        staleMs: MATCH_TTL_MS * 6,
         load: async () => {
-          const url = `${DEADLOCK_API_BASE}/players/steam-search?search_query=${encodeURIComponent(clean)}&limit=8`;
-          const rows = await fetchJson<RawSteamProfile[]>(url, true);
-          return rows
-            .filter((row) => typeof row.account_id === 'number')
-            .map((row) => {
-              const id = row.account_id!;
-              const rank = formatRankFromPayload(
-                typeof row.last_team_avg_badge === 'number' ? { badge: row.last_team_avg_badge } : null,
-                id,
-                true,
-              );
-              return {
-                accountId: id,
-                name: row.personaname?.trim() || `Игрок #${id}`,
-                avatarUrl: safeHttpUrl(row.avatarmedium ?? row.avatar ?? row.avatarfull),
-                countryCode: row.countrycode?.trim().toUpperCase() || null,
-                matchesLast30d:
-                  typeof row.matches_played_last_30d === 'number' ? Math.max(0, Math.trunc(row.matches_played_last_30d)) : null,
-                rankLabel: rank?.label ?? null,
-                rankTier: rank?.tier ?? null,
-              };
-            });
+          const [raw, heroes] = await Promise.all([
+            fetchJson<RawMatchMetadataResponse>(`${DEADLOCK_API_BASE}/matches/${matchId}/metadata`, true),
+            loadHeroesMap(),
+          ]);
+          const ids = [
+            ...new Set(
+              (raw.match_info?.players ?? [])
+                .map((p) => p.account_id)
+                .filter((id): id is number => typeof id === 'number' && id > 0),
+            ),
+          ];
+          const names = new Map<number, string>();
+          if (ids.length > 0) {
+            const profiles = await fetchJson<RawSteamProfile[]>(
+              `${DEADLOCK_API_BASE}/players/steam?account_ids=${ids.join(',')}`,
+              true,
+            ).catch(() => [] as RawSteamProfile[]);
+            for (const p of profiles) {
+              if (typeof p.account_id === 'number' && p.personaname?.trim()) names.set(p.account_id, p.personaname.trim());
+            }
+          }
+          const detail = buildMatchDetail(raw, names, (id) => resolveHeroMeta(id, heroes));
+          if (!detail) throw new Error('Match metadata empty');
+          return detail;
         },
       });
       return res.value;
@@ -1814,16 +2011,74 @@ function renderDamageMix(mix: DeadlockAdvancedStats['damageMix'], mitPct: number
   </div>`;
 }
 
-function renderSocialRows(rows: readonly DeadlockMateSummary[], emptyText: string, mode: 'mate' | 'enemy'): string {
+function renderHeroScatterSvg(heroes: readonly DeadlockHeroSummary[]): string {
+  const list = heroes.filter((h) => h.matches >= 2);
+  if (list.length < 2) return '<div class="empty-mini">Сыграй хотя бы на 2 героях (от 2 матчей) для карты пула.</div>';
+  const W = 490;
+  const H = 226;
+  const pL = 38;
+  const pR = 24;
+  const pT = 18;
+  const pB = 28;
+  const cw = W - pL - pR;
+  const ch = H - pT - pB;
+  const maxG = Math.max(10, ...list.map((h) => h.matches)) * 1.1;
+  const sortedG = list.map((h) => h.matches).sort((a, b) => a - b);
+  const medG = sortedG[Math.floor(sortedG.length / 2)] ?? 5;
+  const xOf = (g: number) => pL + (Math.sqrt(g) / Math.sqrt(maxG)) * cw;
+  const yOf = (wr: number) => pT + (1 - clamp((wr - 15) / 75, 0, 1)) * ch;
+  const mx = xOf(medG);
+  const my = yOf(50);
+
+  const dots = list
+    .map((h, i) => {
+      const x = xOf(h.matches);
+      const y = yOf(h.winrate);
+      const r = clamp(4.8 + h.kda * 1.35, 5.5, 11.5);
+      const tone = winrateTone(h.winrate);
+      const showLbl = i < 6 || h.matches >= medG * 1.4 || Math.abs(h.winrate - 50) >= 16;
+      const metaTxt = h.metaDelta !== null ? ` (${h.metaDelta >= 0 ? '+' : ''}${h.metaDelta.toFixed(1)}% к мете)` : '';
+      const anchor = x > W - 92 ? 'end' : 'start';
+      const lx = anchor === 'end' ? x - r - 4 : x + r + 4;
+      return `<g class="sc-pt" data-hero-id="${h.heroId}" data-hero-name="${escape(h.name)}" style="cursor:pointer">
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${tone}" fill-opacity="0.72" stroke="#060a14" stroke-width="1.4">
+          <title>${escape(h.name)}: ${h.matches} игр · ${h.winrate.toFixed(1)}% WR${metaTxt} · KDA ${h.kda.toFixed(2)}</title>
+        </circle>
+        ${showLbl ? `<text x="${lx.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="${anchor}" class="sc-lbl">${escape(h.name)}</text>` : ''}
+      </g>`;
+    })
+    .join('');
+
+  return `<svg class="sc-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Матрица эффективности пула героев">
+    <rect x="${mx.toFixed(1)}" y="${pT}" width="${(pL + cw - mx).toFixed(1)}" height="${(my - pT).toFixed(1)}" fill="rgba(155,224,90,0.055)"/>
+    <rect x="${mx.toFixed(1)}" y="${my.toFixed(1)}" width="${(pL + cw - mx).toFixed(1)}" height="${(pT + ch - my).toFixed(1)}" fill="rgba(239,108,102,0.05)"/>
+    <line x1="${pL}" y1="${my.toFixed(1)}" x2="${W - pR}" y2="${my.toFixed(1)}" stroke="rgba(255,255,255,0.22)" stroke-dasharray="4 4"/>
+    <line x1="${mx.toFixed(1)}" y1="${pT}" x2="${mx.toFixed(1)}" y2="${pT + ch}" stroke="rgba(255,255,255,0.14)" stroke-dasharray="3 4"/>
+    <text x="${pL + 6}" y="${pT + 12}" class="sc-q">↗ Скрытые гемы</text>
+    <text x="${W - pR - 6}" y="${pT + 12}" text-anchor="end" class="sc-q good">★ Коронные</text>
+    <text x="${W - pR - 6}" y="${pT + ch - 6}" text-anchor="end" class="sc-q bad">⚠ Якори пула</text>
+    <text x="${pL - 6}" y="${(my + 3).toFixed(1)}" text-anchor="end" class="tr-axis">50%</text>
+    <text x="${pL - 6}" y="${(yOf(75) + 3).toFixed(1)}" text-anchor="end" class="tr-axis">75%</text>
+    <text x="${pL - 6}" y="${(yOf(25) + 3).toFixed(1)}" text-anchor="end" class="tr-axis">25%</text>
+    <text x="${W / 2}" y="${H - 7}" text-anchor="middle" class="tr-axis">матчей сыграно (размер = KDA · клик фильтрует)</text>
+    ${dots}
+  </svg>`;
+}
+
+function renderSocialRows(rows: readonly DeadlockMateSummary[], emptyText: string, mode: 'mate' | 'enemy', selfAccountId: number): string {
   if (rows.length === 0) return `<div class="empty-mini">${escape(emptyText)}</div>`;
   return `<div class="mates">${rows
     .map((m) => {
       const tone = winrateTone(m.winrate);
       const sub = mode === 'mate' ? `${m.matches} вместе · ${m.wins}–${m.losses}` : `${m.matches} против · ${m.wins}–${m.losses}`;
-      return `<a class="mate" href="/deadlock/player/${m.accountId}">
-  <span class="mate-l">${renderHeroAvatar(m.name, m.avatarUrl, 'hic-box sm')}<span><b>${escape(m.name)}</b><span class="sub-mono">${sub}</span></span></span>
-  <span class="mate-r" style="color:${tone}">${m.winrate.toFixed(1)}%<div class="bar"><i style="width:${Math.min(100, m.winrate)}%;--bc:${tone}"></i></div></span>
-</a>`;
+      const duoBtn =
+        mode === 'mate'
+          ? `<a class="duo-mini" href="/deadlock/duo?a=${selfAccountId}&b=${m.accountId}" title="Подобрать дуо-связки с ${escape(m.name)}">Дуо ✦</a>`
+          : '';
+      return `<div class="mate">
+  <a class="mate-l" href="/deadlock/player/${m.accountId}">${renderHeroAvatar(m.name, m.avatarUrl, 'hic-box sm')}<span style="min-width:0"><b>${escape(m.name)}</b><span class="sub-mono">${sub}</span></span></a>
+  <div class="mate-acts">${duoBtn}<span class="mate-r" style="color:${tone}">${m.winrate.toFixed(1)}%<div class="bar"><i style="width:${Math.min(100, m.winrate)}%;--bc:${tone}"></i></div></span></div>
+</div>`;
     })
     .join('\n')}</div>`;
 }
@@ -2039,11 +2294,99 @@ export const STATS_CLIENT_SCRIPT = String.raw`(function () {
       toggleHeroFilter(row.getAttribute('data-hero-id') || '', row.getAttribute('data-hero-name') || '', false);
     });
   });
-  document.querySelectorAll('.main-card[data-hero-id], .pool-chip[data-hero-id]').forEach(function (cardBtn) {
+  document.querySelectorAll('.main-card[data-hero-id], .pool-chip[data-hero-id], .sc-pt[data-hero-id]').forEach(function (cardBtn) {
     cardBtn.addEventListener('click', function () {
       toggleHeroFilter(cardBtn.getAttribute('data-hero-id') || '', cardBtn.getAttribute('data-hero-name') || '', true);
     });
   });
+
+  // Матрица прайм-тайма (7 дней × 6 окон по 4 ч) в локальном часовом поясе браузера.
+  var primeDataEl = document.getElementById('dlPrimeData');
+  var primeGrid = document.getElementById('dlPrimeGrid');
+  var primeNote = document.getElementById('dlPrimeNote');
+  var primeTz = document.getElementById('dlPrimeTz');
+  if (primeDataEl && primeGrid) {
+    var samples = [];
+    try { samples = JSON.parse(primeDataEl.textContent || '[]'); } catch (e) { samples = []; }
+    if (samples.length) {
+      var days = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+      var slots = ['00–04', '04–08', '08–12', '12–16', '16–20', '20–00'];
+      var grid = [];
+      for (var d = 0; d < 7; d++) {
+        grid[d] = [];
+        for (var s = 0; s < 6; s++) grid[d][s] = { w: 0, n: 0 };
+      }
+      samples.forEach(function (pair) {
+        var dt = new Date(pair[0] * 1000);
+        var di = (dt.getDay() + 6) % 7;
+        var si = Math.floor(dt.getHours() / 4);
+        grid[di][si].n += 1;
+        if (pair[1] === 1) grid[di][si].w += 1;
+      });
+      var head = document.createElement('span');
+      head.className = 'pm-hd';
+      primeGrid.appendChild(head);
+      slots.forEach(function (sl) {
+        var c = document.createElement('span');
+        c.className = 'pm-hd';
+        c.textContent = sl;
+        primeGrid.appendChild(c);
+      });
+      var best = null, worst = null;
+      for (var di2 = 0; di2 < 7; di2++) {
+        var dl = document.createElement('span');
+        dl.className = 'pm-dy';
+        dl.textContent = days[di2];
+        primeGrid.appendChild(dl);
+        for (var si2 = 0; si2 < 6; si2++) {
+          var cell = grid[di2][si2];
+          var box = document.createElement('span');
+          box.className = 'pm-c';
+          if (cell.n > 0) {
+            var wr = (cell.w / cell.n) * 100;
+            var alpha = Math.min(0.86, 0.22 + cell.n * 0.09).toFixed(2);
+            box.style.background = wr >= 55
+              ? 'rgba(155,224,90,' + alpha + ')'
+              : wr <= 45
+                ? 'rgba(239,108,102,' + alpha + ')'
+                : 'rgba(232,190,90,' + alpha + ')';
+            box.textContent = cell.n >= 2 ? Math.round(wr) + '%' : String(cell.n);
+            box.title = days[di2] + ' ' + slots[si2] + ' · ' + wr.toFixed(0) + '% (' + cell.w + '–' + (cell.n - cell.w) + ')';
+            if (cell.n >= 3) {
+              var cand = { lbl: days[di2] + ' ' + slots[si2], wr: wr, w: cell.w, l: cell.n - cell.w, n: cell.n };
+              if (!best || cand.wr > best.wr || (cand.wr === best.wr && cand.n > best.n)) best = cand;
+              if (!worst || cand.wr < worst.wr || (cand.wr === worst.wr && cand.n > worst.n)) worst = cand;
+            }
+          }
+          primeGrid.appendChild(box);
+        }
+      }
+      if (primeTz) {
+        try { primeTz.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'локальное время'; } catch (e) {}
+      }
+      if (primeNote) {
+        var parts = [];
+        if (best) parts.push('Лучшее окно: ' + best.lbl + ' — ' + best.wr.toFixed(0) + '% (' + best.w + '–' + best.l + ')');
+        if (worst && (!best || worst.lbl !== best.lbl)) parts.push('Слабое: ' + worst.lbl + ' — ' + worst.wr.toFixed(0) + '% (' + worst.w + '–' + worst.l + ')');
+        primeNote.textContent = parts.length ? parts.join('  ·  ') : 'Нужно от 3 матчей в одном окне, чтобы выделить прайм-тайм.';
+      }
+    }
+  }
+
+  // Копирование краткой карточки-сводки для Discord.
+  var copyBtn = document.getElementById('dlCopyDiscord');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var txt = (copyBtn.getAttribute('data-copy') || '') + '\n' + location.href;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () {
+          var prev = copyBtn.textContent;
+          copyBtn.textContent = '✓ Скопировано';
+          setTimeout(function () { copyBtn.textContent = prev; }, 2200);
+        }).catch(function () {});
+      }
+    });
+  }
   if (heroPill) {
     heroPill.addEventListener('click', function () {
       filterHero = '';
@@ -2344,6 +2687,42 @@ h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 0.9rem
 .heat-legend { display: flex; align-items: center; gap: 0.45rem; font-family: var(--mono); font-size: 0.57rem; color: var(--faint); }
 .heat-legend i { width: 10px; height: 10px; border-radius: 2.5px; display: inline-block; }
 
+.ban-strip { margin-top: 0.9rem; padding: 0.78rem 1.15rem; display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
+.ban-pills { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.ban-pill {
+  display: inline-flex; align-items: center; gap: 0.42rem; padding: 0.28rem 0.62rem 0.28rem 0.34rem;
+  border-radius: 999px; border: 1px solid rgba(239,108,102,0.38); background: rgba(239,108,102,0.09);
+  font-family: var(--mono); font-size: 0.6rem; color: #ffd4d1;
+}
+.ban-pill small { color: rgba(255,212,209,0.68); font-size: 0.54rem; }
+.viz-row-adv { display: grid; grid-template-columns: 1fr 1.25fr; gap: 0.9rem; margin-top: 0.9rem; }
+.prime-body { padding: 0.8rem 1.08rem 0.95rem; }
+.prime-grid { display: grid; grid-template-columns: 28px repeat(6, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.pm-hd, .pm-dy { font-family: var(--mono); font-size: 0.56rem; color: var(--faint); text-align: center; }
+.pm-dy { text-align: left; }
+.pm-c {
+  height: 24px; border-radius: 6px; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.04);
+  display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 0.56rem; color: #060a14; font-weight: 700;
+}
+.prime-note { margin-top: 0.55rem; font-family: var(--mono); font-size: 0.6rem; color: var(--muted); }
+.sc-body { padding: 0.65rem 0.95rem 0.85rem; }
+.sc-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.sc-lbl { fill: rgba(246,243,235,0.88); font-family: var(--mono); font-size: 8.5px; pointer-events: none; }
+.sc-q { fill: rgba(242,238,230,0.3); font-family: var(--mono); font-size: 8px; text-transform: uppercase; letter-spacing: 0.08em; }
+.sc-q.good { fill: rgba(155,224,90,0.52); }
+.sc-q.bad { fill: rgba(239,108,102,0.52); }
+.meta-d { display: block; font-family: var(--mono); font-size: 0.55rem; margin-top: 2px; }
+.meta-d.up { color: var(--win); }
+.meta-d.dn { color: var(--loss); }
+.mate-acts { display: inline-flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.mate-l:hover b, .m-link:hover b { color: var(--accent); text-decoration: underline; }
+.duo-mini {
+  padding: 0.2rem 0.48rem; border-radius: 999px; font-family: var(--mono); font-size: 0.54rem;
+  border: 1px solid rgba(184,217,78,0.36); color: #d8f182; background: rgba(184,217,78,0.08);
+  transition: background-color 0.16s, border-color 0.16s;
+}
+.duo-mini:hover { background: rgba(184,217,78,0.2); border-color: var(--accent); }
+
 /* ── Таблицы героев, тиммейтов и матчей ──────────────────────────────────────────── */
 .grid-2 { display: grid; grid-template-columns: 1.75fr 1fr; gap: 0.9rem; margin-top: 0.95rem; align-items: start; }
 .scroll-x { overflow-x: auto; }
@@ -2412,7 +2791,7 @@ tr:last-child td { border-bottom: 0; }
 @media (max-width: 1080px) {
   .period-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mains-strip, .kpis, .viz-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .viz-row-1, .grid-2 { grid-template-columns: 1fr; }
+  .viz-row-1, .viz-row-adv, .grid-2 { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   .period-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2433,6 +2812,7 @@ export function renderDeadlockStatsPage(options: {
 
   let bodyHtml = '';
   let trendJson = '';
+  let primeJson = '';
   if (options.error) {
     bodyHtml += `<div class="notice err">${escape(options.error)}</div>`;
   }
@@ -2524,12 +2904,13 @@ export function renderDeadlockStatsPage(options: {
               const tone = winrateTone(h.winrate);
               const bg = h.cardUrl ?? h.imageUrl;
               const mvp = h.mvpTotal > 0 ? ` · ★${h.mvpTotal}` : '';
+              const mDelta = h.metaDelta !== null ? ` · ${h.metaDelta >= 0 ? '+' : ''}${h.metaDelta.toFixed(1)}% к мете` : '';
               return `<button type="button" class="main-card" data-hero-id="${h.heroId}" data-hero-name="${escape(h.name)}" style="--mc:${tone}" title="Фильтровать матчи по ${escape(h.name)}">
   ${bg ? `<span class="main-bg" style="background-image:url('${escape(bg)}')"></span>` : ''}
   <span class="main-l">
     ${renderHeroAvatar(h.name, h.imageUrl, 'hic-box lg')}
     <span style="min-width:0">
-      <span class="main-rank">Мейн #${i + 1}${mvp}</span>
+      <span class="main-rank">Мейн #${i + 1}${mvp}${mDelta}</span>
       <b>${escape(h.name)}</b>
       <span class="main-meta">${h.matches} игр (${h.wins}–${h.losses}) · KDA ${h.kda.toFixed(2)} · ${h.damagePerMin > 0 ? `${h.damagePerMin} dmg/м` : `${h.networthPerMin} душ/м`}</span>
     </span>
@@ -2571,6 +2952,10 @@ export function renderDeadlockStatsPage(options: {
       ? card.topHeroes
           .map((h) => {
             const tone = winrateTone(h.winrate);
+            const metaLine =
+              h.metaDelta !== null
+                ? `<span class="meta-d ${h.metaDelta >= 0 ? 'up' : 'dn'}" title="Глобальный WR ${h.metaWinrate?.toFixed(1)}%">${h.metaDelta >= 0 ? '+' : ''}${h.metaDelta.toFixed(1)}% мета</span>`
+                : '';
             const subParts = [h.timePlayedSec > 0 ? formatHours(h.timePlayedSec) : '', h.lastPlayed ? formatDateShort(h.lastPlayed) : ''].filter(Boolean);
             const aimText = h.accuracyPct !== null ? `${h.accuracyPct.toFixed(1)}%` : '—';
             const critText = h.critPct !== null ? `${h.critPct.toFixed(1)}% крит` : h.objDamagePerMin > 0 ? `${h.objDamagePerMin} obj/м` : '—';
@@ -2578,7 +2963,7 @@ export function renderDeadlockStatsPage(options: {
             return `<tr data-hero-id="${h.heroId}" data-hero-name="${escape(h.name)}" data-matches="${h.matches}" data-winrate="${h.winrate}" data-kda="${h.kda}" data-dmg="${h.damagePerMin}" data-nw="${h.networthPerMin}" data-mvp="${h.mvpTotal}">
   <td><span class="hcell">${renderHeroAvatar(h.name, h.imageUrl)}<span><b>${escape(h.name)}</b>${subParts.length ? `<span class="sub-mono">${escape(subParts.join(' · '))}</span>` : ''}</span></span></td>
   <td class="num">${h.matches}<span class="sub-mono">${h.wins}–${h.losses}</span></td>
-  <td class="num wr-cell" style="color:${tone}">${h.winrate.toFixed(1)}%<div class="bar"><i style="width:${Math.min(100, h.winrate)}%;--bc:${tone}"></i></div></td>
+  <td class="num wr-cell" style="color:${tone}">${h.winrate.toFixed(1)}%<div class="bar"><i style="width:${Math.min(100, h.winrate)}%;--bc:${tone}"></i></div>${metaLine}</td>
   <td class="num" style="color:${kdaTone(h.kda)}">${h.kda.toFixed(2)}<span class="sub-mono">${h.avgKills}/${h.avgDeaths}/${h.avgAssists}</span></td>
   <td class="num">${h.damagePerMin > 0 ? h.damagePerMin : '—'}<span class="sub-mono">${h.damagePerSoul !== null ? `${h.damagePerSoul.toFixed(2)}/душа` : h.objDamagePerMin > 0 ? `${h.objDamagePerMin} obj/м` : '—'}</span></td>
   <td class="num">${h.networthPerMin}<span class="sub-mono">${h.lastHitsPerMin > 0 ? `${h.lastHitsPerMin} LH/м` : 'душ/мин'}</span></td>
@@ -2601,7 +2986,7 @@ export function renderDeadlockStatsPage(options: {
             const sideDot = m.side ? `<span class="side-dot ${m.side === 'amber' ? 'a' : 'b'}" title="${m.side === 'amber' ? 'Amber Hand' : 'Sapphire Flame'}"></span>` : '';
             const lhPm = m.durationSec > 0 ? `${round1((m.lastHits * 60) / m.durationSec)}/м` : '';
             return `<tr data-hero-id="${m.heroId}" data-res="${cls}">
-  <td><span class="hcell">${renderHeroAvatar(m.heroName, m.heroImageUrl, 'hic-box sm')}<span><b>${escape(m.heroName)}</b><span class="sub-mono">${sideDot}#${m.matchId}</span></span></span></td>
+  <td><a class="hcell m-link" href="/deadlock/match/${m.matchId}?focus=${card.accountId}" title="Открыть разбор матча #${m.matchId}">${renderHeroAvatar(m.heroName, m.heroImageUrl, 'hic-box sm')}<span><b>${escape(m.heroName)}</b><span class="sub-mono">${sideDot}#${m.matchId} ↗</span></span></a></td>
   <td><span class="badge-res ${cls}">${resText}</span>${delta}</td>
   <td class="num" style="color:${kdaTone(m.kda)}">${m.kills} / ${m.deaths} / ${m.assists}<span class="sub-mono">KDA ${m.kda.toFixed(2)}</span></td>
   <td class="num">${escape(formatCompact(m.netWorth))}<span class="sub-mono">${m.soulsPerMin > 0 ? `${m.soulsPerMin}/м` : '—'}</span></td>
@@ -2617,6 +3002,31 @@ export function renderDeadlockStatsPage(options: {
     const sAmb = adv.sides.amber;
     const sSap = adv.sides.sapphire;
     trendJson = JSON.stringify(adv.trend).replaceAll('<', '\\u003c');
+    primeJson = JSON.stringify(card.primeSamples).replaceAll('<', '\\u003c');
+    const ms = card.metaSummary;
+    const metaKpiNote = ms.weightedDelta !== null ? ` · vs мета: ${ms.weightedDelta >= 0 ? '+' : ''}${ms.weightedDelta.toFixed(1)}%` : '';
+    const accMetaNote = ms.accuracyDelta !== null ? ` · vs мета: ${ms.accuracyDelta >= 0 ? '+' : ''}${ms.accuracyDelta.toFixed(1)}%` : '';
+    const topNames = card.topHeroes.slice(0, 3).map((h) => `${h.name} (${h.winrate.toFixed(0)}%, ${h.matches})`).join(' · ');
+    const discordSummary = [
+      `**${card.name}** — Deadlock${card.rank ? ` · ${card.rank.label}` : ''} · Грейд **${adv.impactGrade}** (${adv.archetype})`,
+      `WR: **${card.totals.winrate.toFixed(1)}%** (${card.totals.wins}W–${card.totals.losses}L) · KDA **${card.totals.kda.toFixed(2)}** · ${card.totals.networthPerMin} душ/м${card.totals.damagePerMin > 0 ? ` · ${card.totals.damagePerMin} dmg/м` : ''}`,
+      topNames ? `Мейны: ${topNames}` : '',
+      `Тренер: ${card.coach.summary}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const bansHtml =
+      ms.personalBans.length > 0
+        ? `<section class="panel ban-strip" aria-label="Рекомендованные личные баны">
+  <div><h2>Личный бан-лист</h2><span class="ph-sub">контрпики твоих топ-3 мейнов по базе deadlock-api</span></div>
+  <div class="ban-pills">${ms.personalBans
+    .map(
+      (b) =>
+        `<span class="ban-pill" title="Средний WR твоих мейнов против ${escape(b.enemyName)}: ${b.matchupWinrate}% (−${b.edgeLoss}% к базовому · ${escape(formatCompact(b.matches))} игр)">${renderHeroAvatar(b.enemyName, b.enemyImageUrl, 'hic-box sm')}<b>${escape(b.enemyName)}</b><span>${b.matchupWinrate.toFixed(1)}%</span><small>vs ${escape(b.worstAgainst)}</small></span>`,
+    )
+    .join('')}</div>
+</section>`
+        : '';
 
     bodyHtml += `<section class="hero-card">
   ${topBgUrl ? `<div class="hc-bg" style="background-image:url('${escape(topBgUrl)}')"></div>` : ''}
@@ -2640,6 +3050,8 @@ export function renderDeadlockStatsPage(options: {
     ${impactHtml}
     ${rankHtml}
     <a class="chip" href="#dlCoachSec">✦ Разбор</a>
+    <a class="chip" href="/deadlock/compare?a=${card.accountId}">⚔ Сравнить</a>
+    <button type="button" class="chip" id="dlCopyDiscord" data-copy="${escape(discordSummary)}">Для Discord</button>
     <a class="chip" href="/deadlock/player/${card.accountId}?refresh=1">↻ Обновить</a>
   </div>
 </section>
@@ -2655,7 +3067,7 @@ ${mainsHtml}
     <div>
       <span class="klbl">Винрейт · всё время</span>
       <b class="kval" style="color:${wrTone}">${card.totals.winrate.toFixed(1)}%</b>
-      <small>${card.totals.matches} игр (${card.totals.wins}W–${card.totals.losses}L) · ${escape(last20Note)}</small>
+      <small>${card.totals.matches} игр (${card.totals.wins}W–${card.totals.losses}L) · ${escape(last20Note)}${metaKpiNote}</small>
     </div>
     ${renderRingSvg(card.totals.winrate, wrTone, 64, 5.2, `<span class="ring-sub" style="color:${wrTone};font-weight:600;margin:0">${card.totals.wins}W</span><span class="ring-sub">${card.totals.losses}L</span>`)}
   </div>
@@ -2678,7 +3090,7 @@ ${mainsHtml}
     <span class="klbl">Точность стрельбы</span>
     <b class="kval">${adv.accuracyPct !== null ? `${adv.accuracyPct.toFixed(1)}%` : '—'}</b>
     <div class="bar"><i style="width:${adv.accuracyPct ?? 0}%;--bc:#6ee0c4"></i></div>
-    <small>${adv.critPct !== null ? `криты / хедшоты: ${adv.critPct.toFixed(1)}%` : 'нет телеметрии попаданий'}</small>
+    <small>${adv.critPct !== null ? `криты / хедшоты: ${adv.critPct.toFixed(1)}%` : 'нет телеметрии попаданий'}${accMetaNote}</small>
   </div>
   <div class="kpi">
     <span class="klbl">Объекты и MVP</span>
@@ -2717,6 +3129,7 @@ ${mainsHtml}
 </div>
 
 ${renderDeadlockCoachSection(card.coach)}
+${bansHtml}
 
 <div class="viz-row-2">
   <section class="panel">
@@ -2756,6 +3169,19 @@ ${renderDeadlockCoachSection(card.coach)}
   <div class="heat-body"><div class="heat-grid" aria-label="Календарь игр за 84 дня">${heatCells}</div></div>
 </section>
 
+<div class="viz-row-adv">
+  <section class="panel">
+    <div class="panel-head"><h2>Прайм-тайм · когда ты тащишь</h2><span class="ph-sub" id="dlPrimeTz">по истории</span></div>
+    <div class="prime-body">
+      ${card.primeSamples.length > 0 ? '<div id="dlPrimeGrid" class="prime-grid" aria-label="Матрица винрейта по дням недели и часам"></div><div id="dlPrimeNote" class="prime-note"></div>' : '<div class="empty-mini">Нет матчей с отметками времени.</div>'}
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Эффективность пула</h2><span class="ph-sub">игры × винрейт</span></div>
+    <div class="sc-body">${renderHeroScatterSvg(card.topHeroes)}</div>
+  </section>
+</div>
+
 <div class="grid-2">
   <section class="panel">
     <div class="panel-head">
@@ -2782,8 +3208,8 @@ ${renderDeadlockCoachSection(card.coach)}
         <button type="button" data-social-tab="enemies">Соперники (${card.enemies.length})</button>
       </div>
     </div>
-    <div data-social-pane="mates">${renderSocialRows(card.mates, 'Нет тиммейтов с 2+ совместными матчами.', 'mate')}</div>
-    <div data-social-pane="enemies" hidden>${renderSocialRows(card.enemies, 'Нет частых соперников (2+ встреч).', 'enemy')}</div>
+    <div data-social-pane="mates">${renderSocialRows(card.mates, 'Нет тиммейтов с 2+ совместными матчами.', 'mate', card.accountId)}</div>
+    <div data-social-pane="enemies" hidden>${renderSocialRows(card.enemies, 'Нет частых соперников (2+ встреч).', 'enemy', card.accountId)}</div>
   </section>
 </div>
 
@@ -2830,6 +3256,8 @@ ${buildThreeImportMap(inv.hasLocalThree)}
     <a class="chip" href="/worlds">Вся система</a>
   </div>
   <div class="nav-row">
+    <a class="chip" href="/deadlock/compare">⚔ Сравнить 1v1</a>
+    <a class="chip" href="/deadlock/duo">✦ Дуо-синергии</a>
     <a class="chip" href="/leaderboard/deadlock">Лидерборд</a>
     ${options.draftUrl ? `<a class="chip hi" href="${escape(options.draftUrl)}">Драфт ↗</a>` : ''}
   </div>
@@ -2845,7 +3273,7 @@ ${buildThreeImportMap(inv.hasLocalThree)}
   ${bodyHtml}
   <footer class="foot"><span>Данные игроков — api.deadlock-api.com/v1</span><span>${escape(SERVER_CREDIT)}</span></footer>
 </main>
-${trendJson ? `<script id="dlTrendData" type="application/json">${trendJson}</script><script>${STATS_CLIENT_SCRIPT}</script>` : ''}
+${trendJson || primeJson ? `<script id="dlTrendData" type="application/json">${trendJson || '[]'}</script><script id="dlPrimeData" type="application/json">${primeJson || '[]'}</script><script>${STATS_CLIENT_SCRIPT}</script>` : ''}
 <script type="module">${buildAmbientAndTrophyModule(inv.hasLocalThree)}</script>
 </body>
 </html>`;
@@ -2940,6 +3368,111 @@ export function registerDeadlockStatsRoutes(
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Upstream deadlock-api error.';
       return reply.code(502).send({ error: message });
+    }
+  });
+
+  server.get<{ Querystring: { a?: string; b?: string } }>('/deadlock/compare', async (request, reply) => {
+    const qa = (request.query.a ?? '').trim();
+    const qb = (request.query.b ?? '').trim();
+    const draftUrl = (await options.resolveDraftUrl?.()) ?? null;
+    if (!qa || !qb) {
+      return reply.type('text/html; charset=utf-8').send(renderDeadlockComparePage({ queryA: qa, queryB: qb, draftUrl }));
+    }
+    try {
+      const [idA, idB] = await Promise.all([service.resolveAccountQuery(qa), service.resolveAccountQuery(qb)]);
+      if (!idA || !idB) {
+        return reply
+          .code(404)
+          .type('text/html; charset=utf-8')
+          .send(renderDeadlockComparePage({ queryA: qa, queryB: qb, error: 'Не удалось найти одного или обоих игроков. Попробуй указать SteamID3 / SteamID64.', draftUrl }));
+      }
+      const data = await service.getCompare(idA, idB);
+      return reply
+        .header('cache-control', 'private, max-age=30')
+        .type('text/html; charset=utf-8')
+        .send(renderDeadlockComparePage({ queryA: String(idA), queryB: String(idB), ...data, draftUrl }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Ошибка загрузки профилей из deadlock-api.com.';
+      return reply.code(502).type('text/html; charset=utf-8').send(renderDeadlockComparePage({ queryA: qa, queryB: qb, error: message, draftUrl }));
+    }
+  });
+
+  server.get<{ Querystring: { a?: string; b?: string } }>('/deadlock/duo', async (request, reply) => {
+    const qa = (request.query.a ?? '').trim();
+    const qb = (request.query.b ?? '').trim();
+    const draftUrl = (await options.resolveDraftUrl?.()) ?? null;
+    if (!qa || !qb) {
+      return reply.type('text/html; charset=utf-8').send(renderDeadlockDuoPage({ queryA: qa, queryB: qb, draftUrl }));
+    }
+    try {
+      const [idA, idB] = await Promise.all([service.resolveAccountQuery(qa), service.resolveAccountQuery(qb)]);
+      if (!idA || !idB) {
+        return reply
+          .code(404)
+          .type('text/html; charset=utf-8')
+          .send(renderDeadlockDuoPage({ queryA: qa, queryB: qb, error: 'Не удалось найти одного или обоих напарников. Попробуй указать SteamID3 / SteamID64.', draftUrl }));
+      }
+      const data = await service.getDuoPlan(idA, idB);
+      return reply
+        .header('cache-control', 'private, max-age=30')
+        .type('text/html; charset=utf-8')
+        .send(renderDeadlockDuoPage({ queryA: String(idA), queryB: String(idB), ...data, draftUrl }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Ошибка расчёта дуо-синергий.';
+      return reply.code(502).type('text/html; charset=utf-8').send(renderDeadlockDuoPage({ queryA: qa, queryB: qb, error: message, draftUrl }));
+    }
+  });
+
+  server.get<{ Params: { matchId: string }; Querystring: { focus?: string } }>('/deadlock/match/:matchId', async (request, reply) => {
+    const matchId = /^\d{1,14}$/.test(request.params.matchId) ? Number(request.params.matchId) : 0;
+    const focusAccountId = request.query.focus ? parseDeadlockAccountId(request.query.focus) : null;
+    const draftUrl = (await options.resolveDraftUrl?.()) ?? null;
+    if (!matchId) {
+      return reply.code(400).type('text/html; charset=utf-8').send(renderDeadlockMatchPage({ matchId: 0, error: 'Некорректный ID матча.', draftUrl }));
+    }
+    try {
+      const match = await service.getMatchDetail(matchId);
+      return reply
+        .header('cache-control', 'private, max-age=120')
+        .type('text/html; charset=utf-8')
+        .send(renderDeadlockMatchPage({ matchId, match, focusAccountId, draftUrl }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Не удалось загрузить метаданные матча.';
+      return reply.code(502).type('text/html; charset=utf-8').send(renderDeadlockMatchPage({ matchId, error: message, draftUrl }));
+    }
+  });
+
+  server.get<{ Querystring: { a?: string; b?: string } }>('/api/deadlock/compare', async (request, reply) => {
+    const idA = parseDeadlockAccountId(request.query.a ?? '');
+    const idB = parseDeadlockAccountId(request.query.b ?? '');
+    if (!idA || !idB) return reply.code(400).send({ error: 'Provide valid a and b Steam account IDs.' });
+    try {
+      return reply.header('cache-control', 'private, max-age=30').send(await service.getCompare(idA, idB));
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : 'Upstream error.' });
+    }
+  });
+
+  server.get<{ Querystring: { a?: string; b?: string } }>('/api/deadlock/duo', async (request, reply) => {
+    const idA = parseDeadlockAccountId(request.query.a ?? '');
+    const idB = parseDeadlockAccountId(request.query.b ?? '');
+    if (!idA || !idB) return reply.code(400).send({ error: 'Provide valid a and b Steam account IDs.' });
+    try {
+      return reply.header('cache-control', 'private, max-age=30').send(await service.getDuoPlan(idA, idB));
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : 'Upstream error.' });
+    }
+  });
+
+  server.get<{ Params: { matchId: string } }>('/api/deadlock/match/:matchId', async (request, reply) => {
+    const matchId = /^\d{1,14}$/.test(request.params.matchId) ? Number(request.params.matchId) : 0;
+    if (!matchId) return reply.code(400).send({ error: 'Invalid match ID.' });
+    try {
+      const match = await service.getMatchDetail(matchId);
+      if (!match) return reply.code(404).send({ error: 'Match not found.' });
+      return reply.header('cache-control', 'private, max-age=120').send(match);
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : 'Upstream error.' });
     }
   });
 }
