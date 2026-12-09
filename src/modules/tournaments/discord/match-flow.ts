@@ -96,8 +96,8 @@ export function createMatchFlowHandler(deps: PlayDeps): EventHandler<'interactio
           ctx.logger.error({ err: error, incidentId: described.incidentId }, 'кнопка хода матча упала');
         }
         const payload = { content: described.text, flags: MessageFlags.Ephemeral } as const;
-        if (interaction.deferred || interaction.replied) await interaction.followUp(payload);
-        else await interaction.reply(payload);
+        if (interaction.deferred || interaction.replied) await interaction.followUp(payload).catch(() => undefined);
+        else await interaction.reply(payload).catch(() => undefined);
       }
     },
   };
@@ -105,16 +105,17 @@ export function createMatchFlowHandler(deps: PlayDeps): EventHandler<'interactio
 
 /** «На месте»: карточка перерисовывается на месте — кто отметился, видно всем в ветке. */
 async function present(deps: PlayDeps, interaction: ButtonInteraction, matchId: number): Promise<void> {
+  await interaction.deferUpdate();
   const result = await deps.tournaments.markPresent(matchId, interaction.user.id);
   const card = await buildMatchCard(deps, result.match);
-  await interaction.update({
+  await interaction.editReply({
     content: matchCardText(card),
     components: matchCardButtons(card),
     // Перерисовка не должна звать всех второй раз.
     allowedMentions: { parse: [] },
   });
   if (result.alreadyPresent) {
-    await interaction.followUp({ content: 'Твоя сторона уже отмечена.', flags: MessageFlags.Ephemeral });
+    await interaction.followUp({ content: 'Твоя сторона уже отмечена.', flags: MessageFlags.Ephemeral }).catch(() => undefined);
   }
 }
 
@@ -126,6 +127,7 @@ async function organizerDecision(
   entrantId: number,
   logger: Logger,
 ): Promise<void> {
+  await interaction.deferUpdate();
   const guild = await requireOrganizer(deps, interaction);
   const match = await deps.tournaments.matchById(matchId);
   const by = `<@${interaction.user.id}>`;
@@ -135,7 +137,7 @@ async function organizerDecision(
   // кнопка «Техпобеда» закрыла бы сыгранный матч как неявку — поэтому решение только пока
   // матч ещё не начался, а иначе кнопки просто убираются.
   if (match.state !== 'ready' || match.liveAt !== null) {
-    await interaction.update({
+    await interaction.editReply({
       content: `${interaction.message.content}\n\n**Уже не нужно: матч начался или закрыт.**`,
       components: [],
       allowedMentions: { parse: [] },
@@ -156,7 +158,7 @@ async function organizerDecision(
     decision = started ? `Матч начат без отметки — решил ${by}.` : 'Матч уже начался сам.';
   }
 
-  await interaction.update({
+  await interaction.editReply({
     content: `${interaction.message.content}\n\n**${decision}**`,
     components: [],
     allowedMentions: { parse: [] },

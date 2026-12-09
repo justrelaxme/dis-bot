@@ -17,6 +17,7 @@ import { costOf, type CostedCharacter } from '../genshin/cost.js';
 import {
   VALORANT_MAPS,
   bansFor,
+  deadlockDraftSequence,
   draftSubject,
   mapVetoSequence,
   pickBanSequence,
@@ -43,6 +44,8 @@ export const STEP_TIMEOUT_MS = 60_000;
 
 const OPENDOTA_HEROES = 'https://api.opendota.com/api/heroes';
 const HERO_CACHE_KEY = 'dota:heroes';
+const DEADLOCK_HEROES_URL = 'https://assets.deadlock-api.com/v2/heroes?only_active=true';
+const DEADLOCK_HERO_CACHE_KEY = 'deadlock:heroes';
 /** Сутки: списки меняются с патчем, а патчи выходят не чаще. */
 const CATALOG_TTL_MS = 24 * 60 * 60 * 1_000;
 /**
@@ -91,6 +94,28 @@ interface OpenDotaHero {
   id: number;
   name: string;
   localized_name: string;
+}
+
+interface DeadlockAssetHero {
+  id: number;
+  class_name?: string;
+  name?: string;
+  player_selectable?: boolean;
+  disabled?: boolean;
+  in_development?: boolean;
+  images?: {
+    icon_hero_card_webp?: string | null;
+    icon_hero_card?: string | null;
+    top_bar_vertical_image_webp?: string | null;
+    top_bar_vertical_image?: string | null;
+    selection_image_webp?: string | null;
+    selection_image?: string | null;
+    icon_image_small_webp?: string | null;
+    icon_image_small?: string | null;
+    minimap_image_webp?: string | null;
+    minimap_image?: string | null;
+    portrait?: string | null;
+  };
 }
 
 interface ValorantAgent {
@@ -157,6 +182,8 @@ export function createDraftsService(deps: {
   logger: Logger;
   /** Клиент OpenDota: нужен только для списка героев Dota. */
   dotaClient?: FetchClient;
+  /** Клиент `assets.deadlock-api.com`: нужен только для справочника героев Deadlock. */
+  deadlockAssetsClient?: FetchClient;
   /**
    * Клиент valorant-api: нужен только для списка агентов. Отдельный от Dota намеренно —
    * у каждого клиента свой предохранитель, и падение одного справочника не должно
@@ -260,6 +287,55 @@ export function createDraftsService(deps: {
           };
         })
         .sort((a, b) => a.label.localeCompare(b.label, 'ru'));
+    });
+  }
+
+  /**
+   * Список активных героев Deadlock из `assets.deadlock-api.com`. Отбрасываем героев в
+   * разработке и отключённых в патче: в пуле драфта должны быть только те, кого реально
+   * выбрать в лобби.
+   */
+  async function deadlockHeroes(): Promise<DraftOption[] | null> {
+    return catalog(deps.deadlockAssetsClient, DEADLOCK_HERO_CACHE_KEY, 'список героев Deadlock', async (client) => {
+      const heroes = await client.json<DeadlockAssetHero[]>(DEADLOCK_HEROES_URL);
+      const seen = new Set<string>();
+      const options: DraftOption[] = [];
+      for (const hero of heroes) {
+        if (hero.player_selectable === false || hero.disabled === true || hero.in_development === true) continue;
+        const label = hero.name?.trim();
+        if (!label) continue;
+        const slug = (hero.class_name?.trim() || String(hero.id)).replace(/^hero_/, '');
+        if (!slug || seen.has(slug)) continue;
+        seen.add(slug);
+
+        const images = hero.images;
+        const imageUrl =
+          images?.icon_hero_card_webp ??
+          images?.icon_hero_card ??
+          images?.top_bar_vertical_image_webp ??
+          images?.top_bar_vertical_image ??
+          images?.selection_image_webp ??
+          images?.selection_image ??
+          images?.icon_image_small_webp ??
+          images?.icon_image_small ??
+          images?.portrait ??
+          undefined;
+        const iconUrl =
+          images?.minimap_image_webp ??
+          images?.minimap_image ??
+          images?.icon_image_small_webp ??
+          images?.icon_image_small ??
+          imageUrl;
+
+        options.push({
+          id: slug,
+          label,
+          group: 'deadlock-heroes',
+          ...(imageUrl ? { imageUrl } : {}),
+          ...(iconUrl ? { iconUrl } : {}),
+        });
+      }
+      return options.sort((a, b) => a.label.localeCompare(b.label, 'ru'));
     });
   }
 
@@ -550,9 +626,14 @@ export function createDraftsService(deps: {
             ? await genshinCharacters()
             : subject === 'champions'
               ? await lolChampions()
-              : await dotaHeroes();
+              : subject === 'deadlock-heroes'
+                ? await deadlockHeroes()
+                : await dotaHeroes();
         if (!options) return null;
-        const steps = pickBanSequence(subject, picksPerSide, bansPerSide);
+        const steps =
+          subject === 'deadlock-heroes'
+            ? deadlockDraftSequence(picksPerSide, bansPerSide)
+            : pickBanSequence(subject, picksPerSide, bansPerSide);
         if (!poolFits(options.length, steps, subject)) return null;
         pool.push(...options);
         sequence.push(...steps);

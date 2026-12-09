@@ -74,29 +74,28 @@ export interface DotaVerifyDeps {
  * противоречия, — это `unknown`, и дальше работает обычный путь. Проверка добавляет
  * скорость и ловит ложные заявки, но ни на что не является обязательным условием.
  */
-export function createDotaVerifier(deps: DotaVerifyDeps) {
-  /** account_id всех подтверждённых Steam-привязок состава. */
-  async function accountIdsOf(entrantId: number): Promise<Set<number>> {
-    const rows = await deps.db
-      .select({ externalId: gameAccounts.externalId })
-      .from(tournamentEntrantMembers)
-      .innerJoin(gameAccounts, eq(gameAccounts.userId, tournamentEntrantMembers.userId))
-      .where(
-        and(
-          eq(tournamentEntrantMembers.entrantId, entrantId),
-          eq(gameAccounts.provider, 'steam'),
-          isNotNull(gameAccounts.verifiedAt),
-        ),
-      );
+export async function steamAccountIdsOf(db: Database, entrantId: number): Promise<Set<number>> {
+  const rows = await db
+    .select({ externalId: gameAccounts.externalId })
+    .from(tournamentEntrantMembers)
+    .innerJoin(gameAccounts, eq(gameAccounts.userId, tournamentEntrantMembers.userId))
+    .where(
+      and(
+        eq(tournamentEntrantMembers.entrantId, entrantId),
+        eq(gameAccounts.provider, 'steam'),
+        isNotNull(gameAccounts.verifiedAt),
+      ),
+    );
 
-    const ids = new Set<number>();
-    for (const row of rows) {
-      const accountId = Number.parseInt(steamId64ToAccountId(row.externalId), 10);
-      if (Number.isSafeInteger(accountId) && accountId > 0) ids.add(accountId);
-    }
-    return ids;
+  const ids = new Set<number>();
+  for (const row of rows) {
+    const accountId = Number.parseInt(steamId64ToAccountId(row.externalId), 10);
+    if (Number.isSafeInteger(accountId) && accountId > 0) ids.add(accountId);
   }
+  return ids;
+}
 
+export function createDotaVerifier(deps: DotaVerifyDeps) {
   return {
     async verify(input: {
       dotaMatchId: string;
@@ -111,8 +110,8 @@ export function createDotaVerifier(deps: DotaVerifyDeps) {
       }
 
       const [idsA, idsB] = await Promise.all([
-        accountIdsOf(input.entrantAId),
-        accountIdsOf(input.entrantBId),
+        steamAccountIdsOf(deps.db, input.entrantAId),
+        steamAccountIdsOf(deps.db, input.entrantBId),
       ]);
       if (idsA.size === 0 || idsB.size === 0) {
         return {

@@ -6,7 +6,7 @@ import type { ProviderId } from '../schema.js';
 import type { IdentityDeps } from './link.js';
 
 const PROVIDER_CHOICES: Array<{ name: string; value: ProviderId }> = [
-  { name: 'Steam / Dota 2', value: 'steam' },
+  { name: 'Steam / Dota 2 · Deadlock', value: 'steam' },
   { name: 'League of Legends', value: 'riot-lol' },
   { name: 'Teamfight Tactics', value: 'riot-tft' },
   { name: 'Valorant', value: 'riot-valorant' },
@@ -14,7 +14,7 @@ const PROVIDER_CHOICES: Array<{ name: string; value: ProviderId }> = [
 ];
 
 const PROVIDER_LABELS: Record<ProviderId, string> = {
-  steam: 'Steam / Dota 2',
+  steam: 'Steam / Dota 2 · Deadlock',
   'riot-lol': 'League of Legends',
   'riot-tft': 'Teamfight Tactics',
   'riot-valorant': 'Valorant',

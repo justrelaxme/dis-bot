@@ -382,19 +382,24 @@ export function castControlPage(input: { token: string; tournamentId: number | n
   var token = root.getAttribute('data-token'), id = root.getAttribute('data-tournament');
   var said = document.getElementById('said'), select = document.getElementById('featured');
   function say(text, kind) { said.textContent = text || ''; said.setAttribute('data-kind', kind || ''); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
   function show(p) {
     Array.prototype.forEach.call(document.querySelectorAll('[data-scene]'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-scene') === p.requested ? 'true' : 'false'); });
     var boxes = [].concat.apply([], p.bracket.upper.concat(p.bracket.lower)).concat(p.bracket.grand ? [p.bracket.grand] : []);
     var keep = select.value;
     select.innerHTML = '<option value="">Сам — самый поздний идущий</option>' + boxes
       .filter(function (m) { return m.a && m.b && !m.winner; })
-      .map(function (m) { return '<option value="' + m.id + '">№' + m.id + ' · ' + m.a.replace(/</g, '&lt;') + ' — ' + m.b.replace(/</g, '&lt;') + '</option>'; })
+      .map(function (m) { return '<option value="' + esc(m.id) + '">№' + esc(m.id) + ' · ' + esc(m.a) + ' — ' + esc(m.b) + '</option>'; })
       .join('');
     select.value = keep;
     say('Сейчас на сцене: ' + ({ soon: 'скоро начало', bracket: 'сетка', draft: 'драфт', match: 'табло матча', podium: 'пьедестал' })[p.scene] + (p.featured ? ' · матч №' + p.featured.id : ''));
   }
   function send(body) {
-    fetch('/api/cast/' + token, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    fetch('/api/cast/' + encodeURIComponent(token || ''), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) { if (!x.ok) { say(x.j.error || 'Не принято.', 'err'); return; } show(x.j); })
       .catch(function () { say('Не дошло до сервера — попробуйте ещё раз.', 'err'); });
@@ -405,7 +410,7 @@ export function castControlPage(input: { token: string; tournamentId: number | n
   select.addEventListener('change', function () { send({ featuredMatchId: select.value ? Number(select.value) : null }); });
   document.getElementById('count').addEventListener('click', function () { send({ countdownMinutes: Number(document.getElementById('minutes').value) }); });
   document.getElementById('nocount').addEventListener('click', function () { send({ countdownMinutes: 0 }); });
-  fetch('/api/cast/' + id, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(show).catch(function () {});
+  fetch('/api/cast/' + encodeURIComponent(id || ''), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(show).catch(function () {});
 })();
 </script>`;
   return page('Пульт трансляции', body, { head: `<style>${CONTROL_STYLE}</style>`, description: 'Пульт сцен трансляции турнира.' });

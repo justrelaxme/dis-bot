@@ -504,7 +504,12 @@ export function createProgressionService(deps: { db: Database }) {
         })
         .onConflictDoUpdate({
           target: [shopItems.guildId, shopItems.payload],
-          set: { title: input.title, price: input.price, enabled: 'yes' },
+          set: {
+            title: input.title,
+            price: input.price,
+            durationHours: input.durationHours ?? null,
+            enabled: 'yes',
+          },
         })
         .returning();
       return row ?? null;

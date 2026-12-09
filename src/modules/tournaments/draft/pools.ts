@@ -29,7 +29,7 @@ export type DraftSide = 'a' | 'b';
  * восстанавливается из `subject` строки драфта. Так прошлые записи остаются читаемыми — а
  * они и есть то, ради чего драфт заводился.
  */
-export type DraftGroup = 'maps' | 'heroes' | 'agents' | 'characters' | 'champions';
+export type DraftGroup = 'maps' | 'heroes' | 'deadlock-heroes' | 'agents' | 'characters' | 'champions';
 
 export interface DraftStep {
   side: DraftSide;
@@ -115,15 +115,15 @@ export function survivorsAreResult(group: DraftGroup): boolean {
 /**
  * Забирает ли пик вариант у соперника.
  *
- * У карт — да: играют на одной, и взятая карта занята для обоих.
+ * У карт и героев Deadlock — да: в одном матче играют на одной карте, а в кастомном лобби
+ * Deadlock один и тот же герой не может выйти сразу за обе команды.
  *
- * У героев и агентов — **нет**, и в этом весь смысл драфта. Команды могут взять одного и
- * того же героя; ценность в том, что чужой пик виден, и под него берут контрпик. Пул,
- * который блокирует героя за соперником, эту ценность как раз уничтожает: контрить нечем,
- * если контрпик уже забрали. Бан при этом убирает вариант у обоих — на то он и бан.
+ * У остальных героев и агентов — **нет**, и в этом смысл зеркального драфта. Команды могут
+ * взять одного и того же героя; ценность в том, что чужой пик виден, и под него берут
+ * контрпик. Бан при этом убирает вариант у обоих — на то он и бан.
  */
 export function picksBlockOpponent(group: DraftGroup): boolean {
-  return group === 'maps';
+  return group === 'maps' || group === 'deadlock-heroes';
 }
 
 /**
@@ -293,6 +293,44 @@ export function bansFor(teamSize: number, group?: DraftGroup): number {
 export const DOTA_DRAFT_SEQUENCE: readonly DraftStep[] = pickBanSequence('heroes', 5, 2);
 
 /**
+ * Драфт героев Deadlock.
+ *
+ * Для стандартного формата 6×6 используется турнирная двухволновая схема (2 бана → 6 пиков
+ * змейкой 1-2-2-1 → 2 мид-бана в обратном порядке → 6 пиков обратной змейкой 1-2-2-1):
+ * всего 4 бана и 12 уникальных героев. Разворот порядка во второй волне компенсирует право
+ * первого бана и первого пика стороны A. Для уменьшенных форматов (1×1, 2×2, 3×3…) работает
+ * общая схема `pickBanSequence`.
+ */
+export function deadlockDraftSequence(picksPerSide: number, bansPerSide?: number): DraftStep[] {
+  const bans = bansPerSide ?? bansFor(picksPerSide, 'deadlock-heroes');
+  if (picksPerSide === 6 && bans === 2) {
+    const step = (side: DraftSide, kind: DraftKind): DraftStep => ({ side, kind, group: 'deadlock-heroes' });
+    return [
+      step('a', 'ban'),
+      step('b', 'ban'),
+      step('a', 'pick'),
+      step('b', 'pick'),
+      step('b', 'pick'),
+      step('a', 'pick'),
+      step('a', 'pick'),
+      step('b', 'pick'),
+      step('b', 'ban'),
+      step('a', 'ban'),
+      step('b', 'pick'),
+      step('a', 'pick'),
+      step('a', 'pick'),
+      step('b', 'pick'),
+      step('b', 'pick'),
+      step('a', 'pick'),
+    ];
+  }
+  return pickBanSequence('deadlock-heroes', picksPerSide, bans);
+}
+
+/** Стандартный двухволновый драфт Deadlock 6×6. */
+export const DEADLOCK_DRAFT_SEQUENCE: readonly DraftStep[] = deadlockDraftSequence(6, 2);
+
+/**
  * Хватает ли набора на такую последовательность. Пул из трёх агентов при четырёх банах
  * оставил бы драфт в состоянии, из которого нет выхода: банить есть что, а выбирать нечего.
  */
@@ -316,8 +354,9 @@ export function poolFits(poolSize: number, steps: readonly DraftStep[], group: D
  */
 export function draftSubject(
   game: TournamentGame,
-): 'heroes' | 'maps' | 'characters' | 'champions' | null {
+): 'heroes' | 'deadlock-heroes' | 'maps' | 'characters' | 'champions' | null {
   if (game === 'dota2') return 'heroes';
+  if (game === 'deadlock') return 'deadlock-heroes';
   if (game === 'valorant') return 'maps';
   if (game === 'genshin') return 'characters';
   if (game === 'lol') return 'champions';
@@ -337,19 +376,21 @@ export function draftSubject(
 }
 
 export const SUBJECT_LABELS: Record<
-  'heroes' | 'maps' | 'characters' | 'champions',
+  'heroes' | 'deadlock-heroes' | 'maps' | 'characters' | 'champions',
   { one: string; many: string }
 > = {
   heroes: { one: 'герой', many: 'герои' },
+  'deadlock-heroes': { one: 'герой', many: 'герои' },
   maps: { one: 'карта', many: 'карты' },
   characters: { one: 'персонаж', many: 'персонажи' },
   champions: { one: 'чемпион', many: 'чемпионы' },
 };
 
-/** Как называть набор на странице. Родительный падеж — он нужен в «бан карты», «пик героя». */
+/** Как называть набор на странице. Винительный падеж `of` нужен в поиске («карту», «героя»). */
 export const GROUP_LABELS: Record<DraftGroup, { many: string; one: string; of: string }> = {
   maps: { many: 'Карты', one: 'карта', of: 'карту' },
   heroes: { many: 'Герои', one: 'герой', of: 'героя' },
+  'deadlock-heroes': { many: 'Герои Deadlock', one: 'герой', of: 'героя' },
   agents: { many: 'Агенты', one: 'агент', of: 'агента' },
   characters: { many: 'Персонажи', one: 'персонаж', of: 'персонажа' },
   champions: { many: 'Чемпионы', one: 'чемпион', of: 'чемпиона' },

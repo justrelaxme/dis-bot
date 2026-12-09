@@ -11,7 +11,8 @@ import { tournamentEntrants, tournamentMatches, tournaments, type TournamentGame
 import { createDraftsService } from '../tournaments/services/drafts.js';
 import { createTournamentsService } from '../tournaments/services/tournaments.js';
 import { page, renderNotFound } from './render.js';
-import { DRAFT_STYLE, draftShell } from './draft-page.js';
+import { draftShell } from './draft-page.js';
+import { renderDraftStudioPage } from './universe-page.js';
 
 /**
  * Драфт на витрине: вето карт и пики с банами агентов в Valorant, баны и пики героев в Dota.
@@ -84,6 +85,10 @@ interface DraftPayload {
    */
   banned: string[];
   picks: { a: string[]; b: string[] };
+  /** Полная последовательность шагов для визуальной ленты волн банов и пиков. */
+  sequence: { side: 'a' | 'b'; kind: 'ban' | 'pick'; group: DraftGroup }[];
+  /** Журнал сделанных ходов, чтобы раскладывать баны по командам и подсвечивать ленту. */
+  choices: { step: number; side: 'a' | 'b'; kind: 'ban' | 'pick'; optionId: string | null }[];
   phases: DraftPhaseView[];
 }
 
@@ -167,6 +172,13 @@ export function registerDraftRoutes(server: FastifyInstance, deps: DraftRoutesDe
         : {}),
       banned: state.view.banned,
       picks: { a: state.view.pickedA, b: state.view.pickedB },
+      sequence: draft.sequence.map((entry) => ({ ...entry, group: groupOf(entry.group) })),
+      choices: state.choices.map((choice) => ({
+        step: choice.step,
+        side: choice.side,
+        kind: choice.kind,
+        optionId: choice.optionId,
+      })),
       phases: state.view.phases.map((phase) => ({
         group: groupOf(phase.group),
         total: phase.total,
@@ -210,9 +222,10 @@ export function registerDraftRoutes(server: FastifyInstance, deps: DraftRoutesDe
         .header('cache-control', 'no-store')
         .type('text/html; charset=utf-8')
         .send(
-          page(`Драфт — ${state.tournamentName}`, draftShell(state), {
+          renderDraftStudioPage({
+            title: `Драфт — ${state.tournamentName}`,
             game: state.game,
-            head: `<style>${DRAFT_STYLE}</style>`,
+            body: draftShell(state),
           }),
         );
     },

@@ -3,7 +3,7 @@
 {$BOT_DOMAIN} {
 	# Живой поток витрины не сжимаем: gzip копит байты до заполнения блока, и события
 	# приходили бы пачками с опозданием, а не сразу.
-	@compressible not path /api/live/*
+	@compressible not path /api/live/* /models/*.glb /models/heroes/*.glb
 	encode @compressible gzip
 
 	@metrics path /metrics

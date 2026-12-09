@@ -14,10 +14,21 @@ export interface SteamCallbackDeps {
   verifyAssertion?: (params: URLSearchParams) => Promise<string>;
   /** Отправка сообщения пользователю в Discord. */
   notify: (userId: string, text: string) => Promise<void>;
+  /** Вызывается после сохранения подтверждённой привязки (например, событие шины и первичная синхронизация рангов). */
+  onLinked?: (input: { userId: string; accountId: number; externalId: string }) => Promise<void>;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 function page(title: string, body: string): string {
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${title}</title></head><body style="font-family:system-ui;max-width:32rem;margin:4rem auto;line-height:1.6"><h1>${title}</h1><p>${body}</p></body></html>`;
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body style="font-family:system-ui;max-width:32rem;margin:4rem auto;line-height:1.6"><h1>${escapeHtml(title)}</h1><p>${body}</p></body></html>`;
 }
 
 /**
@@ -84,12 +95,13 @@ export function registerSteamCallback(server: FastifyInstance, deps: SteamCallba
     // реальные, достижимые исходы, а не гипотетические. Без этого try/catch Fastify
     // отдаёт игроку сырой JSON-500 с текстом внутренней ошибки вместо страницы на русском.
     let verified: VerifiedAccount;
+    let accountId: number;
     try {
       verified = await provider.completeVerification(
         { challenge: state, expiresAt: new Date(Date.now() + 60_000), payload: {} },
         steamId,
       );
-      await deps.linking.linkAccount(owner.userId, 'steam', verified, true);
+      accountId = await deps.linking.linkAccount(owner.userId, 'steam', verified, true);
     } catch (error) {
       const described = describeForUser(error);
       if (described.incidentId) {
@@ -101,7 +113,15 @@ export function registerSteamCallback(server: FastifyInstance, deps: SteamCallba
       // привязан» или «нет STEAM_API_KEY» — админская подсказка, а не наша внутренняя
       // деталь). Всё остальное — обобщённая формулировка без деталей исключения.
       const status = error instanceof UserError ? 400 : 500;
-      return reply.code(status).type('text/html').send(page('Не удалось завершить привязку', described.text));
+      return reply.code(status).type('text/html').send(page('Не удалось завершить привязку', escapeHtml(described.text)));
+    }
+
+    if (deps.onLinked) {
+      void deps
+        .onLinked({ userId: owner.userId, accountId, externalId: verified.externalId })
+        .catch((error: unknown) => {
+          deps.logger.warn({ err: error, userId: owner.userId }, 'фоновые задачи после привязки Steam не завершились');
+        });
     }
 
     // Аккаунт уже записан в базе — дальше только уведомление в Discord, и его сбой не
@@ -113,7 +133,7 @@ export function registerSteamCallback(server: FastifyInstance, deps: SteamCallba
     try {
       await deps.notify(
         owner.userId,
-        `Steam привязан: **${verified.displayName}**. Ранг Dota подтянется автоматически.`,
+        `Steam привязан: **${verified.displayName}**. Ранги Dota 2 и Deadlock подтянутся автоматически.`,
       );
     } catch (error) {
       deps.logger.warn({ err: error }, 'не удалось отправить уведомление о привязке Steam в Discord');
@@ -123,7 +143,7 @@ export function registerSteamCallback(server: FastifyInstance, deps: SteamCallba
       .code(200)
       .type('text/html')
       .send(
-        page('Готово', `Аккаунт <b>${verified.displayName}</b> привязан. Можно закрыть страницу и вернуться в Discord.`),
+        page('Готово', `Аккаунт <b>${escapeHtml(verified.displayName)}</b> привязан. Можно закрыть страницу и вернуться в Discord.`),
       );
   });
 }

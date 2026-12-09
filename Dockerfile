@@ -21,6 +21,7 @@ ENV NODE_ENV=production
 # Абсолютный путь к миграциям: рабочий каталог процесса задаёт платформа, и относительный
 # путь искал бы миграции там, куда она нас поставит.
 ENV MIGRATIONS_DIR=/opt/app/src/core/db/migrations
+ENV PUBLIC_MODELS_DIR=/opt/app/public/models
 # pg_dump для бэкапа базы. Без него джоба обслуживания пишет в лог ошибку и работает
 # дальше — но образ без бэкапа означает потерю уровней и летописи при первом же сбое диска.
 RUN apk add --no-cache postgresql17-client
@@ -28,6 +29,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /opt/app/dist ./dist
 COPY src/core/db/migrations ./src/core/db/migrations
+COPY public ./public
 # Корневые сертификаты облачных Postgres: с ними соединение можно проверять целиком
 # (sslmode=verify-full), а не только шифровать. Подробности и путь — в certs/README.md.
 COPY certs ./certs
@@ -36,4 +38,4 @@ USER node
 # относительный путь не найдётся. Перед запуском печатаем, где мы и что видим, — это
 # три строки в логе, которые отвечают на вопрос «а собранный код вообще на месте»
 # без доступа к контейнеру.
-CMD ["sh", "-c", "echo \"старт: cwd=$(pwd) точка входа=$(test -f /opt/app/dist/src/index.js && echo есть || echo НЕТ)\"; exec node /opt/app/dist/src/index.js"]
+CMD ["sh", "-c", "echo \"старт: cwd=$(pwd) точка входа=$(test -f /opt/app/dist/src/index.js && echo есть || echo НЕТ) модели=$(ls -1 /opt/app/public/models/*.glb 2>/dev/null | wc -l)\"; exec node /opt/app/dist/src/index.js"]

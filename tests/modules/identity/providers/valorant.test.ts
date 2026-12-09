@@ -76,6 +76,19 @@ describe('шкала ранга Valorant (регрессия Task 3: DIAMOND н�
     const ascendant = manualValorantRank('Ascendant 1');
     expect(rankScore(diamond)).toBeLessThan(rankScore(ascendant));
   });
+
+  it('дивизионы Valorant растут от 1 к 3 (Immortal 1 < Immortal 2 < Immortal 3)', () => {
+    const i1 = manualValorantRank('Immortal 1');
+    const i2 = manualValorantRank('Immortal 2');
+    const i3 = manualValorantRank('Immortal 3');
+    expect(rankScore(i1)).toBeLessThan(rankScore(i2));
+    expect(rankScore(i2)).toBeLessThan(rankScore(i3));
+  });
+
+  it('отклоняет несуществующий 4-й дивизион в Valorant', () => {
+    expect(() => manualValorantRank('Diamond 4')).toThrow(UserError);
+    expect(() => manualValorantRank('Immortal IV')).toThrow(UserError);
+  });
 });
 
 /** Сеть не должна вызываться при сборке реестра — только при обращении к конкретному провайдеру. */

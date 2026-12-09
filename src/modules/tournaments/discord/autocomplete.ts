@@ -109,9 +109,9 @@ export function createMatchAutocomplete(deps: {
           return;
         }
 
-        // Победитель — один из двух соперников выбранного матча, и больше никто.
+        // Победитель — один из двух соперников выбранного матча текущего турнира.
         const matchId = interaction.options.getInteger('match');
-        const match = matchId ? await deps.tournaments.matchById(matchId).catch(() => null) : null;
+        const match = matchId ? (view.matches.find((row) => row.id === matchId) ?? null) : null;
         const sides = match ? [match.entrantAId, match.entrantBId] : view.entrants.map((entrant) => entrant.id);
         const names = sides.filter((id): id is number => id !== null).map(nameOf);
         const typed = String(focused.value).trim().toLowerCase();

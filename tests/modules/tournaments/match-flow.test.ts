@@ -141,7 +141,8 @@ describe('кнопки организатора при неявке', () => {
   it('у начавшегося матча решение не принимается, кнопки убираются', async () => {
     const { createMatchFlowHandler } = await import('../../../src/modules/tournaments/discord/match-flow.js');
     const walkover = vi.fn();
-    const update = vi.fn(async () => {});
+    const deferUpdate = vi.fn(async () => {});
+    const editReply = vi.fn(async () => {});
     const handler = createMatchFlowHandler({
       tournaments: {
         matchById: vi.fn(async () => ({ id: 12, tournamentId: 7, state: 'ready', liveAt: new Date() })),
@@ -157,12 +158,16 @@ describe('кнопки организатора при неявке', () => {
       member: { permissions: { has: () => true }, roles: [] },
       user: { id: 'org' },
       message: { content: 'Неявка' },
-      update,
+      deferUpdate,
+      editReply,
+      followUp: vi.fn(async () => {}),
+      reply: vi.fn(async () => {}),
     };
 
     await handler.handle({ logger: { error: vi.fn() } } as never, interaction as never);
 
+    expect(deferUpdate).toHaveBeenCalledTimes(1);
     expect(walkover).not.toHaveBeenCalled();
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ components: [] }));
+    expect(editReply).toHaveBeenCalledWith(expect.objectContaining({ components: [] }));
   });
 });

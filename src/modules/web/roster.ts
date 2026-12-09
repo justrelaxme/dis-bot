@@ -186,6 +186,11 @@ export function registerRosterRoutes(server: FastifyInstance, deps: RosterRoutes
       if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
         return reply.code(400).send({ error: 'Не понял, кого заявляют.' });
       }
+      const rawImmune = request.body?.immuneIds;
+      if (rawImmune !== undefined && (!Array.isArray(rawImmune) || rawImmune.some((id) => typeof id !== 'string'))) {
+        return reply.code(400).send({ error: 'Не понял, на кого ставят иммунитет.' });
+      }
+      const immuneIds = (rawImmune as string[] | undefined) ?? [];
 
       // Состав читается заново, а не берётся с открытой страницы: между открытием и нажатием
       // человек мог что-то выкрутить, и заявка обязана считаться по тому, что есть сейчас.
@@ -198,13 +203,15 @@ export function registerRosterRoutes(server: FastifyInstance, deps: RosterRoutes
           userId: grant.userId,
           externalId: ready.uid,
           characterIds: ids as string[],
+          immuneIds,
+          immunities: ready.immunities,
           cap: ready.cap,
           owned: ready.owned,
         });
 
         return reply
           .header('cache-control', 'no-store')
-          .send({ count: saved.characters.length, spent: saved.spent });
+          .send({ count: saved.characters.length, spent: saved.spent, immune: saved.immune.length });
       } catch (error) {
         const described = describeForUser(error);
         if (described.incidentId) {

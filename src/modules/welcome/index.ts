@@ -132,14 +132,18 @@ export function createWelcomeModule(deps: WelcomeModuleDeps): BotModule {
   function stepButton(): EventHandler<'interactionCreate'> {
     return {
       event: 'interactionCreate',
-      async handle(_ctx, interaction): Promise<void> {
+      async handle(ctx, interaction): Promise<void> {
         if (!interaction.isButton() || interaction.customId !== BTN_FIRST_STEP) return;
         if (!interaction.guildId) return;
 
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-        const settings = await settingsOf(db, interaction.guildId);
-        const status = await serverStatus(db, interaction.guildId, interaction.user.id);
-        await interaction.editReply({ content: firstStep(status, settings) });
+        try {
+          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+          const settings = await settingsOf(db, interaction.guildId);
+          const status = await serverStatus(db, interaction.guildId, interaction.user.id);
+          await interaction.editReply({ content: firstStep(status, settings) });
+        } catch (error) {
+          ctx.logger.warn({ err: error }, 'кнопка первого шага не ответила');
+        }
       },
     };
   }

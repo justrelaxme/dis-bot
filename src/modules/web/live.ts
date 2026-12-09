@@ -190,10 +190,17 @@ export function wireLive(deps: { bus: EventBus; hub: LiveHub; cache: Pick<Cache,
   for (const event of LIVE_EVENTS) {
     deps.bus.on(event, async (payload) => {
       const { tournamentId } = payload;
-      await Promise.all([
+      const drops = [
         deps.cache.drop(`web:tournament:${tournamentId}`),
         deps.cache.drop('web:index'),
-      ]).catch((error: unknown) => deps.logger.warn({ err: error, tournamentId }, 'кэш витрины не сбросился'));
+        // Зал славы и таблица сезонной серии меняются после финала и правки результата.
+        ...(event === 'tournament.finished' || event === 'match.corrected'
+          ? [deps.cache.drop('web:hall'), deps.cache.drop('web:season')]
+          : []),
+      ];
+      await Promise.all(drops).catch((error: unknown) =>
+        deps.logger.warn({ err: error, tournamentId }, 'кэш витрины не сбросился'),
+      );
       deps.hub.publish(tournamentId, {
         type: event,
         ...('matchId' in payload ? { matchId: payload.matchId } : {}),

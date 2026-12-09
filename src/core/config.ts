@@ -55,6 +55,12 @@ const envSchema = z.object({
   PUBLIC_BASE_URL: z.url('ожидается абсолютный URL'),
 
   STEAM_API_KEY: emptyToUndefined(z.string().min(1).optional()),
+  /**
+   * Ключ `api.deadlock-api.com` (передаётся в `X-API-KEY`). Необязателен: стандартные
+   * публичные запросы работают и без него, а при повышенных лимитах или закрытии эндпоинта
+   * ключ позволяет проверять матчи и читать ранги Deadlock.
+   */
+  DEADLOCK_API_KEY: emptyToUndefined(z.string().min(1).optional()),
   RIOT_API_KEY: emptyToUndefined(z.string().min(1).optional()),
 
   /**

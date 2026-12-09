@@ -64,7 +64,11 @@ export function createRankSyncService(deps: RankSyncDeps): RankSyncService {
     // пустом списке ролевая система снимает роли за ранг — один сбой провайдера
     // не должен срывать роли со всего сервера. Обработка такого сбоя (счётчик
     // failed, продолжение пачки) — забота syncBatch, а не этой функции.
-    const fresh = await fetchRank(account.externalId, account.region ?? undefined);
+    const detailed = provider.fetchRanksDetailed
+      ? await provider.fetchRanksDetailed(account.externalId, account.region ?? undefined)
+      : { ranks: await fetchRank(account.externalId, account.region ?? undefined), failedModes: [] };
+    const fresh = detailed.ranks;
+    const failedModes = new Set(detailed.failedModes);
     const previous = await linking.latestRanks(account.id);
 
     for (const rank of fresh) {
@@ -97,7 +101,7 @@ export function createRankSyncService(deps: RankSyncDeps): RankSyncService {
     // механизм снятия ролей изобретать не нужно, только доставить правду до него.
     const freshModes = new Set(fresh.map((r) => r.mode));
     for (const prev of previous) {
-      if (freshModes.has(prev.mode)) continue;
+      if (freshModes.has(prev.mode) || failedModes.has(prev.mode)) continue;
 
       const lost: RankInfo = {
         mode: prev.mode,

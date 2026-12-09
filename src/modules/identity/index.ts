@@ -55,7 +55,7 @@ const PLAYER_PAGES_SWEEP_CRON = '23 4 * * *';
  * тот же приём (обход приватности через `as unknown as`), что уже применяется в
  * проекте для похожих целей в core/cooldown.ts и core/rate-limit.ts.
  */
-function createPassthroughCache(): Cache {
+export function createPassthroughCache(): Cache {
   const passthrough = {
     async swr<T>(_key: string, options: SwrOptions<T>): Promise<CachedValue<T>> {
       return { value: await options.load(), stale: false, storedAt: new Date() };
@@ -88,9 +88,11 @@ export function createIdentityModule(deps: IdentityModuleDeps): BotModule {
   // иначе у Steam/Riot появится по два circuit breaker на процесс (находка 4).
   const steamClient = deps.fetchClientFor('steam');
   const openDotaClient = deps.fetchClientFor('opendota');
+  const deadlockClient = deps.fetchClientFor('deadlock-api');
   const riotClient = deps.fetchClientFor('riot');
   const enkaClient = deps.fetchClientFor('enka');
   const steamApiKey = deps.config.STEAM_API_KEY;
+  const deadlockApiKey = deps.config.DEADLOCK_API_KEY;
   const riotApiKey = deps.config.RIOT_API_KEY;
 
   // Реестр для команд (/link, /profile, /unlink, /rolemap): обёрнут кэшем (Task 18) —
@@ -99,9 +101,11 @@ export function createIdentityModule(deps: IdentityModuleDeps): BotModule {
   const providers = createProviderRegistry({
     publicBaseUrl: deps.config.PUBLIC_BASE_URL,
     ...(steamApiKey ? { steamApiKey } : {}),
+    ...(deadlockApiKey ? { deadlockApiKey } : {}),
     ...(riotApiKey ? { riotApiKey } : {}),
     steamClient,
     openDotaClient,
+    deadlockClient,
     riotClient,
     enkaClient,
     rateLimiter: deps.rateLimiter,
@@ -114,9 +118,11 @@ export function createIdentityModule(deps: IdentityModuleDeps): BotModule {
   const rawProviders = createProviderRegistry({
     publicBaseUrl: deps.config.PUBLIC_BASE_URL,
     ...(steamApiKey ? { steamApiKey } : {}),
+    ...(deadlockApiKey ? { deadlockApiKey } : {}),
     ...(riotApiKey ? { riotApiKey } : {}),
     steamClient,
     openDotaClient,
+    deadlockClient,
     riotClient,
     enkaClient,
     rateLimiter: deps.rateLimiter,

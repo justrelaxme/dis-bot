@@ -37,14 +37,22 @@ export type RegistrationStep = 'wait' | 'remind' | 'start' | 'warn' | 'cancel';
  * регистрацию находит только бот, поднявшийся после долгого простоя, и стартовать турнир,
  * назначенный на вчера, значит звать людей, которые давно разошлись.
  */
-export function registrationStep(closesAt: Date, now: Date, checkedIn: number): RegistrationStep {
+/**
+ * Сколько отметившихся нужно для старта. При автосборе отметившиеся — это одиночки, и
+ * минимум две полные команды требуют `teamSize * 2` человек (например, 12 для Deadlock 6×6).
+ */
+export function minCheckedInFor(tournament: { autoTeams: boolean; teamSize: number }): number {
+  return tournament.autoTeams ? Math.max(2, tournament.teamSize * 2) : 2;
+}
+
+export function registrationStep(closesAt: Date, now: Date, checkedIn: number, minEntrants = 2): RegistrationStep {
   const lead = closesAt.getTime() - now.getTime();
 
   if (lead > 0) return lead <= REMINDER_LEAD_MS ? 'remind' : 'wait';
 
   const overdue = -lead;
   if (overdue >= EMPTY_GRACE_MS) return 'cancel';
-  return checkedIn >= 2 ? 'start' : 'warn';
+  return checkedIn >= minEntrants ? 'start' : 'warn';
 }
 
 export interface RegistrationDeps extends StartDeps {
@@ -99,7 +107,8 @@ async function stepFor(
 ): Promise<void> {
   const entrants = await deps.tournaments.activeEntrants(tournament.id);
   const checked = entrants.filter((entrant) => entrant.checkedInAt !== null);
-  const step = registrationStep(closesAt, now, checked.length);
+  const minEntrants = minCheckedInFor(tournament);
+  const step = registrationStep(closesAt, now, checked.length, minEntrants);
   if (step === 'wait') return;
 
   const channel = await announceChannel(deps.client, tournament);
@@ -127,8 +136,8 @@ async function stepFor(
     if (!(await deps.once(`registration:warn:${tournament.id}`))) return;
     const sent = await channel?.send(
       [
-        `**Время старта «${tournament.name}», а отметилось ${checked.length} — играть пока некому.**`,
-        `Жду до <t:${deadline}:t>: кто записан — жмите **Я готов**. Как только отметятся двое, турнир начнётся сам; не отметятся к этому времени — отменится.`,
+        `**Время старта «${tournament.name}», а отметилось ${checked.length} из минимум ${minEntrants} — играть пока некому.**`,
+        `Жду до <t:${deadline}:t>: кто записан — жмите **Я готов**. Как только наберётся ${minEntrants}, турнир начнётся сам; не наберётся к этому времени — отменится.`,
       ].join('\n'),
     );
     await remember(deps, tournament.id, sent, true);
@@ -143,8 +152,8 @@ async function stepFor(
   await closeTournamentRooms(deps, guild, tournament.id, deps.logger, 'delete');
   await deps.tournaments.cancel(tournament.id);
   await channel?.send(
-    checked.length >= 2
+    checked.length >= minEntrants
       ? `«${tournament.name}» отменён: время старта прошло больше двух часов назад, пока бот был недоступен. Созовите заново — \`/tournament create\`.`
-      : `«${tournament.name}» отменён: за два часа после назначенного старта отметилось ${checked.length}, а нужно хотя бы двое.`,
+      : `«${tournament.name}» отменён: за два часа после назначенного старта отметилось ${checked.length}, а нужно хотя бы ${minEntrants}.`,
   );
 }

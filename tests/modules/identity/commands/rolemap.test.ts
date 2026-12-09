@@ -257,4 +257,29 @@ describe('/rolemap', () => {
 
     await expect(command.execute(interaction, ctx)).rejects.toThrow(/не найден/);
   });
+
+  it('принимает ранг Deadlock для steam/deadlock-rank и отвергает медаль Dota в этом режиме', async () => {
+    const deps = depsWith();
+    const command = createRoleMapCommand(deps as never);
+    const ok = interactionWith(
+      'set',
+      { provider: 'steam', mode: 'deadlock-rank', tier: 'eternus' },
+      '400000000000000003',
+    );
+    await command.execute(ok.interaction, ctx);
+    expect(deps.roles.setMapping).toHaveBeenCalledWith(
+      '111111111111111111',
+      'steam',
+      'deadlock-rank',
+      'ETERNUS',
+      '400000000000000003',
+    );
+
+    const wrong = interactionWith(
+      'set',
+      { provider: 'steam', mode: 'deadlock-rank', tier: 'HERALD' },
+      '400000000000000003',
+    );
+    await expect(command.execute(wrong.interaction, ctx)).rejects.toThrow(/INITIATE/);
+  });
 });

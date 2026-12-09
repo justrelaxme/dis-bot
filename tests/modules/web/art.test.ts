@@ -22,6 +22,7 @@ import {
 /** Хосты, которым позволено попадать на страницы: CDN самих игр и справочник Valorant. */
 const ALLOWED_HOSTS = [
   'cdn.cloudflare.steamstatic.com',
+  'assets-bucket.deadlock-api.com',
   'media.valorant-api.com',
   'ddragon.leagueoflegends.com',
   // Портреты Genshin: у HoYoverse публичного CDN с картинками персонажей нет вовсе, их

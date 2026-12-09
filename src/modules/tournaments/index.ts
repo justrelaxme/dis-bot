@@ -37,6 +37,7 @@ import { createCircuitService } from './services/circuit.js';
 import { createRecapsService } from './services/recaps.js';
 import { createTournamentSettingsService } from './services/settings.js';
 import { createMessagesService } from './services/messages.js';
+import { createDeadlockVerifier } from './services/deadlock-verify.js';
 import { createDotaVerifier } from './services/dota-verify.js';
 import { createDraftsService } from './services/drafts.js';
 import { createPollFinalizer } from './services/finalizer.js';
@@ -110,6 +111,8 @@ export interface TournamentsModuleDeps {
   rateLimiter?: RateLimiter;
   /** Кэш: в нём живёт справочник героев Dota для драфта. */
   cache: Cache;
+  /** Необязательный ключ `api.deadlock-api.com` (`X-API-KEY`) для проверки матчей Deadlock. */
+  deadlockApiKey?: string;
   /**
    * Cookie HoYoLAB владельца бота: с ними драфт персонажей Genshin помечает, у кого какой
    * персонаж есть. Без них пометок нет, и это штатное состояние.
@@ -156,16 +159,27 @@ export function createTournamentsModule(deps: TournamentsModuleDeps): BotModule 
         })
       : undefined;
 
+  const deadlockVerifier =
+    deps.fetchClientFor && deps.rateLimiter
+      ? createDeadlockVerifier({
+          db: deps.db,
+          client: deps.fetchClientFor('deadlock-api'),
+          rateLimiter: deps.rateLimiter,
+          ...(deps.deadlockApiKey ? { apiKey: deps.deadlockApiKey } : {}),
+        })
+      : undefined;
+
   const drafts = createDraftsService({
     db: deps.db,
     cache: deps.cache,
     logger: deps.logger,
     bus: deps.bus,
-    // Три справочника — три клиента: у каждого свой предохранитель, и недоступный OpenDota
-    // не должен закрывать список агентов Valorant вместе с собой.
+    // У каждого справочника свой клиент и предохранитель: недоступный OpenDota не должен
+    // закрывать списки героев Deadlock или агентов Valorant вместе с собой.
     ...(deps.fetchClientFor
       ? {
           dotaClient: deps.fetchClientFor('opendota'),
+          deadlockAssetsClient: deps.fetchClientFor('deadlock-assets'),
           valorantClient: deps.fetchClientFor('valorant-api'),
           enkaClient: deps.fetchClientFor('enka'),
           riotClient: deps.fetchClientFor('ddragon'),
@@ -213,6 +227,7 @@ export function createTournamentsModule(deps: TournamentsModuleDeps): BotModule 
     staff,
     publicBaseUrl: deps.publicBaseUrl,
     ...(dotaVerifier ? { dotaVerifier } : {}),
+    ...(deadlockVerifier ? { deadlockVerifier } : {}),
   };
 
   const poll = createTournamentPollCommand({ polls });

@@ -1,6 +1,7 @@
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { UserError } from '../../../core/errors.js';
 import type { CommandDefinition } from '../../../core/module.js';
+import { DEADLOCK_MODE, DEADLOCK_TIERS } from '../ranks/deadlock.js';
 import { DOTA_MEDALS } from '../ranks/dota.js';
 import { ABYSS_FLOORS } from '../ranks/genshin.js';
 import { RIOT_TIERS, VALORANT_TIERS } from '../ranks/riot.js';
@@ -8,7 +9,7 @@ import type { ProviderId } from '../schema.js';
 import type { RoleMappingService } from '../services/role-mapping.js';
 
 const PROVIDER_CHOICES: Array<{ name: string; value: ProviderId }> = [
-  { name: 'Steam / Dota 2', value: 'steam' },
+  { name: 'Steam / Dota 2 · Deadlock', value: 'steam' },
   { name: 'League of Legends', value: 'riot-lol' },
   { name: 'Teamfight Tactics', value: 'riot-tft' },
   { name: 'Valorant', value: 'riot-valorant' },
@@ -21,12 +22,13 @@ const MODE_CHOICES = [
   { name: 'TFT: рейтинг', value: 'tft-ranked' },
   { name: 'TFT: двойной подъём', value: 'tft-double-up' },
   { name: 'Dota 2: медаль', value: 'dota-mmr' },
+  { name: 'Deadlock: ранг', value: DEADLOCK_MODE },
   { name: 'Valorant: соревновательный', value: 'val-competitive' },
   { name: 'Genshin: Витая Бездна', value: 'genshin-abyss' },
 ];
 
-function tiersFor(provider: ProviderId): readonly string[] {
-  if (provider === 'steam') return DOTA_MEDALS;
+function tiersFor(provider: ProviderId, mode: string): readonly string[] {
+  if (provider === 'steam') return mode === DEADLOCK_MODE ? DEADLOCK_TIERS : DOTA_MEDALS;
   if (provider === 'riot-valorant') return VALORANT_TIERS;
   // У Genshin «тир» — это этаж Бездны, от первого до двенадцатого. Роль за него ставится так
   // же, как за медаль: порог «с 11 этажа и выше» — то же самое, что «с Diamond и выше».
@@ -44,7 +46,7 @@ function tiersFor(provider: ProviderId): readonly string[] {
  * для Dota не бывает.
  */
 const MODES_BY_PROVIDER: Record<ProviderId, readonly string[]> = {
-  steam: ['dota-mmr'],
+  steam: ['dota-mmr', DEADLOCK_MODE],
   'riot-lol': ['solo-duo', 'flex'],
   'riot-tft': ['tft-ranked', 'tft-double-up'],
   'riot-valorant': ['val-competitive'],
@@ -123,21 +125,14 @@ export function createRoleMapCommand(deps: { roles: RoleMappingService }): Comma
       const mode = interaction.options.getString('mode', true);
       const tier = interaction.options.getString('tier', true).trim().toUpperCase();
 
-      const allowedTiers = tiersFor(provider);
-      if (!allowedTiers.includes(tier)) {
-        throw new UserError(`Для «${provider}» тир «${tier}» не подходит. Допустимые: ${allowedTiers.join(', ')}.`);
-      }
-
-      // Тир и режим проверяются раздельно, но оба обязаны соответствовать одному и
-      // тому же provider: «provider=steam, mode=solo-duo, tier=LEGEND» — тир LEGEND
-      // пройдёт проверку выше (это медаль Dota), а mode=solo-duo — режим LoL, для
-      // Steam такого не существует. Без этой проверки такой маппинг создавался бы и
-      // никогда бы не сработал: applyRoles ищет роль по паре (mode, tier) из рангов,
-      // которые реально возвращает normalizeDotaRank, а mode='solo-duo' там взяться
-      // не может.
       const allowedModes = modesFor(provider);
       if (!allowedModes.includes(mode)) {
         throw new UserError(`Для «${provider}» режим «${mode}» не подходит. Допустимые: ${allowedModes.join(', ')}.`);
+      }
+
+      const allowedTiers = tiersFor(provider, mode);
+      if (!allowedTiers.includes(tier)) {
+        throw new UserError(`Для «${provider}» (${mode}) тир «${tier}» не подходит. Допустимые: ${allowedTiers.join(', ')}.`);
       }
 
       if (subcommand === 'remove') {
@@ -172,6 +167,19 @@ export function createRoleMapCommand(deps: { roles: RoleMappingService }): Comma
         );
       }
 
+      const providerLabel: Record<ProviderId, string> = {
+        steam: 'Steam (steam)',
+        'riot-lol': 'League of Legends (riot-lol)',
+        'riot-tft': 'TFT (riot-tft)',
+        'riot-valorant': 'Valorant (riot-valorant)',
+        enka: 'Genshin Impact (enka)',
+      };
+      const labelOf = (id: string) => providerLabel[id as ProviderId] ?? id;
+
+      if (role.id === guild.id) {
+        throw new UserError('Роль `@everyone` есть у каждого участника сервера и её нельзя назначать за ранг. Выбери обычную роль.');
+      }
+
       if (role.managed) {
         throw new UserError(
           `Ролью «${role.name}» управляет интеграция (бот, буст-роль, роль подписки Twitch и т.п.) — Discord не ` +
@@ -188,7 +196,7 @@ export function createRoleMapCommand(deps: { roles: RoleMappingService }): Comma
 
       await deps.roles.setMapping(guildId, provider, mode, tier, role.id);
       await interaction.followUp({
-        content: `Готово: ${provider} / ${mode} / **${tier}** → <@&${role.id}>. Применится при следующей синхронизации.`,
+        content: `Готово: ${labelOf(provider)} / ${mode} / **${tier}** → <@&${role.id}>. Применится при следующей синхронизации.`,
         flags: MessageFlags.Ephemeral,
       });
     },

@@ -67,7 +67,7 @@ export function registrationPanel(tournament: TournamentRow): {
           `**1.** Нажми **Записаться**, потом **Я готов**.`,
           `**2.** В момент старта бот разделит всех отметившихся на составы по ${tournament.teamSize} человек — по силе, чтобы вышло ровно.`,
           '**3.** Капитаном станет сильнейший в составе, название даст бот.',
-          `Кого не хватит на полный состав, тот в сетку не попадёт: играть втроём против пятерых не турнир.`,
+          `Кого не хватит на полный состав, тот в сетку не попадёт: играть неполным составом против полного не турнир.`,
         ].join('\n')
       : solo
       ? 'Нажми **Записаться** — этого достаточно. Перед стартом нажми **Я готов**.'
@@ -139,6 +139,10 @@ export interface PlayerState {
   teamSize: number;
   openTeams: number;
   registrationOpen: boolean;
+  /** Если true — команды собирает бот перед стартом из одиночных заявок. */
+  autoTeams?: boolean;
+  /** Текущий статус турнира (`registration`, `running`, ...). */
+  tournamentState?: string;
 }
 
 /**
@@ -148,8 +152,11 @@ export interface PlayerState {
  */
 export function nextStepText(state: PlayerState): string {
   if (!state.registrationOpen) {
-    return state.entrant
-      ? `Регистрация закрыта, ты в составе **${state.entrant.displayName}**. Дальше бот сам объявит, кто с кем играет.`
+    if (state.entrant) {
+      return `Регистрация закрыта, ты в составе **${state.entrant.displayName}**. Дальше бот сам объявит, кто с кем играет.`;
+    }
+    return state.tournamentState === 'running'
+      ? 'Турнир уже идёт, регистрация закрыта. За сеткой можно следить на сайте, а следующий турнир бот объявит здесь же.'
       : 'Регистрация уже закрыта. Следующий турнир бот объявит здесь же — не пропустишь.';
   }
 
@@ -163,6 +170,9 @@ export function nextStepText(state: PlayerState): string {
   }
 
   if (!state.entrant) {
+    if (state.autoTeams) {
+      return 'Аккаунт привязан. Нажми **Записаться** — перед стартом бот сам распределит всех по сбалансированным командам.';
+    }
     if (state.teamSize === 1) {
       return 'Аккаунт привязан. Нажми **Записаться** — больше ничего не нужно.';
     }
@@ -178,7 +188,7 @@ export function nextStepText(state: PlayerState): string {
 
   const missing = state.teamSize - state.rosterSize;
 
-  if (missing > 0) {
+  if (missing > 0 && !state.autoTeams) {
     const who = state.isCaptain ? 'Ты капитан' : `Ты в составе **${state.entrant.displayName}**`;
     return [
       `${who}, состав ${state.rosterSize} из ${state.teamSize} — не хватает ${missing}.`,
@@ -189,6 +199,9 @@ export function nextStepText(state: PlayerState): string {
   }
 
   if (state.entrant.checkedInAt === null) {
+    if (state.autoTeams) {
+      return ['Ты записан в пул автосбора. Осталось нажать **Я готов** до старта.', '', 'После чек-ина бот сам соберёт равные команды.'].join('\n');
+    }
     return state.isCaptain
       ? [`Состав собран: ${state.rosterSize} из ${state.teamSize}. Осталось нажать **Я готов**.`, '', 'Без этого команда в сетку не попадёт — так неявившиеся не занимают места.'].join('\n')
       : `Состав собран. Ждём, пока капитан нажмёт **Я готов** — без этого в сетку не попадём.`;

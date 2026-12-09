@@ -4,6 +4,7 @@ import type { Logger } from '../../../core/logger.js';
 import { TOURNAMENT_GAMES, TOURNAMENT_GAME_LABELS } from '../games.js';
 import type { ScheduleRow, TournamentGame } from '../schema.js';
 import { checkinReminder, registrationPanel } from '../discord/onboarding.js';
+import { minCheckedInFor } from '../discord/registration.js';
 import { startAnnouncement, type StartedTournament } from '../discord/start.js';
 import type { TournamentEventsGateway } from '../discord/events.js';
 import { localParts, parseClock, type CycleService } from './cycle.js';
@@ -196,8 +197,10 @@ async function runGuild(
 
     // Предлагаем только то, во что играют сейчас. LoL и TFT бот по-прежнему понимает — в
     // старых расписаниях они могли остаться, — но голосовать за снятую дисциплину незачем.
+    // Предлагаем актуальный набор дисциплин: снятые (LoL, TFT) отбрасываются, а вновь
+    // добавленные (например, Deadlock) подхватываются без пересоздания строки расписания.
     const offered = schedule.games.filter((game) => TOURNAMENT_GAMES.includes(game));
-    const games: TournamentGame[] = offered.length > 0 ? offered : [...TOURNAMENT_GAMES];
+    const games: TournamentGame[] = [...new Set([...offered, ...TOURNAMENT_GAMES])];
     const message = await channel.send({
       content: 'Выбираем дисциплину на сегодня.',
       poll: {
@@ -335,14 +338,14 @@ async function runGuild(
 
     const entrants = await deps.tournaments.activeEntrants(cycle.tournamentId);
     const ready = entrants.filter((entrant) => entrant.checkedInAt !== null);
+    const minEntrants = minCheckedInFor(already);
     // Запасной канал и здесь: «никто не отметился» и «расписание на паузе» — как раз те две
     // вещи, из-за которых организатор идёт выяснять, почему бот молчит.
     const channel = (await announceChannel(client, schedule)) ?? (await fallbackChannel(guild));
 
-    // Меньше двух — играть физически некому. Порога «меньше четырёх — отменяем» нет:
-    // событие на две команды проводится, просто называется иначе.
-    if (ready.length < 2) {
-      const doomed = await deps.tournaments.byId(cycle.tournamentId);
+    // Меньше минимума (2 состава или 2 * teamSize при автосборе) — играть физически некому.
+    if (ready.length < minEntrants) {
+      const doomed = already;
       if (deps.events && doomed.scheduledEventId) {
         await deps.events.cancel(guild, doomed.scheduledEventId);
       }
@@ -356,7 +359,7 @@ async function runGuild(
       await channel?.send(
         ready.length === 0
           ? `Сегодня никто не отметился, турнира не будет.${empty >= 3 ? ' Расписание поставлено на паузу — включить: `/tournament schedule enabled:true`.' : ''}`
-          : `Отметился только один участник — играть не с кем, сегодня без турнира.`,
+          : `Отметилось ${ready.length} из минимум ${minEntrants} — играть не с кем, сегодня без турнира.`,
       );
       return;
     }

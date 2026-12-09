@@ -317,6 +317,7 @@ const SCRIPT = String.raw`
     registrationHours: 2, costCap: null, immunities: 0 };
   var state = Object.assign({}, DEFAULTS);
   var editing = null;
+  var customSize = false;
 
   function paint() {
     document.querySelectorAll('.opt').forEach(function (b) {
@@ -380,6 +381,9 @@ const SCRIPT = String.raw`
     if (opt) {
       var raw = opt.dataset.v;
       state[opt.dataset.k] = raw === '' ? '' : (isNaN(Number(raw)) ? raw : Number(raw));
+      if (opt.dataset.k === 'game' && state.entryMode === 'team' && !customSize) {
+        state.teamSize = state.game === 'deadlock' ? 6 : 5;
+      }
       // Одиночный турнир и автосбор несовместимы — снимаем сразу, чтобы сервер не отказывал
       // за то, чего человек не выбирал.
       if (state.entryMode === 'solo') state.autoTeams = false;
@@ -398,6 +402,7 @@ const SCRIPT = String.raw`
       state = Object.assign({}, DEFAULTS, data.bricks || {});
       if (state.game === null) state.game = '';
       editing = Number(open.dataset.open);
+      customSize = true;
       el('fname').value = data.name || '';
       el('fnote').value = data.note || '';
       paint(); preview();
@@ -456,7 +461,7 @@ const SCRIPT = String.raw`
       return;
     }
     if (event.target.closest('#reset')) {
-      state = Object.assign({}, DEFAULTS); editing = null;
+      state = Object.assign({}, DEFAULTS); editing = null; customSize = false;
       el('fname').value = ''; el('fnote').value = '';
       paint(); preview(); say('');
     }
@@ -473,6 +478,7 @@ const SCRIPT = String.raw`
     if (!input) return;
     var value = Number(input.value);
     if (!Number.isFinite(value)) return;
+    if (input.dataset.n === 'teamSize') customSize = true;
     state[input.dataset.n] = value;
     preview();
   });

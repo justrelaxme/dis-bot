@@ -196,9 +196,10 @@ export function createModerationModule(deps: ModerationModuleDeps): BotModule {
         if (!interaction.isButton() || interaction.customId !== BTN_TICKET_CLOSE) return;
 
         try {
+          await interaction.deferUpdate();
           const isModerator = interaction.memberPermissions?.has(PermissionFlagsBits.ModerateMembers) ?? false;
           await moderation.closeTicketFromThread(interaction.channelId, interaction.user.id, isModerator);
-          await interaction.update({ components: [ticketCloseRow(true)] });
+          await interaction.editReply({ components: [ticketCloseRow(true)] });
           if (interaction.channel?.isThread()) await sealTicketThread(ctx, interaction.channel, interaction.user.id);
         } catch (error) {
           const described = describeForUser(error);
@@ -206,8 +207,8 @@ export function createModerationModule(deps: ModerationModuleDeps): BotModule {
             ctx.logger.error({ err: error, incidentId: described.incidentId }, 'кнопка тикета упала');
           }
           const payload = { content: described.text, flags: MessageFlags.Ephemeral } as const;
-          if (interaction.deferred || interaction.replied) await interaction.followUp(payload);
-          else await interaction.reply(payload);
+          if (interaction.deferred || interaction.replied) await interaction.followUp(payload).catch(() => undefined);
+          else await interaction.reply(payload).catch(() => undefined);
         }
       },
     };

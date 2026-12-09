@@ -26,6 +26,6 @@ describe('бюджет в расписании', () => {
 
     const saved = await cycles.upsertSchedule('780000000000000002', {});
 
-    expect(saved.games).toEqual(['dota2', 'valorant', 'genshin']);
+    expect(saved.games).toEqual(['dota2', 'deadlock', 'valorant', 'genshin']);
   });
 });

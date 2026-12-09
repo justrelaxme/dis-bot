@@ -20,6 +20,7 @@ import type { TournamentGame } from '../tournaments/schema.js';
  */
 
 const DOTA_CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes';
+const DEADLOCK_CDN = 'https://assets-bucket.deadlock-api.com/assets-api-res/images/heroes';
 const VALORANT_CDN = 'https://media.valorant-api.com/agents';
 const RIOT_CDN = 'https://ddragon.leagueoflegends.com/cdn/img/champion/loading';
 /**
@@ -36,6 +37,11 @@ export function genshinCharacterArt(icon: string): string {
 /** Портрет героя Dota, 256×144. Тот же путь, что и в пуле драфта. */
 export function dotaHeroArt(slug: string): string {
   return `${DOTA_CDN}/${slug}.png`;
+}
+
+/** Карточка героя Deadlock в WebP из публичного хранилища deadlock-api.com. */
+export function deadlockHeroArt(slug: string): string {
+  return `${DEADLOCK_CDN}/${slug}_card.webp`;
 }
 
 /** Лицо агента Valorant, 10 КБ. Крупные портреты — по 600 КБ, для полосы это неприемлемо. */
@@ -94,6 +100,13 @@ export const GAME_IDENTITY: Record<TournamentGame, GameIdentity> = {
     ],
     credit: 'Портреты героев — Valve, CDN Dota 2',
   },
+  // Спектральный салатово-латунный (цвет сфер душ в Deadlock): контрастирует с тёмным фоном
+  // и не спорит с оранжевым Dota, нефритовым Genshin и золотом League.
+  deadlock: {
+    accent: '#b8d94e',
+    band: ['inferno', 'bull', 'haze', 'gigawatt', 'hornet', 'lash'].map(deadlockHeroArt),
+    credit: 'Портреты героев — Valve, через deadlock-api.com',
+  },
   // Официальный красный Valorant. Единственный акцент, взятый у игры буквально: он и есть
   // её опознавательный знак.
   valorant: {
@@ -138,12 +151,12 @@ export const GAME_IDENTITY: Record<TournamentGame, GameIdentity> = {
  */
 export const SERVER_BAND: readonly string[] = [
   dotaHeroArt('pudge'),
+  deadlockHeroArt('inferno'),
   VALORANT_MAPS[0]?.imageUrl ?? '',
   `${GENSHIN_CDN}/UI_AvatarIcon_Hutao.png`,
-  dotaHeroArt('invoker'),
+  deadlockHeroArt('haze'),
   VALORANT_MAPS[2]?.imageUrl ?? '',
-  `${GENSHIN_CDN}/UI_AvatarIcon_Furina.png`,
 ].filter(Boolean);
 
 export const SERVER_CREDIT =
-  'Изображения — Valve, Riot Games и HoYoverse, с публичных CDN и через Enka.Network';
+  'Изображения — Valve, Riot Games и HoYoverse, с публичных CDN, deadlock-api.com и Enka.Network';

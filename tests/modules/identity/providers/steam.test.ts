@@ -192,4 +192,46 @@ describe('createSteamProvider', () => {
     expect(challenge.instruction).toContain(encodeURIComponent(challenge.challenge));
     expect(challenge.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
+
+  it('возвращает ранги и Dota 2, и Deadlock, когда подключён deadlockClient', async () => {
+    const deadlockClient = clientWithRawPayload({ badge: 94, leaderboard_rank: null }, 'deadlock-api');
+    const provider = createSteamProvider({
+      apiKey: 'k',
+      deadlockApiKey: 'dl-key',
+      publicBaseUrl: 'https://bot.example.com',
+      client: clientReturning(playerSummary),
+      openDotaClient: clientWithRawPayload({ rank_tier: 53, leaderboard_rank: null }, 'opendota'),
+      deadlockClient,
+      rateLimiter: noopLimiter,
+    });
+
+    const detailed = await provider.fetchRanksDetailed!('76561198000000001');
+    expect(detailed.failedModes).toEqual([]);
+    expect(detailed.ranks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ mode: 'dota-mmr', tier: 'LEGEND', division: '3' }),
+        expect.objectContaining({ mode: 'deadlock-rank', tier: 'PHANTOM', division: '4' }),
+      ]),
+    );
+  });
+
+  it('сохраняет failedModes при отказе только Deadlock API, не ломая синхронизацию Dota 2', async () => {
+    const provider = createSteamProvider({
+      apiKey: 'k',
+      publicBaseUrl: 'https://bot.example.com',
+      client: clientReturning(playerSummary),
+      openDotaClient: clientWithRawPayload({ rank_tier: 62, leaderboard_rank: null }, 'opendota'),
+      deadlockClient: {
+        json: vi.fn(async () => {
+          throw new ProviderError('timeout', 'deadlock-api');
+        }) as FetchClient['json'],
+      },
+      rateLimiter: noopLimiter,
+    });
+
+    const detailed = await provider.fetchRanksDetailed!('76561198000000001');
+    expect(detailed.failedModes).toEqual(['deadlock-rank']);
+    expect(detailed.ranks).toHaveLength(1);
+    expect(detailed.ranks[0]).toMatchObject({ mode: 'dota-mmr', tier: 'ANCIENT', division: '2' });
+  });
 });

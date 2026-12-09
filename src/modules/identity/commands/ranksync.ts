@@ -22,9 +22,19 @@ export function createRankSyncCommand(deps: IdentityDeps & { cooldown: Cooldown 
       // разу ничего не синхронизировал. Проверка наличия аккаунтов — чтение из уже
       // открытого соединения с БД и не расходует ничей лимит, поэтому её можно смело
       // делать до cooldown.hit.
+const PROVIDER_LABELS: Record<string, string> = {
+  steam: 'Steam (Dota 2 / Deadlock)',
+  'riot-lol': 'League of Legends',
+  'riot-tft': 'Teamfight Tactics',
+  'riot-valorant': 'Valorant',
+  enka: 'Genshin Impact',
+};
+
       const accounts = await deps.linking.listAccounts(userId);
       if (accounts.length === 0) {
-        throw new UserError('У тебя нет привязанных аккаунтов. Начни с `/link steam` или `/link riot`.');
+        throw new UserError(
+          'У тебя нет привязанных аккаунтов. Начни с `/link steam`, `/link riot`, `/link valorant` или `/link genshin`.',
+        );
       }
 
       const verdict = await deps.cooldown.hit(`ranksync:${userId}`, RANKSYNC_COOLDOWN_MS);
@@ -59,7 +69,7 @@ export function createRankSyncCommand(deps: IdentityDeps & { cooldown: Cooldown 
               'не удалось синхронизировать ранг аккаунта по запросу /ranksync',
             );
           }
-          problems.push(`${account.provider} — ${described.text}`);
+          problems.push(`${PROVIDER_LABELS[account.provider] ?? account.provider} — ${described.text}`);
         }
       }
 

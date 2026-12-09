@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_GRACE_MS,
   REMINDER_LEAD_MS,
+  minCheckedInFor,
   registrationStep,
 } from '../../../src/modules/tournaments/discord/registration.js';
 
@@ -57,5 +58,12 @@ describe('шаг регистрации', () => {
    */
   it('давно просроченная регистрация отменяется, даже если отметившихся хватает', () => {
     expect(registrationStep(closesAt, at(grace + 60 * 24), 8)).toBe('cancel');
+  });
+
+  it('для турниров с автосбором требует минимум два полных состава (например, 12 для Deadlock 6×6)', () => {
+    expect(minCheckedInFor({ autoTeams: false, teamSize: 6 })).toBe(2);
+    expect(minCheckedInFor({ autoTeams: true, teamSize: 6 })).toBe(12);
+    expect(registrationStep(closesAt, at(0), 11, 12)).toBe('warn');
+    expect(registrationStep(closesAt, at(0), 12, 12)).toBe('start');
   });
 });

@@ -19,6 +19,7 @@ import { buildRegistry } from './core/registry.js';
 import { createScheduler } from './core/scheduler.js';
 import { createShutdown } from './core/shutdown.js';
 import { buildModules } from './modules.js';
+import { createPassthroughCache } from './modules/identity/index.js';
 import { registerSteamCallback } from './modules/identity/http/steam-callback.js';
 import { registerDraftRoutes } from './modules/web/draft.js';
 import { createHoyolabChronicle } from './modules/identity/providers/hoyolab.js';
@@ -29,6 +30,7 @@ import { registerRosterRoutes } from './modules/web/roster.js';
 import { registerWebRoutes } from './modules/web/routes.js';
 import { createProviderRegistry } from './modules/identity/providers/index.js';
 import { createLinkingService } from './modules/identity/services/linking.js';
+import { createRankSyncService } from './modules/identity/services/rank-sync.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -246,7 +248,7 @@ registerCastRoutes(http, { db, cache, logger, bus });
 
 // Конструктор форматов турнира — вторая и последняя страница, где что-то меняют. Право
 // даёт та же ссылка с токеном: организатор получает её командой `/tournament formats`.
-registerFormatRoutes(http, { db, logger, client, publicBaseUrl: config.PUBLIC_BASE_URL });
+registerFormatRoutes(http, { db, logger, bus, client, publicBaseUrl: config.PUBLIC_BASE_URL });
 
 // Заявка состава на турнир по Genshin: игрок видит свой аккаунт с ценой каждого персонажа и
 // укладывается в бюджет. Право даёт та же ссылка с токеном, что и у драфта с конструктором.
@@ -260,20 +262,45 @@ registerRosterRoutes(http, {
   }),
 });
 
+const steamLinking = createLinkingService({ db });
+const steamProviders = createProviderRegistry({
+  publicBaseUrl: config.PUBLIC_BASE_URL,
+  ...(config.STEAM_API_KEY ? { steamApiKey: config.STEAM_API_KEY } : {}),
+  ...(config.DEADLOCK_API_KEY ? { deadlockApiKey: config.DEADLOCK_API_KEY } : {}),
+  ...(config.RIOT_API_KEY ? { riotApiKey: config.RIOT_API_KEY } : {}),
+  steamClient: fetchClientFor('steam'),
+  openDotaClient: fetchClientFor('opendota'),
+  deadlockClient: fetchClientFor('deadlock-api'),
+  riotClient: fetchClientFor('riot'),
+  enkaClient: fetchClientFor('enka'),
+  rateLimiter,
+  // Прозрачный кэш: сразу после Steam OpenID-привязки ранг Dota 2 и Deadlock обязан
+  // подтягиваться напрямую от провайдера, а не из устаревшего Redis-снимка.
+  cache: createPassthroughCache(),
+});
+const steamRankSync = createRankSyncService({
+  db,
+  linking: steamLinking,
+  providers: steamProviders,
+  bus,
+  logger,
+});
+
 registerSteamCallback(http, {
   logger,
-  linking: createLinkingService({ db }),
-  providers: createProviderRegistry({
-    publicBaseUrl: config.PUBLIC_BASE_URL,
-    ...(config.STEAM_API_KEY ? { steamApiKey: config.STEAM_API_KEY } : {}),
-    ...(config.RIOT_API_KEY ? { riotApiKey: config.RIOT_API_KEY } : {}),
-    steamClient: fetchClientFor('steam'),
-    openDotaClient: fetchClientFor('opendota'),
-    riotClient: fetchClientFor('riot'),
-  enkaClient: fetchClientFor('enka'),
-    rateLimiter,
-    cache,
-  }),
+  linking: steamLinking,
+  providers: steamProviders,
+  onLinked: async ({ userId, accountId, externalId }) => {
+    await bus.emit('account.linked', {
+      guildId: config.DISCORD_GUILD_ID,
+      userId,
+      provider: 'steam',
+      externalId,
+      verified: true,
+    });
+    const account = (await steamLinking.listAccounts(userId)).find((row) => row.id === accountId);
+    if (account) await steamRankSync.syncAccount(account);
+  },
   notify: async (userId, text) => {
     const user = await client.users.fetch(userId).catch(() => null);
     await user?.send(text).catch(() => {

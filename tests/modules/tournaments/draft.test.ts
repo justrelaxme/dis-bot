@@ -7,10 +7,12 @@ import {
   type DraftChoice,
 } from '../../../src/modules/tournaments/draft/engine.js';
 import {
+  DEADLOCK_DRAFT_SEQUENCE,
   DOTA_DRAFT_SEQUENCE,
   VALORANT_MAPS,
   GENSHIN_ROSTER,
   bansFor,
+  deadlockDraftSequence,
   draftSubject,
   mapVetoSequence,
   pickBanSequence,
@@ -708,5 +710,45 @@ describe('иммун защищает от бана', () => {
     const view = draftView(plain, picks, []);
 
     expect(canChoose(view, 'a', 'кто')).toEqual({ ok: true });
+  });
+});
+
+describe('драфт Deadlock', () => {
+  it('использует уникальный пул героев без зеркальных пиков и без уцелевших в итоге', () => {
+    expect(draftSubject('deadlock')).toBe('deadlock-heroes');
+    expect(picksBlockOpponent('deadlock-heroes')).toBe(true);
+    expect(survivorsAreResult('deadlock-heroes')).toBe(false);
+  });
+
+  it('строит симметричную двухволновую схему 6×6 (4 бана и 12 уникальных пиков)', () => {
+    expect(DEADLOCK_DRAFT_SEQUENCE).toHaveLength(16);
+    expect(DEADLOCK_DRAFT_SEQUENCE.filter((s) => s.kind === 'ban' && s.side === 'a')).toHaveLength(2);
+    expect(DEADLOCK_DRAFT_SEQUENCE.filter((s) => s.kind === 'ban' && s.side === 'b')).toHaveLength(2);
+    expect(DEADLOCK_DRAFT_SEQUENCE.filter((s) => s.kind === 'pick' && s.side === 'a')).toHaveLength(6);
+    expect(DEADLOCK_DRAFT_SEQUENCE.filter((s) => s.kind === 'pick' && s.side === 'b')).toHaveLength(6);
+    // Во второй волне мид-баны начинаются со стороны B, компенсируя первый ход A.
+    expect(DEADLOCK_DRAFT_SEQUENCE.slice(8, 10)).toEqual([
+      { side: 'b', kind: 'ban', group: 'deadlock-heroes' },
+      { side: 'a', kind: 'ban', group: 'deadlock-heroes' },
+    ]);
+    expect(poolFits(15, DEADLOCK_DRAFT_SEQUENCE, 'deadlock-heroes')).toBe(false);
+    expect(poolFits(16, DEADLOCK_DRAFT_SEQUENCE, 'deadlock-heroes')).toBe(true);
+  });
+
+  it('не даёт сопернику взять уже выбранного героя Deadlock', () => {
+    const pool: DraftOption[] = ['inferno', 'bull', 'haze', 'gigawatt'].map((id) => ({
+      id,
+      label: id,
+      group: 'deadlock-heroes',
+    }));
+    const steps = deadlockDraftSequence(1, 1);
+    const view = draftView(pool, steps, [
+      { step: 0, side: 'a', kind: 'ban', optionId: 'haze' },
+      { step: 1, side: 'b', kind: 'ban', optionId: 'bull' },
+      { step: 2, side: 'a', kind: 'pick', optionId: 'inferno' },
+    ]);
+
+    expect(canChoose(view, 'b', 'inferno').ok).toBe(false);
+    expect(canChoose(view, 'b', 'gigawatt')).toEqual({ ok: true });
   });
 });

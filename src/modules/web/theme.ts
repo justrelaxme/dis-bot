@@ -1,30 +1,11 @@
 /**
- * Оформление витрины: токены и правила целиком, одним листом.
+ * Оформление витрины: единая система токенов, слоёв глубины и анимаций.
  *
- * Направление — интерфейс игрового клиента. Отсюда три решения. Панели со срезанным углом
- * вместо скруглений: одна система формы на весь сайт, и она же подпись оформления. Холодная
- * сине-стальная гамма: тёплая пара «латунь плюс сливочный» ушла намеренно — это набор, который
- * выдаёт машинная вёрстка, а не выбор под задачу. Моноширинный шрифт для всего, что является
- * данными: имена в сетке выстраиваются в колонки, как на настоящем турнирном листе.
- *
- * Плотность здесь высокая осознанно. Это табло, а не афиша: сто двадцать семь плиток героев,
- * сетка на восемь команд и таблица рангов должны быть видны, а не разложены по экранам.
- *
- * **Акцент задаёт дисциплина, а не таблица стилей.** На корне страницы стоит `--accent`, и от
- * него зависит всё выделенное: рамки, риски, полосы, ссылки. Одна переменная вместо четырёх
- * наборов правил — иначе четыре дисциплины означали бы четыре стиля, которые расходятся при
- * первой же правке. Значения живут в `art.ts`, рядом с картинками той же игры.
- *
- * **Правило для картинок:** то, о чём принимают решение, показывается честным цветом; то, что
- * является фоном, обесцвечивается и тонируется акцентом. Поэтому карта в вето — цветная
- * фотография, а та же карта в полосе шапки — монохромный силуэт. Иначе шапка спорила бы за
- * внимание с тем, ради чего страницу открыли.
- *
- * Три роли шрифта. Заголовки набраны своей гарнитурой (Unbounded, вшита в `font.ts`) —
- * системный шрифт делает страницу похожей на любую другую, а заголовок это единственное место,
- * где характер виден сразу. Данные — моноширинным: имена в сетке выстраиваются в колонки, как
- * на настоящем турнирном листе. Всё остальное — системным, потому что читать его надо, а не
- * рассматривать.
+ * Визуальный язык — космический атлас игровых миров: каждая дисциплина является отдельной
+ * обитаемой планетой со своим акцентом (`--accent`), световыми ореолами и живым слоем частиц
+ * на `<canvas>` (см. `cosmos.ts`). При этом сохраняется тактическая строгость турнирного
+ * табло: панели со срезанными углами (`--panel`), стеклянная глубина с тонким верхним бликом,
+ * акцидентная гарнитура `Unbounded` (вшита в `font.ts`) и моноширинные табличные цифры.
  */
 
 import { FONT_FACE } from './font.js';
@@ -40,304 +21,411 @@ export const LINK_W = 44;
 export const STYLE = `
 ${FONT_FACE}
 :root {
-  /* Холодная гамма. Тёплая пара «латунь плюс сливочный» ушла намеренно: это ровно тот набор,
-     который выдаёт машинная вёрстка, а не выбор под задачу. Здесь табло игрового сервера, и
-     холодный сине-стальной ряд ему честнее — он же и не спорит с цветами самих игр. */
-  --ink:#101319; --ink-2:#090b0f; --sheet:#171b23; --sheet-2:#1e232d; --rule:#2b3342;
-  --bone:#e6ebf2; --dim:#8d97a8; --ember:#e2543a;
-  /**
-   * Акцент дисциплины. Холодная бирюза — значение для страниц, которые не про одну игру.
-   * Цвета самих игр (красный Valorant, оранжевый Dota, золото LoL) остаются их собственными:
-   * это опознавательные знаки, а не палитра, выбранная за них.
-   */
+  --ink:#090c12; --ink-2:#05070b;
+  --sheet:rgba(17,22,31,.76); --sheet-solid:#121722; --sheet-2:rgba(28,36,50,.82);
+  --rule:rgba(130,152,188,.2); --rule-hi:rgba(190,210,242,.34);
+  --bone:#edf2fa; --dim:#98a5b9; --ember:#ff5449;
   --accent:#3fd4e8;
-  /* Две стороны драфта. Различимы и по цвету, и по светлоте — на одном тоне их не различил бы
-     человек, который не различает красное и зелёное. */
-  --side-a:#f0a93c; --side-b:#59a5d8;
+  /* Две стороны драфта: Amber Hand (тёплый янтарь) и Sapphire Flame (холодный сапфир). */
+  --side-a:#f5a623; --side-b:#4da3ff;
   --mono: ui-monospace,'SF Mono','Cascadia Mono','JetBrains Mono',Consolas,'Liberation Mono',monospace;
   --sans: ui-sans-serif,system-ui,-apple-system,'Segoe UI Variable Display','Segoe UI',Roboto,sans-serif;
-  /**
-   * Гарнитура заголовков. Отдельная роль, а не «то же, но крупнее»: системный шрифт делает
-   * страницу похожей на любую другую, а заголовок — единственное место, где характер виден
-   * сразу. Подключена в font.ts и вшита туда же, поэтому падение сети её не уносит.
-   */
   --display: 'Unbounded', var(--sans);
   --match-h:${MATCH_H}px; --pitch:${PITCH}px; --col-w:${COL_W}px; --link-w:${LINK_W}px;
-  --ease:cubic-bezier(.2,.7,.3,1);
-  /* Тень тонирована фоном: чистое чёрное на синеватой поверхности читается грязным пятном. */
-  --shadow: 0 10px 26px -14px rgba(6,10,18,.9);
-  /**
-   * Одна система углов на весь сайт: прямые углы со срезом наискось. Это и есть подпись
-   * оформления, взятая у интерфейсов самих игр, — и она же закрывает требование единой формы,
-   * потому что скруглений здесь нет вообще, а не «где 2 пикселя, где 3».
-   */
-  --cut:10px;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --shadow: 0 18px 42px -18px rgba(0,3,10,.88);
+  --glow: 0 0 28px -10px color-mix(in srgb, var(--accent) 52%, transparent);
+  --cut:11px;
   --panel: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
 }
 * { box-sizing:border-box; }
-html { -webkit-text-size-adjust:100%; scroll-behavior:smooth; }
+html { -webkit-text-size-adjust:100%; scroll-behavior:smooth; background:var(--ink-2); }
 body {
-  margin:0; background:var(--ink); color:var(--bone); font-family:var(--sans);
-  font-size:16px; line-height:1.5;
+  margin:0; min-height:100vh; background:var(--ink); color:var(--bone); font-family:var(--sans);
+  font-size:16px; line-height:1.5; overflow-x:hidden;
   background-image:
-    radial-gradient(1200px 460px at 84% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 64%),
-    radial-gradient(820px 400px at 6% 106%, rgba(226,84,58,.06), transparent 62%);
+    radial-gradient(1100px 560px at 82% -8%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 64%),
+    radial-gradient(920px 520px at 12% 104%, color-mix(in srgb, var(--accent) 9%, rgba(77,163,255,.12)), transparent 64%),
+    linear-gradient(rgba(148,174,214,.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148,174,214,.032) 1px, transparent 1px);
+  background-size:100% 100%, 100% 100%, 56px 56px, 56px 56px;
   background-attachment:fixed;
+  transition:filter .38s var(--ease), transform .42s var(--ease);
 }
+body.warping .wrap, body.warping .band { opacity:0; transform:scale(1.045); transition:opacity .32s ease, transform .42s var(--ease); }
 a { color:inherit; text-decoration:none; }
 img { max-width:100%; }
 
-/**
- * Зерно поверх всего. Ровный цвет читается как незаполненный, а не как выбранный: плотность
- * поверхности даёт именно шум. Слой не перехватывает курсор и не попадает в поток, поэтому
- * ни на разметку, ни на нажатия не влияет.
- */
+/* Космический слой с частицами планеты и занавес гиперпрыжка. */
+.cosmos { position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }
+.warp-veil {
+  position:fixed; inset:0; z-index:90; pointer-events:none; opacity:0;
+  background:radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--warp-c, var(--accent)) 36%, #fff) 0%, color-mix(in srgb, var(--warp-c, var(--accent)) 22%, var(--ink-2)) 42%, var(--ink-2) 100%);
+  transition:opacity .38s ease-in;
+}
+body.warping .warp-veil { opacity:.92; }
+
+/* Тонкое зерно поверх атмосферы. */
 body::after {
-  content:''; position:fixed; inset:0; z-index:9; pointer-events:none; opacity:.035;
+  content:''; position:fixed; inset:0; z-index:9; pointer-events:none; opacity:.028;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-/**
- * Ссылка для тех, кто ходит с клавиатуры: без неё до содержимого надо протабать всю навигацию.
- * Имя класса не «skip» намеренно: оно уже занято кнопкой «Пропустить бан» на странице драфта,
- * и совпадение увело бы ту кнопку за край экрана. Обратные кавычки внутри этой таблицы стилей
- * тоже нельзя — она сама шаблонная строка, и они её закрывают.
- */
-.skiplink { position:absolute; left:-999px; top:0; z-index:20; background:var(--sheet);
-  border:1px solid var(--accent); color:var(--bone); padding:.5rem .8rem; font-family:var(--mono);
+
+.skiplink { position:absolute; left:-999px; top:0; z-index:95; background:var(--sheet-solid);
+  border:1px solid var(--accent); color:var(--bone); padding:.55rem .9rem; font-family:var(--mono);
   font-size:.8rem; }
 .skiplink:focus { left:.6rem; top:.6rem; }
 
-/* ── Полоса игрового арта ───────────────────────────────────────────────────────────────
-   Не украшение, а опознавательный знак: по ней видно, чья это дисциплина, до чтения
-   заголовка. Обесцвечена и тонирована акцентом — см. правило для картинок выше. */
-.band { display:flex; gap:2px; height:clamp(140px,24vw,260px); overflow:hidden;
-  background:var(--ink-2); }
+/* ── Полоса игрового арта ─────────────────────────────────────────────────────────────── */
+.band {
+  position:relative; z-index:1; display:flex; gap:2px; height:clamp(150px,22vw,248px);
+  overflow:hidden; background:var(--ink-2);
+  mask-image:linear-gradient(180deg, #000 45%, transparent 100%);
+  -webkit-mask-image:linear-gradient(180deg, #000 45%, transparent 100%);
+}
+.band::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(110deg, transparent 35%, color-mix(in srgb, var(--accent) 18%, #fff) 50%, transparent 65%);
+  transform:translateX(-110%); animation:sheen 1.8s var(--ease) .25s both;
+}
+@keyframes sheen { to { transform:translateX(120%); } }
 .band figure { position:relative; flex:1 1 0; margin:0; overflow:hidden; isolation:isolate;
-  clip-path:inset(0 0 100% 0); animation:wipe .5s var(--ease) both; animation-delay:var(--delay,0ms); }
-/* Кадр берётся выше середины: у портретов там лицо, у карт — постройки, а не небо. */
-.band img { width:100%; height:100%; object-fit:cover; object-position:center 38%;
-  filter:grayscale(1) contrast(1.12) brightness(.58); transform:scale(1.06);
-  animation:settle 1.1s var(--ease) both; animation-delay:var(--delay,0ms); }
+  clip-path:inset(0 0 100% 0); animation:wipe .62s var(--ease) both; animation-delay:var(--delay,0ms); }
+.band img { width:100%; height:100%; object-fit:cover; object-position:center 28%;
+  filter:grayscale(.92) contrast(1.16) brightness(.6); transform:scale(1.1);
+  animation:settle 1.3s var(--ease) both; animation-delay:var(--delay,0ms); }
 .band figure::before { content:''; position:absolute; inset:0; background:var(--accent);
-  mix-blend-mode:color; opacity:.55; }
+  mix-blend-mode:color; opacity:.62; }
 .band figure::after { content:''; position:absolute; inset:0;
-  background:linear-gradient(180deg,rgba(19,17,25,0) 34%,var(--ink) 100%); }
-/* Полоса уезжает вниз шторкой, картинка внутри осаживается — одно движение при загрузке. */
+  background:linear-gradient(180deg, rgba(9,12,18,.12) 0%, rgba(9,12,18,.94) 100%); }
 @keyframes wipe { to { clip-path:inset(0); } }
-@keyframes settle { to { transform:scale(1); } }
-/* На узком экране лишние панели убираются: шесть картинок по 50 пикселей — не полоса, а рябь. */
+@keyframes settle { to { transform:scale(1.01); } }
 @media (max-width:720px) { .band figure:nth-child(n+4) { display:none; } }
 @media (max-width:420px) { .band figure:nth-child(n+3) { display:none; } }
+body.band-compact .band { height:clamp(92px,11vw,126px); opacity:.52; }
+body.band-compact .wrap { margin-top:calc(-1 * clamp(4.2rem,8vw,6.2rem)); }
 
-/**
- * Содержимое заходит на полосу арта снизу. Раньше полоса и заголовок стояли раздельно, и
- * страница читалась двумя не связанными кусками; наложение делает из них одно целое — тот же
- * приём, что в нижней плашке трансляции, где имя лежит поверх картинки.
- *
- * Полоса гаснет к низу до цвета фона, поэтому текст поверх неё остаётся читаемым без подложки.
- */
-.wrap { max-width:76rem; margin:calc(-1 * clamp(3rem,7vw,6.5rem)) auto 0; padding:1.35rem 1.15rem 4rem;
-  position:relative; z-index:1; }
+.wrap {
+  max-width:80rem; margin:calc(-1 * clamp(4.8rem,9vw,8.2rem)) auto 0;
+  padding:1.1rem 1.25rem 4.5rem; position:relative; z-index:2;
+}
 
-/* Шапка: полоса состояния, а не украшение — она показывает, что происходит сейчас. */
-.top { display:flex; align-items:baseline; gap:1.25rem; flex-wrap:wrap; padding-bottom:.9rem;
-  border-bottom:1px solid var(--rule); margin-bottom:1.6rem; }
-.mark { font-family:var(--mono); font-size:.72rem; letter-spacing:.24em; text-transform:uppercase;
-  color:var(--accent); }
-.top nav { display:flex; gap:1.1rem; margin-left:auto; font-family:var(--mono); font-size:.76rem;
-  letter-spacing:.1em; text-transform:uppercase; color:var(--dim); flex-wrap:wrap; }
-.top nav a { padding-bottom:2px; border-bottom:1px solid transparent; transition:color .18s, border-color .18s; }
-.top nav a:hover, .top nav a:focus-visible { color:var(--bone); border-color:var(--accent); }
-.top nav a[aria-current] { color:var(--bone); border-color:var(--accent); }
+/* ── Стеклянная навигационная панель ─────────────────────────────────────────────────── */
+.top {
+  position:sticky; top:.7rem; z-index:30;
+  display:flex; align-items:center; gap:1rem 1.4rem; flex-wrap:wrap;
+  padding:.62rem 1rem; margin-bottom:2rem;
+  background:rgba(10,14,22,.72);
+  backdrop-filter:blur(16px) saturate(135%);
+  -webkit-backdrop-filter:blur(16px) saturate(135%);
+  border:1px solid var(--rule);
+  box-shadow:0 12px 32px -18px #000, inset 0 1px 0 rgba(255,255,255,.07);
+  clip-path:polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+}
+.mark {
+  display:inline-flex; align-items:center; gap:.58rem;
+  font-family:var(--mono); font-size:.72rem; font-weight:700; letter-spacing:.22em;
+  text-transform:uppercase; color:var(--bone); white-space:nowrap;
+}
+.mark::before {
+  content:''; width:10px; height:10px; transform:rotate(45deg); flex:0 0 auto;
+  background:var(--accent);
+  box-shadow:0 0 14px var(--accent), 0 0 2px #fff;
+  transition:transform .35s var(--ease);
+}
+.mark:hover::before { transform:rotate(135deg) scale(1.14); }
+.top nav {
+  display:flex; gap:.25rem .38rem; margin-left:auto; align-items:center;
+  font-family:var(--mono); font-size:.72rem; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--dim); flex-wrap:wrap;
+}
+.top nav a {
+  position:relative; padding:.34rem .58rem;
+  border:1px solid transparent; transition:color .2s, border-color .2s, background .2s;
+}
+.top nav a::after {
+  content:''; position:absolute; left:.58rem; right:.58rem; bottom:2px; height:1.5px;
+  background:var(--accent); box-shadow:0 0 10px var(--accent);
+  transform:scaleX(0); transform-origin:center; transition:transform .28s var(--ease);
+}
+.top nav a:hover, .top nav a:focus-visible { color:var(--bone); background:rgba(255,255,255,.035); }
+.top nav a:hover::after, .top nav a:focus-visible::after { transform:scaleX(1); }
+.top nav a[aria-current] {
+  color:var(--bone);
+  background:color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color:color-mix(in srgb, var(--accent) 36%, transparent);
+}
+.top nav a[aria-current]::after { transform:scaleX(1); }
 
-/* Вход элементов на страницу. Одно движение, короткое и в одну сторону: страница должна
-   собираться на глазах, а не устраивать представление. Главный движок здесь — линии сетки
-   и полотно драфта, и всё остальное обязано им уступать. */
-@keyframes enter { from { opacity:0; transform:translateY(9px); } to { opacity:1; transform:none; } }
+@keyframes enter { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
 
-/* Надзаголовок: дисциплина и формат до имени турнира. Тот же приём, что в нижней плашке
-   трансляции, — сначала «что это», потом «как называется». */
-.eyebrow { font-family:var(--mono); font-size:.7rem; letter-spacing:.26em; text-transform:uppercase;
-  color:var(--accent); margin:0 0 .5rem; animation:enter .45s var(--ease) both; }
-h1 { font-family:var(--display); font-size:clamp(1.7rem,5vw,2.9rem); line-height:1.04;
-  margin:0 0 .6rem; font-weight:800; letter-spacing:-.045em; text-transform:uppercase;
-  text-wrap:balance; animation:enter .5s var(--ease) .04s both; }
-h2 { font-family:var(--mono); font-size:.76rem; letter-spacing:.22em; text-transform:uppercase;
-  color:var(--dim); font-weight:500; margin:2.4rem 0 .9rem;
-  animation:enter .45s var(--ease) both; }
-/* Акцентная риска у заголовка раздела уезжает вправо: раздел начинается, а не просто есть. */
-h2::after { content:''; display:block; width:2.2rem; height:1px; background:var(--accent); margin-top:.5rem;
-  transform-origin:left; animation:swipe .55s var(--ease) .1s both; }
+.eyebrow {
+  display:inline-flex; align-items:center; gap:.55rem;
+  font-family:var(--mono); font-size:.7rem; letter-spacing:.26em; text-transform:uppercase;
+  color:var(--accent); margin:0 0 .55rem; animation:enter .48s var(--ease) both;
+}
+.eyebrow::before { content:''; width:18px; height:1.5px; background:var(--accent); box-shadow:0 0 8px var(--accent); }
+h1 {
+  font-family:var(--display); font-size:clamp(1.85rem,5vw,3.15rem); line-height:1.03;
+  margin:0 0 .68rem; font-weight:800; letter-spacing:-.045em; text-transform:uppercase;
+  text-wrap:balance; animation:enter .52s var(--ease) .04s both;
+  text-shadow:0 12px 34px rgba(0,0,0,.55);
+}
+h2 {
+  font-family:var(--mono); font-size:.76rem; letter-spacing:.22em; text-transform:uppercase;
+  color:var(--dim); font-weight:600; margin:2.5rem 0 1rem;
+  animation:enter .48s var(--ease) both;
+}
+h2::after {
+  content:''; display:block; width:2.6rem; height:2px;
+  background:linear-gradient(90deg, var(--accent), transparent);
+  margin-top:.5rem; transform-origin:left; animation:swipe .6s var(--ease) .1s both;
+}
 @keyframes swipe { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-h3 { font-family:var(--display); margin:0 0 .3rem; font-size:1.25rem; letter-spacing:-.04em;
+h3 { font-family:var(--display); margin:0 0 .32rem; font-size:1.22rem; letter-spacing:-.04em;
   text-transform:uppercase; font-weight:700; }
-.lede { color:var(--dim); font-size:.95rem; margin:0 0 1.5rem; max-width:56ch;
-  animation:enter .5s var(--ease) .08s both; }
+.lede { color:var(--dim); font-size:.96rem; margin:0 0 1.55rem; max-width:60ch;
+  animation:enter .52s var(--ease) .08s both; }
 .mono { font-family:var(--mono); }
 .dim { color:var(--dim); }
 
-/* Точка «идёт сейчас» пульсирует — единственный постоянный движок на странице. */
-.live { display:inline-flex; align-items:center; gap:.45rem; font-family:var(--mono);
-  font-size:.7rem; letter-spacing:.16em; text-transform:uppercase; color:var(--ember); }
+.live { display:inline-flex; align-items:center; gap:.48rem; font-family:var(--mono);
+  font-size:.69rem; letter-spacing:.16em; text-transform:uppercase; color:var(--ember); font-weight:600; }
 .live::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--ember);
-  box-shadow:0 0 0 0 rgba(226,84,58,.55); animation:pulse 2s ease-out infinite; }
-@keyframes pulse { 70%{box-shadow:0 0 0 9px rgba(226,84,58,0);} 100%{box-shadow:0 0 0 0 rgba(226,84,58,0);} }
+  box-shadow:0 0 0 0 rgba(255,84,73,.65); animation:pulse 1.9s ease-out infinite; }
+@keyframes pulse { 70%{box-shadow:0 0 0 10px rgba(255,84,73,0);} 100%{box-shadow:0 0 0 0 rgba(255,84,73,0);} }
 
-.chip { display:inline-block; font-family:var(--mono); font-size:.68rem; letter-spacing:.14em;
-  text-transform:uppercase; color:var(--dim); border:1px solid var(--rule); padding:.2rem .5rem; }
+.chip {
+  display:inline-flex; align-items:center; gap:.35rem; font-family:var(--mono);
+  font-size:.67rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dim);
+  background:rgba(255,255,255,.025); border:1px solid var(--rule); padding:.24rem .56rem;
+  transition:color .2s, border-color .2s, background .2s, transform .2s var(--ease);
+}
+a.chip:hover, button.chip:hover { color:var(--bone); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); transform:translateY(-1px); }
 
-/* ── Карточка турнира ───────────────────────────────────────────────────────────────────
-   Слева картинка дисциплины, справа данные. Акцентная риска у края уезжает вниз при
-   наведении: карточка отвечает на курсор, но не подпрыгивает. */
-.card { position:relative; display:grid; grid-template-columns:auto 1fr; align-items:center; gap:1rem;
-  background:var(--sheet); border:1px solid var(--rule); clip-path:var(--panel); overflow:hidden;
-  padding:.85rem 1.15rem .85rem 1.25rem; margin-bottom:.7rem;
-  transition:border-color .2s, transform .2s;
-  animation:enter .42s var(--ease) both; animation-delay:var(--delay,0ms); }
-/* Метка дисциплины: её цвет, а не акцент страницы. Растёт при наведении. */
-.card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px;
-  background:var(--mark,var(--accent)); transform:scaleY(.28); transform-origin:top;
-  transition:transform .28s ease; }
-.card:hover, .card:focus-visible { border-color:var(--accent); transform:translateX(2px); }
-.card:active { transform:translateX(2px) scale(.995); }
+/* ── Универсальные тактические кнопки ────────────────────────────────────────────────── */
+.cta {
+  position:relative; display:inline-flex; align-items:center; justify-content:center; gap:.55rem;
+  font-family:var(--mono); font-size:.76rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+  padding:.68rem 1.2rem; border:1px solid var(--accent); cursor:pointer; overflow:hidden;
+  background:var(--accent); color:#06090e; clip-path:var(--panel);
+  box-shadow:0 10px 28px -12px var(--accent);
+  transition:transform .24s var(--ease), box-shadow .24s, filter .24s, background .24s, color .24s;
+}
+.cta::after {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(110deg, transparent 25%, rgba(255,255,255,.45) 50%, transparent 75%);
+  transform:translateX(-120%); transition:transform .55s var(--ease);
+}
+.cta:hover { transform:translateY(-2px); box-shadow:0 14px 36px -10px var(--accent); filter:brightness(1.06); }
+.cta:hover::after { transform:translateX(120%); }
+.cta:active { transform:translateY(0) scale(.985); }
+.cta.ghost {
+  background:rgba(15,20,30,.66); color:var(--bone); border-color:var(--rule-hi);
+  backdrop-filter:blur(10px); box-shadow:none;
+}
+.cta.ghost:hover { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, rgba(15,20,30,.8)); box-shadow:var(--glow); }
+
+/* ── Карточка турнира ─────────────────────────────────────────────────────────────────── */
+.card {
+  position:relative; display:grid; grid-template-columns:auto 1fr; align-items:center; gap:1.1rem;
+  background:var(--sheet); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--rule); clip-path:var(--panel); overflow:hidden;
+  padding:.92rem 1.25rem .92rem 1.35rem; margin-bottom:.78rem;
+  box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
+  transition:border-color .24s, transform .28s var(--ease), box-shadow .28s, background .24s;
+  animation:enter .48s var(--ease) both; animation-delay:var(--delay,0ms);
+}
+.card::before {
+  content:''; position:absolute; left:0; top:0; bottom:0; width:3px;
+  background:var(--mark,var(--accent)); box-shadow:0 0 14px var(--mark,var(--accent));
+  transform:scaleY(.34); transform-origin:top; transition:transform .34s var(--ease);
+}
+.card::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(108deg, transparent 32%, color-mix(in srgb, var(--mark,var(--accent)) 10%, #fff) 50%, transparent 68%);
+  transform:translateX(-115%); transition:transform .7s var(--ease); opacity:.6;
+}
+.card:hover, .card:focus-visible {
+  border-color:color-mix(in srgb, var(--mark,var(--accent)) 65%, transparent);
+  background:rgba(22,29,42,.88);
+  transform:translateY(-2px) translateX(3px);
+  box-shadow:0 20px 44px -20px #000, 0 0 26px -14px var(--mark,var(--accent));
+}
 .card:hover::before, .card:focus-visible::before { transform:scaleY(1); }
-.card .sig { width:58px; height:58px; overflow:hidden; flex:0 0 auto;
-  background:var(--sheet-2); isolation:isolate; position:relative; }
-.card .sig img { width:100%; height:100%; object-fit:cover; filter:grayscale(1) brightness(.72) contrast(1.1);
-  transition:filter .3s, transform .4s var(--ease); }
+.card:hover::after { transform:translateX(120%); }
+.card:active { transform:translateX(2px) scale(.994); }
+.card .sig { width:62px; height:62px; overflow:hidden; flex:0 0 auto;
+  background:var(--sheet-solid); border:1px solid var(--rule); isolation:isolate; position:relative; }
+.card .sig img { width:100%; height:100%; object-fit:cover; object-position:center 20%;
+  filter:grayscale(.85) brightness(.78) contrast(1.12);
+  transition:filter .35s, transform .48s var(--ease); }
 .card .sig::after { content:''; position:absolute; inset:0; background:var(--mark,var(--accent));
-  mix-blend-mode:color; opacity:.5; transition:opacity .3s; }
-/* Наведение возвращает картинке цвет: карточка становится тем, куда ведёт. */
-.card:hover .sig img { filter:none; transform:scale(1.08); }
+  mix-blend-mode:color; opacity:.55; transition:opacity .35s; }
+.card:hover .sig img { filter:none; transform:scale(1.1); }
 .card:hover .sig::after { opacity:0; }
-/* display:block обязателен: внутри карточки это span-ы, а строчные элементы встали бы в одну
-   строку — название, данные и состояние слиплись бы в кашу. */
 .card .name { display:block; font-family:var(--display); font-size:1.02rem; font-weight:700;
   letter-spacing:-.04em; text-transform:uppercase; }
-.card .meta { display:block; color:var(--dim); font-size:.84rem; margin-top:.2rem; font-family:var(--mono); }
-.card .tail { display:block; margin-top:.5rem; }
+.card .meta { display:block; color:var(--dim); font-size:.82rem; margin-top:.22rem; font-family:var(--mono); }
+.card .tail { display:block; margin-top:.52rem; }
 @media (max-width:520px) { .card .sig { display:none; } .card { grid-template-columns:1fr; } }
 
-/* ── Сетка ──────────────────────────────────────────────────────────────────────────────
-   Колонки и связи позиционируются по точной геометрии, посчитанной на сервере. */
-.bracket { overflow-x:auto; overflow-y:hidden; padding:.25rem 0 1rem; -webkit-overflow-scrolling:touch; }
+/* ── Сетка ────────────────────────────────────────────────────────────────────────────── */
+.bracket { overflow-x:auto; overflow-y:hidden; padding:.35rem 0 1.25rem; -webkit-overflow-scrolling:touch; }
 .grid { position:relative; display:flex; align-items:stretch; }
 .col { position:relative; flex:0 0 var(--col-w); width:var(--col-w); }
-.col > .rlabel { position:absolute; top:-1.55rem; left:0; font-family:var(--mono); font-size:.68rem;
-  letter-spacing:.2em; text-transform:uppercase; color:var(--dim); }
+.col > .rlabel { position:absolute; top:-1.6rem; left:0; font-family:var(--mono); font-size:.66rem;
+  letter-spacing:.2em; text-transform:uppercase; color:var(--accent); opacity:.82; }
 .links { position:relative; flex:0 0 var(--link-w); width:var(--link-w); }
 .links svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
-.links path { fill:none; stroke:var(--rule); stroke-width:1.5;
+.links path { fill:none; stroke:var(--rule-hi); stroke-width:1.5;
   stroke-dasharray:var(--len); stroke-dashoffset:var(--len);
-  animation:draw .55s ease-out forwards; animation-delay:var(--delay); }
+  animation:draw .6s var(--ease) forwards; animation-delay:var(--delay); }
 @keyframes draw { to { stroke-dashoffset:0; } }
 
-.m { position:absolute; left:0; width:100%; height:var(--match-h);
-  background:var(--sheet); border:1px solid var(--rule); clip-path:var(--panel); overflow:hidden;
-  opacity:0; transform:translateY(6px); animation:rise .42s ease-out forwards;
-  animation-delay:var(--delay); transition:border-color .18s, box-shadow .18s; }
+.m {
+  position:absolute; left:0; width:100%; height:var(--match-h);
+  background:var(--sheet); backdrop-filter:blur(10px);
+  border:1px solid var(--rule); clip-path:var(--panel); overflow:hidden;
+  box-shadow:0 10px 26px -16px #000, inset 0 1px 0 rgba(255,255,255,.06);
+  opacity:0; transform:translateY(8px); animation:rise .45s var(--ease) forwards;
+  animation-delay:var(--delay); transition:border-color .2s, transform .24s var(--ease), box-shadow .24s;
+}
 @keyframes rise { to { opacity:1; transform:none; } }
-.m:hover { border-color:var(--accent); }
-.m.live-m { border-color:rgba(226,84,58,.5); }
-/* Матч, который не состоится: место под проигравшего, которого не случилось. Оставлен
-   в сетке нарочно — без него в ней была бы дыра, а дыра читается как ошибка. */
-.m.dead-m { opacity:.32; border-style:dashed; }
+.m:hover { border-color:var(--accent); transform:translateY(-2px); box-shadow:0 14px 28px -14px #000, var(--glow); }
+.m.live-m { border-color:rgba(255,84,73,.62); box-shadow:0 0 22px -12px rgba(255,84,73,.75); }
+.m.dead-m { opacity:.3; border-style:dashed; }
 .m .s { display:flex; align-items:center; justify-content:space-between; gap:.5rem;
-  height:calc(var(--match-h)/2 - 1px); padding:0 .6rem; font-family:var(--mono); font-size:.82rem; }
+  height:calc(var(--match-h)/2 - 1px); padding:0 .65rem; font-family:var(--mono); font-size:.8rem; }
 .m .s + .s { border-top:1px solid var(--rule); }
 .m .s .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-/* Справа стоит счёт или слово о состоянии. Цифры табличные и крупнее слов: в сетке за ними
-   и приходят, а колонки счёта не должны дёргаться от разной ширины знаков. */
-.m .s .sd { color:var(--dim); font-size:.78rem; font-variant-numeric:tabular-nums; }
-.m .s.won { color:var(--accent); }
+.m .s .sd { color:var(--dim); font-size:.76rem; font-variant-numeric:tabular-nums; }
+.m .s.won { color:var(--accent); background:color-mix(in srgb, var(--accent) 7%, transparent); font-weight:600; }
 .m .s.won .sd { color:var(--accent); }
-.m .s.tbd { color:var(--dim); }
-.m .seed { color:var(--dim); font-size:.68rem; margin-right:.4rem; }
-/* Номер матча над карточкой: его вписывают в /match resolve, по нему ищут матч из Discord. */
+.m .s.tbd { color:var(--dim); opacity:.65; }
+.m .seed { color:var(--dim); font-size:.66rem; margin-right:.42rem; }
 .col > .mno { position:absolute; left:.1rem; font-family:var(--mono); font-size:.62rem; line-height:1;
   letter-spacing:.08em; color:var(--dim); white-space:nowrap; }
-.col > .mno a { color:var(--accent); text-decoration:none; }
+.col > .mno a { color:var(--accent); text-decoration:none; font-weight:600; }
 .col > .mno a:hover { text-decoration:underline; }
-/* Подменённая по живому сигналу страница не проигрывает появление заново: иначе каждое
-   закрытие матча вызывало бы вспышку всей сетки. */
 main.swapped .m, main.swapped .card, main.swapped h1, main.swapped h2, main.swapped .lede,
 main.swapped .eyebrow, main.swapped .pl { animation:none; opacity:1; transform:none; }
 main.swapped .links path { animation:none; stroke-dashoffset:0; }
 
-/* ── Таблицы: лидерборд и летопись ──────────────────────────────────────────────────── */
-.scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:.88rem; }
-thead th { text-align:left; padding:.5rem .5rem .6rem; border-bottom:1px solid var(--rule);
-  color:var(--dim); font-weight:500; font-size:.68rem; letter-spacing:.16em; text-transform:uppercase;
+/* ── Таблицы ─────────────────────────────────────────────────────────────────────────── */
+.scroll {
+  overflow-x:auto; -webkit-overflow-scrolling:touch;
+  background:var(--sheet); backdrop-filter:blur(12px);
+  border:1px solid var(--rule); clip-path:var(--panel);
+  padding:.35rem .75rem; box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.05);
+}
+table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:.86rem; }
+thead th { text-align:left; padding:.72rem .6rem; border-bottom:1px solid var(--rule);
+  color:var(--dim); font-weight:600; font-size:.66rem; letter-spacing:.17em; text-transform:uppercase;
   white-space:nowrap; }
-tbody td { padding:.62rem .5rem; border-bottom:1px solid rgba(51,46,66,.6); }
-tbody tr { animation:rise .3s ease-out backwards; animation-delay:var(--delay); }
-tbody tr:hover td { background:var(--sheet-2); }
-/* Место — крупная цифра: в таблице рангов номер и есть то, за чем в неё смотрят. */
-td.pos { color:var(--dim); text-align:right; width:3rem; font-size:1.05rem;
-  font-variant-numeric:tabular-nums; }
-tbody tr:nth-child(-n+3) td.pos { color:var(--accent); }
+tbody td { padding:.7rem .6rem; border-bottom:1px solid rgba(130,152,188,.11); transition:background .18s; }
+tbody tr:last-child td { border-bottom:none; }
+tbody tr { animation:rise .36s var(--ease) backwards; animation-delay:var(--delay); }
+tbody tr:hover td { background:color-mix(in srgb, var(--accent) 7%, rgba(255,255,255,.02)); }
+td.pos { color:var(--dim); text-align:right; width:3rem; font-size:1rem; font-variant-numeric:tabular-nums; }
+tbody tr:nth-child(-n+3) td.pos { color:var(--accent); font-weight:700; }
 td.acct { font-family:var(--sans); font-weight:600; }
-.medal { display:inline-flex; align-items:center; gap:.5rem; white-space:nowrap; }
+.medal { display:inline-flex; align-items:center; gap:.56rem; white-space:nowrap; }
 .medal::before { content:''; width:9px; height:9px; transform:rotate(45deg);
-  background:var(--tc); flex:0 0 auto; }
+  background:var(--tc); box-shadow:0 0 10px var(--tc); flex:0 0 auto; }
 td.num { text-align:right; color:var(--dim); font-variant-numeric:tabular-nums; }
 td.acct a { border-bottom:1px solid transparent; transition:color .18s, border-color .18s; }
 td.acct a:hover, td.acct a:focus-visible { color:var(--accent); border-color:var(--accent); }
-/* Чемпион — единственная строка таблицы, которой позволено быть акцентной. */
-td.champ { color:var(--accent); font-weight:600; }
-/* «Заявлено» намеренно тихое: это оговорка к рангу, а не его часть. */
-.claimed { font-family:var(--mono); font-size:.62rem; letter-spacing:.1em; text-transform:uppercase;
-  color:var(--dim); border:1px solid var(--rule); padding:.1rem .3rem;
+td.champ { color:var(--accent); font-weight:700; }
+.claimed { font-family:var(--mono); font-size:.6rem; letter-spacing:.1em; text-transform:uppercase;
+  color:var(--dim); border:1px solid var(--rule); padding:.1rem .32rem;
   margin-left:.45rem; white-space:nowrap; }
 
-/* ── Пьедестал ──────────────────────────────────────────────────────────────────────────
-   Место обозначено крупной цифрой, а не медалью: цифра — это и есть место, и она читается
-   на любом размере экрана. Чемпион крупнее и акцентный, остальные ровно настолько, чтобы
-   читались как места, а не как утешение. */
-.podium { display:grid; gap:.5rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));
-  margin-bottom:.5rem; }
-.pl { position:relative; display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto;
-  gap:.05rem .85rem; align-items:center; background:var(--sheet); border:1px solid var(--rule);
-  clip-path:var(--panel); padding:.95rem 1.1rem; overflow:hidden;
-  animation:enter .45s var(--ease) both; animation-delay:var(--delay,0ms); }
-.pl.first { border-color:var(--accent); }
+/* ── Пьедестал ────────────────────────────────────────────────────────────────────────── */
+.podium { display:grid; gap:.7rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,14.5rem),1fr));
+  margin-bottom:.75rem; }
+.pl {
+  position:relative; display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto;
+  gap:.06rem .9rem; align-items:center;
+  background:var(--sheet); backdrop-filter:blur(12px);
+  border:1px solid var(--rule); clip-path:var(--panel); padding:1rem 1.2rem; overflow:hidden;
+  box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
+  animation:enter .5s var(--ease) both; animation-delay:var(--delay,0ms);
+  transition:transform .24s var(--ease), border-color .24s;
+}
+.pl:hover { transform:translateY(-2px); border-color:var(--rule-hi); }
+.pl.first {
+  border-color:color-mix(in srgb, var(--accent) 72%, transparent);
+  background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, rgba(17,22,31,.88)), rgba(17,22,31,.8));
+  box-shadow:var(--shadow), var(--glow);
+}
 .pl .mk { grid-row:1 / span 2; font-family:var(--mono); font-size:2.4rem; line-height:.85;
-  font-weight:700; color:var(--rule); font-variant-numeric:tabular-nums; }
-.pl.first .mk { color:var(--accent); font-size:3rem; }
+  font-weight:700; color:var(--rule-hi); font-variant-numeric:tabular-nums; }
+.pl.first .mk { color:var(--accent); font-size:3rem; text-shadow:0 0 22px color-mix(in srgb, var(--accent) 55%, transparent); }
 .pl .who { font-weight:700; font-size:1.05rem; letter-spacing:-.015em; overflow:hidden;
   text-overflow:ellipsis; white-space:nowrap; }
-/* Чемпион — своей гарнитурой: единственное имя на странице, которое надо запомнить. */
-.pl.first .who { font-family:var(--display); color:var(--accent); font-size:1.3rem;
+.pl.first .who { font-family:var(--display); color:var(--accent); font-size:1.25rem;
   letter-spacing:-.04em; text-transform:uppercase; }
 .pl .pn { font-family:var(--mono); font-size:.66rem; letter-spacing:.18em; text-transform:uppercase;
   color:var(--dim); }
-/* Плитки цифр на карточке игрока: число здесь и есть содержание, гасить его, как места
-   ниже первого на пьедестале, нельзя. */
 .pl.stat .mk { color:var(--bone); }
 .pl.stat.first .mk { color:var(--accent); }
 .pl.stat .pn { grid-row:1 / span 2; align-self:center; }
 
-.empty { border:1px dashed var(--rule); padding:2rem 1.25rem; text-align:center; }
+.empty {
+  background:var(--sheet); backdrop-filter:blur(10px);
+  border:1px dashed var(--rule-hi); padding:2.2rem 1.4rem; text-align:center;
+  clip-path:var(--panel);
+}
 .empty p { margin:.35rem 0; color:var(--dim); }
 .empty code, code.k { font-family:var(--mono); color:var(--accent); }
 
-footer { margin-top:3rem; padding-top:1rem; border-top:1px solid var(--rule);
-  color:var(--dim); font-size:.78rem; font-family:var(--mono); }
+/* ── Плавающий орбитальный телепорт внизу страницы ───────────────────────────────────── */
+.warp-dock {
+  display:flex; align-items:center; justify-content:space-between; gap:.8rem; flex-wrap:wrap;
+  margin-top:2.8rem; padding:.75rem 1rem;
+  background:var(--sheet); backdrop-filter:blur(14px);
+  border:1px solid var(--rule); clip-path:var(--panel);
+}
+.warp-dock .lbl { font-family:var(--mono); font-size:.66rem; letter-spacing:.2em; text-transform:uppercase; color:var(--dim); }
+.warp-orbs { display:flex; gap:.45rem; flex-wrap:wrap; }
+.worb {
+  display:inline-flex; align-items:center; gap:.5rem; padding:.38rem .72rem;
+  font-family:var(--mono); font-size:.7rem; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--dim); background:rgba(255,255,255,.025); border:1px solid var(--rule);
+  transition:color .22s, border-color .22s, transform .24s var(--ease), background .22s, box-shadow .24s;
+}
+.worb i {
+  width:13px; height:13px; border-radius:50%; display:inline-block; flex:0 0 auto;
+  background:radial-gradient(circle at 32% 30%, #fff 0%, var(--pc) 38%, color-mix(in srgb, var(--pc) 30%, #05070b) 100%);
+  box-shadow:0 0 10px var(--pc);
+  transition:transform .3s var(--ease);
+}
+.worb:hover, .worb.here {
+  color:var(--bone); border-color:var(--pc);
+  background:color-mix(in srgb, var(--pc) 13%, transparent);
+  box-shadow:0 0 18px -8px var(--pc); transform:translateY(-2px);
+}
+.worb:hover i, .worb.here i { transform:scale(1.22); }
+
+footer { margin-top:2rem; padding-top:1.1rem; border-top:1px solid var(--rule);
+  color:var(--dim); font-size:.76rem; font-family:var(--mono); }
 footer p { margin:.3rem 0; }
-/* Подпись к картинкам обязательна: это чужие изображения, и молчать о том, чьи они, нельзя. */
-.credit { color:var(--rule); }
+.credit { color:rgba(152,165,185,.72); }
 
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-@media (max-width:640px) { :root { --col-w:170px; --link-w:30px; } .wrap { padding:1.15rem .85rem 3rem; } }
+@media (max-width:640px) {
+  :root { --col-w:170px; --link-w:30px; }
+  .wrap { padding:.95rem .85rem 3.5rem; }
+  .top { position:static; }
+}
 
 @media (prefers-reduced-motion:reduce) {
   html { scroll-behavior:auto; }
   .links path { animation:none; stroke-dashoffset:0; }
-  /* Всё, что появляется движением, обязано просто быть — иначе анимация станет условием
-     видимости, и человек с выключенным движением увидит пустую страницу. */
-  .m, tbody tr, h1, h2, .eyebrow, .lede, .card, .fmt, .slot, .pl, .band figure, .band img, .tile {
-    animation:none; opacity:1; transform:none; clip-path:none; }
+  .band::after { animation:none; display:none; }
+  .m, tbody tr, h1, h2, .eyebrow, .lede, .card, .fmt, .slot, .pl, .band figure, .band img, .tile, .pnode, .sphere {
+    animation:none !important; opacity:1 !important; transform:none; clip-path:none; }
   h2::after { animation:none; transform:none; }
   .live::before { animation:none; }
   * { transition:none !important; }

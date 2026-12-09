@@ -1,11 +1,29 @@
 import type { RankScale } from '../identity/schema.js';
 import { EVENT_SIZE_LABELS, eventSize } from '../tournaments/bracket.js';
-import { TOURNAMENT_GAME_LABELS } from '../tournaments/games.js';
+import { TOURNAMENT_GAME_LABELS, TOURNAMENT_GAMES } from '../tournaments/games.js';
 import { sharedPlaces } from '../tournaments/services/circuit.js';
 import { standingsOf } from '../tournaments/standings.js';
 import type { EntrantRow, MatchRow, TournamentGame, TournamentRow } from '../tournaments/schema.js';
 import { GAME_IDENTITY, SERVER_BAND, SERVER_CREDIT } from './art.js';
+import { buildAmbientAndTrophyModule } from './backdrop-3d.js';
+import { COSMOS_MARKUP, COSMOS_SCRIPT } from './cosmos.js';
+import { buildThreeImportMap } from './greta-stage.js';
+import { scanModelInventory } from './models.js';
 import { LINK_W, MATCH_H, PITCH, STYLE } from './theme.js';
+
+const AMBIENT_AND_TROPHY_CSS = `.ambient-gl{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
+.wrap{position:relative;z-index:2}
+.trophy-hero{position:relative;height:0;opacity:0;margin:0;border:0 solid rgba(240,196,108,.26);border-radius:18px;background:radial-gradient(58% 70% at 50% 48%,rgba(240,196,108,.18),rgba(8,12,22,.64) 72%);backdrop-filter:blur(16px);overflow:hidden;transition:height .4s ease,opacity .45s ease}
+.trophy-hero.ready{height:300px;opacity:1;margin:1.25rem 0 1.85rem;border-width:1px}
+.trophy-hero canvas{width:100%;height:100%;display:block;cursor:grab}
+.trophy-hero canvas:active{cursor:grabbing}
+.trophy-hero span{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:.28rem .78rem;border-radius:999px;background:rgba(4,7,15,.72);border:1px solid rgba(240,196,108,.32);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:#f3dca6;pointer-events:none;white-space:nowrap}`;
+
+function trophyHeroMarkup(): string {
+  const inv = scanModelInventory();
+  if (!inv.trophyUrl) return '';
+  return `<div class="trophy-hero" aria-label="Интерактивный 3D-кубок сервера"><canvas id="trophyGL" data-trophy="${escape(inv.trophyUrl)}"></canvas><span>Кубок Цитадели · тяни 360°</span></div>`;
+}
 
 /**
  * Витрина отдаёт готовый HTML с сервера, без SPA и без сборки фронтенда: на страницах,
@@ -51,6 +69,16 @@ const TIER_COLORS: Record<string, string> = {
   CHALLENGER: '#f0d67a',
   ASCENDANT: '#3fa96a',
   RADIANT: '#f0d67a',
+  INITIATE: '#9c7853',
+  SEEKER: '#c76f96',
+  ACOLYTE: '#8c6b52',
+  SENTINEL: '#7a8a99',
+  MYSTIC: '#5ba8b8',
+  RITUALIST: '#d1a141',
+  EMISSARY: '#d9644a',
+  ORACLE: '#b5524c',
+  PHANTOM: '#8d74c9',
+  ETERNUS: '#46d18a',
 };
 
 function tierColor(tier: string | null): string {
@@ -79,10 +107,12 @@ function medalColor(entry: LeaderboardEntry): string {
 }
 
 const NAV = [
+  { href: '/worlds', label: 'Миры' },
   { href: '/rules', label: 'Правила' },
   { href: '/season', label: 'Сезон' },
   { href: '/hall', label: 'Зал славы' },
   { href: '/leaderboard/dota2', label: 'Dota 2' },
+  { href: '/leaderboard/deadlock', label: 'Deadlock' },
   { href: '/leaderboard/valorant', label: 'Valorant' },
   { href: '/leaderboard/genshin', label: 'Genshin' },
 ];
@@ -113,6 +143,8 @@ export interface PageChrome {
    * `/api/live/t/:id` и перечитывает себя по сигналу, без F5.
    */
   live?: number;
+  /** Приглушить и укоротить верхнюю полосу арта (для атласа и посадочных страниц планет). */
+  compactBand?: boolean;
 }
 
 /**
@@ -180,6 +212,24 @@ function favicon(accent: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
+/** Компактная полоса быстрого орбитального перелёта между планетами внизу страницы. */
+function warpDock(currentGame?: TournamentGame, current?: string): string {
+  const links = TOURNAMENT_GAMES.map((game) => {
+    const color = GAME_IDENTITY[game].accent;
+    const label = TOURNAMENT_GAME_LABELS[game];
+    const here = game === currentGame && current === `/world/${game}` ? ' here' : '';
+    return `<a class="worb${here}" href="/world/${game}" data-warp="1" data-accent="${color}" style="--pc:${color}"><i aria-hidden="true"></i>${escape(label)}</a>`;
+  }).join('');
+  const allHere = current === '/worlds' ? ' here' : '';
+  return `<aside class="warp-dock" aria-label="Быстрый перелёт между планетами">
+    <span class="lbl">Орбитальный прыжок</span>
+    <div class="warp-orbs">
+      <a class="worb${allHere}" href="/worlds" data-warp="1" data-accent="#3fd4e8" style="--pc:#3fd4e8"><i aria-hidden="true"></i>Все миры</a>
+      ${links}
+    </div>
+  </aside>`;
+}
+
 export function page(title: string, body: string, chrome: PageChrome = {}): string {
   const identity = chrome.game ? GAME_IDENTITY[chrome.game] : null;
   const accent = identity?.accent ?? '#3fd4e8';
@@ -192,6 +242,15 @@ export function page(title: string, body: string, chrome: PageChrome = {}): stri
     chrome.description ?? 'Турниры игрового сервера: сетки, драфт, ранги и зал славы.';
   // Картинка карточки — первая из полосы дисциплины: тот же арт, что и на самой странице.
   const image = chrome.image ?? identity?.band[0] ?? SERVER_BAND[0] ?? '';
+  const bodyAttrs = [
+    identity && chrome.game ? `style="--accent:${identity.accent}" data-world="${chrome.game}"` : '',
+    chrome.compactBand ? 'class="band-compact"' : '',
+    chrome.live ? `data-live="${chrome.live}"` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const inv = scanModelInventory();
 
   return `<!doctype html>
 <html lang="ru">
@@ -208,10 +267,13 @@ export function page(title: string, body: string, chrome: PageChrome = {}): stri
 <meta property="og:description" content="${escape(description)}">
 ${image ? `<meta property="og:image" content="${escape(image)}">` : ''}
 <meta name="twitter:card" content="summary_large_image">
-<style>${STYLE}</style>
+${buildThreeImportMap(inv.hasLocalThree)}
+<style>${STYLE}\n${AMBIENT_AND_TROPHY_CSS}</style>
 ${chrome.head ?? ''}
 </head>
-<body${identity ? ` style="--accent:${identity.accent}"` : ''}${chrome.live ? ` data-live="${chrome.live}"` : ''}>
+<body${bodyAttrs ? ` ${bodyAttrs}` : ''}>
+${COSMOS_MARKUP}
+<canvas id="ambientGL" class="ambient-gl" aria-hidden="true"></canvas>
 <a class="skiplink" href="#main">К содержимому</a>
 ${band(identity?.band ?? SERVER_BAND)}
 <div class="wrap">
@@ -222,12 +284,15 @@ ${band(identity?.band ?? SERVER_BAND)}
   <main id="main">
 ${body}
   </main>
+  ${warpDock(chrome.game, chrome.current)}
   <footer>
     <p>Ранги приходят из API игр и обновляются каждые полчаса. Показаны только подтверждённые привязки.</p>
     <p class="credit">${escape(identity?.credit ?? SERVER_CREDIT)}</p>
   </footer>
 </div>
 ${chrome.live ? LIVE_SCRIPT : ''}
+${COSMOS_SCRIPT}
+<script type="module">${buildAmbientAndTrophyModule(inv.hasLocalThree)}</script>
 </body>
 </html>`;
 }
@@ -577,10 +642,15 @@ export interface LeaderboardEntry {
 export function renderLeaderboard(game: TournamentGame, entries: LeaderboardEntry[]): string {
   const label = TOURNAMENT_GAME_LABELS[game] ?? game;
 
+  const statsAction =
+    game === 'deadlock'
+      ? `\n<p><a class="btn" href="/deadlock/player" target="_top">Статистика игрока Deadlock →</a></p>`
+      : '';
+
   if (entries.length === 0) {
     return `<p class="eyebrow">Лидерборд</p>
 <h1>${escape(label)}</h1>
-<p class="lede">Таблица собирается из подтверждённых привязок.</p>
+<p class="lede">Таблица собирается из подтверждённых привязок.</p>${statsAction}
 <div class="empty"><p>Пока ни одной привязки этой игры — или ранги ещё не подтянулись.</p>
 <p>Привязка делается командой <code>/link</code> в Discord, дальше ранг обновляется сам.</p></div>`;
   }
@@ -593,9 +663,13 @@ export function renderLeaderboard(game: TournamentGame, entries: LeaderboardEntr
       const claimed = entry.claimed
         ? ' <span class="claimed" title="ранг указал сам игрок: подтвердить его в этой игре нечем">заявлено</span>'
         : '';
+      const acctCell =
+        game === 'deadlock'
+          ? `<a href="/deadlock/player?q=${encodeURIComponent(entry.displayName)}" target="_top" title="Открыть статистику Deadlock">${escape(entry.displayName)}</a>`
+          : escape(entry.displayName);
       return `<tr style="--delay:${index * 18}ms">
 <td class="pos">${index + 1}</td>
-<td class="acct">${escape(entry.displayName)}</td>
+<td class="acct">${acctCell}</td>
 <td><span class="medal" style="--tc:${medalColor(entry)}">${escape(rank)}</span>${claimed}</td>
 <td class="num">${escape(points)}</td>
 </tr>`;
@@ -604,7 +678,7 @@ export function renderLeaderboard(game: TournamentGame, entries: LeaderboardEntr
 
   return `<p class="eyebrow">Лидерборд</p>
 <h1>${escape(label)}</h1>
-<p class="lede">Только подтверждённые привязки. Обновляется автоматически каждые полчаса.</p>
+<p class="lede">Только подтверждённые привязки. Обновляется автоматически каждые полчаса.</p>${statsAction}
 <div class="scroll"><table>
 <thead><tr><th class="pos">#</th><th>Аккаунт</th><th>Ранг</th><th class="num">Очки</th></tr></thead>
 <tbody>${rows}</tbody>
@@ -650,9 +724,12 @@ export function renderHall(
           .join('\n')}</tbody>
 </table></div>`;
 
+  const trophy = trophyHeroMarkup();
+
   if (finished.length === 0) {
     return `<h1>Зал славы</h1>
 <p class="lede">Здесь остаётся то, что уже сыграно: чемпионы, даты, число участников.</p>
+${trophy}
 <div class="empty"><p>Ни один турнир пока не доигран до конца.</p>
 <p>После первого финала эта страница перестанет быть пустой — и дальше будет только расти.</p></div>`;
   }
@@ -690,6 +767,7 @@ export function renderHall(
 
   return `<h1>Зал славы</h1>
 <p class="lede">Что уже сыграно. Личные цифры — команда <code>/stats</code> в Discord.</p>
+${trophy}
 ${seasonBlock}
 ${seasonBlock ? '<h2>Турниры</h2>' : ''}
 <div class="scroll"><table>
@@ -722,9 +800,11 @@ export function renderSeason(input: {
   table: { name: string | null; points: number; tournaments: number; titles: number; best: number }[];
   bonus: number;
 }): string {
+  const trophy = trophyHeroMarkup();
   if (!input.season) {
     return `<h1>Сезон</h1>
-<p class="lede">Сейчас сезон не идёт. Когда организатор начнёт его командой <code>/season start</code>, каждый доигранный турнир будет приносить очки всем, кто в нём играл.</p>`;
+<p class="lede">Сейчас сезон не идёт. Когда организатор начнёт его командой <code>/season start</code>, каждый доигранный турнир будет приносить очки всем, кто в нём играл.</p>
+${trophy}`;
   }
   const since = input.season.startedAt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
   // Равные по очкам, титулам и лучшему месту делят место: таблица не ставит одного выше молча.
@@ -744,6 +824,7 @@ export function renderSeason(input: {
   return `<p class="eyebrow">Сезонная серия · с ${escape(since)}</p>
 <h1>${escape(input.season.name)}</h1>
 <p class="lede">Каждый доигранный турнир приносит очки всем, кто играл: по одному за каждого, кого оставил позади, одно за участие и ${input.bonus} сверху за титул. В конце сезона лидер таблицы становится чемпионом сезона.</p>
+${trophy}
 ${
   rows
     ? `<div class="scroll"><table>

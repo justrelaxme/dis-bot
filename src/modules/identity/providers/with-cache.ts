@@ -1,5 +1,5 @@
 import type { Cache } from '../../../core/cache.js';
-import type { GameProfile, GameProvider, RankInfo } from './provider.js';
+import type { DetailedRanks, GameProfile, GameProvider, RankInfo } from './provider.js';
 
 /** Значения из спеки. Первое число — пока данные свежие, второе — пока их ещё можно отдать. */
 export const CACHE_TTL = {
@@ -80,6 +80,17 @@ export function withCache(provider: GameProvider, cache: Cache): CachedGameProvi
 
     wrapped.fetchRank = async (externalId: string, region?: string): Promise<RankInfo[]> =>
       (await cachedRank(externalId, region)).value;
+
+    if (provider.fetchRanksDetailed) {
+      const fetchRanksDetailed = provider.fetchRanksDetailed;
+      wrapped.fetchRanksDetailed = async (externalId: string, region?: string): Promise<DetailedRanks> =>
+        (
+          await cache.swr<DetailedRanks>(key('rank-detailed', externalId, region), {
+            ...CACHE_TTL.rank,
+            load: () => fetchRanksDetailed(externalId, region),
+          })
+        ).value;
+    }
 
     wrapped.rankFreshness = async (externalId: string, region?: string): Promise<RankFreshness | undefined> => {
       try {

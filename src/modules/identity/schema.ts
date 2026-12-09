@@ -6,7 +6,7 @@ import { guilds, users } from '../../core/db/schema/core.js';
  * профиль Genshin, потому что публичного API у HoYoverse нет вовсе.
  */
 export type ProviderId = 'steam' | 'riot-lol' | 'riot-tft' | 'riot-valorant' | 'enka';
-export type RankScale = 'riot-tier' | 'valorant-tier' | 'dota-mmr' | 'genshin-abyss';
+export type RankScale = 'riot-tier' | 'valorant-tier' | 'dota-mmr' | 'deadlock-badge' | 'genshin-abyss';
 export type RankSource = 'api' | 'manual';
 /**
  * `genshin-signature`: игрок вписывает выданный код в подпись профиля Genshin. Подпись

@@ -107,10 +107,12 @@ export function createProgressionModule(deps: ProgressionModuleDeps): BotModule 
         if (message.member) await applyLevelUp(ctx, message.member, level);
         if (level >= 10) await progression.grantAchievement(guildId, userId, 'level-10').catch(() => null);
 
-        await message.reply({
-          content: `<@${userId}> — уровень **${level}**. Монет: ${result.profile.coins}. Потратить: \`/shop\`.`,
-          allowedMentions: { users: [userId] },
-        });
+        await message
+          .reply({
+            content: `<@${userId}> — уровень **${level}**. Монет: ${result.profile.coins}. Потратить: \`/shop\`.`,
+            allowedMentions: { users: [userId] },
+          })
+          .catch(() => undefined);
       },
     };
   }

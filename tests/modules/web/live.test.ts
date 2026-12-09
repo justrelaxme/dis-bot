@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createLiveHub, type LiveClient } from '../../../src/modules/web/live.js';
+import { EventBus } from '../../../src/core/events/bus.js';
+import type { Logger } from '../../../src/core/logger.js';
+import { createLiveHub, wireLive, type LiveClient } from '../../../src/modules/web/live.js';
 
 /**
  * Хаб живой витрины. Сообщение говорит только «изменилось» — страница перечитывает себя сама.
@@ -126,5 +128,25 @@ describe('живая витрина', () => {
     expect(viewer.ended).toBe(true);
     expect(viewer.chunks).toEqual([]);
     expect(hub.size).toBe(0);
+  });
+
+  it('сбрасывает кэш зала славы и сезонной серии после завершения турнира', async () => {
+    const bus = new EventBus({ warn: vi.fn(), error: vi.fn() } as unknown as Logger);
+    const hub = createLiveHub();
+    const drop = vi.fn(async () => {});
+    wireLive({ bus, hub, cache: { drop }, logger: { warn: vi.fn() } as unknown as Logger });
+
+    await bus.emit('tournament.finished', {
+      guildId: '111111111111111111',
+      tournamentId: 42,
+      winnerEntrantId: 1,
+      winnerUserIds: ['222222222222222222'],
+    });
+
+    expect(drop).toHaveBeenCalledWith('web:tournament:42');
+    expect(drop).toHaveBeenCalledWith('web:index');
+    expect(drop).toHaveBeenCalledWith('web:hall');
+    expect(drop).toHaveBeenCalledWith('web:season');
+    hub.closeAll();
   });
 });

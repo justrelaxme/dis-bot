@@ -3,8 +3,10 @@ import { z } from 'zod';
 import { UserError } from '../../../core/errors.js';
 import type { FetchClient } from '../../../core/http/fetch-client.js';
 import type { Limit, RateLimiter } from '../../../core/rate-limit.js';
+import { DEADLOCK_MODE, normalizeDeadlockRank, type DeadlockRankPayload } from '../ranks/deadlock.js';
 import { normalizeDotaRank, type OpenDotaPlayer } from '../ranks/dota.js';
 import type {
+  DetailedRanks,
   GameProfile,
   GameProvider,
   RankInfo,
@@ -15,6 +17,7 @@ import { buildSteamLoginUrl } from './steam-openid.js';
 
 const STEAM_API = 'https://api.steampowered.com';
 const OPENDOTA_API = 'https://api.opendota.com/api';
+const DEADLOCK_API = 'https://api.deadlock-api.com/v1';
 
 /** Смещение между SteamID64 и account_id, который ждёт OpenDota (у account_id=0 SteamID64 равен этой базе). */
 const STEAM_ID64_BASE = 76561197960265728n;
@@ -26,6 +29,10 @@ const STEAM_LIMITS: Limit[] = [{ tokens: 20, windowMs: 1_000 }];
 const OPENDOTA_LIMITS: Limit[] = [
   { tokens: 50, windowMs: 60_000 },
   { tokens: 1_800, windowMs: 24 * 60 * 60 * 1_000 },
+];
+const DEADLOCK_LIMITS: Limit[] = [
+  { tokens: 30, windowMs: 60_000 },
+  { tokens: 1_500, windowMs: 24 * 60 * 60 * 1_000 },
 ];
 
 /** SteamID64 → account_id: то, что понимают OpenDota и сам клиент Dota 2. */
@@ -77,12 +84,25 @@ const openDotaPlayerSchema = z.object({
   leaderboard_rank: z.number().nullable().default(null),
 });
 
+const deadlockRankSchema = z.object({
+  badge: z.number().nullable().default(null),
+  ranked_badge_level: z.number().nullable().default(null),
+  rank: z.number().nullable().default(null),
+  division: z.number().nullable().default(null),
+  division_tier: z.number().nullable().default(null),
+  leaderboard_rank: z.number().nullable().default(null),
+});
+
 export interface SteamProviderDeps {
   apiKey?: string;
+  /** Необязательный ключ `api.deadlock-api.com` (`X-API-KEY`). */
+  deadlockApiKey?: string;
   /** Публичный адрес бота: нужен как realm и основа return_to при входе через Steam OpenID. */
   publicBaseUrl: string;
   client: FetchClient;
   openDotaClient: FetchClient;
+  /** Отдельный клиент `api.deadlock-api.com`: свой предохранитель, падение не трогает Dota 2. */
+  deadlockClient?: FetchClient;
   rateLimiter: RateLimiter;
 }
 
@@ -115,18 +135,64 @@ export function createSteamProvider(deps: SteamProviderDeps): GameProvider {
     };
   }
 
-  async function fetchRank(steamId64: string): Promise<RankInfo[]> {
+  async function fetchDotaRank(accountId: string): Promise<RankInfo | null> {
     // Ранг Dota не отдаёт ни Steam Web API, ни сам клиент игры — только OpenDota,
     // поэтому у него отдельная квота и отдельная база, никак не связанные со Steam-лимитами.
     await deps.rateLimiter.acquire('opendota', OPENDOTA_LIMITS);
-
-    const accountId = steamId64ToAccountId(steamId64);
     const player = await deps.openDotaClient.json<OpenDotaPlayer>(`${OPENDOTA_API}/players/${accountId}`, {
       schema: openDotaPlayerSchema,
     });
-    const rank = normalizeDotaRank(player);
+    return normalizeDotaRank(player);
+  }
 
-    return rank ? [rank] : [];
+  async function fetchDeadlockRank(accountId: string): Promise<RankInfo | null> {
+    if (!deps.deadlockClient) return null;
+    await deps.rateLimiter.acquire('deadlock-api', DEADLOCK_LIMITS);
+    const headers = deps.deadlockApiKey ? { 'X-API-KEY': deps.deadlockApiKey } : undefined;
+    const payload = await deps.deadlockClient.json<DeadlockRankPayload>(
+      `${DEADLOCK_API}/players/${accountId}/rank`,
+      {
+        ...(headers ? { headers } : {}),
+        schema: deadlockRankSchema,
+      },
+    );
+    return normalizeDeadlockRank(payload);
+  }
+
+  async function fetchRanksDetailed(steamId64: string): Promise<DetailedRanks> {
+    const accountId = steamId64ToAccountId(steamId64);
+    if (!deps.deadlockClient) {
+      const rank = await fetchDotaRank(accountId);
+      return { ranks: rank ? [rank] : [], failedModes: [] };
+    }
+
+    // Оба источника независимы: отказ Deadlock API не должен мешать обновить ранг Dota 2 и
+    // не должен превращаться в «игрок потерял ранг Deadlock» со снятием роли.
+    const [dota, deadlock] = await Promise.allSettled([fetchDotaRank(accountId), fetchDeadlockRank(accountId)]);
+    if (dota.status === 'rejected' && deadlock.status === 'rejected') {
+      throw dota.reason;
+    }
+
+    const ranks: RankInfo[] = [];
+    const failedModes: string[] = [];
+
+    if (dota.status === 'fulfilled') {
+      if (dota.value) ranks.push(dota.value);
+    } else {
+      failedModes.push('dota-mmr');
+    }
+
+    if (deadlock.status === 'fulfilled') {
+      if (deadlock.value) ranks.push(deadlock.value);
+    } else {
+      failedModes.push(DEADLOCK_MODE);
+    }
+
+    return { ranks, failedModes };
+  }
+
+  async function fetchRank(steamId64: string): Promise<RankInfo[]> {
+    return (await fetchRanksDetailed(steamId64)).ranks;
   }
 
   async function startVerification(): Promise<VerificationChallenge> {
@@ -166,5 +232,6 @@ export function createSteamProvider(deps: SteamProviderDeps): GameProvider {
     completeVerification,
     fetchProfile,
     fetchRank,
+    fetchRanksDetailed,
   };
 }

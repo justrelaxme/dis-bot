@@ -4,9 +4,9 @@ import type { CommandDefinition, ModuleContext } from '../../../core/module.js';
 import { BRACKET_FORMAT_LABELS } from '../bracket.js';
 import { closeTournamentRooms, type CleanupReport } from './play.js';
 import type { ChannelsGateway } from '../discord/channels.js';
-import { TOURNAMENT_GAMES, TOURNAMENT_GAME_LABELS } from '../games.js';
+import { TOURNAMENT_GAMES, TOURNAMENT_GAME_LABELS, defaultTeamSize } from '../games.js';
 import type { TournamentFormat, TournamentFormatRow, TournamentGame } from '../schema.js';
-import { parseClock, type CycleService } from '../services/cycle.js';
+import { isValidTimeZone, parseClock, type CycleService } from '../services/cycle.js';
 import { bricksOf, type FormatsService } from '../services/formats.js';
 import { defaultName, launchTournament } from '../services/launch.js';
 import { explainAnnounceFailure, type TournamentEventsGateway } from '../discord/events.js';
@@ -118,6 +118,16 @@ export function createManageCommand(deps: ManageDeps, pollExecute: CommandDefini
               .setName('format')
               .setDescription('Сетка: со вторым шансом или на выбывание')
               .addChoices(...FORMAT_CHOICES),
+          )
+          .addIntegerOption((option) =>
+            option
+              .setName('best_of')
+              .setDescription('Длина матча: одна карта, Bo3 или Bo5')
+              .addChoices(
+                { name: 'Одна карта (Bo1)', value: 1 },
+                { name: 'До двух побед (Bo3)', value: 3 },
+                { name: 'До трёх побед (Bo5)', value: 5 },
+              ),
           )
           .addBooleanOption((option) =>
             option
@@ -379,8 +389,9 @@ async function create(interaction: Interaction, guild: Guild, deps: ManageDeps):
   const modeOption = interaction.options.getString('mode');
   const mode = modeOption === null ? (base?.entryMode ?? 'team') : modeOption === 'solo' ? 'solo' : 'team';
   const teamSize =
-    interaction.options.getInteger('team_size') ?? (mode === 'solo' ? 1 : (base?.teamSize ?? 5));
+    interaction.options.getInteger('team_size') ?? (mode === 'solo' ? 1 : (base?.teamSize ?? defaultTeamSize(game)));
   const maxEntrants = interaction.options.getInteger('max_entrants') ?? base?.maxEntrants ?? 16;
+  const bestOf = interaction.options.getInteger('best_of') ?? base?.bestOf ?? 1;
   const hours =
     interaction.options.getInteger('hours') ?? base?.registrationHours ?? REGISTRATION_HOURS_DEFAULT;
   const name = interaction.options.getString('name') ?? defaultName(game, preset?.name);
@@ -413,7 +424,7 @@ async function create(interaction: Interaction, guild: Guild, deps: ManageDeps):
         teamSize,
         maxEntrants,
         seeding: base?.seeding ?? 'rank',
-        bestOf: base?.bestOf ?? 1,
+        bestOf,
         abilities,
         autoTeams,
         requireVerified: base?.requireVerified ?? true,
@@ -545,11 +556,23 @@ async function schedule(interaction: Interaction, guild: Guild, deps: ManageDeps
     ['timezone', 'timezone'],
   ] as const) {
     const value = interaction.options.getString(option);
-    if (value !== null) patch[field] = value.trim();
+    if (value === null) continue;
+    const trimmed = value.trim();
+    // Проверяем время и часовой пояс ДО записи в базу, чтобы опечатка не портила действующее расписание.
+    if ((option === 'poll_at' || option === 'start_at') && parseClock(trimmed) === null) {
+      throw new UserError(`Время должно быть в виде ЧЧ:ММ. Не разобрал: ${trimmed}.`);
+    }
+    if (option === 'timezone' && !isValidTimeZone(trimmed)) {
+      throw new UserError(`Неизвестный часовой пояс «${trimmed}». Например: Europe/Berlin, Europe/Moscow, UTC.`);
+    }
+    patch[field] = trimmed;
   }
 
   const mode = interaction.options.getString('mode');
-  if (mode !== null) patch['entryMode'] = mode === 'solo' ? 'solo' : 'team';
+  if (mode !== null) {
+    patch['entryMode'] = mode === 'solo' ? 'solo' : 'team';
+    if (mode === 'solo') patch['teamSize'] = 1;
+  }
 
   const abilities = interaction.options.getBoolean('abilities');
   if (abilities !== null) patch['abilities'] = abilities;
@@ -574,12 +597,6 @@ async function schedule(interaction: Interaction, guild: Guild, deps: ManageDeps
   }
 
   const saved = await deps.cycles.upsertSchedule(guild.id, patch);
-
-  // Некорректное время ловим здесь, а не в четыре часа ночи в логе джобы.
-  const badClock = [saved.pollAt, saved.startAt].filter((value) => parseClock(value) === null);
-  if (badClock.length > 0) {
-    throw new UserError(`Время должно быть в виде ЧЧ:ММ. Не разобрал: ${badClock.join(', ')}.`);
-  }
 
   // Исход последнего дня. Он и отвечает на «включил, а на следующий день ничего не
   // произошло»: причина пропуска пишется в базу, но до этого её никто не показывал, и

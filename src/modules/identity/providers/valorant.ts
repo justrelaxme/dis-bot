@@ -29,7 +29,11 @@ export function manualValorantRank(input: string): RankInfo {
   // для обеих игр), поэтому здесь нужна вторая, самостоятельная проверка именно по
   // VALORANT_TIERS: тир вроде EMERALD или CHALLENGER пройдёт parseRiotTier, но в
   // Valorant его не существует.
-  if (!parsed || !VALORANT_TIERS.includes(parsed.tier as (typeof VALORANT_TIERS)[number])) {
+  if (
+    !parsed ||
+    !VALORANT_TIERS.includes(parsed.tier as (typeof VALORANT_TIERS)[number]) ||
+    parsed.division === 'IV'
+  ) {
     throw new UserError(
       `Не понял ранг «${input}». Допустимые тиры: ${VALORANT_TIERS.join(', ')}; дивизион — 1, 2 или 3.`,
     );

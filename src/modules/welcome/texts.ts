@@ -5,7 +5,7 @@ import type { WelcomeSettingsRow } from './schema.js';
 export const BTN_FIRST_STEP = 'welcome:step';
 
 const PROVIDER_COMMANDS: Record<string, string> = {
-  dota2: '`/link steam` — Dota 2',
+  dota2: '`/link steam` — Dota 2 и Deadlock',
   lol: '`/link riot` — League of Legends и TFT',
   valorant: '`/link valorant` — Valorant',
   genshin: '`/link genshin` — Genshin Impact',

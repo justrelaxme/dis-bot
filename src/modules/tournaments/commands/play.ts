@@ -27,6 +27,7 @@ import {
   teamNameModal,
   teamPicker,
 } from '../discord/onboarding.js';
+import type { DraftGroup } from '../draft/pools.js';
 import { TOURNAMENT_GAME_LABELS } from '../games.js';
 import type { TournamentEventsGateway } from '../discord/events.js';
 import { postMatchCards } from '../discord/match-card.js';
@@ -34,6 +35,7 @@ import { isOrganizer, type StaffDeps } from '../discord/staff.js';
 import { syncTournament } from '../discord/sync.js';
 import { parseScore, type MatchScore } from '../score.js';
 import { hasUsableLink, linkCommandFor } from '../services/strength.js';
+import type { DeadlockVerifier } from '../services/deadlock-verify.js';
 import type { DotaVerifier } from '../services/dota-verify.js';
 import type { DraftsService } from '../services/drafts.js';
 import type { MessagesService } from '../services/messages.js';
@@ -57,6 +59,8 @@ export interface PlayDeps {
    * должен идти обычным путём, а не отказывать в приёме результата.
    */
   dotaVerifier?: DotaVerifier;
+  /** Проверка результата по данным Deadlock (`api.deadlock-api.com`). Тоже необязательна. */
+  deadlockVerifier?: DeadlockVerifier;
   /**
    * Драфт перед матчем. Необязателен: дисциплины без драфта (LoL, TFT) и недоступный
    * справочник героев — штатные состояния, матч играется и без него.
@@ -327,6 +331,12 @@ export function createMatchCommand(deps: PlayDeps): CommandDefinition {
               .setName('dota_match')
               .setDescription('ID матча Dota — бот проверит сам, и подтверждение соперника не понадобится')
               .setMaxLength(12),
+          )
+          .addStringOption((option) =>
+            option
+              .setName('deadlock_match')
+              .setDescription('ID матча Deadlock — бот проверит сам, и подтверждение соперника не понадобится')
+              .setMaxLength(12),
           ),
       )
       .addSubcommand((sub) =>
@@ -401,22 +411,56 @@ export function createMatchCommand(deps: PlayDeps): CommandDefinition {
         const nameOf = (id: number): string =>
           view.entrants.find((entrant) => entrant.id === id)?.displayName ?? '?';
 
-        // Проверка по данным игры, если ID матча дали. Она необязательна и часто
-        // невозможна — Dota по умолчанию не показывает игроков публичных матчей, — поэтому
-        // любой её отрицательный исход, кроме прямого противоречия, ведёт на обычный путь.
+        // Проверка по данным игры (OpenDota для Dota 2, Deadlock API для Deadlock).
+        // Если игрок указал ID в поле от другой игры, не игнорируем это молча — иначе он
+        // решит, что результат проверился автоматически.
         const dotaMatchId = interaction.options.getString('dota_match');
-        if (dotaMatchId && deps.dotaVerifier && tournament.game === 'dota2') {
-          const verdict = await deps.dotaVerifier.verify({
-            dotaMatchId,
-            entrantAId: mine.id,
-            entrantBId: opponentId,
-            notBefore: tournament.startedAt,
-          });
+        const deadlockMatchId = interaction.options.getString('deadlock_match');
+        if (dotaMatchId && deadlockMatchId) {
+          throw new UserError('Укажи только один ID матча — для дисциплины текущего турнира.');
+        }
+        if (dotaMatchId && tournament.game !== 'dota2') {
+          throw new UserError(
+            tournament.game === 'deadlock'
+              ? 'Сейчас идёт турнир по Deadlock — передай ID в опцию `deadlock_match`, а не `dota_match`.'
+              : `Сейчас идёт турнир по ${TOURNAMENT_GAME_LABELS[tournament.game]} — опция \`dota_match\` работает только для Dota 2.`,
+          );
+        }
+        if (deadlockMatchId && tournament.game !== 'deadlock') {
+          throw new UserError(
+            tournament.game === 'dota2'
+              ? 'Сейчас идёт турнир по Dota 2 — передай ID в опцию `dota_match`, а не `deadlock_match`.'
+              : `Сейчас идёт турнир по ${TOURNAMENT_GAME_LABELS[tournament.game]} — опция \`deadlock_match\` работает только для Deadlock.`,
+          );
+        }
+
+        const externalMatchId = dotaMatchId ?? deadlockMatchId;
+        const verifyMatch =
+          dotaMatchId && deps.dotaVerifier && tournament.game === 'dota2'
+            ? () =>
+                deps.dotaVerifier!.verify({
+                  dotaMatchId,
+                  entrantAId: mine.id,
+                  entrantBId: opponentId,
+                  notBefore: tournament.startedAt,
+                })
+            : deadlockMatchId && deps.deadlockVerifier && tournament.game === 'deadlock'
+              ? () =>
+                  deps.deadlockVerifier!.verify({
+                    deadlockMatchId,
+                    entrantAId: mine.id,
+                    entrantBId: opponentId,
+                    notBefore: tournament.startedAt,
+                  })
+              : null;
+
+        if (externalMatchId && verifyMatch) {
+          const verdict = await verifyMatch();
 
           if (verdict.kind === 'decided' && verdict.winnerEntrantId !== winnerId) {
             throw new UserError(
               [
-                `По данным матча \`${dotaMatchId}\` победила **${nameOf(verdict.winnerEntrantId)}**, а не то, что заявлено.`,
+                `По данным матча \`${externalMatchId}\` победила **${nameOf(verdict.winnerEntrantId)}**, а не то, что заявлено.`,
                 'Заявку не принял. Если ID матча указан неверно — повтори с правильным, а если данные врут, зови организатора: `/match resolve` решит спор.',
               ].join('\n'),
             );
@@ -433,7 +477,7 @@ export function createMatchCommand(deps: PlayDeps): CommandDefinition {
             );
             await interaction.editReply({
               content: [
-                `Матч №${match.id}: победа **${nameOf(winnerId)}** — подтверждено данными матча \`${dotaMatchId}\`.`,
+                `Матч №${match.id}: победа **${nameOf(winnerId)}**${scoreSuffix(score, match, nameOf)} — подтверждено данными матча \`${externalMatchId}\`.`,
                 `Соперника ждать не надо: узнал ${verdict.identifiedA + verdict.identifiedB} игроков по разные стороны.`,
                 settled.finished
                   ? `\n🏆 Турнир завершён. Победитель — **${nameOf(winnerId)}**.`
@@ -451,8 +495,8 @@ export function createMatchCommand(deps: PlayDeps): CommandDefinition {
           const opponentMembers = await deps.tournaments.membersOf(opponentId);
           await interaction.editReply({
             content: [
-              `Матч №${match.id}: заявлена победа **${nameOf(winnerId)}**.`,
-              `Проверить по матчу \`${dotaMatchId}\` не получилось: ${verdict.reason}`,
+              `Матч №${match.id}: заявлена победа **${nameOf(winnerId)}**${scoreSuffix(score, match, nameOf)}.`,
+              `Проверить по матчу \`${externalMatchId}\` не получилось: ${verdict.reason}`,
               `${opponentMembers.map((id) => `<@${id}>`).join(' ')} — подтвердите или оспорьте.`,
               'Если не ответить час, результат примется сам.',
             ].join('\n'),
@@ -463,14 +507,20 @@ export function createMatchCommand(deps: PlayDeps): CommandDefinition {
 
         await deps.tournaments.report(match.id, interaction.user.id, winnerId, score);
         const opponentMembers = await deps.tournaments.membersOf(opponentId);
+        const verifyOptionHint =
+          tournament.game === 'dota2' && deps.dotaVerifier
+            ? 'dota_match'
+            : tournament.game === 'deadlock' && deps.deadlockVerifier
+              ? 'deadlock_match'
+              : null;
 
         await interaction.editReply({
           content: [
             `Матч №${match.id}: заявлена победа **${nameOf(winnerId)}**${scoreSuffix(score, match, nameOf)}.`,
             `${opponentMembers.map((id) => `<@${id}>`).join(' ')} — подтвердите или оспорьте.`,
             'Если не ответить час, результат примется сам.',
-            ...(tournament.game === 'dota2' && deps.dotaVerifier
-              ? ['', 'В следующий раз можно указать `dota_match:<ID матча>` — тогда бот проверит сам, и ждать соперника не придётся.']
+            ...(verifyOptionHint
+              ? ['', `В следующий раз можно указать \`${verifyOptionHint}:<ID матча>\` — тогда бот проверит сам, и ждать соперника не придётся.`]
               : []),
           ].join('\n'),
           components: [matchButtons(match.id)],
@@ -490,6 +540,10 @@ export function createMatchCommand(deps: PlayDeps): CommandDefinition {
       const matchId = interaction.options.getInteger('match', true);
       const winnerName = interaction.options.getString('winner', true).trim().toLowerCase();
       const view = await deps.tournaments.bracket(tournament.id);
+      const targetMatch = view.matches.find((row) => row.id === matchId);
+      if (!targetMatch) {
+        throw new UserError(`Матч №${matchId} не относится к текущему турниру «${tournament.name}».`);
+      }
       const winner = view.entrants.find((entrant) => entrant.displayName.toLowerCase() === winnerName);
       if (!winner) throw new UserError(`В турнире нет участника «${winnerName}».`);
 
@@ -586,7 +640,15 @@ async function ensureMatchDrafts(deps: PlayDeps, guild: Guild, tournamentId: num
     if (match.liveAt !== null) await drafts.arm(match.id);
 
     const base = `${deps.publicBaseUrl}/draft/${match.id}`;
-    const subject = result.draft.subject === 'maps' ? 'карты' : 'героев';
+    const subjectAccusative: Record<DraftGroup, string> = {
+      maps: 'карты',
+      heroes: 'героев',
+      'deadlock-heroes': 'героев',
+      agents: 'агентов',
+      characters: 'персонажей',
+      champions: 'чемпионов',
+    };
+    const subject = subjectAccusative[result.draft.subject];
 
     for (const [side, token] of [
       ['a', result.draft.tokenA],
@@ -803,8 +865,8 @@ export function createButtonHandler(deps: PlayDeps): EventHandler<'interactionCr
         const payload = { content: described.text, flags: MessageFlags.Ephemeral } as const;
         // update() уже мог закрыть взаимодействие — тогда добавляем сообщение, а не отвечаем.
         if (interaction.isRepliable()) {
-          if (interaction.deferred || interaction.replied) await interaction.followUp(payload);
-          else await interaction.reply(payload);
+          if (interaction.deferred || interaction.replied) await interaction.followUp(payload).catch(() => undefined);
+          else await interaction.reply(payload).catch(() => undefined);
         }
       }
     },
@@ -814,29 +876,28 @@ export function createButtonHandler(deps: PlayDeps): EventHandler<'interactionCr
 /** Панель регистрации: всё, что нужно новичку, здесь и кнопками. */
 async function handlePanel(deps: PlayDeps, interaction: ButtonInteraction, ctx: ModuleContext): Promise<void> {
   const guild = requireGuild(interaction.guild);
-  const tournament = await currentTournament(deps, guild);
-  const userId = interaction.user.id;
-
   if (interaction.customId === BTN_PANEL_CREATE) {
-    // Модальное окно нельзя показать после defer — отвечаем им сразу.
+    // Модальное окно нельзя показать после defer — отвечаем им сразу, до походов в БД.
     await interaction.showModal(teamNameModal());
     return;
   }
 
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const tournament = await currentTournament(deps, guild);
+  const userId = interaction.user.id;
+
   if (interaction.customId === BTN_PANEL_SOLO) {
     const entrant = await deps.tournaments.createEntrant(tournament.id, userId, interaction.user.displayName);
-    await interaction.reply({
+    await interaction.editReply({
       content: `Записал: **${entrant.displayName}**. Перед стартом нажми **Я готов**.`,
-      flags: MessageFlags.Ephemeral,
     });
     return;
   }
 
   if (interaction.customId === BTN_CHECKIN) {
     const entrant = await deps.tournaments.checkIn(tournament.id, userId);
-    await interaction.reply({
-      content: `**${entrant.displayName}** отмечена и попадёт в сетку.`,
-      flags: MessageFlags.Ephemeral,
+    await interaction.editReply({
+      content: `Чек-ин подтверждён: **${entrant.displayName}** попадёт в сетку.`,
     });
     return;
   }
@@ -848,12 +909,11 @@ async function handlePanel(deps: PlayDeps, interaction: ButtonInteraction, ctx: 
     );
     const picker = teamPicker(withCounts, tournament.teamSize);
 
-    await interaction.reply({
+    await interaction.editReply({
       content: picker
         ? 'Выбери команду — вступишь сразу, подтверждения капитана не нужно.'
         : 'Пока никто не набирает состав. Создай свою команду — остальные вступят к тебе.',
       ...(picker ? { components: [picker] } : {}),
-      flags: MessageFlags.Ephemeral,
     });
     return;
   }
@@ -864,7 +924,7 @@ async function handlePanel(deps: PlayDeps, interaction: ButtonInteraction, ctx: 
   const all = await deps.tournaments.activeEntrants(tournament.id);
   const openCounts = await Promise.all(all.map((row) => deps.tournaments.membersOf(row.id)));
 
-  await interaction.reply({
+  await interaction.editReply({
     content: nextStepText({
       linked: tournament.requireVerified ? await hasUsableLink(ctx.db, userId, tournament.game) : true,
       linkCommand: linkCommandFor(tournament.game),
@@ -875,29 +935,31 @@ async function handlePanel(deps: PlayDeps, interaction: ButtonInteraction, ctx: 
       teamSize: tournament.teamSize,
       openTeams: openCounts.filter((members) => members.length < tournament.teamSize).length,
       registrationOpen: tournament.state === 'registration',
+      autoTeams: tournament.autoTeams,
+      tournamentState: tournament.state,
     }),
-    flags: MessageFlags.Ephemeral,
   });
 }
 
 async function handleTeamNameModal(deps: PlayDeps, interaction: ModalSubmitInteraction): Promise<void> {
   const guild = requireGuild(interaction.guild);
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const tournament = await currentTournament(deps, guild);
   const name = interaction.fields.getTextInputValue('name');
 
   const entrant = await deps.tournaments.createEntrant(tournament.id, interaction.user.id, name);
-  await interaction.reply({
+  await interaction.editReply({
     content: [
       `Команда **${entrant.displayName}** создана, ты капитан.`,
       `Осталось набрать ${tournament.teamSize - 1}: скажи своим нажать **Найти команду** и выбрать вашу.`,
       'Как соберётесь — нажми **Я готов**.',
     ].join('\n'),
-    flags: MessageFlags.Ephemeral,
   });
 }
 
 async function handleTeamPick(deps: PlayDeps, interaction: StringSelectMenuInteraction): Promise<void> {
   const guild = requireGuild(interaction.guild);
+  await interaction.deferUpdate();
   const tournament = await currentTournament(deps, guild);
   const entrantId = Number.parseInt(interaction.values[0] ?? '', 10);
   if (!Number.isInteger(entrantId)) throw new UserError('Не понял, какая это команда.');
@@ -906,7 +968,7 @@ async function handleTeamPick(deps: PlayDeps, interaction: StringSelectMenuInter
   const roster = await deps.tournaments.membersOf(entrant.id);
   const missing = tournament.teamSize - roster.length;
 
-  await interaction.update({
+  await interaction.editReply({
     content: [
       `Ты в составе **${entrant.displayName}** — ${roster.length} из ${tournament.teamSize}.`,
       missing > 0

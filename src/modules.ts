@@ -37,6 +37,7 @@ export function buildModules(identityDeps: IdentityModuleDeps): BotModule[] {
       // замыкании экземпляра, и второй экземпляр не знал бы, что цепь уже разомкнута.
       fetchClientFor: identityDeps.fetchClientFor,
       rateLimiter: identityDeps.rateLimiter,
+      ...(identityDeps.config.DEADLOCK_API_KEY ? { deadlockApiKey: identityDeps.config.DEADLOCK_API_KEY } : {}),
       ...(identityDeps.config.HOYOLAB_COOKIE ? { hoyolabCookie: identityDeps.config.HOYOLAB_COOKIE } : {}),
       // Пропуски в конструктор форматов. Тот же экземпляр, что у маршрутов витрины, не нужен:
       // состояние пропуска целиком в базе, а не в памяти процесса.

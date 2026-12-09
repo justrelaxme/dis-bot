@@ -29,6 +29,7 @@ const BTN_CLOSE = 'lc';
 
 const GAME_LABELS: Record<LfgGame, string> = {
   dota2: 'Dota 2',
+  deadlock: 'Deadlock',
   lol: 'League of Legends',
   tft: 'Teamfight Tactics',
   valorant: 'Valorant',
@@ -203,8 +204,8 @@ export function createLfgModule(deps: LfgModuleDeps): BotModule {
             ctx.logger.error({ err: error, incidentId: described.incidentId }, 'кнопка сбора упала');
           }
           const payload = { content: described.text, flags: MessageFlags.Ephemeral } as const;
-          if (interaction.deferred || interaction.replied) await interaction.followUp(payload);
-          else await interaction.reply(payload);
+          if (interaction.deferred || interaction.replied) await interaction.followUp(payload).catch(() => undefined);
+          else await interaction.reply(payload).catch(() => undefined);
         }
       },
     };
@@ -218,11 +219,12 @@ export function createLfgModule(deps: LfgModuleDeps): BotModule {
   ): Promise<void> {
     const guild = interaction.guild;
     if (!guild) throw new UserError('Это работает только на сервере.');
+    await interaction.deferUpdate();
 
     if (prefix === BTN_JOIN) {
       const { post, members } = await lfg.join(postId, interaction.user.id);
       const card = postCard(post, members);
-      await interaction.update({ content: card.content, components: card.components });
+      await interaction.editReply({ content: card.content, components: card.components });
       // Канал уже есть — значит, это замена ушедшего: пускаем в готовую комнату. Нет — он
       // создаётся при заполнении сразу на весь состав.
       if (post.voiceChannelId) await syncVoiceAccess(ctx, guild, post, interaction.user.id, true);
@@ -233,7 +235,7 @@ export function createLfgModule(deps: LfgModuleDeps): BotModule {
     if (prefix === BTN_LEAVE) {
       const { post, members } = await lfg.leave(postId, interaction.user.id);
       const card = postCard(post, members);
-      await interaction.update({ content: card.content, components: card.components });
+      await interaction.editReply({ content: card.content, components: card.components });
       await syncVoiceAccess(ctx, guild, post, interaction.user.id, false);
       return;
     }
@@ -247,7 +249,7 @@ export function createLfgModule(deps: LfgModuleDeps): BotModule {
     const closed = await lfg.close(postId, interaction.user.id, isAdmin);
     const members = await lfg.roster(postId);
     const card = postCard(closed, members);
-    await interaction.update({ content: card.content, components: card.components });
+    await interaction.editReply({ content: card.content, components: card.components });
 
     if (closed.voiceChannelId) {
       await guild.channels
@@ -448,7 +450,7 @@ function lfgCommand(
           const configured = await lfg.pingRoles(guildId);
           if (configured.length === 0) {
             throw new UserError(
-              'Подписки на этом сервере не настроены. Администратору: `/lfg-setup game`.',
+              'Подписки на этом сервере не настроены. Администратору: `/lfg-setup ping`.',
             );
           }
 

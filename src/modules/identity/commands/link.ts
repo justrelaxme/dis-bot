@@ -60,7 +60,9 @@ export function createLinkCommand(deps: IdentityDeps): CommandDefinition {
     builder: new SlashCommandBuilder()
       .setName('link')
       .setDescription('Привязать игровой аккаунт')
-      .addSubcommand((sub) => sub.setName('steam').setDescription('Привязать Steam через вход на сайте Steam'))
+      .addSubcommand((sub) =>
+        sub.setName('steam').setDescription('Привязать Steam (Dota 2 и Deadlock) через вход на сайте Steam'),
+      )
       .addSubcommand((sub) =>
         sub
           .setName('riot')

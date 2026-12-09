@@ -278,7 +278,11 @@ export function previewOf(bricks: NormalizedBricks): FormatPreview {
     lines.push(
       subject === null
         ? 'Драфт: у этой дисциплины его нет.'
-        : `Драфт: ${SUBJECT_LABELS[subject].many}, баны и пики перед матчем.`,
+        : subject === 'deadlock-heroes'
+          ? bricks.teamSize === 6
+            ? 'Драфт: герои Deadlock, 2 волны банов и пиков (4 бана, 12 уникальных героев без повторов).'
+            : 'Драфт: герои Deadlock, баны и пики без повторов между командами.'
+          : `Драфт: ${SUBJECT_LABELS[subject].many}, баны и пики перед матчем.`,
     );
   }
 

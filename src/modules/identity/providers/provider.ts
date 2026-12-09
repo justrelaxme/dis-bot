@@ -40,6 +40,16 @@ export interface VerifiedAccount {
   verificationMethod: VerificationMethod;
 }
 
+export interface DetailedRanks {
+  ranks: RankInfo[];
+  /**
+   * Режимы, чьи внешние API отказали в этом проходе. Синхронизация не считает их «рангом,
+   * который пропал» и не сбрасывает последний известный снимок (и роль) из-за сбоя одного
+   * сервиса, когда второй у того же провайдера ответил успешно (например, OpenDota vs Deadlock API).
+   */
+  failedModes: string[];
+}
+
 export interface GameProvider {
   id: ProviderId;
   capabilities: ProviderCapabilities;
@@ -48,6 +58,7 @@ export interface GameProvider {
   /** region обязателен для Riot (платформа) и игнорируется Steam. */
   fetchProfile(externalId: string, region?: string): Promise<GameProfile>;
   fetchRank?(externalId: string, region?: string): Promise<RankInfo[]>;
+  fetchRanksDetailed?(externalId: string, region?: string): Promise<DetailedRanks>;
 }
 
 /**

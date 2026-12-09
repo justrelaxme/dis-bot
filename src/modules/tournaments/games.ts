@@ -9,7 +9,7 @@ import type { TournamentGame } from './schema.js';
  * игроков есть подтверждённые привязки к ним, а в зале славы — титулы. Витрина и лидерборды
  * обязаны их читать, иначе прошлое сервера превращается в «неизвестная дисциплина».
  *
- * Поэтому предлагаемых дисциплин три, а понимаемых — пять.
+ * Поэтому предлагаемых дисциплин четыре, а понимаемых — шесть.
  */
 
 /**
@@ -20,7 +20,7 @@ import type { TournamentGame } from './schema.js';
  * это уже не влияет — `tournament_polls.options` хранит свой список у каждого опроса, и
  * подсчёт в finalizer.ts читает его, а не эту константу. Именно поэтому список можно менять.
  */
-export const TOURNAMENT_GAMES: readonly TournamentGame[] = ['dota2', 'valorant', 'genshin'];
+export const TOURNAMENT_GAMES: readonly TournamentGame[] = ['dota2', 'deadlock', 'valorant', 'genshin'];
 
 /**
  * Все дисциплины, которые бот понимает, включая те, по которым больше не играют.
@@ -31,6 +31,7 @@ export const TOURNAMENT_GAMES: readonly TournamentGame[] = ['dota2', 'valorant',
  */
 export const KNOWN_TOURNAMENT_GAMES: readonly TournamentGame[] = [
   'dota2',
+  'deadlock',
   'lol',
   'tft',
   'valorant',
@@ -39,8 +40,26 @@ export const KNOWN_TOURNAMENT_GAMES: readonly TournamentGame[] = [
 
 export const TOURNAMENT_GAME_LABELS: Record<TournamentGame, string> = {
   dota2: 'Dota 2',
+  deadlock: 'Deadlock',
   lol: 'League of Legends',
   tft: 'Teamfight Tactics',
   valorant: 'Valorant',
   genshin: 'Genshin Impact',
 };
+
+/** Стандартный размер состава дисциплины, когда организатор не указал `team_size` явно. */
+export const DEFAULT_TEAM_SIZE: Record<TournamentGame, number> = {
+  dota2: 5,
+  deadlock: 6,
+  lol: 5,
+  tft: 1,
+  valorant: 5,
+  genshin: 1,
+};
+
+/** Размер командного состава по умолчанию: у Deadlock это шестёрка, у остальных командных — пятёрка. */
+export function defaultTeamSize(game: TournamentGame | null | undefined): number {
+  if (!game) return 5;
+  const size = DEFAULT_TEAM_SIZE[game];
+  return size >= 2 ? size : 5;
+}

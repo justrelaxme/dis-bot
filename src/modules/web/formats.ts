@@ -2,9 +2,10 @@ import type { Client, Guild, SendableChannels } from 'discord.js';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../core/db/client.js';
 import { describeForUser } from '../../core/errors.js';
+import type { EventBus } from '../../core/events/bus.js';
 import type { Logger } from '../../core/logger.js';
 import { createTournamentEventsGateway } from '../tournaments/discord/events.js';
-import { TOURNAMENT_GAMES, TOURNAMENT_GAME_LABELS } from '../tournaments/games.js';
+import { TOURNAMENT_GAMES, TOURNAMENT_GAME_LABELS, defaultTeamSize } from '../tournaments/games.js';
 import { createCycleService } from '../tournaments/services/cycle.js';
 import { defaultName, launchTournament, type LaunchPlaces } from '../tournaments/services/launch.js';
 import { createMessagesService } from '../tournaments/services/messages.js';
@@ -42,6 +43,8 @@ import { page } from './render.js';
 export interface FormatRoutesDeps {
   db: Database;
   logger: Logger;
+  /** Шина событий: чтобы турнир, запущенный с сайта, сразу сбрасывал кэш витрины и доходил до SSE. */
+  bus?: EventBus | undefined;
   /**
    * Клиент Discord и адрес витрины — только для запуска турнира с сайта. Без них конструктор
    * работает целиком, но кнопка «Запустить» честно говорит, что запускать некому: турнир — это
@@ -98,10 +101,11 @@ function readBricks(raw: RawBricks | undefined): FormatBricks {
   const format: TournamentFormat = body.format === 'double-elim' ? 'double-elim' : 'single-elim';
   const seeding: SeedingMode = body.seeding === 'random' ? 'random' : 'rank';
 
+  const game = asGame(body.game);
   return {
-    game: asGame(body.game),
+    game,
     entryMode,
-    teamSize: asInt(body.teamSize, entryMode === 'solo' ? 1 : 5),
+    teamSize: asInt(body.teamSize, entryMode === 'solo' ? 1 : defaultTeamSize(game)),
     maxEntrants: asInt(body.maxEntrants, 16),
     format,
     bestOf: asInt(body.bestOf, 1),
@@ -146,7 +150,11 @@ export function registerFormatRoutes(server: FastifyInstance, deps: FormatRoutes
   const formats = createFormatsService({ db: deps.db });
   const grants = createGrantsService({ db: deps.db });
   const cycles = createCycleService({ db: deps.db, logger: deps.logger });
-  const tournaments = createTournamentsService({ db: deps.db });
+  const tournaments = createTournamentsService({
+    db: deps.db,
+    logger: deps.logger,
+    ...(deps.bus ? { bus: deps.bus } : {}),
+  });
   const messages = createMessagesService({ db: deps.db });
   const events = createTournamentEventsGateway(deps.logger);
 
@@ -276,6 +284,10 @@ export function registerFormatRoutes(server: FastifyInstance, deps: FormatRoutes
     bricks.note = request.body?.note ?? null;
 
     try {
+      // Валидируем настройки формата ДО переименования в БД, чтобы ошибка сохранения
+      // не оставила существующую запись переименованной.
+      normalizeBricks(bricks);
+
       // Открытый в конструкторе формат переименовывается, а не двоится: человек правил
       // именно его, и «сохранить» для него значит «сохранить этот», а не «завести ещё один».
       const openId = typeof request.body?.id === 'number' ? request.body.id : null;

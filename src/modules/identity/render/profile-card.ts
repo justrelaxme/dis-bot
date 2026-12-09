@@ -8,7 +8,7 @@ import type { GameAccountRow } from '../services/linking.js';
 const MAX_COMPONENTS = 10;
 
 const PROVIDER_LABELS: Record<string, string> = {
-  steam: 'Steam / Dota 2',
+  steam: 'Steam / Dota 2 · Deadlock',
   'riot-lol': 'League of Legends',
   'riot-tft': 'Teamfight Tactics',
   'riot-valorant': 'Valorant',
@@ -47,7 +47,10 @@ export function formatRank(rank: RankInfo): string {
     // У Dota очки — это место в лидерборде (меньше — лучше), отдельное измерение
     // от LP остальных шкал (см. rankScore в ranks/compare.ts): подписывать его
     // как LP неверно — это не очки, а позиция.
-    text += rank.scale === 'dota-mmr' ? ` · ${rank.points}-е место в лидерборде` : ` · ${rank.points} LP`;
+    text +=
+      rank.scale === 'dota-mmr' || rank.scale === 'deadlock-badge'
+        ? ` · ${rank.points}-е место в лидерборде`
+        : ` · ${rank.points} LP`;
   }
   if (rank.source === 'manual') text += ' _(со слов игрока)_';
 
@@ -104,7 +107,7 @@ export function buildProfileCard(input: { displayName: string; entries: ProfileE
   if (input.entries.length === 0) {
     container.addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        'Игровых аккаунтов пока нет. Привяжи первый: `/link steam`, `/link riot` или `/link valorant`.',
+        'Игровых аккаунтов пока нет. Привяжи первый: `/link steam` (Dota 2 и Deadlock), `/link valorant`, `/link genshin` или `/link riot`.',
       ),
     );
     return container;

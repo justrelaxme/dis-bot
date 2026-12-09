@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_TEAM_SIZE,
   KNOWN_TOURNAMENT_GAMES,
   TOURNAMENT_GAME_LABELS,
   TOURNAMENT_GAMES,
+  defaultTeamSize,
 } from '../../../src/modules/tournaments/games.js';
 
 describe('TOURNAMENT_GAMES', () => {
   it('предлагает только те дисциплины, по которым играют сейчас', () => {
-    expect(TOURNAMENT_GAMES).toEqual(['dota2', 'valorant', 'genshin']);
+    expect(TOURNAMENT_GAMES).toEqual(['dota2', 'deadlock', 'valorant', 'genshin']);
   });
 
   /**
@@ -24,10 +26,19 @@ describe('TOURNAMENT_GAMES', () => {
 
   it('даёт человеческую подпись каждой дисциплине', () => {
     expect(TOURNAMENT_GAME_LABELS.dota2).toBe('Dota 2');
+    expect(TOURNAMENT_GAME_LABELS.deadlock).toBe('Deadlock');
     expect(TOURNAMENT_GAME_LABELS.lol).toBe('League of Legends');
     expect(TOURNAMENT_GAME_LABELS.tft).toBe('Teamfight Tactics');
     expect(TOURNAMENT_GAME_LABELS.valorant).toBe('Valorant');
     expect(TOURNAMENT_GAME_LABELS.genshin).toBe('Genshin Impact');
+  });
+
+  it('задаёт стандартный размер состава 6 для Deadlock и 5 для остальных командных дисциплин', () => {
+    expect(DEFAULT_TEAM_SIZE.deadlock).toBe(6);
+    expect(defaultTeamSize('deadlock')).toBe(6);
+    expect(defaultTeamSize('dota2')).toBe(5);
+    expect(defaultTeamSize('valorant')).toBe(5);
+    expect(defaultTeamSize(null)).toBe(5);
   });
 
   /** Подпись нужна каждой понимаемой, а не каждой предлагаемой: страницу старого турнира

@@ -48,6 +48,16 @@ export function parseClock(value: string): number | null {
   return hours * 60 + minutes;
 }
 
+/** Проверяет IANA-имя часового пояса до записи расписания в базу, чтобы крон не падал каждую минуту. */
+export function isValidTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: value.trim() });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function createCycleService(deps: CycleServiceDeps) {
   const { db } = deps;
 

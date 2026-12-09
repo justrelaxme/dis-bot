@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Cache } from '../../core/cache.js';
 import type { Database } from '../../core/db/client.js';
@@ -7,9 +7,10 @@ import { verificationPossible } from '../identity/providers/provider.js';
 import { gameAccounts, playerPages } from '../identity/schema.js';
 import { ACHIEVEMENTS } from '../progression/rules.js';
 import { achievements } from '../progression/schema.js';
+import { DEADLOCK_MODE } from '../identity/ranks/deadlock.js';
 import { rankScore } from '../identity/ranks/compare.js';
 import type { ProviderId, RankScale, RankSource } from '../identity/schema.js';
-import { TOURNAMENT_GAMES } from '../tournaments/games.js';
+import { KNOWN_TOURNAMENT_GAMES, TOURNAMENT_GAME_LABELS } from '../tournaments/games.js';
 import {
   matchDrafts,
   tournamentEntrants,
@@ -20,6 +21,7 @@ import {
 import { TITLE_BONUS } from '../tournaments/placements.js';
 import { createCircuitService, sharedPlaces } from '../tournaments/services/circuit.js';
 import { finishedTournaments, playerRecord, titlesByTeam } from '../tournaments/services/records.js';
+import { GAME_RANK_MODES, GAME_TO_PROVIDER } from '../tournaments/services/strength.js';
 import {
   page,
   renderBracket,
@@ -28,43 +30,33 @@ import {
   renderNotFound,
   renderPlayer,
   renderSeason,
-  renderTournamentList,
   type LeaderboardEntry,
   type PlayerView,
 } from './render.js';
+import { registerDeadlockStatsRoutes } from './deadlock-stats.js';
+import { registerModelAssetRoutes, scanModelInventory } from './models.js';
 import { RULES_STYLE, renderRules } from './rules.js';
+import { renderUniversePage } from './universe-page.js';
+import { planetByGame } from './worlds.js';
 
-/**
- * Игра турнира и провайдер данных — разные оси. Здесь единственное место, где они
- * сопоставляются: лидерборд по дисциплине читает ранги того провайдера, который эту
- * дисциплину обслуживает.
- */
-const GAME_TO_PROVIDER: Record<TournamentGame, ProviderId> = {
-  dota2: 'steam',
-  lol: 'riot-lol',
-  tft: 'riot-tft',
-  valorant: 'riot-valorant',
-  genshin: 'enka',
-};
-
-/**
- * Медленные страницы: лидерборд и зал славы. Ранги обновляются раз в полчаса, зал славы
- * меняется после турнира — минута свежести и десять минут «отдай устаревшее, обнови в
- * фоне» здесь ровно то, что нужно.
- */
-const PAGE_TTL_MS = 60 * 1_000;
-
-/** Название игры для строки ранга на карточке игрока. */
+/** Название игры для строки привязки на карточке игрока. */
 const PROVIDER_GAMES: Record<ProviderId, string> = {
-  steam: 'Dota 2',
+  steam: 'Steam (Dota 2 / Deadlock)',
   'riot-lol': 'League of Legends',
   'riot-tft': 'Teamfight Tactics',
   'riot-valorant': 'Valorant',
   enka: 'Genshin Impact',
 };
 
+/** Название игры по конкретному режиму ранга — нужно для Steam, где живут Dota 2 и Deadlock. */
+const MODE_GAMES: Record<string, string> = {
+  'dota-mmr': 'Dota 2',
+  [DEADLOCK_MODE]: 'Deadlock',
+};
+
 /** Провайдеры, у которых привязку подтвердить нечем: их ранг показывается с пометкой. */
 const UNVERIFIABLE = (Object.keys(PROVIDER_GAMES) as ProviderId[]).filter((provider) => !verificationPossible(provider));
+const PAGE_TTL_MS = 60 * 1_000;
 const PAGE_STALE_MS = 10 * 60 * 1_000;
 
 /**
@@ -110,13 +102,36 @@ export interface WebRoutesDeps {
   guildId: string;
 }
 
+// Принимаем все понимаемые дисциплины (включая LoL и TFT), как и обещает render.ts:
+// старые ссылки на лидерборды не должны превращаться в 404.
 function isGame(value: string): value is TournamentGame {
-  return (TOURNAMENT_GAMES as readonly string[]).includes(value);
+  return (KNOWN_TOURNAMENT_GAMES as readonly string[]).includes(value);
 }
 
 export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps): void {
   const { db, cache } = deps;
   const circuit = createCircuitService({ db });
+  registerModelAssetRoutes(server);
+  registerDeadlockStatsRoutes(server, {
+    cache,
+    resolveDraftUrl: async () => {
+      const [row] = await db
+        .select({ matchId: matchDrafts.matchId })
+        .from(matchDrafts)
+        .innerJoin(tournaments, eq(tournaments.id, matchDrafts.tournamentId))
+        .where(
+          and(
+            eq(tournaments.guildId, deps.guildId),
+            eq(tournaments.game, 'deadlock'),
+            eq(tournaments.state, 'running'),
+            isNull(matchDrafts.completedAt),
+          ),
+        )
+        .orderBy(desc(matchDrafts.id))
+        .limit(1);
+      return row ? `/draft/${row.matchId}` : null;
+    },
+  });
 
   /** Отдаёт готовый HTML из кэша, а если его нет — строит и кладёт. */
   async function cached(
@@ -133,9 +148,9 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
   const cachedLive = (key: string, build: () => Promise<string>): Promise<string> =>
     cached(key, build, LIVE_TTL_MS, LIVE_TTL_MS);
 
-  server.get('/', async (_request, reply) => {
-    const html = await cachedLive('web:index', async () => {
-      const rows = await db
+  async function buildUniverse(initialGame: TournamentGame | 'founder' | null): Promise<string> {
+    const [rows, openDrafts] = await Promise.all([
+      db
         .select({
           tournament: tournaments,
           entrantCount: sql<number>`count(${tournamentEntrants.id})::int`,
@@ -148,14 +163,62 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
         .where(eq(tournaments.guildId, deps.guildId))
         .groupBy(tournaments.id)
         .orderBy(desc(tournaments.id))
-        .limit(25);
+        .limit(30),
+      db
+        .select({ matchId: matchDrafts.matchId, game: tournaments.game })
+        .from(matchDrafts)
+        .innerJoin(tournaments, eq(tournaments.id, matchDrafts.tournamentId))
+        .where(and(eq(tournaments.guildId, deps.guildId), eq(tournaments.state, 'running'), isNull(matchDrafts.completedAt)))
+        .orderBy(desc(matchDrafts.id))
+        .limit(12),
+    ]);
 
-      return page(
-        'Турниры',
-        renderTournamentList(rows.map((row) => ({ ...row.tournament, entrantCount: row.entrantCount }))),
-      );
+    const liveDrafts: Partial<Record<TournamentGame, string>> = {};
+    for (const row of openDrafts) {
+      if (!liveDrafts[row.game]) liveDrafts[row.game] = `/draft/${row.matchId}`;
+    }
+
+    return renderUniversePage({
+      initialGame,
+      liveDrafts,
+      models: scanModelInventory(),
+      tournaments: rows.map((row) => ({
+        id: row.tournament.id,
+        name: row.tournament.name,
+        game: row.tournament.game,
+        state: row.tournament.state,
+        entryMode: row.tournament.entryMode,
+        teamSize: row.tournament.teamSize,
+        entrantCount: row.entrantCount,
+      })),
     });
+  }
 
+  server.get('/', async (_request, reply) => {
+    const html = await cachedLive('web:index', () => buildUniverse(null));
+    return reply.type('text/html; charset=utf-8').send(html);
+  });
+
+  server.get('/worlds', async (_request, reply) => {
+    const html = await cachedLive('web:worlds', () => buildUniverse(null));
+    return reply.type('text/html; charset=utf-8').send(html);
+  });
+
+  server.get('/star', async (_request, reply) => {
+    const html = await cachedLive('web:star', () => buildUniverse('founder'));
+    return reply.type('text/html; charset=utf-8').send(html);
+  });
+
+  server.get<{ Params: { game: string } }>('/world/:game', async (request, reply) => {
+    const planet = planetByGame(request.params.game);
+    if (!planet) {
+      return reply
+        .code(404)
+        .type('text/html; charset=utf-8')
+        .send(page('Не найдено', renderNotFound('Такой планеты в звёздной системе нет.')));
+    }
+
+    const html = await cachedLive(`web:world:${planet.game}`, () => buildUniverse(planet.game));
     return reply.type('text/html; charset=utf-8').send(html);
   });
 
@@ -262,20 +325,20 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
 
     const html = await cached(`web:leaderboard:${game}`, async () => {
       const provider = GAME_TO_PROVIDER[game];
+      const modes = GAME_RANK_MODES[game];
 
-      // Последний снимок на каждую пару (аккаунт, режим). DISTINCT ON — ровно тот
-      // инструмент, который для этого есть в Postgres; в конструкторе запросов это
-      // вышло бы окном с нумерацией и подзапросом, то есть тем же самым, но длиннее.
-      // Подтверждение требуем там, где оно возможно: неподтверждённая привязка может быть
-      // чужой. Но у Valorant подтвердить нечем в принципе, и требовать его значило бы
-      // держать таблицу этой игры навсегда пустой. Такие ранги показываются с пометкой
-      // «заявлено»: честнее показать заявленное и назвать это заявленным, чем не показать
-      // ничего и выглядеть сломанным.
+      // Последний снимок на каждую пару (аккаунт, режим). Фильтр по режимам дисциплины
+      // отделяет медали Dota 2 от рангов Deadlock на общей Steam-привязке.
       const result = await db.execute<LeaderboardRow>(sql`
         select distinct on (a.id, s.mode)
           a.display_name, s.mode, s.scale, s.tier, s.division, s.points, s.source
         from game_accounts a
-        join rank_snapshots s on s.account_id = a.id
+        join rank_snapshots s
+          on s.account_id = a.id
+          and s.mode in (${sql.join(
+            modes.map((mode) => sql`${mode}`),
+            sql`, `,
+          )})
         where a.provider = ${provider}
           ${verificationPossible(provider) ? sql`and a.verified_at is not null` : sql``}
         order by a.id, s.mode, s.captured_at desc
@@ -306,7 +369,7 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
         .sort((a, b) => b.score - a.score || a.displayName.localeCompare(b.displayName, 'ru'))
         .slice(0, LEADERBOARD_LIMIT);
 
-      return page(`Лидерборд ${game}`, renderLeaderboard(game, entries), {
+      return page(`Лидерборд ${TOURNAMENT_GAME_LABELS[game]}`, renderLeaderboard(game, entries), {
         game,
         current: `/leaderboard/${game}`,
       });
@@ -413,7 +476,7 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
     return result.rows
       .filter((row) => row.tier !== null)
       .map((row) => ({
-        game: PROVIDER_GAMES[row.provider] ?? row.provider,
+        game: MODE_GAMES[row.mode] ?? PROVIDER_GAMES[row.provider] ?? row.provider,
         displayName: row.display_name,
         mode: row.mode,
         scale: row.scale,

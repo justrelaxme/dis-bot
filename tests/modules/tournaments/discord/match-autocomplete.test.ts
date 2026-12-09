@@ -39,7 +39,7 @@ const handler = createMatchAutocomplete({
   tournaments: {
     current: vi.fn(async () => ({ id: 7 })),
     matchesForPicker: vi.fn(async () => matches),
-    bracket: vi.fn(async () => ({ entrants })),
+    bracket: vi.fn(async () => ({ entrants, matches })),
     matchById: vi.fn(async (id: number) => matches.find((row) => row.id === id)),
   } as never,
 });

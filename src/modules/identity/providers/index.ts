@@ -13,9 +13,11 @@ import { withCache } from './with-cache.js';
 export interface ProviderRegistryDeps {
   publicBaseUrl: string;
   steamApiKey?: string;
+  deadlockApiKey?: string;
   riotApiKey?: string;
   steamClient: FetchClient;
   openDotaClient: FetchClient;
+  deadlockClient?: FetchClient;
   riotClient: FetchClient;
   /** Enka.Network: единственный публичный источник по Genshin. Ключа не требует. */
   enkaClient: FetchClient;
@@ -39,9 +41,11 @@ export function createProviderRegistry(deps: ProviderRegistryDeps): Map<Provider
   const providers: GameProvider[] = [
     createSteamProvider({
       ...(deps.steamApiKey ? { apiKey: deps.steamApiKey } : {}),
+      ...(deps.deadlockApiKey ? { deadlockApiKey: deps.deadlockApiKey } : {}),
       publicBaseUrl: deps.publicBaseUrl,
       client: deps.steamClient,
       openDotaClient: deps.openDotaClient,
+      ...(deps.deadlockClient ? { deadlockClient: deps.deadlockClient } : {}),
       rateLimiter: deps.rateLimiter,
     }),
     createRiotProvider({

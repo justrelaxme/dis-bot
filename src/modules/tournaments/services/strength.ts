@@ -2,24 +2,32 @@ import { sql } from 'drizzle-orm';
 import type { Database } from '../../../core/db/client.js';
 import { rankScore } from '../../identity/ranks/compare.js';
 import { verificationPossible } from '../../identity/providers/provider.js';
+import { DEADLOCK_MODE } from '../../identity/ranks/deadlock.js';
 import type { ProviderId, RankScale, RankSource } from '../../identity/schema.js';
 import type { TournamentGame } from '../schema.js';
 
 /**
  * Мост от турниров к рангам этапа 1. Здесь и только здесь дисциплина турнира
- * сопоставляется с провайдером данных: это разные оси, и связывать их в одном месте
- * дешевле, чем растаскивать сопоставление по коду.
- *
- * Для `other` провайдера нет вовсе — жеребьёвка по рангу для такой дисциплины
- * невозможна, и это законное состояние, а не поломка: все получают нулевую силу,
- * и сетка раскладывается по порядку записи.
+ * сопоставляется с провайдером данных и его режимами: Steam обслуживает сразу Dota 2 и
+ * Deadlock, поэтому фильтр по `mode` обязателен — без него медаль Dota попадала бы в посев
+ * и лидерборд Deadlock и наоборот.
  */
-const GAME_TO_PROVIDER: Record<TournamentGame, ProviderId | null> = {
+export const GAME_TO_PROVIDER: Record<TournamentGame, ProviderId> = {
   dota2: 'steam',
+  deadlock: 'steam',
   lol: 'riot-lol',
   tft: 'riot-tft',
   valorant: 'riot-valorant',
   genshin: 'enka',
+};
+
+export const GAME_RANK_MODES: Record<TournamentGame, readonly string[]> = {
+  dota2: ['dota-mmr'],
+  deadlock: [DEADLOCK_MODE],
+  lol: ['solo-duo', 'flex'],
+  tft: ['tft-ranked', 'tft-double-up'],
+  valorant: ['val-competitive'],
+  genshin: ['genshin-abyss'],
 };
 
 interface StrengthRow extends Record<string, unknown> {
@@ -42,7 +50,6 @@ interface StrengthRow extends Record<string, unknown> {
  */
 export async function hasUsableLink(db: Database, userId: string, game: TournamentGame): Promise<boolean> {
   const provider = GAME_TO_PROVIDER[game];
-  if (provider === null) return true;
 
   // Подтверждение требуется только там, где оно вообще возможно. У Valorant его нет и не
   // будет, и требовать его значило бы навсегда считать игрока Valorant непривязанным —
@@ -61,6 +68,7 @@ export async function hasUsableLink(db: Database, userId: string, game: Tourname
 export function linkCommandFor(game: TournamentGame): string {
   switch (game) {
     case 'dota2':
+    case 'deadlock':
       return '/link steam';
     case 'lol':
     case 'tft':
@@ -129,11 +137,12 @@ export async function entrantStrengths(
   game: TournamentGame,
 ): Promise<Map<number, number>> {
   const provider = GAME_TO_PROVIDER[game];
+  const modes = GAME_RANK_MODES[game];
   const strengths = new Map<number, number>();
-  if (provider === null) return strengths;
+  if (modes.length === 0) return strengths;
 
   // Последний снимок по каждой паре (аккаунт, режим) для подтверждённых привязок игроков
-  // этого турнира. DISTINCT ON — ровно тот инструмент, который для этого есть в Postgres.
+  // этого турнира — только по режимам выбранной дисциплины.
   const result = await db.execute<StrengthRow>(sql`
     select distinct on (m.entrant_id, m.user_id, s.mode)
       m.entrant_id, m.user_id, s.scale, s.tier, s.division, s.points, s.source, s.mode
@@ -141,7 +150,12 @@ export async function entrantStrengths(
     join game_accounts a
       on a.user_id = m.user_id and a.provider = ${provider}
       ${verificationPossible(provider) ? sql`and a.verified_at is not null` : sql``}
-    join rank_snapshots s on s.account_id = a.id
+    join rank_snapshots s
+      on s.account_id = a.id
+      and s.mode in (${sql.join(
+        modes.map((mode) => sql`${mode}`),
+        sql`, `,
+      )})
     where m.tournament_id = ${tournamentId}
     order by m.entrant_id, m.user_id, s.mode, s.captured_at desc
   `);
