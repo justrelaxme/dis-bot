@@ -1,9 +1,12 @@
+import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildDeadlockPlayerCard,
   createDeadlockStatsService,
+  DEADLOCK_HERO_FALLBACK_CATALOG,
   parseDeadlockAccountId,
   renderDeadlockStatsPage,
+  STATS_CLIENT_SCRIPT,
   type FetchLike,
 } from '../../../src/modules/web/deadlock-stats.js';
 
@@ -84,7 +87,7 @@ describe('статистика игрока Deadlock', () => {
       if (url.includes('/players/hero-stats')) return jsonResponse([{ hero_id: 6, matches_played: 5, wins: 3, kills: 30, deaths: 15, assists: 30 }]);
       if (url.includes('/players/55/match-history')) return jsonResponse([]);
       if (url.includes('/players/55/mate-stats')) return jsonResponse([]);
-      if (url.includes('/v2/heroes')) return jsonResponse([{ id: 6, name: 'Abrams' }]);
+      if (url.includes('/v1/assets/heroes')) return jsonResponse([{ id: 6, name: 'Abrams' }]);
       return jsonResponse([], 404);
     });
 
@@ -100,26 +103,127 @@ describe('статистика игрока Deadlock', () => {
     expect(fetchMock.mock.calls.length).toBe(callsAfterFirst);
   });
 
-  it('не кэширует пустой справочник героев при временном сбое assets.deadlock-api.com', async () => {
+  it('резолвит Bebop (#15) из встроенного каталога и не кэширует сбой /v1/assets/heroes', async () => {
+    expect(DEADLOCK_HERO_FALLBACK_CATALOG[15]?.name).toBe('Bebop');
     let heroCalls = 0;
     const fetchMock = vi.fn<FetchLike>(async (url) => {
-      if (url.includes('/v2/heroes')) {
+      if (url.includes('/v1/assets/heroes')) {
         heroCalls += 1;
         if (heroCalls <= 2) return jsonResponse({}, 503);
-        return jsonResponse([{ id: 6, name: 'Abrams' }]);
+        return jsonResponse([{ id: 9999, name: 'FutureHero' }]);
       }
       if (url.includes('/players/steam')) return jsonResponse([{ account_id: 77, personaname: 'Test' }]);
       if (url.includes('/rank')) return jsonResponse({ badge: 81 });
-      if (url.includes('/hero-stats')) return jsonResponse([{ hero_id: 6, matches_played: 3, wins: 2, kills: 9, deaths: 3, assists: 12 }]);
+      if (url.includes('/hero-stats')) {
+        return jsonResponse([
+          { hero_id: 15, matches_played: 5, wins: 3, kills: 20, deaths: 10, assists: 25 },
+          { hero_id: 9999, matches_played: 3, wins: 2, kills: 9, deaths: 3, assists: 12 },
+        ]);
+      }
       return jsonResponse([]);
     });
 
     const service = createDeadlockStatsService({ fetchImpl: fetchMock });
     const first = await service.getPlayerCard(77);
-    expect(first.card.topHeroes[0]?.name).toBe('Герой #6');
+    expect(first.card.topHeroes[0]?.name).toBe('Bebop');
+    expect(first.card.topHeroes[0]?.imageUrl).toContain('bebop_sm.webp');
+    expect(first.card.topHeroes[1]?.name).toBe('Герой #9999');
 
     const second = await service.getPlayerCard(78);
-    expect(second.card.topHeroes[0]?.name).toBe('Abrams');
+    expect(second.card.topHeroes[0]?.name).toBe('Bebop');
+    expect(second.card.topHeroes[1]?.name).toBe('FutureHero');
+  });
+
+  it('строит расширенную аналитику, срезы периодов, радар и валидный клиентский скрипт', () => {
+    expect(() => new vm.Script(STATS_CLIENT_SCRIPT)).not.toThrow();
+    const now = new Date('2026-12-09T12:00:00Z');
+    const nowSec = Math.floor(now.getTime() / 1000);
+    const card = buildDeadlockPlayerCard({
+      accountId: 88,
+      profile: { account_id: 88, personaname: 'Valkyrie' },
+      rank: { badge: 102 },
+      heroStats: [
+        {
+          hero_id: 15,
+          matches_played: 20,
+          wins: 13,
+          time_played: 42_000,
+          ending_level: 34.5,
+          kills: 180,
+          deaths: 80,
+          assists: 220,
+          networth_per_min: 1380,
+          damage_per_min: 980,
+          damage_per_soul: 0.71,
+          obj_damage_per_min: 195,
+          damage_taken_per_min: 520,
+          damage_mitigated_per_min: 310,
+          last_hits_per_min: 7.4,
+          denies_per_match: 4.2,
+          total_player_damage: 650_000,
+          total_boss_damage: 140_000,
+          total_creep_damage: 900_000,
+          total_neutral_damage: 450_000,
+          accuracy: 0.48,
+          crit_shot_rate: 0.16,
+          mvp_rank_counts: [4, 3, 2],
+          mvp_rated_matches: 18,
+        },
+      ],
+      matchHistory: [
+        { match_id: 1, hero_id: 15, start_time: nowSec - 3600, match_duration_s: 1400, match_result: 0, player_team: 0, player_kills: 10, player_deaths: 2, player_assists: 11, net_worth: 34_000, last_hits: 98, denies: 5, hero_level: 31 },
+        { match_id: 2, hero_id: 15, start_time: nowSec - 2 * 86_400, match_duration_s: 2100, match_result: 0, player_team: 0, player_kills: 8, player_deaths: 4, player_assists: 9, net_worth: 44_000, last_hits: 140, denies: 3, hero_level: 35 },
+        { match_id: 3, hero_id: 15, start_time: nowSec - 45 * 86_400, match_duration_s: 2600, match_result: 0, player_team: 1, player_kills: 4, player_deaths: 7, player_assists: 6, net_worth: 41_000, last_hits: 120, denies: 2, hero_level: 33 },
+      ],
+      mateStats: [],
+      enemyStats: [{ enemy_id: 99, matches_played: 5, wins: 4 }],
+      mateProfiles: new Map([[99, { account_id: 99, personaname: 'RivalX' }]]),
+      heroes: {},
+      now,
+    });
+
+    expect(card.topHeroes[0]?.name).toBe('Bebop');
+    expect(card.advanced.radar).toHaveLength(6);
+    expect(card.advanced.heatmap).toHaveLength(84);
+    expect(card.advanced.streak).toEqual({ kind: 'w', count: 2, bestWin: 2 });
+    expect(card.advanced.mvpCounts).toEqual([4, 3, 2]);
+    expect(card.advanced.mvpPodiumPct).toBe(50);
+    expect(card.advanced.critPct).toBe(16);
+    expect(card.advanced.sides.amber).toMatchObject({ matches: 2, wins: 2, winrate: 100 });
+    expect(card.advanced.sides.sapphire).toMatchObject({ matches: 1, wins: 0, winrate: 0 });
+    expect(card.advanced.periods.find((p) => p.key === '7d')?.matches).toBe(2);
+    expect(card.advanced.periods.find((p) => p.key === '90d')?.matches).toBe(3);
+    expect(card.advanced.damageMix.total).toBe(2_140_000);
+    expect(card.enemies[0]).toMatchObject({ accountId: 99, name: 'RivalX', winrate: 80 });
+
+    const html = renderDeadlockStatsPage({
+      result: { card, cached: false, stale: false, storedAt: now.toISOString() },
+      draftUrl: '/draft/1',
+    });
+    expect(html).toContain('Bebop');
+    expect(html).toContain('id="dlTrendSvg"');
+    expect(html).toContain('id="dlTrendData"');
+    expect(html).toContain('Профиль стиля');
+    expect(html).toContain('Активность за 12 недель');
+    expect(html).toContain('Amber Hand');
+    expect(html).toContain('RivalX');
+
+    const fallbackPool = buildDeadlockPlayerCard({
+      accountId: 88,
+      profile: { account_id: 88, personaname: 'Valkyrie' },
+      rank: null,
+      heroStats: [],
+      matchHistory: [
+        { match_id: 1, hero_id: 15, start_time: nowSec - 3600, match_duration_s: 1800, match_result: 0, player_team: 0, player_kills: 9, player_deaths: 3, player_assists: 12, net_worth: 36_000, last_hits: 120, denies: 4 },
+        { match_id: 2, hero_id: 2, start_time: nowSec - 7200, match_duration_s: 1800, match_result: 1, player_team: 0, player_kills: 5, player_deaths: 5, player_assists: 8, net_worth: 30_000, last_hits: 100, denies: 2 },
+      ],
+      mateStats: [],
+      mateProfiles: new Map(),
+      heroes: {},
+      now,
+    });
+    expect(fallbackPool.advanced.totalHeroesPlayed).toBe(2);
+    expect(fallbackPool.topHeroes.map((h) => h.name)).toEqual(['Bebop', 'Seven']);
   });
 
   it('экранирует HTML-символы и отбрасывает небезопасные ссылки профиля', () => {

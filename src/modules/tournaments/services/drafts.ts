@@ -44,7 +44,7 @@ export const STEP_TIMEOUT_MS = 60_000;
 
 const OPENDOTA_HEROES = 'https://api.opendota.com/api/heroes';
 const HERO_CACHE_KEY = 'dota:heroes';
-const DEADLOCK_HEROES_URL = 'https://assets.deadlock-api.com/v2/heroes?only_active=true';
+const DEADLOCK_HEROES_URL = 'https://api.deadlock-api.com/v1/assets/heroes?only_active=true';
 const DEADLOCK_HERO_CACHE_KEY = 'deadlock:heroes';
 /** Сутки: списки меняются с патчем, а патчи выходят не чаще. */
 const CATALOG_TTL_MS = 24 * 60 * 60 * 1_000;
@@ -291,9 +291,9 @@ export function createDraftsService(deps: {
   }
 
   /**
-   * Список активных героев Deadlock из `assets.deadlock-api.com`. Отбрасываем героев в
-   * разработке и отключённых в патче: в пуле драфта должны быть только те, кого реально
-   * выбрать в лобби.
+   * Список активных героев Deadlock из `api.deadlock-api.com/v1/assets/heroes`. Отбрасываем
+   * героев в разработке и отключённых в патче: в пуле драфта должны быть только те, кого
+   * реально выбрать в лобби.
    */
   async function deadlockHeroes(): Promise<DraftOption[] | null> {
     return catalog(deps.deadlockAssetsClient, DEADLOCK_HERO_CACHE_KEY, 'список героев Deadlock', async (client) => {
