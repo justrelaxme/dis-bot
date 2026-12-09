@@ -159,6 +159,10 @@ const envSchema = z.object({
     .default(7),
   /** По умолчанию в 4 утра: время, когда на игровом сервере тише всего. */
   BACKUP_CRON: z.string().min(1).default('0 4 * * *'),
+  /** Необязательный канал Discord для еженедельной сводки клуба Deadlock. */
+  DEADLOCK_DIGEST_CHANNEL_ID: emptyToUndefined(snowflake.optional()),
+  /** По умолчанию каждое воскресенье в 19:00. */
+  DEADLOCK_DIGEST_CRON: z.string().min(1).default('0 19 * * 0'),
 });
 
 export type Config = z.infer<typeof envSchema>;

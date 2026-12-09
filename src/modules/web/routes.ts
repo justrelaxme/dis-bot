@@ -33,7 +33,8 @@ import {
   type LeaderboardEntry,
   type PlayerView,
 } from './render.js';
-import { registerDeadlockStatsRoutes } from './deadlock-stats.js';
+import { listVerifiedSteamClubLinks, loadServerClubReport, renderDeadlockClubPage } from './deadlock-club.js';
+import { createDeadlockStatsService, registerDeadlockStatsRoutes } from './deadlock-stats.js';
 import { registerModelAssetRoutes, scanModelInventory } from './models.js';
 import { RULES_STYLE, renderRules } from './rules.js';
 import { renderUniversePage } from './universe-page.js';
@@ -113,26 +114,52 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
   const { db, cache } = deps;
   const circuit = createCircuitService({ db });
   registerModelAssetRoutes(server);
+  const deadlockService = createDeadlockStatsService({ cache });
+  const resolveDeadlockDraftUrl = async (): Promise<string | null> => {
+    const [row] = await db
+      .select({ matchId: matchDrafts.matchId })
+      .from(matchDrafts)
+      .innerJoin(tournaments, eq(tournaments.id, matchDrafts.tournamentId))
+      .where(
+        and(
+          eq(tournaments.guildId, deps.guildId),
+          eq(tournaments.game, 'deadlock'),
+          eq(tournaments.state, 'running'),
+          isNull(matchDrafts.completedAt),
+        ),
+      )
+      .orderBy(desc(matchDrafts.id))
+      .limit(1);
+    return row ? `/draft/${row.matchId}` : null;
+  };
   registerDeadlockStatsRoutes(server, {
     cache,
+    service: deadlockService,
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
-    resolveDraftUrl: async () => {
-      const [row] = await db
-        .select({ matchId: matchDrafts.matchId })
-        .from(matchDrafts)
-        .innerJoin(tournaments, eq(tournaments.id, matchDrafts.tournamentId))
-        .where(
-          and(
-            eq(tournaments.guildId, deps.guildId),
-            eq(tournaments.game, 'deadlock'),
-            eq(tournaments.state, 'running'),
-            isNull(matchDrafts.completedAt),
-          ),
-        )
-        .orderBy(desc(matchDrafts.id))
-        .limit(1);
-      return row ? `/draft/${row.matchId}` : null;
-    },
+    resolveDraftUrl: resolveDeadlockDraftUrl,
+    resolveClubAccountIds: async () => new Set((await listVerifiedSteamClubLinks(db)).map((l) => l.accountId)),
+  });
+
+  server.get<{ Querystring: { refresh?: string } }>('/deadlock/club', async (request, reply) => {
+    const [draftUrl, report] = await Promise.all([
+      resolveDeadlockDraftUrl(),
+      loadServerClubReport({
+        db,
+        guildId: deps.guildId,
+        service: deadlockService,
+        cache,
+        forceRefresh: request.query.refresh === '1',
+      }),
+    ]);
+    return reply
+      .header('cache-control', 'private, max-age=60')
+      .type('text/html; charset=utf-8')
+      .send(renderDeadlockClubPage({ report, draftUrl }));
+  });
+
+  server.get('/api/deadlock/club', async (_request, reply) => {
+    const report = await loadServerClubReport({ db, guildId: deps.guildId, service: deadlockService, cache });
+    return reply.header('cache-control', 'private, max-age=60').send(report);
   });
 
   /** Отдаёт готовый HTML из кэша, а если его нет — строит и кладёт. */

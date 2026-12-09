@@ -24,6 +24,7 @@
     "test:services:down": "node scripts/test-services.mjs down"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "croner": "^10.0.1",
     "discord.js": "^14.27.0",
     "drizzle-orm": "^0.45.2",

@@ -10,7 +10,10 @@ import type { Logger } from '../../core/logger.js';
 import type { BotModule, EventHandler } from '../../core/module.js';
 import type { RateLimiter } from '../../core/rate-limit.js';
 import { createCardCommand } from './commands/card.js';
+import { createDlDigestCommand } from './commands/dldigest.js';
 import { createDlStatsCommand } from './commands/dlstats.js';
+import { buildDeadlockDigestMessage, loadServerClubReport } from '../web/deadlock-club.js';
+import { createDeadlockStatsService } from '../web/deadlock-stats.js';
 import { createLinkCommand, type IdentityDeps } from './commands/link.js';
 import { createProfileCommand } from './commands/profile.js';
 import { createRankSyncCommand } from './commands/ranksync.js';
@@ -148,6 +151,10 @@ export function createIdentityModule(deps: IdentityModuleDeps): BotModule {
   });
 
   const identityDeps: IdentityDeps = { linking, providers, roles, rankSync, bus: deps.bus, chronicle };
+  const deadlockStats = createDeadlockStatsService({
+    cache: deps.cache,
+    ...(deadlockApiKey ? { apiKey: deadlockApiKey } : {}),
+  });
 
   return {
     name: 'identity',
@@ -161,9 +168,15 @@ export function createIdentityModule(deps: IdentityModuleDeps): BotModule {
       createCardCommand({ db: deps.db, publicBaseUrl: deps.config.PUBLIC_BASE_URL }),
       createDlStatsCommand({
         linking,
+        service: deadlockStats,
+        publicBaseUrl: deps.config.PUBLIC_BASE_URL,
+      }),
+      createDlDigestCommand({
+        db: deps.db,
+        guildId: deps.config.DISCORD_GUILD_ID,
+        service: deadlockStats,
         cache: deps.cache,
         publicBaseUrl: deps.config.PUBLIC_BASE_URL,
-        ...(deadlockApiKey ? { apiKey: deadlockApiKey } : {}),
       }),
     ],
 
@@ -210,6 +223,25 @@ export function createIdentityModule(deps: IdentityModuleDeps): BotModule {
                 .where(and(eq(playerPages.guildId, row.guildId), eq(playerPages.userId, row.userId)));
             }
           }
+        },
+      },
+      {
+        name: 'identity:deadlock-digest',
+        cron: deps.config.DEADLOCK_DIGEST_CRON,
+        run: async (ctx) => {
+          const channelId = deps.config.DEADLOCK_DIGEST_CHANNEL_ID;
+          if (!channelId) return;
+          const channel = await ctx.client.channels.fetch(channelId).catch(() => null);
+          if (!channel || !channel.isSendable()) return;
+          const report = await loadServerClubReport({
+            db: deps.db,
+            guildId: deps.config.DISCORD_GUILD_ID,
+            service: deadlockStats,
+            cache: deps.cache,
+            forceRefresh: true,
+          });
+          if (report.memberCount === 0) return;
+          await channel.send(buildDeadlockDigestMessage(report, deps.config.PUBLIC_BASE_URL));
         },
       },
     ],

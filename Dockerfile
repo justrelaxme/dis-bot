@@ -24,7 +24,7 @@ ENV MIGRATIONS_DIR=/opt/app/src/core/db/migrations
 ENV PUBLIC_MODELS_DIR=/opt/app/public/models
 # pg_dump для бэкапа базы. Без него джоба обслуживания пишет в лог ошибку и работает
 # дальше — но образ без бэкапа означает потерю уровней и летописи при первом же сбое диска.
-RUN apk add --no-cache postgresql17-client
+RUN apk add --no-cache postgresql17-client font-dejavu
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /opt/app/dist ./dist

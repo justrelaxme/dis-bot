@@ -19,6 +19,8 @@ import {
   computeLaneThreats,
   computePersonalBans,
   computeRankPercentile,
+  DEFAULT_DEADLOCK_MAP,
+  parseActiveMatches,
   parseGlobalHeroMeta,
   parseHeroCounters,
   parseHeroSynergies,
@@ -26,9 +28,11 @@ import {
   parseRankDistribution,
   parseUpgradeItems,
   pickTopHeroBuilds,
+  type ActiveMatchSummary,
   type CompactLaneStat,
   type CompactPairStat,
   type CompareReport,
+  type DeadlockMapMeta,
   type DeadlockMatchDetail,
   type DuoPlanReport,
   type GlobalHeroMeta,
@@ -38,6 +42,7 @@ import {
   type PersonalBanTip,
   type RankDistBucket,
   type RankPercentileSummary,
+  type RawActiveMatch,
   type RawGlobalHeroStat,
   type RawHeroBuildEntry,
   type RawHeroBuildStat,
@@ -49,6 +54,8 @@ import {
   type RawUpgradeItem,
   type UpgradeItemMeta,
 } from './deadlock-meta.js';
+import { renderSvgToPng } from './deadlock-card-png.js';
+import { renderDeadlockLivePage } from './deadlock-club.js';
 import {
   renderDeadlockComparePage,
   renderDeadlockDuoPage,
@@ -1510,6 +1517,7 @@ export interface DeadlockStatsService {
   getDuoPlan(accountIdA: number, accountIdB: number): Promise<{ cardA: DeadlockPlayerCard; cardB: DeadlockPlayerCard; plan: DuoPlanReport }>;
   getMatchDetail(matchId: number): Promise<DeadlockMatchDetail | null>;
   getMetaReport(): Promise<MetaPageReport>;
+  getActiveMatches(): Promise<ActiveMatchSummary[]>;
 }
 
 export function createDeadlockStatsService(options: {
@@ -1709,6 +1717,48 @@ export function createDeadlockStatsService(options: {
     }
   }
 
+  async function loadMapMeta(): Promise<DeadlockMapMeta> {
+    try {
+      const res = await cache.swr<DeadlockMapMeta>('deadlock:assets:map:v1', {
+        ttlMs: HEROES_TTL_MS * 4,
+        staleMs: HEROES_TTL_MS * 8,
+        load: async () => {
+          const raw = await fetchJson<{ radius?: number; images?: { minimap?: string; plain?: string } }>(
+            `${DEADLOCK_ASSETS_BASE}/map`,
+            false,
+          );
+          const radius = typeof raw.radius === 'number' && raw.radius > 1000 ? raw.radius : DEFAULT_DEADLOCK_MAP.radius;
+          const imageUrl = safeHttpUrl(raw.images?.minimap ?? raw.images?.plain) ?? DEFAULT_DEADLOCK_MAP.imageUrl;
+          return { radius, imageUrl };
+        },
+      });
+      return res.value;
+    } catch {
+      return DEFAULT_DEADLOCK_MAP;
+    }
+  }
+
+  async function getActiveMatches(): Promise<ActiveMatchSummary[]> {
+    try {
+      const res = await cache.swr<ActiveMatchSummary[]>('deadlock:matches:active:v1', {
+        ttlMs: 45_000,
+        staleMs: 90_000,
+        load: async () => {
+          const [rows, heroes] = await Promise.all([
+            fetchJson<RawActiveMatch[]>(`${DEADLOCK_API_BASE}/matches/active`, true),
+            loadHeroesMap(),
+          ]);
+          const parsed = parseActiveMatches(rows, (id) => resolveHeroMeta(id, heroes));
+          if (parsed.length === 0) throw new Error('Empty active matches');
+          return parsed;
+        },
+      });
+      return res.value;
+    } catch {
+      return [];
+    }
+  }
+
   async function fetchFreshPlayerCard(accountId: number): Promise<DeadlockPlayerCard> {
     const warnings: string[] = [];
     const safe = async <T>(label: string, fallback: T, task: Promise<T>): Promise<T> => {
@@ -1898,14 +1948,15 @@ export function createDeadlockStatsService(options: {
     },
     async getMatchDetail(matchId) {
       if (!Number.isSafeInteger(matchId) || matchId <= 0) return null;
-      const res = await cache.swr<DeadlockMatchDetail | null>(`deadlock:match:v2:${matchId}`, {
+      const res = await cache.swr<DeadlockMatchDetail | null>(`deadlock:match:v3:${matchId}`, {
         ttlMs: MATCH_TTL_MS,
         staleMs: MATCH_TTL_MS * 6,
         load: async () => {
-          const [raw, heroes, itemsById] = await Promise.all([
+          const [raw, heroes, itemsById, mapMeta] = await Promise.all([
             fetchJson<RawMatchMetadataResponse>(`${DEADLOCK_API_BASE}/matches/${matchId}/metadata`, true),
             loadHeroesMap(),
             loadUpgradeItems(),
+            loadMapMeta(),
           ]);
           const ids = [
             ...new Set(
@@ -1924,7 +1975,7 @@ export function createDeadlockStatsService(options: {
               if (typeof p.account_id === 'number' && p.personaname?.trim()) names.set(p.account_id, p.personaname.trim());
             }
           }
-          const detail = buildMatchDetail(raw, names, (id) => resolveHeroMeta(id, heroes), itemsById);
+          const detail = buildMatchDetail(raw, names, (id) => resolveHeroMeta(id, heroes), itemsById, mapMeta);
           if (!detail) throw new Error('Match metadata empty');
           return detail;
         },
@@ -1940,6 +1991,7 @@ export function createDeadlockStatsService(options: {
       ]);
       return buildMetaReport(meta, synergies, counters, (id) => resolveHeroMeta(id, heroes));
     },
+    getActiveMatches,
   };
 }
 
@@ -2942,6 +2994,8 @@ tr:last-child td { border-bottom: 0; }
 .rd-lbl { fill: rgba(242,238,230,0.52); font-family: var(--mono); font-size: 9px; }
 .rd-val { fill: rgba(242,238,230,0.72); font-family: var(--mono); font-size: 8.5px; }
 
+.live-chip { border-color: rgba(239,108,102,0.62) !important; background: rgba(239,108,102,0.18) !important; color: #ff9c97 !important; font-weight: 600; }
+
 .empty-box { padding: 2.2rem 1.4rem; text-align: center; color: var(--muted); font-size: 0.88rem; }
 .empty-mini { padding: 1.5rem 1rem; text-align: center; color: var(--faint); font-family: var(--mono); font-size: 0.66rem; }
 .foot {
@@ -2995,6 +3049,7 @@ export function renderDeadlockStatsPage(options: {
   query?: string;
   searchHits?: readonly DeadlockSearchHit[];
   result?: DeadlockStatsResult | null;
+  liveMatch?: ActiveMatchSummary | null;
   error?: string | null;
   draftUrl?: string | null;
   publicBaseUrl?: string;
@@ -3267,6 +3322,12 @@ export function renderDeadlockStatsPage(options: {
 </section>`
       : '';
 
+    const liveMe = options.liveMatch
+      ? [...options.liveMatch.amber, ...options.liveMatch.sapphire].find((p) => p.accountId === card.accountId)
+      : undefined;
+    const liveBtn = liveMe
+      ? `<a class="chip live-chip" href="/deadlock/live">● LIVE · ${escape(liveMe.heroName)}</a>`
+      : '';
     bodyHtml += `<section class="hero-card">
   ${topBgUrl ? `<div class="hc-bg" style="background-image:url('${escape(topBgUrl)}')"></div>` : ''}
   <div class="hc-left">
@@ -3290,8 +3351,9 @@ export function renderDeadlockStatsPage(options: {
     ${rankHtml}
     <a class="chip" href="#dlCoachSec">✦ Разбор</a>
     <a class="chip" href="/deadlock/compare?a=${card.accountId}">⚔ Сравнить</a>
+    ${liveBtn}
     <button type="button" class="chip" id="dlCopyDiscord" data-copy="${escape(discordSummary)}">Для Discord</button>
-    <a class="chip" href="/deadlock/player/${card.accountId}/card.svg" target="_blank" rel="noopener">Визитка SVG</a>
+    <a class="chip" href="/deadlock/player/${card.accountId}/card.png" target="_blank" rel="noopener">Визитка PNG</a>
     <a class="chip" href="/deadlock/player/${card.accountId}?refresh=1">↻ Обновить</a>
   </div>
 </section>
@@ -3482,7 +3544,9 @@ ${rankDistHtml}
     ? `<meta property="og:type" content="profile">
 <meta property="og:title" content="${escape(`${card.name} — ${card.rank?.label ?? 'Deadlock'} · ${card.totals.winrate.toFixed(1)}% WR`)}">
 <meta property="og:description" content="${escape(`Грейд ${card.advanced.impactGrade} (${card.advanced.archetype}) · KDA ${card.totals.kda.toFixed(2)} · ${card.totals.networthPerMin} душ/м · ${card.totals.matches} матчей`)}">
-<meta property="og:image" content="${escape(`${baseUrl}/deadlock/player/${card.accountId}/card.svg`)}">
+<meta property="og:image" content="${escape(`${baseUrl}/deadlock/player/${card.accountId}/card.png`)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">`
     : '';
 
@@ -3508,7 +3572,9 @@ ${buildThreeImportMap(inv.hasLocalThree)}
     <a class="chip" href="/worlds">Вся система</a>
   </div>
   <div class="nav-row">
+    <a class="chip" href="/deadlock/club">★ Клуб</a>
     <a class="chip" href="/deadlock/meta">◈ Мета</a>
+    <a class="chip" href="/deadlock/live">● Лайв</a>
     <a class="chip" href="/deadlock/compare">⚔ Сравнить 1v1</a>
     <a class="chip" href="/deadlock/duo">✦ Дуо-синергии</a>
     <a class="chip" href="/leaderboard/deadlock">Лидерборд</a>
@@ -3538,6 +3604,7 @@ export function registerDeadlockStatsRoutes(
     cache?: SwrCacheLike;
     service?: DeadlockStatsService;
     resolveDraftUrl?: () => Promise<string | null> | string | null;
+    resolveClubAccountIds?: () => Promise<ReadonlySet<number>>;
     publicBaseUrl?: string;
   } = {},
 ): void {
@@ -3581,11 +3648,15 @@ export function registerDeadlockStatsRoutes(
       }
 
       try {
-        const result = await service.getPlayerCard(accountId, { forceRefresh: request.query.refresh === '1' });
+        const [result, active] = await Promise.all([
+          service.getPlayerCard(accountId, { forceRefresh: request.query.refresh === '1' }),
+          service.getActiveMatches().catch(() => [] as ActiveMatchSummary[]),
+        ]);
+        const liveMatch = active.find((m) => [...m.amber, ...m.sapphire].some((p) => p.accountId === accountId)) ?? null;
         return reply
           .header('cache-control', 'private, max-age=30')
           .type('text/html; charset=utf-8')
-          .send(renderDeadlockStatsPage({ result, draftUrl, ...(options.publicBaseUrl ? { publicBaseUrl: options.publicBaseUrl } : {}) }));
+          .send(renderDeadlockStatsPage({ result, liveMatch, draftUrl, ...(options.publicBaseUrl ? { publicBaseUrl: options.publicBaseUrl } : {}) }));
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Не удалось загрузить профиль из deadlock-api.com.';
         return reply
@@ -3716,6 +3787,34 @@ export function registerDeadlockStatsRoutes(
     } catch (err) {
       return reply.code(502).send({ error: err instanceof Error ? err.message : 'Upstream error.' });
     }
+  });
+
+  server.get<{ Params: { accountId: string } }>('/deadlock/player/:accountId/card.png', async (request, reply) => {
+    const accountId = parseDeadlockAccountId(request.params.accountId);
+    if (accountId === null) return reply.code(400).send({ error: 'Invalid Steam account ID.' });
+    try {
+      const result = await service.getPlayerCard(accountId);
+      const png = renderSvgToPng(renderDeadlockPlayerCardSvg(result.card));
+      return reply.header('cache-control', 'public, max-age=180').type('image/png').send(png);
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : 'Card render error.' });
+    }
+  });
+
+  server.get('/deadlock/live', async (_request, reply) => {
+    const [draftUrl, matches, clubAccountIds] = await Promise.all([
+      Promise.resolve(options.resolveDraftUrl?.()).then((v) => v ?? null),
+      service.getActiveMatches().catch(() => [] as ActiveMatchSummary[]),
+      options.resolveClubAccountIds?.().catch(() => new Set<number>()) ?? Promise.resolve(new Set<number>()),
+    ]);
+    return reply
+      .header('cache-control', 'public, max-age=30')
+      .type('text/html; charset=utf-8')
+      .send(renderDeadlockLivePage({ matches, clubAccountIds, draftUrl }));
+  });
+
+  server.get('/api/deadlock/live', async (_request, reply) => {
+    return reply.header('cache-control', 'public, max-age=30').send({ items: await service.getActiveMatches() });
   });
 
   server.get<{ Params: { accountId: string } }>('/deadlock/player/:accountId/card.svg', async (request, reply) => {

@@ -331,19 +331,85 @@ th[data-msort]:hover, th[data-msort].on { color: var(--accent); }
 .pair-left { display: flex; align-items: center; gap: 0.45rem; min-width: 0; font-size: 0.81rem; }
 .pair-right { text-align: right; font-family: var(--mono); font-size: 0.66rem; flex-shrink: 0; }
 
+/* ── Tactical Map, Pacing & Item Timeline ────────────────────────────────────────── */
+.map-controls { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
+.map-sel { padding: 0.32rem 0.72rem; border-radius: 999px; border: 1px solid var(--line-hi); background: rgba(4,7,14,0.88); color: var(--ink); font: inherit; font-size: 0.74rem; max-width: 240px; }
+.map-sel:focus { outline: none; border-color: var(--accent); }
+.map-slider { display: inline-flex; align-items: center; gap: 0.42rem; font-family: var(--mono); font-size: 0.61rem; color: var(--muted); }
+.map-slider input[type=range] { width: 132px; accent-color: var(--accent); }
+.map-layout { display: grid; grid-template-columns: minmax(280px, 500px) 1fr; gap: 1rem; padding: 1rem 1.15rem; align-items: start; }
+.map-stage { position: relative; aspect-ratio: 1 / 1; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid var(--line-hi); background: radial-gradient(circle at 50% 50%, #10192b, #050912); }
+.map-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.72; filter: saturate(0.75) contrast(1.08); pointer-events: none; }
+.map-bg.broken { display: none; }
+.map-svg { position: relative; z-index: 2; width: 100%; height: 100%; display: block; }
+.map-tip { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 4; padding: 0.42rem 0.68rem; border-radius: 10px; background: rgba(4,7,15,0.92); border: 1px solid var(--line-hi); font-family: var(--mono); font-size: 0.61rem; color: var(--ink); opacity: 0; pointer-events: none; transition: opacity 0.14s; }
+.map-tip.on { opacity: 1; }
+.map-side { display: grid; gap: 0.65rem; min-width: 0; }
+.map-leg { display: flex; flex-wrap: wrap; gap: 0.55rem 0.9rem; font-family: var(--mono); font-size: 0.6rem; color: var(--muted); }
+.map-feed { display: grid; gap: 0.34rem; max-height: 410px; overflow-y: auto; padding-right: 4px; }
+.mf-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.36rem 0.6rem; border-radius: 9px; border: 1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.025); font-family: var(--mono); font-size: 0.6rem; }
+.mf-row b { color: var(--ink); }
+
+.pace-body { padding: 0.85rem 1.15rem 1rem; display: grid; gap: 0.75rem; }
+.pace-marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.6rem; }
+.pm-card { padding: 0.58rem 0.78rem; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.028); }
+.pm-card span { display: block; font-family: var(--mono); font-size: 0.55rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+.pm-card b { display: inline-block; margin-top: 0.14rem; font-family: var(--display); font-size: 0.92rem; }
+.pm-card small { display: block; font-family: var(--mono); font-size: 0.59rem; color: var(--muted); }
+.pace-svg { width: 100%; height: auto; display: block; }
+
+.it-body { padding: 0.88rem 1.15rem 1rem; display: grid; gap: 0.9rem; }
+.it-toggle { display: inline-flex; align-items: center; gap: 0.38rem; font-family: var(--mono); font-size: 0.61rem; color: var(--muted); cursor: pointer; }
+.it-who { font-family: var(--display); font-size: 0.76rem; margin-bottom: 0.42rem; }
+.it-bands { display: flex; gap: 0.55rem; overflow-x: auto; padding-bottom: 6px; }
+.it-band { min-width: 128px; flex: 1 0 128px; padding: 0.55rem 0.62rem; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.024); display: grid; align-content: start; gap: 0.34rem; }
+.it-bhead { font-family: var(--mono); font-size: 0.55rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 0.24rem; }
+.it-chip { display: flex; align-items: center; gap: 0.4rem; padding: 0.24rem 0.32rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: rgba(8,12,24,0.7); min-width: 0; }
+.it-chip.sold { opacity: 0.48; }
+.it-chip.sold strong { text-decoration: line-through; }
+.it-chip strong { display: block; font-size: 0.68rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it-chip em { display: block; font-style: normal; font-family: var(--mono); font-size: 0.53rem; color: var(--faint); }
+
+/* ── Club & Live Scout ───────────────────────────────────────────────────────────── */
+.award-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+.award-card { padding: 0.88rem 1rem; border-radius: 16px; border: 1px solid var(--line); background: var(--card); border-top: 2.5px solid var(--ac, var(--accent)); }
+.award-card span { display: block; font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.award-card b { display: block; margin-top: 0.24rem; font-family: var(--display); font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.award-card strong { display: inline-block; margin-top: 0.18rem; font-family: var(--mono); font-size: 0.8rem; color: var(--ac, var(--accent)); }
+.award-card small { display: block; font-family: var(--mono); font-size: 0.58rem; color: var(--muted); }
+.live-pill { display: inline-flex; align-items: center; gap: 0.32rem; padding: 0.12rem 0.48rem; border-radius: 999px; background: rgba(239,108,102,0.18); border: 1px solid rgba(239,108,102,0.58); color: #ff8e89; font-family: var(--mono); font-size: 0.54rem; font-weight: 700; letter-spacing: 0.1em; margin-left: 5px; }
+.live-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #ff5b54; box-shadow: 0 0 8px #ff5b54; }
+.live-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); gap: 0.85rem; margin-top: 0.95rem; }
+.live-card { padding: 0.95rem 1.05rem; border-radius: 18px; border: 1px solid var(--line); background: var(--card); display: grid; gap: 0.65rem; }
+.live-card.club-hit { border-color: rgba(200,255,46,0.58); box-shadow: 0 0 0 1px rgba(200,255,46,0.22) inset; }
+.live-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-family: var(--mono); font-size: 0.6rem; color: var(--muted); }
+.live-rosters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.live-col { display: grid; gap: 0.28rem; }
+.live-col.sap { text-align: right; }
+.live-p { display: flex; align-items: center; gap: 0.38rem; font-size: 0.74rem; padding: 0.18rem 0.3rem; border-radius: 8px; background: rgba(255,255,255,0.025); }
+.live-col.sap .live-p { flex-direction: row-reverse; }
+.live-p.club-me { background: rgba(184,217,78,0.18); border: 1px solid rgba(184,217,78,0.45); }
+.live-bar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,0.07); }
+
 .empty-box { padding: 2.2rem 1.4rem; text-align: center; color: var(--muted); font-size: 0.88rem; }
 .foot { margin-top: 2.4rem; padding-top: 1rem; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-family: var(--mono); font-size: 0.59rem; color: var(--faint); }
 
 @media (max-width: 960px) {
   .dual-form { grid-template-columns: 1fr; }
   .swap-btn { justify-self: center; }
-  .duel-banner, .m-banner, .cmp-grid, .gold-cmp, .death-grid, .meta-dual { grid-template-columns: 1fr; }
+  .duel-banner, .m-banner, .cmp-grid, .gold-cmp, .death-grid, .meta-dual, .map-layout, .live-grid { grid-template-columns: 1fr; }
   .db-side.b { flex-direction: row; text-align: left; }
   .mb-team.sapphire { text-align: left; }
 }
 `;
 
-function shell(title: string, active: 'compare' | 'duo' | 'match' | 'meta', body: string, draftUrl?: string | null, extraScript = ''): string {
+export function renderDeadlockExtraShell(
+  title: string,
+  active: 'compare' | 'duo' | 'match' | 'meta' | 'club' | 'live',
+  body: string,
+  draftUrl?: string | null,
+  extraScript = '',
+): string {
   const inv = scanModelInventory();
   return `<!doctype html>
 <html lang="ru">
@@ -362,7 +428,9 @@ ${buildThreeImportMap(inv.hasLocalThree)}
 <header class="topbar">
   <div class="nav-row">
     <a class="chip" href="/deadlock/player">← Поиск DL</a>
+    <a class="chip${active === 'club' ? ' active' : ''}" href="/deadlock/club">★ Клуб</a>
     <a class="chip${active === 'meta' ? ' active' : ''}" href="/deadlock/meta">◈ Мета</a>
+    <a class="chip${active === 'live' ? ' active' : ''}" href="/deadlock/live">● Лайв</a>
     <a class="chip${active === 'compare' ? ' active' : ''}" href="/deadlock/compare">⚔ Сравнить 1v1</a>
     <a class="chip${active === 'duo' ? ' active' : ''}" href="/deadlock/duo">✦ Дуо-синергии</a>
     <a class="chip" href="/world/deadlock">Планета</a>
@@ -382,6 +450,8 @@ ${extraScript}
 </body>
 </html>`;
 }
+
+const shell = renderDeadlockExtraShell;
 
 function renderDualRadarSvg(axesA: readonly DeadlockRadarAxis[], axesB: readonly DeadlockRadarAxis[]): string {
   const cx = 195;
@@ -806,13 +876,8 @@ function renderDeathsPanel(m: DeadlockMatchDetail, focusId: number | null): stri
 
 export const MATCH_CLIENT_SCRIPT = String.raw`(function () {
   var elData = document.getElementById('dlLeadData');
-  var svg = document.getElementById('dlLeadSvg');
-  var tip = document.getElementById('dlLeadTip');
-  if (!elData || !svg) return;
+  if (!elData) return;
   var payload = JSON.parse(elData.textContent || '{}');
-  var pts = payload.timeline || [];
-  var bosses = payload.midBosses || [];
-  if (pts.length < 2) return;
   var ns = 'http://www.w3.org/2000/svg';
   function n(tag, a, t) {
     var e = document.createElementNS(ns, tag);
@@ -820,71 +885,321 @@ export const MATCH_CLIENT_SCRIPT = String.raw`(function () {
     if (t != null) e.textContent = String(t);
     return e;
   }
-  var W = 960, H = 200, pL = 54, pR = 20, pT = 18, pB = 26;
-  var cw = W - pL - pR, ch = H - pT - pB;
-  var maxSec = Math.max(pts[pts.length - 1].sec, 1);
-  var maxAbs = Math.max(2500, Math.max.apply(null, pts.map(function (p) { return Math.abs(p.lead); })) * 1.15);
-  var xOf = function (s) { return pL + (s / maxSec) * cw; };
-  var yOf = function (v) { return pT + (0.5 - (v / (maxAbs * 2))) * ch; };
-  var midY = yOf(0);
-  var fmtK = function (v) { var a = Math.abs(v); return (v >= 0 ? '+' : '−') + (a >= 1000 ? (a / 1000).toFixed(1) + 'k' : String(a)); };
+  function clear(el) { while (el && el.firstChild) el.removeChild(el.firstChild); }
+  function fmtK(v) { var a = Math.abs(v); return a >= 1000 ? (a / 1000).toFixed(1) + 'k' : String(Math.round(a)); }
+  function fmtSigned(v) { return (v >= 0 ? '+' : '−') + fmtK(v); }
 
-  var defs = n('defs');
-  var gA = n('linearGradient', { id: 'gAmb', x1: '0', y1: '0', x2: '0', y2: '1' });
-  gA.appendChild(n('stop', { offset: '0%', 'stop-color': '#f5a623', 'stop-opacity': '0.48' }));
-  gA.appendChild(n('stop', { offset: '100%', 'stop-color': '#f5a623', 'stop-opacity': '0.02' }));
-  var gS = n('linearGradient', { id: 'gSap', x1: '0', y1: '1', x2: '0', y2: '0' });
-  gS.appendChild(n('stop', { offset: '0%', 'stop-color': '#5eb2ff', 'stop-opacity': '0.48' }));
-  gS.appendChild(n('stop', { offset: '100%', 'stop-color': '#5eb2ff', 'stop-opacity': '0.02' }));
-  var cTop = n('clipPath', { id: 'clipTop' });
-  cTop.appendChild(n('rect', { x: pL, y: pT, width: cw, height: midY - pT }));
-  var cBot = n('clipPath', { id: 'clipBot' });
-  cBot.appendChild(n('rect', { x: pL, y: midY, width: cw, height: pT + ch - midY }));
-  defs.appendChild(gA); defs.appendChild(gS); defs.appendChild(cTop); defs.appendChild(cBot);
-  svg.appendChild(defs);
+  var svg = document.getElementById('dlLeadSvg');
+  var tip = document.getElementById('dlLeadTip');
+  var pts = payload.timeline || [];
+  var bosses = payload.midBosses || [];
+  if (svg && pts.length >= 2) {
+    var W = 960, H = 200, pL = 54, pR = 20, pT = 18, pB = 26;
+    var cw = W - pL - pR, ch = H - pT - pB;
+    var maxSec = Math.max(pts[pts.length - 1].sec, 1);
+    var maxAbs = Math.max(2500, Math.max.apply(null, pts.map(function (p) { return Math.abs(p.lead); })) * 1.15);
+    var xOf = function (s) { return pL + (s / maxSec) * cw; };
+    var yOf = function (v) { return pT + (0.5 - (v / (maxAbs * 2))) * ch; };
+    var midY = yOf(0);
 
-  [maxAbs, maxAbs / 2, 0, -maxAbs / 2, -maxAbs].forEach(function (gv) {
-    var gy = yOf(gv);
-    svg.appendChild(n('line', { x1: pL, y1: gy.toFixed(1), x2: W - pR, y2: gy.toFixed(1), stroke: gv === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.06)', 'stroke-dasharray': gv === 0 ? '4 4' : '' }));
-    if (gv === maxAbs || gv === 0 || gv === -maxAbs) {
-      svg.appendChild(n('text', { x: pL - 7, y: (gy + 3.5).toFixed(1), 'text-anchor': 'end', class: 'ax' }, gv === 0 ? '0' : (Math.abs(gv) / 1000).toFixed(0) + 'k'));
-    }
-  });
-  var dLine = pts.map(function (p, i) { return (i === 0 ? 'M' : 'L') + xOf(p.sec).toFixed(1) + ' ' + yOf(p.lead).toFixed(1); }).join(' ');
-  var dArea = dLine + ' L' + xOf(pts[pts.length - 1].sec).toFixed(1) + ' ' + midY.toFixed(1) + ' L' + xOf(pts[0].sec).toFixed(1) + ' ' + midY.toFixed(1) + ' Z';
-  svg.appendChild(n('path', { d: dArea, fill: 'url(#gAmb)', 'clip-path': 'url(#clipTop)' }));
-  svg.appendChild(n('path', { d: dArea, fill: 'url(#gSap)', 'clip-path': 'url(#clipBot)' }));
-  svg.appendChild(n('path', { d: dLine, fill: 'none', stroke: '#f5a623', 'stroke-width': '2.2', 'clip-path': 'url(#clipTop)' }));
-  svg.appendChild(n('path', { d: dLine, fill: 'none', stroke: '#5eb2ff', 'stroke-width': '2.2', 'clip-path': 'url(#clipBot)' }));
+    var defs = n('defs');
+    var gA = n('linearGradient', { id: 'gAmb', x1: '0', y1: '0', x2: '0', y2: '1' });
+    gA.appendChild(n('stop', { offset: '0%', 'stop-color': '#f5a623', 'stop-opacity': '0.48' }));
+    gA.appendChild(n('stop', { offset: '100%', 'stop-color': '#f5a623', 'stop-opacity': '0.02' }));
+    var gS = n('linearGradient', { id: 'gSap', x1: '0', y1: '1', x2: '0', y2: '0' });
+    gS.appendChild(n('stop', { offset: '0%', 'stop-color': '#5eb2ff', 'stop-opacity': '0.48' }));
+    gS.appendChild(n('stop', { offset: '100%', 'stop-color': '#5eb2ff', 'stop-opacity': '0.02' }));
+    var cTop = n('clipPath', { id: 'clipTop' });
+    cTop.appendChild(n('rect', { x: pL, y: pT, width: cw, height: midY - pT }));
+    var cBot = n('clipPath', { id: 'clipBot' });
+    cBot.appendChild(n('rect', { x: pL, y: midY, width: cw, height: pT + ch - midY }));
+    defs.appendChild(gA); defs.appendChild(gS); defs.appendChild(cTop); defs.appendChild(cBot);
+    svg.appendChild(defs);
 
-  bosses.forEach(function (b) {
-    var bx = xOf(b.sec);
-    var col = b.side === 'amber' ? '#f5a623' : b.side === 'sapphire' ? '#5eb2ff' : '#f6f3eb';
-    svg.appendChild(n('line', { x1: bx.toFixed(1), y1: pT, x2: bx.toFixed(1), y2: pT + ch, stroke: col, 'stroke-opacity': '0.35', 'stroke-dasharray': '2 3' }));
-    svg.appendChild(n('polygon', { points: bx + ',' + (midY - 6) + ' ' + (bx + 6) + ',' + midY + ' ' + bx + ',' + (midY + 6) + ' ' + (bx - 6) + ',' + midY, fill: col, stroke: '#060a14', 'stroke-width': '1.2' }, null));
-  });
-
-  var step = cw / Math.max(1, pts.length - 1);
-  pts.forEach(function (p) {
-    var x = xOf(p.sec), y = yOf(p.lead);
-    var col = p.lead >= 0 ? '#f5a623' : '#5eb2ff';
-    var dot = n('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: '3.2', fill: col, stroke: '#060a14', 'stroke-width': '1.2' });
-    svg.appendChild(dot);
-    var hit = n('rect', { x: (x - step / 2).toFixed(1), y: pT, width: Math.max(14, step).toFixed(1), height: ch, fill: 'transparent', style: 'cursor:crosshair' });
-    hit.addEventListener('pointerenter', function () {
-      dot.setAttribute('r', '5.5');
-      if (!tip) return;
-      tip.textContent = p.label + ' · ' + (p.lead >= 0 ? 'Amber ' : 'Sapphire ') + fmtK(Math.abs(p.lead)) + ' (' + (p.amberNw / 1000).toFixed(1) + 'k / ' + (p.sapphireNw / 1000).toFixed(1) + 'k)';
-      tip.style.color = col;
-      tip.style.left = Math.max(6, Math.min(68, (x / W) * 100 - 10)) + '%';
-      tip.classList.add('on');
+    [maxAbs, maxAbs / 2, 0, -maxAbs / 2, -maxAbs].forEach(function (gv) {
+      var gy = yOf(gv);
+      svg.appendChild(n('line', { x1: pL, y1: gy.toFixed(1), x2: W - pR, y2: gy.toFixed(1), stroke: gv === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.06)', 'stroke-dasharray': gv === 0 ? '4 4' : '' }));
+      if (gv === maxAbs || gv === 0 || gv === -maxAbs) {
+        svg.appendChild(n('text', { x: pL - 7, y: (gy + 3.5).toFixed(1), 'text-anchor': 'end', class: 'ax' }, gv === 0 ? '0' : (Math.abs(gv) / 1000).toFixed(0) + 'k'));
+      }
     });
-    hit.addEventListener('pointerleave', function () { dot.setAttribute('r', '3.2'); if (tip) tip.classList.remove('on'); });
-    svg.appendChild(hit);
-    if (p.sec === 0 || p.sec === maxSec || p.sec % 600 === 0) {
-      svg.appendChild(n('text', { x: x.toFixed(1), y: H - 7, 'text-anchor': 'middle', class: 'ax' }, p.label));
+    var dLine = pts.map(function (p, i) { return (i === 0 ? 'M' : 'L') + xOf(p.sec).toFixed(1) + ' ' + yOf(p.lead).toFixed(1); }).join(' ');
+    var dArea = dLine + ' L' + xOf(pts[pts.length - 1].sec).toFixed(1) + ' ' + midY.toFixed(1) + ' L' + xOf(pts[0].sec).toFixed(1) + ' ' + midY.toFixed(1) + ' Z';
+    svg.appendChild(n('path', { d: dArea, fill: 'url(#gAmb)', 'clip-path': 'url(#clipTop)' }));
+    svg.appendChild(n('path', { d: dArea, fill: 'url(#gSap)', 'clip-path': 'url(#clipBot)' }));
+    svg.appendChild(n('path', { d: dLine, fill: 'none', stroke: '#f5a623', 'stroke-width': '2.2', 'clip-path': 'url(#clipTop)' }));
+    svg.appendChild(n('path', { d: dLine, fill: 'none', stroke: '#5eb2ff', 'stroke-width': '2.2', 'clip-path': 'url(#clipBot)' }));
+
+    bosses.forEach(function (b) {
+      var bx = xOf(b.sec);
+      var col = b.side === 'amber' ? '#f5a623' : b.side === 'sapphire' ? '#5eb2ff' : '#f6f3eb';
+      svg.appendChild(n('line', { x1: bx.toFixed(1), y1: pT, x2: bx.toFixed(1), y2: pT + ch, stroke: col, 'stroke-opacity': '0.35', 'stroke-dasharray': '2 3' }));
+      svg.appendChild(n('polygon', { points: bx + ',' + (midY - 6) + ' ' + (bx + 6) + ',' + midY + ' ' + bx + ',' + (midY + 6) + ' ' + (bx - 6) + ',' + midY, fill: col, stroke: '#060a14', 'stroke-width': '1.2' }));
+    });
+
+    var step = cw / Math.max(1, pts.length - 1);
+    pts.forEach(function (p) {
+      var x = xOf(p.sec), y = yOf(p.lead);
+      var col = p.lead >= 0 ? '#f5a623' : '#5eb2ff';
+      var dot = n('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: '3.2', fill: col, stroke: '#060a14', 'stroke-width': '1.2' });
+      svg.appendChild(dot);
+      var hit = n('rect', { x: (x - step / 2).toFixed(1), y: pT, width: Math.max(14, step).toFixed(1), height: ch, fill: 'transparent', style: 'cursor:crosshair' });
+      hit.addEventListener('pointerenter', function () {
+        dot.setAttribute('r', '5.5');
+        if (!tip) return;
+        tip.textContent = p.label + ' · ' + (p.lead >= 0 ? 'Amber +' : 'Sapphire +') + fmtK(p.lead) + ' (' + (p.amberNw / 1000).toFixed(1) + 'k / ' + (p.sapphireNw / 1000).toFixed(1) + 'k)';
+        tip.style.color = col;
+        tip.style.left = Math.max(6, Math.min(68, (x / W) * 100 - 10)) + '%';
+        tip.classList.add('on');
+      });
+      hit.addEventListener('pointerleave', function () { dot.setAttribute('r', '3.2'); if (tip) tip.classList.remove('on'); });
+      svg.appendChild(hit);
+      if (p.sec === 0 || p.sec === maxSec || p.sec % 600 === 0) {
+        svg.appendChild(n('text', { x: x.toFixed(1), y: H - 7, 'text-anchor': 'middle', class: 'ax' }, p.label));
+      }
+    });
+  }
+
+  /* ── Pacing 10/20/30 ──────────────────────────────────────────────────────── */
+  var paceSvg = document.getElementById('dlPaceSvg');
+  var paceSel = document.getElementById('dlPaceSel');
+  var paceMarks = document.getElementById('dlPaceMarks');
+  var lobbyP = payload.lobbyPacing || [];
+  var playerP = payload.playerPacing || [];
+  var paceMetric = 'nw';
+  function renderPace() {
+    if (!paceSvg || lobbyP.length < 2 || playerP.length === 0) return;
+    var slot = paceSel ? Number(paceSel.value) : playerP[0].slot;
+    var chosen = playerP.find(function (p) { return p.slot === slot; }) || playerP[0];
+    var avgKey = paceMetric === 'nw' ? 'avgNw' : paceMetric === 'dmg' ? 'avgDmg' : 'avgObj';
+    var maxKey = paceMetric === 'nw' ? 'maxNw' : paceMetric === 'dmg' ? 'maxDmg' : 'maxObj';
+    clear(paceSvg);
+    var W = 940, H = 200, pL = 54, pR = 20, pT = 16, pB = 26;
+    var cw = W - pL - pR, ch = H - pT - pB;
+    var maxSec = Math.max(lobbyP[lobbyP.length - 1].sec, 1);
+    var maxVal = Math.max(1000, Math.max.apply(null, lobbyP.map(function (p) { return p[maxKey] || 0; })) * 1.1);
+    var xOf = function (s) { return pL + (s / maxSec) * cw; };
+    var yOf = function (v) { return pT + (1 - v / maxVal) * ch; };
+
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (f) {
+      var gy = pT + (1 - f) * ch;
+      paceSvg.appendChild(n('line', { x1: pL, y1: gy.toFixed(1), x2: W - pR, y2: gy.toFixed(1), stroke: 'rgba(255,255,255,0.06)' }));
+      if (f === 0 || f === 0.5 || f === 1) {
+        paceSvg.appendChild(n('text', { x: pL - 7, y: (gy + 3.5).toFixed(1), 'text-anchor': 'end', class: 'ax' }, fmtK(maxVal * f)));
+      }
+    });
+    [600, 1200, 1800].forEach(function (mk) {
+      if (mk > maxSec) return;
+      var mx = xOf(mk);
+      paceSvg.appendChild(n('line', { x1: mx.toFixed(1), y1: pT, x2: mx.toFixed(1), y2: pT + ch, stroke: 'rgba(200,255,46,0.22)', 'stroke-dasharray': '3 4' }));
+      paceSvg.appendChild(n('text', { x: mx.toFixed(1), y: H - 7, 'text-anchor': 'middle', class: 'ax' }, (mk / 60) + 'м'));
+    });
+    var pathOf = function (arr, fn) { return arr.map(function (p, i) { return (i === 0 ? 'M' : 'L') + xOf(p.sec).toFixed(1) + ' ' + yOf(fn(p)).toFixed(1); }).join(' '); };
+    paceSvg.appendChild(n('path', { d: pathOf(lobbyP, function (p) { return p[maxKey] || 0; }), fill: 'none', stroke: 'rgba(245,166,35,0.62)', 'stroke-width': '1.6', 'stroke-dasharray': '2 4' }));
+    paceSvg.appendChild(n('path', { d: pathOf(lobbyP, function (p) { return p[avgKey] || 0; }), fill: 'none', stroke: 'rgba(148,163,184,0.85)', 'stroke-width': '1.8', 'stroke-dasharray': '5 4' }));
+    if (chosen.points.length >= 2) {
+      paceSvg.appendChild(n('path', { d: pathOf(chosen.points, function (p) { return p[paceMetric] || 0; }), fill: 'none', stroke: '#b8d94e', 'stroke-width': '2.8', 'stroke-linejoin': 'round' }));
+      chosen.points.forEach(function (p) {
+        if (p.sec === 600 || p.sec === 1200 || p.sec === 1800 || p.sec === maxSec) {
+          paceSvg.appendChild(n('circle', { cx: xOf(p.sec).toFixed(1), cy: yOf(p[paceMetric] || 0).toFixed(1), r: '4', fill: '#b8d94e', stroke: '#060a14', 'stroke-width': '1.4' }));
+        }
+      });
     }
+    if (paceMarks) {
+      clear(paceMarks);
+      (chosen.marks || []).forEach(function (m) {
+        var card = document.createElement('div');
+        card.className = 'pm-card';
+        var lbl = document.createElement('span');
+        lbl.textContent = m.min + ' минута · ' + chosen.heroName;
+        var val = document.createElement('b');
+        var vNow = paceMetric === 'dmg' ? m.dmg : m.nw;
+        var vAvg = paceMetric === 'dmg' ? m.avgDmg : m.avgNw;
+        var diff = vNow - vAvg;
+        val.textContent = fmtK(vNow);
+        val.style.color = diff >= 0 ? '#9be05a' : '#ef6c66';
+        var sm = document.createElement('small');
+        sm.textContent = fmtSigned(diff) + ' к среднему (' + fmtK(vAvg) + ')';
+        card.appendChild(lbl); card.appendChild(val); card.appendChild(sm);
+        paceMarks.appendChild(card);
+      });
+    }
+  }
+  if (paceSel) paceSel.addEventListener('change', renderPace);
+  document.querySelectorAll('[data-pmetric]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      paceMetric = btn.getAttribute('data-pmetric') || 'nw';
+      document.querySelectorAll('[data-pmetric]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      renderPace();
+    });
   });
+  renderPace();
+
+  /* ── Item Purchase Timeline ───────────────────────────────────────────────── */
+  var itWrap = document.getElementById('dlItemsWrap');
+  var itSel = document.getElementById('dlItemsSel');
+  var itVs = document.getElementById('dlItemsVs');
+  var players = payload.players || [];
+  var dur = Math.max(300, payload.durationSec || 1200);
+  function renderItemRow(pl) {
+    var box = document.createElement('div');
+    var head = document.createElement('div');
+    head.className = 'it-who';
+    head.style.color = pl.side === 'amber' ? '#f5a623' : '#5eb2ff';
+    head.textContent = pl.name + ' · ' + pl.heroName + (pl.lane ? ' (линия ' + pl.lane + ')' : '');
+    box.appendChild(head);
+    var bands = document.createElement('div');
+    bands.className = 'it-bands';
+    var count = Math.max(1, Math.min(14, Math.ceil(dur / 300)));
+    for (var i = 0; i < count; i += 1) {
+      var from = i * 300, to = (i + 1) * 300;
+      var list = (pl.itemEvents || []).filter(function (ev) { return ev.boughtSec >= from && (i === count - 1 ? true : ev.boughtSec < to); });
+      if (list.length === 0 && i >= 6) continue;
+      var col = document.createElement('div');
+      col.className = 'it-band';
+      var bh = document.createElement('div');
+      bh.className = 'it-bhead';
+      bh.textContent = (i * 5) + '–' + ((i + 1) * 5) + ' мин';
+      col.appendChild(bh);
+      list.forEach(function (ev) {
+        var chip = document.createElement('div');
+        chip.className = 'it-chip' + (ev.soldSec != null ? ' sold' : '');
+        chip.title = ev.name + ' · T' + ev.tier + ' · куплен ' + ev.boughtLabel + (ev.soldLabel ? ' · продан ' + ev.soldLabel : '');
+        var ic = document.createElement('span');
+        ic.className = 'itm ' + ev.slot;
+        var ii = document.createElement('i');
+        ii.textContent = (ev.name || '').slice(0, 2).toUpperCase();
+        ic.appendChild(ii);
+        if (ev.imageUrl) {
+          var img = document.createElement('img');
+          img.src = ev.imageUrl; img.alt = ''; img.loading = 'lazy';
+          img.addEventListener('error', function () { img.classList.add('broken'); });
+          ic.appendChild(img);
+        }
+        var tx = document.createElement('span');
+        tx.style.minWidth = '0';
+        var st = document.createElement('strong');
+        st.textContent = ev.name;
+        var em = document.createElement('em');
+        em.textContent = ev.boughtLabel + ' · T' + ev.tier + (ev.soldLabel ? ' ✕' + ev.soldLabel : '');
+        tx.appendChild(st); tx.appendChild(em);
+        chip.appendChild(ic); chip.appendChild(tx);
+        col.appendChild(chip);
+      });
+      bands.appendChild(col);
+    }
+    box.appendChild(bands);
+    return box;
+  }
+  function renderItems() {
+    if (!itWrap || players.length === 0) return;
+    clear(itWrap);
+    var slot = itSel ? Number(itSel.value) : players[0].slot;
+    var chosen = players.find(function (p) { return p.slot === slot; }) || players[0];
+    itWrap.appendChild(renderItemRow(chosen));
+    if (itVs && itVs.checked && chosen.lane) {
+      var rival = players.find(function (p) { return p.side !== chosen.side && p.lane === chosen.lane; });
+      if (rival) itWrap.appendChild(renderItemRow(rival));
+    }
+  }
+  if (itSel) itSel.addEventListener('change', renderItems);
+  if (itVs) itVs.addEventListener('change', renderItems);
+  renderItems();
+
+  /* ── Tactical Death Map ───────────────────────────────────────────────────── */
+  var mapSvg = document.getElementById('dlMapSvg');
+  var mapTip = document.getElementById('dlMapTip');
+  var mapFeed = document.getElementById('dlMapFeed');
+  var mapSel = document.getElementById('dlMapSel');
+  var mapRange = document.getElementById('dlMapRange');
+  var mapRangeLbl = document.getElementById('dlMapRangeLbl');
+  var mapMode = 'vec';
+  var deaths = payload.deaths || [];
+  var rad = payload.mapRadius || 10752;
+  var toPx = function (x, y) {
+    return [
+      Math.max(12, Math.min(488, ((x + rad) / (2 * rad)) * 500)),
+      Math.max(12, Math.min(488, ((rad - y) / (2 * rad)) * 500)),
+    ];
+  };
+  function renderMap() {
+    if (!mapSvg) return;
+    clear(mapSvg);
+    var flt = mapSel ? mapSel.value : 'all';
+    var maxMin = mapRange ? Number(mapRange.value) : 999;
+    if (mapRangeLbl) mapRangeLbl.textContent = 'до ' + maxMin + ' мин';
+    var defs = n('defs');
+    [['arrA', '#f5a623'], ['arrS', '#5eb2ff'], ['arrN', '#cbd5e1']].forEach(function (pair) {
+      var mk = n('marker', { id: pair[0], viewBox: '0 0 8 8', refX: '7', refY: '4', markerWidth: '5', markerHeight: '5', orient: 'auto' });
+      mk.appendChild(n('path', { d: 'M0,1 L7,4 L0,7 Z', fill: pair[1] }));
+      defs.appendChild(mk);
+    });
+    mapSvg.appendChild(defs);
+    for (var g = 100; g < 500; g += 100) {
+      mapSvg.appendChild(n('line', { x1: g, y1: 0, x2: g, y2: 500, stroke: 'rgba(255,255,255,0.06)' }));
+      mapSvg.appendChild(n('line', { x1: 0, y1: g, x2: 500, y2: g, stroke: 'rgba(255,255,255,0.06)' }));
+    }
+    var list = deaths.filter(function (d) {
+      if (d.sec > maxMin * 60) return false;
+      if (flt === 'all') return true;
+      if (flt === 'amber' || flt === 'sapphire') return d.victimSide === flt;
+      var s = Number(flt);
+      return d.victimSlot === s || d.killerSlot === s;
+    });
+    list.forEach(function (d) {
+      var vp = toPx(d.dx, d.dy);
+      var kCol = d.killerHero ? (d.victimSide === 'amber' ? '#5eb2ff' : '#f5a623') : '#cbd5e1';
+      var vCol = d.victimSide === 'amber' ? '#f5a623' : '#5eb2ff';
+      if (mapMode === 'heat') {
+        mapSvg.appendChild(n('circle', { cx: vp[0].toFixed(1), cy: vp[1].toFixed(1), r: '26', fill: vCol, 'fill-opacity': '0.18' }));
+        mapSvg.appendChild(n('circle', { cx: vp[0].toFixed(1), cy: vp[1].toFixed(1), r: '11', fill: vCol, 'fill-opacity': '0.35' }));
+        return;
+      }
+      if (d.kx != null && d.ky != null) {
+        var kp = toPx(d.kx, d.ky);
+        var mid = d.killerHero ? (d.victimSide === 'amber' ? 'url(#arrS)' : 'url(#arrA)') : 'url(#arrN)';
+        mapSvg.appendChild(n('line', { x1: kp[0].toFixed(1), y1: kp[1].toFixed(1), x2: vp[0].toFixed(1), y2: vp[1].toFixed(1), stroke: kCol, 'stroke-width': '1.6', 'stroke-opacity': '0.68', 'marker-end': mid }));
+        mapSvg.appendChild(n('circle', { cx: kp[0].toFixed(1), cy: kp[1].toFixed(1), r: '3', fill: '#060a14', stroke: kCol, 'stroke-width': '1.5' }));
+      }
+      var dot = n('circle', { cx: vp[0].toFixed(1), cy: vp[1].toFixed(1), r: '5', fill: vCol, stroke: '#060a14', 'stroke-width': '1.4', style: 'cursor:pointer' });
+      var msg = d.label + ' · ' + (d.killerHero || d.killerName) + ' → ' + d.victimHero + (d.ttkSec != null ? ' (TTK ' + d.ttkSec + 's)' : '');
+      dot.addEventListener('pointerenter', function () {
+        dot.setAttribute('r', '7.5');
+        if (mapTip) { mapTip.textContent = msg; mapTip.classList.add('on'); }
+      });
+      dot.addEventListener('pointerleave', function () {
+        dot.setAttribute('r', '5');
+        if (mapTip) mapTip.classList.remove('on');
+      });
+      mapSvg.appendChild(dot);
+    });
+    if (mapFeed) {
+      clear(mapFeed);
+      list.slice().reverse().slice(0, 30).forEach(function (d) {
+        var row = document.createElement('div');
+        row.className = 'mf-row';
+        var left = document.createElement('span');
+        var tm = document.createElement('b');
+        tm.textContent = d.label + ' ';
+        left.appendChild(tm);
+        left.appendChild(document.createTextNode((d.killerHero || d.killerName) + ' → ' + d.victimHero));
+        var right = document.createElement('span');
+        right.textContent = d.ttkSec != null ? d.ttkSec + 's' : '';
+        row.appendChild(left); row.appendChild(right);
+        mapFeed.appendChild(row);
+      });
+    }
+  }
+  if (mapSel) mapSel.addEventListener('change', renderMap);
+  if (mapRange) mapRange.addEventListener('input', renderMap);
+  document.querySelectorAll('[data-mmode]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      mapMode = btn.getAttribute('data-mmode') || 'vec';
+      document.querySelectorAll('[data-mmode]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      renderMap();
+    });
+  });
+  renderMap();
 })();`;
 
 export function renderDeadlockMatchPage(options: {
@@ -905,7 +1220,94 @@ export function renderDeadlockMatchPage(options: {
   const mbAmb = m.midBosses.filter((b) => b.side === 'amber').length;
   const mbSap = m.midBosses.filter((b) => b.side === 'sapphire').length;
   const peakNote = `Пик Amber +${fmtCompact(m.peakAmber.lead)} (${m.peakAmber.label}) · Пик Sapphire +${fmtCompact(m.peakSapphire.lead)} (${m.peakSapphire.label})${m.comebackSouls ? ` · Камбэк с −${fmtCompact(m.comebackSouls)}!` : ''}`;
-  const leadJson = JSON.stringify({ timeline: m.timeline, midBosses: m.midBosses }).replaceAll('<', '\\u003c');
+  const allPlayers = [...m.amber, ...m.sapphire];
+  const focusPlayer = options.focusAccountId ? allPlayers.find((p) => p.accountId === options.focusAccountId) : allPlayers[0];
+  const defaultSlot = focusPlayer?.slot ?? allPlayers[0]?.slot ?? 0;
+  const mapDeaths = m.deathEvents.filter((d) => d.dx !== null && d.dy !== null);
+  const maxMin = Math.max(5, Math.ceil(m.durationSec / 60));
+  const hasItemsTimeline = allPlayers.some((p) => p.itemEvents.length > 0);
+  const hasPacing = m.lobbyPacing.length >= 2 && m.playerPacing.length > 0;
+  const needsScript = m.timeline.length >= 2 || mapDeaths.length > 0 || hasItemsTimeline || hasPacing;
+  const playerOpts = allPlayers
+    .map((p) => `<option value="${p.slot}"${p.slot === defaultSlot ? ' selected' : ''}>${escape(`${p.name} (${p.heroName}) · ${p.side === 'amber' ? 'Amber' : 'Sapphire'}`)}</option>`)
+    .join('');
+  const leadJson = JSON.stringify({
+    timeline: m.timeline,
+    midBosses: m.midBosses,
+    durationSec: m.durationSec,
+    mapRadius: m.mapRadius,
+    players: allPlayers.map((p) => ({ slot: p.slot, accountId: p.accountId, name: p.name, heroName: p.heroName, side: p.side, lane: p.lane, itemEvents: p.itemEvents })),
+    deaths: mapDeaths.map((d) => ({ sec: d.sec, label: d.label, victimSlot: d.victimSlot, victimHero: d.victimHero, victimSide: d.victimSide, killerSlot: d.killerSlot, killerHero: d.killerHero, killerName: d.killerName, ttkSec: d.ttkSec, dx: d.dx, dy: d.dy, kx: d.kx, ky: d.ky })),
+    lobbyPacing: m.lobbyPacing,
+    playerPacing: m.playerPacing,
+  }).replaceAll('<', '\\u003c');
+  const pacingPanel = hasPacing
+    ? `<section class="panel">
+  <div class="panel-head">
+    <div><h2>Пейсинг матча · 10 / 20 / 30 мин</h2><span class="ph-sub">лайм — игрок · пунктир — среднее лобби · точки — лидер</span></div>
+    <div class="map-controls">
+      <select id="dlPaceSel" class="map-sel" aria-label="Выбор игрока для пейсинга">${playerOpts}</select>
+      <div class="seg" role="tablist">
+        <button type="button" class="active" data-pmetric="nw">Души</button>
+        <button type="button" data-pmetric="dmg">Урон</button>
+        <button type="button" data-pmetric="obj">Объекты</button>
+      </div>
+    </div>
+  </div>
+  <div class="pace-body">
+    <div id="dlPaceMarks" class="pace-marks"></div>
+    <svg id="dlPaceSvg" class="pace-svg" viewBox="0 0 940 200" role="img" aria-label="График пейсинга игрока против лобби"></svg>
+  </div>
+</section>`
+    : '';
+  const itemsTimelinePanel = hasItemsTimeline
+    ? `<section class="panel">
+  <div class="panel-head">
+    <div><h2>Лента таймингов закупа</h2><span class="ph-sub">покупки и проданные слоты по 5-минутным отрезкам</span></div>
+    <div class="map-controls">
+      <select id="dlItemsSel" class="map-sel" aria-label="Выбор игрока для ленты закупа">${playerOpts}</select>
+      <label class="it-toggle"><input id="dlItemsVs" type="checkbox" checked> Сравнить с визави</label>
+    </div>
+  </div>
+  <div id="dlItemsWrap" class="it-body"></div>
+</section>`
+    : '';
+  const mapPanel =
+    mapDeaths.length > 0
+      ? `<section class="panel">
+  <div class="panel-head">
+    <div><h2>Карта смертей и килл-векторов</h2><span class="ph-sub">${mapDeaths.length} отметок с координатами · стрелка убийца → жертва</span></div>
+    <div class="map-controls">
+      <select id="dlMapSel" class="map-sel" aria-label="Фильтр карты смертей">
+        <option value="all"${!options.focusAccountId ? ' selected' : ''}>Все игроки</option>
+        <option value="amber">Смерти Amber</option>
+        <option value="sapphire">Смерти Sapphire</option>
+        ${allPlayers.map((p) => `<option value="${p.slot}"${options.focusAccountId && p.accountId === options.focusAccountId ? ' selected' : ''}>${escape(`${p.name} (${p.heroName})`)}</option>`).join('')}
+      </select>
+      <label class="map-slider"><span id="dlMapRangeLbl">до ${maxMin} мин</span><input id="dlMapRange" type="range" min="2" max="${maxMin}" value="${maxMin}"></label>
+      <div class="seg" role="tablist">
+        <button type="button" class="active" data-mmode="vec">Векторы</button>
+        <button type="button" data-mmode="heat">Тепловая</button>
+      </div>
+    </div>
+  </div>
+  <div class="map-layout">
+    <div class="map-stage">
+      ${m.mapImageUrl ? `<img class="map-bg" src="${escape(m.mapImageUrl)}" alt="" loading="lazy" onerror="this.classList.add('broken')">` : ''}
+      <svg id="dlMapSvg" class="map-svg" viewBox="0 0 500 500" role="img" aria-label="Карта смертей матча Deadlock"></svg>
+      <div id="dlMapTip" class="map-tip"></div>
+    </div>
+    <div class="map-side">
+      <div class="map-leg">
+        <span><b style="color:var(--amber)">●</b> смерть Amber</span>
+        <span><b style="color:var(--side-b)">●</b> смерть Sapphire</span>
+        <span><b>○→</b> позиция убийцы</span>
+      </div>
+      <div id="dlMapFeed" class="map-feed"></div>
+    </div>
+  </div>
+</section>`
+      : '';
   const hlHtml = m.highlights
     .map(
       (h) => `<div class="hl-card" style="--hc:${h.side === 'amber' ? 'var(--amber)' : 'var(--side-b)'}">
@@ -951,6 +1353,9 @@ ${renderMatchTeamTable('Sapphire Flame', '#5eb2ff', m.sapphire, options.focusAcc
   ${renderGoldCard('Источники душ · Amber Hand', '#f5a623', m.amberGold)}
   ${renderGoldCard('Источники душ · Sapphire Flame', '#5eb2ff', m.sapphireGold)}
 </div>
+${pacingPanel}
+${itemsTimelinePanel}
+${mapPanel}
 ${renderDeathsPanel(m, options.focusAccountId ?? null)}`;
 
   return shell(
@@ -958,7 +1363,7 @@ ${renderDeathsPanel(m, options.focusAccountId ?? null)}`;
     'match',
     body,
     options.draftUrl,
-    m.timeline.length >= 2 ? `<script id="dlLeadData" type="application/json">${leadJson}</script><script>${MATCH_CLIENT_SCRIPT}</script>` : '',
+    needsScript ? `<script id="dlLeadData" type="application/json">${leadJson}</script><script>${MATCH_CLIENT_SCRIPT}</script>` : '',
   );
 }
 
@@ -1144,9 +1549,9 @@ export function renderDeadlockPlayerCardSvg(card: DeadlockPlayerCard): string {
       const x = 64 + i * 218;
       return `<g transform="translate(${x},222)">
     <rect width="202" height="114" rx="18" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.11)"/>
-    <text x="20" y="34" fill="rgba(242,238,230,0.48)" font-family="ui-monospace,Consolas,monospace" font-size="13" letter-spacing="1.6">${escape(k.label)}</text>
-    <text x="20" y="76" fill="${k.col}" font-family="Segoe UI,Inter,sans-serif" font-size="34" font-weight="700">${escape(k.value)}</text>
-    <text x="20" y="99" fill="rgba(242,238,230,0.58)" font-family="ui-monospace,Consolas,monospace" font-size="13">${escape(k.sub)}</text>
+    <text x="20" y="34" fill="rgba(242,238,230,0.48)" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="13" letter-spacing="1.6">${escape(k.label)}</text>
+    <text x="20" y="76" fill="${k.col}" font-family="DejaVu Sans,Segoe UI,Inter,sans-serif" font-size="34" font-weight="700">${escape(k.value)}</text>
+    <text x="20" y="99" fill="rgba(242,238,230,0.58)" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="13">${escape(k.sub)}</text>
   </g>`;
     })
     .join('');
@@ -1158,9 +1563,9 @@ export function renderDeadlockPlayerCardSvg(card: DeadlockPlayerCard): string {
       const bw = Math.max(12, Math.min(286, Math.round((h.winrate / 100) * 286)));
       return `<g transform="translate(${x},368)">
     <rect width="346" height="106" rx="16" fill="rgba(255,255,255,0.035)" stroke="rgba(255,255,255,0.1)"/>
-    <text x="22" y="38" fill="#f6f3eb" font-family="Segoe UI,Inter,sans-serif" font-size="22" font-weight="700">${escape(clipText(h.name, 16))}</text>
-    <text x="324" y="38" text-anchor="end" fill="${wrTone(h.winrate)}" font-family="ui-monospace,Consolas,monospace" font-size="20" font-weight="700">${h.winrate.toFixed(1)}%</text>
-    <text x="22" y="64" fill="rgba(242,238,230,0.58)" font-family="ui-monospace,Consolas,monospace" font-size="13">${h.matches} игр · KDA ${h.kda.toFixed(2)} · ${Math.round(h.networthPerMin)}/м</text>
+    <text x="22" y="38" fill="#f6f3eb" font-family="DejaVu Sans,Segoe UI,Inter,sans-serif" font-size="22" font-weight="700">${escape(clipText(h.name, 16))}</text>
+    <text x="324" y="38" text-anchor="end" fill="${wrTone(h.winrate)}" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="20" font-weight="700">${h.winrate.toFixed(1)}%</text>
+    <text x="22" y="64" fill="rgba(242,238,230,0.58)" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="13">${h.matches} игр · KDA ${h.kda.toFixed(2)} · ${Math.round(h.networthPerMin)}/м</text>
     <rect x="22" y="80" width="286" height="8" rx="4" fill="rgba(255,255,255,0.08)"/>
     <rect x="22" y="80" width="${bw}" height="8" rx="4" fill="${wrTone(h.winrate)}"/>
   </g>`;
@@ -1173,7 +1578,7 @@ export function renderDeadlockPlayerCardSvg(card: DeadlockPlayerCard): string {
       const x = 64 + i * 32;
       const fill = m.win ? '#9be05a' : '#ef6c66';
       return `<rect x="${x}" y="502" width="24" height="24" rx="6" fill="${fill}" fill-opacity="0.24" stroke="${fill}" stroke-opacity="0.72"/>
-  <text x="${x + 12}" y="519" text-anchor="middle" fill="${fill}" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700">${m.win ? 'W' : 'L'}</text>`;
+  <text x="${x + 12}" y="519" text-anchor="middle" fill="${fill}" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="13" font-weight="700">${m.win ? 'W' : 'L'}</text>`;
     })
     .join('');
 
@@ -1201,22 +1606,22 @@ export function renderDeadlockPlayerCardSvg(card: DeadlockPlayerCard): string {
   <rect width="1200" height="630" fill="url(#gR)"/>
   <rect x="28" y="28" width="1144" height="574" rx="28" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
   <rect x="64" y="64" width="6" height="118" rx="3" fill="${escape(rankColor)}"/>
-  <text x="88" y="88" fill="#b8d94e" font-family="ui-monospace,Consolas,monospace" font-size="14" letter-spacing="3.2">DEADLOCK · SCOUTING CARD</text>
-  <text x="88" y="144" fill="#f6f3eb" font-family="Segoe UI,Inter,sans-serif" font-size="52" font-weight="700">${escape(clipText(card.name, 20))}</text>
-  <text x="88" y="177" fill="${escape(rankColor)}" font-family="ui-monospace,Consolas,monospace" font-size="18" font-weight="700">${escape(rankLabel.toUpperCase())}</text>
-  <text x="${88 + Math.min(260, rankLabel.length * 12 + 24)}" y="177" fill="rgba(242,238,230,0.62)" font-family="ui-monospace,Consolas,monospace" font-size="15">${escape(rankSub)} · ${escape(card.advanced.archetype)}</text>
+  <text x="88" y="88" fill="#b8d94e" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="14" letter-spacing="3.2">DEADLOCK · SCOUTING CARD</text>
+  <text x="88" y="144" fill="#f6f3eb" font-family="DejaVu Sans,Segoe UI,Inter,sans-serif" font-size="52" font-weight="700">${escape(clipText(card.name, 20))}</text>
+  <text x="88" y="177" fill="${escape(rankColor)}" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="18" font-weight="700">${escape(rankLabel.toUpperCase())}</text>
+  <text x="${88 + Math.min(260, rankLabel.length * 12 + 24)}" y="177" fill="rgba(242,238,230,0.62)" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="15">${escape(rankSub)} · ${escape(card.advanced.archetype)}</text>
   <g transform="translate(1062,124)">
     <circle r="${r}" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.12)" stroke-width="10"/>
     <circle r="${r}" fill="none" stroke="#b8d94e" stroke-width="10" stroke-linecap="round" stroke-dasharray="${dash} ${circ.toFixed(1)}" transform="rotate(-90)"/>
-    <text y="6" text-anchor="middle" fill="#f6f3eb" font-family="Segoe UI,Inter,sans-serif" font-size="34" font-weight="700">${escape(card.advanced.impactGrade)}</text>
-    <text y="28" text-anchor="middle" fill="#b8d94e" font-family="ui-monospace,Consolas,monospace" font-size="13">${score}/100</text>
+    <text y="6" text-anchor="middle" fill="#f6f3eb" font-family="DejaVu Sans,Segoe UI,Inter,sans-serif" font-size="34" font-weight="700">${escape(card.advanced.impactGrade)}</text>
+    <text y="28" text-anchor="middle" fill="#b8d94e" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="13">${score}/100</text>
   </g>
   ${kpiSvg}
   ${mainsSvg}
   ${formSvg}
-  <text x="468" y="519" fill="rgba(242,238,230,0.78)" font-family="Segoe UI,Inter,sans-serif" font-size="16">${escape(summary)}</text>
+  <text x="468" y="519" fill="rgba(242,238,230,0.78)" font-family="DejaVu Sans,Segoe UI,Inter,sans-serif" font-size="16">${escape(summary)}</text>
   <line x1="64" y1="554" x2="1136" y2="554" stroke="rgba(255,255,255,0.09)"/>
-  <text x="64" y="582" fill="rgba(242,238,230,0.45)" font-family="ui-monospace,Consolas,monospace" font-size="14">vichesuki.bothost.tech · /deadlock/player/${card.accountId}</text>
-  <text x="1136" y="582" text-anchor="end" fill="rgba(242,238,230,0.45)" font-family="ui-monospace,Consolas,monospace" font-size="14">api.deadlock-api.com/v1 · ${card.totals.matches} матчей</text>
+  <text x="64" y="582" fill="rgba(242,238,230,0.45)" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="14">vichesuki.bothost.tech · /deadlock/player/${card.accountId}</text>
+  <text x="1136" y="582" text-anchor="end" fill="rgba(242,238,230,0.45)" font-family="DejaVu Sans Mono,ui-monospace,Consolas,monospace" font-size="14">api.deadlock-api.com/v1 · ${card.totals.matches} матчей</text>
 </svg>`;
 }

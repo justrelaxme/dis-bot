@@ -1,4 +1,6 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, SlashCommandBuilder } from 'discord.js';
+import { renderSvgToPng } from '../../web/deadlock-card-png.js';
+import { renderDeadlockPlayerCardSvg } from '../../web/deadlock-pages-extra.js';
 import type { SwrCacheLike } from '../../web/deadlock-stats.js';
 import { createDeadlockStatsService, type DeadlockStatsService } from '../../web/deadlock-stats.js';
 import { UserError } from '../../../core/errors.js';
@@ -155,7 +157,16 @@ export function createDlStatsCommand(deps: DlStatsCommandDeps): CommandDefinitio
         );
       }
 
-      await interaction.editReply({ embeds: [embed], components });
+      const files: AttachmentBuilder[] = [];
+      try {
+        const png = renderSvgToPng(renderDeadlockPlayerCardSvg(card));
+        files.push(new AttachmentBuilder(png, { name: 'deadlock-card.png' }));
+        embed.setImage('attachment://deadlock-card.png');
+      } catch {
+        // При сбое нативного рендерера отправляем текстовый embed без картинки.
+      }
+
+      await interaction.editReply({ embeds: [embed], components, files });
     },
   };
 }

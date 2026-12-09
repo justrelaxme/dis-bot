@@ -1,13 +1,24 @@
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
+import { createDlDigestCommand } from '../../../src/modules/identity/commands/dldigest.js';
 import { createDlStatsCommand } from '../../../src/modules/identity/commands/dlstats.js';
+import { renderSvgToPng } from '../../../src/modules/web/deadlock-card-png.js';
 import {
+  buildDeadlockDigestMessage,
+  CLUB_CLIENT_SCRIPT,
+  LIVE_CLIENT_SCRIPT,
+  renderDeadlockClubPage,
+  renderDeadlockLivePage,
+} from '../../../src/modules/web/deadlock-club.js';
+import {
+  buildClubReport,
   buildMatchDetail,
   buildMetaReport,
   computeCompareReport,
   computeDuoPlan,
   computeLaneThreats,
   computeRankPercentile,
+  parseActiveMatches,
   parseGlobalHeroMeta,
   parseHeroCounters,
   parseHeroSynergies,
@@ -471,6 +482,10 @@ describe('статистика игрока Deadlock', () => {
               deaths: 0,
               assists: 1,
               net_worth: 20_000,
+              stats: [
+                { time_stamp_s: 600, net_worth: 9_500, player_damage: 4_200, boss_damage: 1_100 },
+                { time_stamp_s: 1200, net_worth: 20_000, player_damage: 11_000, boss_damage: 3_500 },
+              ],
               items: [
                 { item_id: 101, game_time_s: 90, sold_time_s: 500 },
                 { item_id: 202, game_time_s: 800, sold_time_s: 0 },
@@ -485,9 +500,13 @@ describe('статистика игрока Deadlock', () => {
               deaths: 2,
               assists: 0,
               net_worth: 15_000,
+              stats: [
+                { time_stamp_s: 600, net_worth: 7_500, player_damage: 2_800, boss_damage: 500 },
+                { time_stamp_s: 1200, net_worth: 15_000, player_damage: 7_000, boss_damage: 1_200 },
+              ],
               death_details: [
-                { game_time_s: 240, time_to_kill_s: 3.5, killer_player_slot: 1, death_duration_s: 18 },
-                { game_time_s: 660, time_to_kill_s: 4.5, killer_player_slot: 1, death_duration_s: 32 },
+                { game_time_s: 240, time_to_kill_s: 3.5, killer_player_slot: 1, death_duration_s: 18, death_pos: { x: -4000, y: 1200 }, killer_pos: { x: -4500, y: 900 } },
+                { game_time_s: 660, time_to_kill_s: 4.5, killer_player_slot: 1, death_duration_s: 32, death_pos: { x: 2200, y: -3100 }, killer_pos: { x: 1800, y: -2700 } },
               ],
             },
           ],
@@ -498,14 +517,21 @@ describe('статистика игрока Deadlock', () => {
       items,
     );
     expect(detail?.amber[0]?.items.map((i) => i.name)).toEqual(['Glass Cannon']);
+    expect(detail?.amber[0]?.itemEvents).toHaveLength(2);
+    expect(detail?.amber[0]?.itemEvents[0]?.soldLabel).toBe('8:20');
     expect(detail?.sapphire[0]?.timeDeadSec).toBe(50);
     expect(detail?.sapphire[0]?.avgTtkSec).toBe(4);
-    expect(detail?.deathEvents[0]?.killerHero).toBe('Infernus');
+    expect(detail?.deathEvents[0]).toMatchObject({ killerHero: 'Infernus', dx: -4000, dy: 1200, kx: -4500, ky: 900 });
+    expect(detail?.playerPacing[0]?.marks[0]).toMatchObject({ min: 10, nw: 9500, avgNw: 8500, leadNw: 1000 });
     const matchHtml = renderDeadlockMatchPage({ matchId: 888, match: detail, focusAccountId: 20 });
     expect(matchHtml).toContain('Финальный закуп');
     expect(matchHtml).toContain('Glass Cannon');
     expect(matchHtml).toContain('Анализ смертей и таймлайн');
+    expect(matchHtml).toContain('Карта смертей и килл-векторов');
+    expect(matchHtml).toContain('Лента таймингов закупа');
+    expect(matchHtml).toContain('Пейсинг матча');
     expect(matchHtml).toContain('/deadlock/compare?a=20&b=10');
+    expect(() => new vm.Script(MATCH_CLIENT_SCRIPT)).not.toThrow();
 
     const meta = parseGlobalHeroMeta([
       { hero_id: 1, matches: 10000, wins: 5400, total_kills: 80000, total_deaths: 50000, total_assists: 90000 },
@@ -537,14 +563,48 @@ describe('статистика игрока Deadlock', () => {
     expect(svg.startsWith('<?xml')).toBe(true);
     expect(svg).not.toContain('<script>');
     expect(svg).toContain('ТОП 20.0%');
+    const png = renderSvgToPng(svg);
+    expect(png.subarray(0, 4).toString('hex')).toBe('89504e47');
+    expect(png.length).toBeGreaterThan(2000);
     const html = renderDeadlockStatsPage({
       result: { card: xssCard, cached: false, stale: false, storedAt: '2026-12-09T12:00:00Z' },
       publicBaseUrl: 'https://vichesuki.bothost.tech/',
     });
-    expect(html).toContain('https://vichesuki.bothost.tech/deadlock/player/42/card.svg');
+    expect(html).toContain('https://vichesuki.bothost.tech/deadlock/player/42/card.png');
     expect(html).toContain('Распределение рангов');
     expect(html).toContain('Опасные линии (15 мин)');
     expect(html).toContain('UltraGUNBOP');
+
+    expect(() => new vm.Script(CLUB_CLIENT_SCRIPT)).not.toThrow();
+    expect(() => new vm.Script(LIVE_CLIENT_SCRIPT)).not.toThrow();
+    const active = parseActiveMatches(
+      [
+        {
+          match_id: 999001,
+          start_time: 1_796_800_000,
+          net_worth_team_0: 52_000,
+          net_worth_team_1: 48_000,
+          spectators: 12,
+          match_score: 2600,
+          region_mode_parsed: 'europe',
+          game_mode_parsed: 'KECitadelGameModeNormal',
+          match_mode_parsed: 'Ranked',
+          players: [
+            { account_id: 42, team: 0, hero_id: 1 },
+            { account_id: 99, team: 1, hero_id: 15 },
+          ],
+        },
+      ],
+      resolve,
+    );
+    expect(active).toHaveLength(1);
+    const club = buildClubReport([{ userId: 'u1', discordName: 'TestUser', accountId: 42, card: xssCard }], active);
+    expect(club.liveCount).toBe(1);
+    expect(club.awards.length).toBeGreaterThan(0);
+    expect(renderDeadlockClubPage({ report: club })).toContain('Клуб сервера');
+    expect(renderDeadlockLivePage({ matches: active, clubAccountIds: new Set([42]) })).toContain('Матчи в эфире');
+    expect(buildDeadlockDigestMessage(club, 'https://vichesuki.bothost.tech').embeds[0]?.data.title).toContain('Дайджест клуба Deadlock');
+    expect(createDlDigestCommand({ db: {} as never, guildId: 'g1', service: {} as never }).builder.name).toBe('dldigest');
   });
 
   it('команда /dlstats резолвит привязанный Steam и просит /link при его отсутствии', async () => {
