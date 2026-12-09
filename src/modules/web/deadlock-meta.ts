@@ -32,6 +32,67 @@ export interface RawHeroCounter {
   matches_played?: number;
 }
 
+export interface RawRankDistRow {
+  badge?: number;
+  rank?: number;
+  subrank?: number;
+  players?: number;
+}
+
+export interface RawLaneMatchupRow {
+  assigned_lane?: number;
+  hero_ids?: number[];
+  enemy_hero_ids?: number[];
+  wins?: number;
+  matches_played?: number;
+  net_worth_diff?: number;
+}
+
+export interface RawHeroBuildStat {
+  hero_id?: number;
+  hero_build_id?: number;
+  wins?: number;
+  losses?: number;
+  matches?: number;
+  players?: number;
+}
+
+export interface RawHeroBuildEntry {
+  hero_build?: {
+    hero_id?: number;
+    hero_build_id?: number;
+    author_account_id?: number;
+    last_updated_timestamp?: number;
+    name?: string;
+    description?: string;
+    version?: number;
+  };
+}
+
+export interface RawUpgradeItem {
+  id?: number;
+  name?: string;
+  image?: string;
+  image_webp?: string;
+  shop_image?: string;
+  shop_image_webp?: string;
+  item_slot_type?: string;
+  item_tier?: number;
+}
+
+interface RawMatchPlayerItem {
+  game_time_s?: number;
+  item_id?: number;
+  sold_time_s?: number;
+}
+
+interface RawMatchDeathDetail {
+  game_time_s?: number;
+  time_to_kill_s?: number;
+  killer_player_slot?: number;
+  death_duration_s?: number;
+}
+
 export interface RawMatchMetadataResponse {
   match_info?: RawMatchInfo;
   banned_hero_ids?: number[];
@@ -75,6 +136,7 @@ interface RawMatchPlayerStat {
 
 interface RawMatchPlayer {
   account_id?: number;
+  player_slot?: number;
   hero_id?: number;
   team?: number | string | null;
   assigned_lane?: number | null;
@@ -88,6 +150,8 @@ interface RawMatchPlayer {
   mvp_rank?: number | null;
   abandon_match_time_s?: number | null;
   stats?: RawMatchPlayerStat[];
+  items?: RawMatchPlayerItem[];
+  death_details?: RawMatchDeathDetail[];
 }
 
 export interface GlobalHeroMeta {
@@ -193,6 +257,7 @@ export interface MatchGoldBreakdown {
 
 export interface DeadlockMatchPlayerRow {
   accountId: number;
+  slot: number;
   name: string;
   heroId: number;
   heroName: string;
@@ -218,6 +283,148 @@ export interface DeadlockMatchPlayerRow {
   mvpRank: number | null;
   abandoned: boolean;
   gold: MatchGoldBreakdown;
+  items: MatchItemSlot[];
+  timeDeadSec: number;
+  avgTtkSec: number | null;
+}
+
+/** Компактный бакет распределения игроков по бейджам для Redis. */
+export interface RankDistBucket {
+  b: number;
+  r: number;
+  s: number;
+  p: number;
+}
+
+export interface RankTierBucket {
+  rank: number;
+  name: string;
+  color: string;
+  players: number;
+  pct: number;
+  isPlayer: boolean;
+}
+
+export interface RankPercentileSummary {
+  badge: number;
+  label: string;
+  totalPlayers: number;
+  percentileBetter: number;
+  topPct: number;
+  tiers: RankTierBucket[];
+}
+
+/** Компактная строка матчапа дуо-линии для кэша Redis. */
+export interface CompactLaneStat {
+  h: number[];
+  e: number[];
+  m: number;
+  w: number;
+  nw: number;
+}
+
+export interface LaneThreatTip {
+  enemyHeroId: number;
+  enemyName: string;
+  enemyImageUrl: string | null;
+  laneWinrate: number;
+  avgNwDiff: number;
+  matches: number;
+  againstMain: string;
+}
+
+export interface HeroBuildTip {
+  buildId: number;
+  heroId: number;
+  heroName: string;
+  name: string;
+  winrate: number;
+  matches: number;
+  players: number;
+  updatedAt: number | null;
+}
+
+/** Компактный справочник предметов-апгрейдов для кэша Redis. */
+export interface UpgradeItemMeta {
+  id: number;
+  n: string;
+  i: string | null;
+  s: 'w' | 'v' | 's' | 'o';
+  t: number;
+}
+
+export interface MatchItemSlot {
+  id: number;
+  name: string;
+  imageUrl: string | null;
+  slot: 'weapon' | 'vitality' | 'spirit' | 'other';
+  tier: number;
+  boughtSec: number;
+  boughtLabel: string;
+}
+
+export interface MatchDeathEvent {
+  sec: number;
+  label: string;
+  victimSlot: number;
+  victimAccountId: number;
+  victimName: string;
+  victimHero: string;
+  victimSide: 'amber' | 'sapphire';
+  killerSlot: number | null;
+  killerAccountId: number | null;
+  killerName: string;
+  killerHero: string | null;
+  ttkSec: number | null;
+  respawnSec: number;
+}
+
+export interface MatchDeathBucket {
+  minLabel: string;
+  amberDeaths: number;
+  sapphireDeaths: number;
+}
+
+export type MetaTier = 'S' | 'A' | 'B' | 'C' | 'D';
+
+export interface MetaHeroTierRow {
+  heroId: number;
+  name: string;
+  imageUrl: string | null;
+  matches: number;
+  pickRatePct: number;
+  winrate: number;
+  kda: number;
+  accuracyPct: number | null;
+  avgDamage: number;
+  avgObjDamage: number;
+  avgDenies: number;
+  score: number;
+  tier: MetaTier;
+}
+
+export interface MetaDuoRow {
+  heroA: { id: number; name: string; imageUrl: string | null };
+  heroB: { id: number; name: string; imageUrl: string | null };
+  duoWinrate: number;
+  synergyLift: number;
+  matches: number;
+}
+
+export interface MetaCounterRow {
+  hero: { id: number; name: string; imageUrl: string | null };
+  counter: { id: number; name: string; imageUrl: string | null };
+  matchupWinrate: number;
+  edgeLoss: number;
+  matches: number;
+}
+
+export interface MetaPageReport {
+  totalHeroMatches: number;
+  approxMatches: number;
+  heroes: MetaHeroTierRow[];
+  topDuos: MetaDuoRow[];
+  topCounters: MetaCounterRow[];
 }
 
 export interface DeadlockMatchTimelinePoint {
@@ -252,6 +459,8 @@ export interface DeadlockMatchDetail {
   highlights: { tag: string; player: string; hero: string; value: string; side: 'amber' | 'sapphire' }[];
   amber: DeadlockMatchPlayerRow[];
   sapphire: DeadlockMatchPlayerRow[];
+  deathTimeline: MatchDeathBucket[];
+  deathEvents: MatchDeathEvent[];
 }
 
 export type HeroResolver = (heroId: number) => HeroMeta | null;
@@ -613,10 +822,319 @@ function addGold(dst: MatchGoldBreakdown, src: MatchGoldBreakdown): void {
   dst.total += src.total;
 }
 
+const RANK_TIERS: readonly { rank: number; name: string; color: string }[] = [
+  { rank: 1, name: 'Initiate', color: '#8c8d94' },
+  { rank: 2, name: 'Seeker', color: '#b07659' },
+  { rank: 3, name: 'Alchemist', color: '#6fa9d8' },
+  { rank: 4, name: 'Arcanist', color: '#5ec78c' },
+  { rank: 5, name: 'Ritualist', color: '#d99b43' },
+  { rank: 6, name: 'Emissary', color: '#d95763' },
+  { rank: 7, name: 'Archon', color: '#b972f5' },
+  { rank: 8, name: 'Oracle', color: '#e5be4b' },
+  { rank: 9, name: 'Phantom', color: '#7c6ef6' },
+  { rank: 10, name: 'Ascendant', color: '#ff5a7e' },
+  { rank: 11, name: 'Eternus', color: '#c8ff2e' },
+];
+
+export function parseRankDistribution(rows: readonly RawRankDistRow[]): RankDistBucket[] {
+  const out: RankDistBucket[] = [];
+  for (const row of rows) {
+    const b = Math.trunc(num(row.badge));
+    const r = Math.trunc(num(row.rank));
+    const s = Math.trunc(num(row.subrank));
+    const p = Math.max(0, Math.trunc(num(row.players)));
+    if (b < 11 || r < 1 || r > 11 || p <= 0) continue;
+    out.push({ b, r, s, p });
+  }
+  out.sort((a, b) => a.b - b.b);
+  return out;
+}
+
+/** Считает долю игроков ниже указанного бейджа Deadlock и распределение по 11 дивизионам. */
+export function computeRankPercentile(
+  badge: number | null,
+  label: string | null,
+  buckets: readonly RankDistBucket[],
+): RankPercentileSummary | null {
+  if (typeof badge !== 'number' || badge < 11 || buckets.length === 0) return null;
+  let total = 0;
+  let below = 0;
+  let at = 0;
+  const byRank = new Map<number, number>();
+  let playerRank = Math.floor(badge / 10);
+
+  for (const b of buckets) {
+    total += b.p;
+    byRank.set(b.r, (byRank.get(b.r) ?? 0) + b.p);
+    if (b.b < badge) below += b.p;
+    else if (b.b === badge) {
+      at += b.p;
+      playerRank = b.r;
+    }
+  }
+  if (total <= 0) return null;
+
+  const percentileBetter = r1(Math.min(99.9, Math.max(0.1, ((below + at * 0.5) / total) * 100)));
+  const topPct = r1(Math.min(99.9, Math.max(0.1, 100 - percentileBetter)));
+  const tiers: RankTierBucket[] = RANK_TIERS.map((t) => {
+    const players = byRank.get(t.rank) ?? 0;
+    return {
+      rank: t.rank,
+      name: t.name,
+      color: t.color,
+      players,
+      pct: r1((players / total) * 100),
+      isPlayer: t.rank === playerRank,
+    };
+  });
+
+  return {
+    badge,
+    label: label ?? badgeLabel(badge) ?? `Бейдж ${badge}`,
+    totalPlayers: total,
+    percentileBetter,
+    topPct,
+    tiers,
+  };
+}
+
+export function parseLaneMatchups(rows: readonly RawLaneMatchupRow[]): CompactLaneStat[] {
+  const out: CompactLaneStat[] = [];
+  for (const row of rows) {
+    const h = Array.isArray(row.hero_ids) ? row.hero_ids.filter((x): x is number => typeof x === 'number' && x > 0) : [];
+    const e = Array.isArray(row.enemy_hero_ids) ? row.enemy_hero_ids.filter((x): x is number => typeof x === 'number' && x > 0) : [];
+    const m = Math.trunc(num(row.matches_played));
+    if (h.length === 0 || e.length === 0 || m < 100) continue;
+    const wins = Math.min(m, Math.max(0, num(row.wins)));
+    out.push({ h, e, m, w: r2((wins / m) * 100), nw: Math.round(num(row.net_worth_diff)) });
+  }
+  return out;
+}
+
+/** Определяет 5 самых тяжёлых оппонентов на линии (по WR и разнице душ на 15-й минуте) для топ-3 мейнов. */
+export function computeLaneThreats(
+  mains: readonly { heroId: number; name: string; matches: number }[],
+  lanes: readonly CompactLaneStat[],
+  resolveHero: HeroResolver,
+): LaneThreatTip[] {
+  const top = mains.filter((h) => h.matches >= 2).slice(0, 3);
+  if (top.length === 0 || lanes.length === 0) return [];
+
+  const agg = new Map<number, { wrSum: number; nwSum: number; wTotal: number; games: number; worstSev: number; againstMain: string }>();
+  for (const row of lanes) {
+    for (const main of top) {
+      if (!row.h.includes(main.heroId)) continue;
+      const wt = Math.max(1, main.matches) * Math.log2(row.m + 1);
+      const sev = (50 - row.w) * 1.15 + Math.max(0, -row.nw) / 140;
+      for (const enemyId of row.e) {
+        if (enemyId === main.heroId) continue;
+        const cur = agg.get(enemyId) ?? { wrSum: 0, nwSum: 0, wTotal: 0, games: 0, worstSev: -99, againstMain: main.name };
+        cur.wrSum += row.w * wt;
+        cur.nwSum += row.nw * wt;
+        cur.wTotal += wt;
+        cur.games += row.m;
+        if (sev > cur.worstSev) {
+          cur.worstSev = sev;
+          cur.againstMain = main.name;
+        }
+        agg.set(enemyId, cur);
+      }
+    }
+  }
+
+  return [...agg.entries()]
+    .map(([enemyHeroId, v]) => {
+      const hm = resolveHero(enemyHeroId);
+      return {
+        enemyHeroId,
+        enemyName: hm?.name ?? `Герой #${enemyHeroId}`,
+        enemyImageUrl: hm?.imageUrl ?? null,
+        laneWinrate: r1(v.wrSum / v.wTotal),
+        avgNwDiff: Math.round(v.nwSum / v.wTotal),
+        matches: v.games,
+        againstMain: v.againstMain,
+      };
+    })
+    .filter((x) => x.avgNwDiff <= -80 || x.laneWinrate < 49.2)
+    .sort((a, b) => (50 - b.laneWinrate) * 1.15 + Math.max(0, -b.avgNwDiff) / 140 - ((50 - a.laneWinrate) * 1.15 + Math.max(0, -a.avgNwDiff) / 140))
+    .slice(0, 5);
+}
+
+/** Выбирает до 3 сильных и актуальных билдов героя по байесовскому винрейту и выборке. */
+export function pickTopHeroBuilds(
+  heroId: number,
+  heroName: string,
+  statsRows: readonly RawHeroBuildStat[],
+  catalogRows: readonly RawHeroBuildEntry[],
+): HeroBuildTip[] {
+  const byId = new Map<number, { wins: number; matches: number; players: number }>();
+  for (const row of statsRows) {
+    const id = Math.trunc(num(row.hero_build_id));
+    const matches = Math.max(0, Math.trunc(num(row.matches)));
+    if (id <= 0 || matches <= 0) continue;
+    const wins = Math.min(matches, Math.max(0, Math.trunc(num(row.wins))));
+    const players = Math.max(0, Math.trunc(num(row.players)));
+    const cur = byId.get(id) ?? { wins: 0, matches: 0, players: 0 };
+    cur.wins += wins;
+    cur.matches += matches;
+    cur.players += players;
+    byId.set(id, cur);
+  }
+
+  const names = new Map<number, { name: string; updatedAt: number | null }>();
+  for (const entry of catalogRows) {
+    const hb = entry.hero_build;
+    const id = Math.trunc(num(hb?.hero_build_id));
+    const title = typeof hb?.name === 'string' ? hb.name.trim() : '';
+    if (id <= 0 || !title) continue;
+    const ts = typeof hb?.last_updated_timestamp === 'number' && hb.last_updated_timestamp > 0 ? Math.trunc(hb.last_updated_timestamp) : null;
+    names.set(id, { name: title, updatedAt: ts });
+  }
+
+  const all = [...byId.entries()];
+  const strict = all.filter(([, v]) => v.matches >= 150);
+  const pool = strict.length >= 2 ? strict : all.filter(([, v]) => v.matches >= 25);
+
+  return pool
+    .map(([buildId, v]) => {
+      const meta = names.get(buildId);
+      const bayes = (v.wins + 100) / (v.matches + 200);
+      const score = bayes + (meta ? 0.016 : 0) + Math.min(0.012, Math.log10(v.matches) * 0.0022);
+      return {
+        score,
+        tip: {
+          buildId,
+          heroId,
+          heroName,
+          name: meta?.name ?? `Билд #${buildId}`,
+          winrate: r1((v.wins / v.matches) * 100),
+          matches: v.matches,
+          players: v.players,
+          updatedAt: meta?.updatedAt ?? null,
+        } satisfies HeroBuildTip,
+      };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((x) => x.tip);
+}
+
+function shortItemSlot(raw: string | undefined): 'w' | 'v' | 's' | 'o' {
+  const s = (raw ?? '').toLowerCase();
+  if (s === 'weapon') return 'w';
+  if (s === 'vitality') return 'v';
+  if (s === 'spirit') return 's';
+  return 'o';
+}
+
+function expandItemSlot(code: 'w' | 'v' | 's' | 'o'): MatchItemSlot['slot'] {
+  if (code === 'w') return 'weapon';
+  if (code === 'v') return 'vitality';
+  if (code === 's') return 'spirit';
+  return 'other';
+}
+
+export function parseUpgradeItems(rows: readonly RawUpgradeItem[]): Record<number, UpgradeItemMeta> {
+  const out: Record<number, UpgradeItemMeta> = {};
+  for (const row of rows) {
+    const id = Math.trunc(num(row.id));
+    const name = typeof row.name === 'string' ? row.name.trim() : '';
+    if (id <= 0 || !name) continue;
+    const img = row.shop_image_webp || row.image_webp || row.shop_image || row.image || null;
+    const tier = Math.max(1, Math.min(4, Math.trunc(num(row.item_tier) || 1)));
+    out[id] = { id, n: name, i: typeof img === 'string' && img.length > 0 ? img : null, s: shortItemSlot(row.item_slot_type), t: tier };
+  }
+  return out;
+}
+
+/** Собирает глобальный тир-лист S–D, лучшие дуо-связки и жёсткие контрпики патча. */
+export function buildMetaReport(
+  meta: Readonly<Record<number, GlobalHeroMeta>>,
+  synergies: readonly CompactPairStat[],
+  counters: readonly CompactPairStat[],
+  resolveHero: HeroResolver,
+): MetaPageReport {
+  const entries = Object.values(meta);
+  const totalHeroMatches = entries.reduce((sum, e) => sum + e.matches, 0);
+  const approxMatches = Math.max(1, Math.round(totalHeroMatches / 12));
+  const avgWr = entries.length > 0 ? entries.reduce((sum, e) => sum + e.winrate, 0) / entries.length : 50;
+
+  const scored = entries
+    .map((m) => {
+      const hm = resolveHero(m.heroId);
+      const pickRatePct = r1((m.matches / approxMatches) * 100);
+      const popAdj = Math.min(1.8, Math.max(-1.2, Math.log10(Math.max(0.5, pickRatePct) / 18) * 1.4));
+      const score = r2(m.winrate - avgWr + popAdj);
+      return {
+        heroId: m.heroId,
+        name: hm?.name ?? `Герой #${m.heroId}`,
+        imageUrl: hm?.imageUrl ?? null,
+        matches: m.matches,
+        pickRatePct,
+        winrate: m.winrate,
+        kda: m.kda,
+        accuracyPct: m.accuracyPct,
+        avgDamage: m.avgDamage,
+        avgObjDamage: m.avgObjDamage,
+        avgDenies: m.avgDenies,
+        score,
+        tier: 'B' as MetaTier,
+      };
+    })
+    .sort((a, b) => b.score - a.score || b.winrate - a.winrate);
+
+  const n = scored.length;
+  for (let i = 0; i < n; i += 1) {
+    const row = scored[i]!;
+    const frac = n <= 1 ? 0 : i / n;
+    row.tier = frac < 0.14 ? 'S' : frac < 0.37 ? 'A' : frac < 0.67 ? 'B' : frac < 0.87 ? 'C' : 'D';
+  }
+
+  const heroRef = (id: number) => {
+    const hm = resolveHero(id);
+    return { id, name: hm?.name ?? `Герой #${id}`, imageUrl: hm?.imageUrl ?? null };
+  };
+
+  const topDuos: MetaDuoRow[] = synergies
+    .filter((row) => row.m >= 250)
+    .map((row) => {
+      const baseA = meta[row.a]?.winrate ?? 50;
+      const baseB = meta[row.b]?.winrate ?? 50;
+      return {
+        heroA: heroRef(row.a),
+        heroB: heroRef(row.b),
+        duoWinrate: r1(row.w),
+        synergyLift: r1(row.w - (baseA + baseB - 50)),
+        matches: row.m,
+      };
+    })
+    .sort((a, b) => b.synergyLift - a.synergyLift || b.duoWinrate - a.duoWinrate)
+    .slice(0, 8);
+
+  const topCounters: MetaCounterRow[] = counters
+    .filter((row) => row.m >= 250)
+    .map((row) => {
+      const baseA = meta[row.a]?.winrate ?? 50;
+      return {
+        hero: heroRef(row.a),
+        counter: heroRef(row.b),
+        matchupWinrate: r1(row.w),
+        edgeLoss: r1(baseA - row.w),
+        matches: row.m,
+      };
+    })
+    .filter((x) => x.edgeLoss > 0)
+    .sort((a, b) => b.edgeLoss - a.edgeLoss || a.matchupWinrate - b.matchupWinrate)
+    .slice(0, 8);
+
+  return { totalHeroMatches, approxMatches, heroes: scored, topDuos, topCounters };
+}
+
 export function buildMatchDetail(
   raw: RawMatchMetadataResponse,
   names: ReadonlyMap<number, string>,
   resolveHero: HeroResolver,
+  itemsById: Readonly<Record<number, UpgradeItemMeta>> = {},
 ): DeadlockMatchDetail | null {
   const mi = raw.match_info;
   if (!mi || typeof mi.match_id !== 'number' || !Array.isArray(mi.players) || mi.players.length === 0) return null;
@@ -630,8 +1148,10 @@ export function buildMatchDetail(
   const sapphireGold = emptyGold();
   const rawRows: DeadlockMatchPlayerRow[] = [];
 
-  for (const p of mi.players) {
+  for (let pIdx = 0; pIdx < mi.players.length; pIdx += 1) {
+    const p = mi.players[pIdx]!;
     const side = normalizeDeadlockTeam(p.team) ?? 'amber';
+    const slot = typeof p.player_slot === 'number' ? Math.trunc(p.player_slot) : pIdx;
     const accountId = Math.trunc(num(p.account_id));
     const heroId = Math.trunc(num(p.hero_id));
     const hm = resolveHero(heroId);
@@ -676,8 +1196,33 @@ export function buildMatchDetail(
     const hCrit = Math.max(0, num(last?.hero_bullets_hit_crit));
     const mvpRaw = typeof p.mvp_rank === 'number' && p.mvp_rank >= 1 && p.mvp_rank <= 3 ? Math.trunc(p.mvp_rank) : null;
 
+    const itemMap = new Map<number, MatchItemSlot>();
+    if (Array.isArray(p.items)) {
+      for (const it of p.items) {
+        if (num(it.sold_time_s) > 0) continue;
+        const itemId = Math.trunc(num(it.item_id));
+        const info = itemsById[itemId];
+        if (!info) continue;
+        const boughtSec = Math.max(0, Math.trunc(num(it.game_time_s)));
+        const prev = itemMap.get(itemId);
+        if (!prev || boughtSec < prev.boughtSec) {
+          itemMap.set(itemId, {
+            id: itemId,
+            name: info.n,
+            imageUrl: info.i,
+            slot: expandItemSlot(info.s),
+            tier: info.t,
+            boughtSec,
+            boughtLabel: fmtMmSs(boughtSec),
+          });
+        }
+      }
+    }
+    const items = [...itemMap.values()].sort((a, b) => b.tier - a.tier || a.boughtSec - b.boughtSec).slice(0, 16);
+
     rawRows.push({
       accountId,
+      slot,
       name: names.get(accountId)?.trim() || (accountId > 0 ? `Игрок #${accountId}` : 'Бот'),
       heroId,
       heroName: hm?.name ?? `Герой #${heroId}`,
@@ -703,7 +1248,68 @@ export function buildMatchDetail(
       mvpRank: mvpRaw,
       abandoned: num(p.abandon_match_time_s) > 0,
       gold,
+      items,
+      timeDeadSec: 0,
+      avgTtkSec: null,
     });
+  }
+
+  const bySlot = new Map(rawRows.map((row) => [row.slot, row]));
+  const deathEvents: MatchDeathEvent[] = [];
+  let maxDeathSec = durationSec;
+  for (let pIdx = 0; pIdx < mi.players.length; pIdx += 1) {
+    const p = mi.players[pIdx]!;
+    const slot = typeof p.player_slot === 'number' ? Math.trunc(p.player_slot) : pIdx;
+    const victim = bySlot.get(slot);
+    if (!victim || !Array.isArray(p.death_details) || p.death_details.length === 0) continue;
+    let ttkSum = 0;
+    let ttkCount = 0;
+    let deadSum = 0;
+    for (const d of p.death_details) {
+      const sec = Math.max(0, Math.trunc(num(d.game_time_s)));
+      if (sec > maxDeathSec) maxDeathSec = sec;
+      const respawnSec = Math.max(0, Math.trunc(num(d.death_duration_s)));
+      deadSum += respawnSec;
+      const rawTtk = typeof d.time_to_kill_s === 'number' && Number.isFinite(d.time_to_kill_s) && d.time_to_kill_s > 0 && d.time_to_kill_s < 120 ? r1(d.time_to_kill_s) : null;
+      if (rawTtk !== null) {
+        ttkSum += rawTtk;
+        ttkCount += 1;
+      }
+      const kSlot = typeof d.killer_player_slot === 'number' ? Math.trunc(d.killer_player_slot) : null;
+      const killer = kSlot !== null ? bySlot.get(kSlot) : undefined;
+      deathEvents.push({
+        sec,
+        label: fmtMmSs(sec),
+        victimSlot: victim.slot,
+        victimAccountId: victim.accountId,
+        victimName: victim.name,
+        victimHero: victim.heroName,
+        victimSide: victim.side,
+        killerSlot: kSlot,
+        killerAccountId: killer?.accountId ?? null,
+        killerName: killer?.name ?? 'Башня / нейтралы',
+        killerHero: killer?.heroName ?? null,
+        ttkSec: rawTtk,
+        respawnSec,
+      });
+    }
+    victim.timeDeadSec = deadSum;
+    victim.avgTtkSec = ttkCount > 0 ? r1(ttkSum / ttkCount) : null;
+  }
+  deathEvents.sort((a, b) => a.sec - b.sec);
+
+  const bucketCount = deathEvents.length > 0 ? Math.max(1, Math.min(20, Math.ceil(Math.max(300, maxDeathSec) / 300))) : 0;
+  const deathTimeline: MatchDeathBucket[] = Array.from({ length: bucketCount }, (_, i) => ({
+    minLabel: `${i * 5}–${(i + 1) * 5}`,
+    amberDeaths: 0,
+    sapphireDeaths: 0,
+  }));
+  for (const ev of deathEvents) {
+    const idx = Math.min(bucketCount - 1, Math.floor(ev.sec / 300));
+    const bucket = deathTimeline[idx];
+    if (!bucket) continue;
+    if (ev.victimSide === 'amber') bucket.amberDeaths += 1;
+    else bucket.sapphireDeaths += 1;
   }
 
   const amber = rawRows.filter((r) => r.side === 'amber').sort((a, b) => (a.mvpRank ?? 9) - (b.mvpRank ?? 9) || b.netWorth - a.netWorth);
@@ -805,5 +1411,7 @@ export function buildMatchDetail(
     highlights,
     amber,
     sapphire,
+    deathTimeline,
+    deathEvents,
   };
 }

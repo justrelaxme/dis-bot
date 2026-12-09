@@ -1,19 +1,30 @@
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
+import { createDlStatsCommand } from '../../../src/modules/identity/commands/dlstats.js';
 import {
   buildMatchDetail,
+  buildMetaReport,
   computeCompareReport,
   computeDuoPlan,
+  computeLaneThreats,
+  computeRankPercentile,
   parseGlobalHeroMeta,
   parseHeroCounters,
   parseHeroSynergies,
+  parseLaneMatchups,
+  parseRankDistribution,
+  parseUpgradeItems,
+  pickTopHeroBuilds,
 } from '../../../src/modules/web/deadlock-meta.js';
 import {
   DUO_CLIENT_SCRIPT,
   MATCH_CLIENT_SCRIPT,
+  META_CLIENT_SCRIPT,
   renderDeadlockComparePage,
   renderDeadlockDuoPage,
   renderDeadlockMatchPage,
+  renderDeadlockMetaPage,
+  renderDeadlockPlayerCardSvg,
 } from '../../../src/modules/web/deadlock-pages-extra.js';
 import {
   buildDeadlockPlayerCard,
@@ -402,5 +413,180 @@ describe('статистика игрока Deadlock', () => {
     expect(matchHtml).toContain('Перевес по душам');
     expect(matchHtml).toContain('Камбэк');
     expect(matchHtml).toContain('MVP #1');
+  });
+
+  it('считает перцентиль рангов, опасные линии, билды, предметы/смерти матча, тир-лист и SVG-визитку', () => {
+    expect(() => new vm.Script(META_CLIENT_SCRIPT)).not.toThrow();
+
+    const dist = parseRankDistribution([
+      { badge: 11, rank: 1, subrank: 1, players: 200 },
+      { badge: 51, rank: 5, subrank: 1, players: 500 },
+      { badge: 92, rank: 9, subrank: 2, players: 200 },
+      { badge: 116, rank: 11, subrank: 6, players: 100 },
+    ]);
+    const pct = computeRankPercentile(92, 'Phantom 2', dist);
+    expect(pct?.percentileBetter).toBe(80);
+    expect(pct?.topPct).toBe(20);
+    expect(pct?.tiers.find((t) => t.isPlayer)?.rank).toBe(9);
+
+    const resolve = (id: number) => DEADLOCK_HERO_FALLBACK_CATALOG[id] ?? null;
+    const lanes = parseLaneMatchups([
+      { assigned_lane: 1, hero_ids: [1, 13], enemy_hero_ids: [15, 31], wins: 130, matches_played: 300, net_worth_diff: -620 },
+    ]);
+    const threats = computeLaneThreats([{ heroId: 1, name: 'Infernus', matches: 20 }], lanes, resolve);
+    expect(threats.map((t) => t.enemyName)).toContain('Bebop');
+    expect(threats[0]?.avgNwDiff).toBe(-620);
+
+    const builds = pickTopHeroBuilds(
+      15,
+      'Bebop',
+      [
+        { hero_id: 15, hero_build_id: 1084, wins: 600, matches: 1000, players: 400 },
+        { hero_id: 15, hero_build_id: 9999, wins: 50, matches: 60, players: 30 },
+        { hero_id: 15, hero_build_id: 2048, wins: 270, matches: 500, players: 200 },
+      ],
+      [{ hero_build: { hero_id: 15, hero_build_id: 1084, name: 'UltraGUNBOP', last_updated_timestamp: 1_796_000_000 } }],
+    );
+    expect(builds[0]).toMatchObject({ buildId: 1084, name: 'UltraGUNBOP', winrate: 60 });
+    expect(builds).toHaveLength(2);
+
+    const items = parseUpgradeItems([
+      { id: 101, name: 'Extended Magazine', image_webp: 'https://cdn.example/mag.webp', item_slot_type: 'weapon', item_tier: 1 },
+      { id: 202, name: 'Glass Cannon', image_webp: 'https://cdn.example/gc.webp', item_slot_type: 'weapon', item_tier: 4 },
+    ]);
+    const detail = buildMatchDetail(
+      {
+        match_info: {
+          match_id: 888,
+          duration_s: 1200,
+          winning_team: 0,
+          start_time: 1_796_700_000,
+          players: [
+            {
+              account_id: 10,
+              player_slot: 1,
+              hero_id: 1,
+              team: 0,
+              kills: 2,
+              deaths: 0,
+              assists: 1,
+              net_worth: 20_000,
+              items: [
+                { item_id: 101, game_time_s: 90, sold_time_s: 500 },
+                { item_id: 202, game_time_s: 800, sold_time_s: 0 },
+              ],
+            },
+            {
+              account_id: 20,
+              player_slot: 7,
+              hero_id: 15,
+              team: 1,
+              kills: 0,
+              deaths: 2,
+              assists: 0,
+              net_worth: 15_000,
+              death_details: [
+                { game_time_s: 240, time_to_kill_s: 3.5, killer_player_slot: 1, death_duration_s: 18 },
+                { game_time_s: 660, time_to_kill_s: 4.5, killer_player_slot: 1, death_duration_s: 32 },
+              ],
+            },
+          ],
+        },
+      },
+      new Map([[10, 'Alpha'], [20, 'Beta']]),
+      resolve,
+      items,
+    );
+    expect(detail?.amber[0]?.items.map((i) => i.name)).toEqual(['Glass Cannon']);
+    expect(detail?.sapphire[0]?.timeDeadSec).toBe(50);
+    expect(detail?.sapphire[0]?.avgTtkSec).toBe(4);
+    expect(detail?.deathEvents[0]?.killerHero).toBe('Infernus');
+    const matchHtml = renderDeadlockMatchPage({ matchId: 888, match: detail, focusAccountId: 20 });
+    expect(matchHtml).toContain('Финальный закуп');
+    expect(matchHtml).toContain('Glass Cannon');
+    expect(matchHtml).toContain('Анализ смертей и таймлайн');
+    expect(matchHtml).toContain('/deadlock/compare?a=20&b=10');
+
+    const meta = parseGlobalHeroMeta([
+      { hero_id: 1, matches: 10000, wins: 5400, total_kills: 80000, total_deaths: 50000, total_assists: 90000 },
+      { hero_id: 15, matches: 8000, wins: 4000, total_kills: 50000, total_deaths: 50000, total_assists: 60000 },
+      { hero_id: 31, matches: 6000, wins: 2700, total_kills: 35000, total_deaths: 50000, total_assists: 45000 },
+    ]);
+    const synergies = parseHeroSynergies([{ hero_id1: 1, hero_id2: 15, matches_played: 500, wins: 300 }]);
+    const counters = parseHeroCounters([{ hero_id: 15, enemy_hero_id: 31, matches_played: 500, wins: 210 }]);
+    const report = buildMetaReport(meta, synergies, counters, resolve);
+    expect(report.heroes[0]?.tier).toBe('S');
+    expect(report.topDuos[0]?.synergyLift).toBe(6);
+    expect(renderDeadlockMetaPage({ report })).toContain('Тир-лист героев');
+
+    const xssCard = buildDeadlockPlayerCard({
+      accountId: 42,
+      profile: { account_id: 42, personaname: '<script>alert(1)</script>' },
+      rank: { badge: 92 },
+      heroStats: [{ hero_id: 1, matches_played: 10, wins: 6, kills: 60, deaths: 30, assists: 50, networth_per_min: 1200 }],
+      matchHistory: [],
+      mateStats: [],
+      mateProfiles: new Map(),
+      heroes: {},
+      rankDist: dist,
+      laneMatchups: lanes,
+      buildHero: { heroId: 15, name: 'Bebop', reason: 'review' },
+      recommendedBuilds: builds,
+    });
+    const svg = renderDeadlockPlayerCardSvg(xssCard);
+    expect(svg.startsWith('<?xml')).toBe(true);
+    expect(svg).not.toContain('<script>');
+    expect(svg).toContain('ТОП 20.0%');
+    const html = renderDeadlockStatsPage({
+      result: { card: xssCard, cached: false, stale: false, storedAt: '2026-12-09T12:00:00Z' },
+      publicBaseUrl: 'https://vichesuki.bothost.tech/',
+    });
+    expect(html).toContain('https://vichesuki.bothost.tech/deadlock/player/42/card.svg');
+    expect(html).toContain('Распределение рангов');
+    expect(html).toContain('Опасные линии (15 мин)');
+    expect(html).toContain('UltraGUNBOP');
+  });
+
+  it('команда /dlstats резолвит привязанный Steam и просит /link при его отсутствии', async () => {
+    const sampleCard = buildDeadlockPlayerCard({
+      accountId: 12345,
+      profile: { account_id: 12345, personaname: 'Yoshi' },
+      rank: { badge: 94 },
+      heroStats: [{ hero_id: 15, matches_played: 20, wins: 12, kills: 120, deaths: 60, assists: 140, networth_per_min: 1300 }],
+      matchHistory: [],
+      mateStats: [],
+      mateProfiles: new Map(),
+      heroes: {},
+    });
+    const editReply = vi.fn().mockResolvedValue(undefined);
+    const fakeService = {
+      resolveAccountQuery: vi.fn().mockResolvedValue(12345),
+      getPlayerCard: vi.fn().mockResolvedValue({ card: sampleCard, cached: false, stale: false, storedAt: '2026-12-09T12:00:00Z' }),
+    };
+    const cmdUnlinked = createDlStatsCommand({
+      linking: { listAccounts: vi.fn().mockResolvedValue([]) },
+      service: fakeService as never,
+      publicBaseUrl: 'https://vichesuki.bothost.tech',
+    });
+    expect(cmdUnlinked.builder.name).toBe('dlstats');
+    const makeInteraction = (query: string | null) =>
+      ({
+        user: { id: 'u1', displayName: 'Yoshi' },
+        options: { getString: () => query, getUser: () => null },
+        editReply,
+      }) as never;
+
+    await expect(cmdUnlinked.execute(makeInteraction(null), {} as never)).rejects.toThrow('/link steam');
+
+    const cmdLinked = createDlStatsCommand({
+      linking: { listAccounts: vi.fn().mockResolvedValue([{ provider: 'steam', externalId: '76561197960278073' }] as never) },
+      service: fakeService as never,
+      publicBaseUrl: 'https://vichesuki.bothost.tech',
+    });
+    await cmdLinked.execute(makeInteraction(null), {} as never);
+    expect(editReply).toHaveBeenCalledTimes(1);
+    const payload = editReply.mock.calls[0]?.[0] as { embeds: { data: { title?: string } }[]; components: unknown[] };
+    expect(payload.embeds[0]?.data.title).toContain('Yoshi');
+    expect(payload.components).toHaveLength(1);
   });
 });

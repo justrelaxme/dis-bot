@@ -94,6 +94,7 @@ export interface WebRoutesDeps {
   db: Database;
   cache: Cache;
   logger: Logger;
+  publicBaseUrl?: string;
   /**
    * Сервер, чью летопись показываем. Бот живёт на одном сервере (DISCORD_GUILD_ID), но
    * база на это не рассчитана: страницы без фильтра однажды смешали бы два сервера в
@@ -114,6 +115,7 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
   registerModelAssetRoutes(server);
   registerDeadlockStatsRoutes(server, {
     cache,
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
     resolveDraftUrl: async () => {
       const [row] = await db
         .select({ matchId: matchDrafts.matchId })

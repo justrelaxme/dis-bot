@@ -6,7 +6,10 @@ import type {
   DeadlockMatchPlayerRow,
   DuoComboTip,
   DuoPlanReport,
+  MatchDeathBucket,
   MatchGoldBreakdown,
+  MetaPageReport,
+  MetaTier,
 } from './deadlock-meta.js';
 import type { DeadlockPlayerCard, DeadlockRadarAxis } from './deadlock-stats.js';
 import { buildThreeImportMap } from './greta-stage.js';
@@ -284,19 +287,63 @@ tr.focus-row { background: rgba(184, 217, 78, 0.13); box-shadow: 3px 0 0 #b8d94e
 .dbar { margin-top: 3px; height: 3.5px; width: 64px; margin-left: auto; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
 .dbar i { display: block; height: 100%; border-radius: 999px; }
 .mvp { display: inline-block; margin-left: 5px; padding: 0.08rem 0.36rem; border-radius: 999px; font-family: var(--mono); font-size: 0.54rem; font-weight: 700; background: rgba(244,207,106,0.18); color: #f4cf6a; border: 1px solid rgba(244,207,106,0.45); }
+.vs-mini { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: 5px; border-radius: 6px; border: 1px solid var(--line); background: rgba(255,255,255,0.04); font-size: 0.66rem; color: var(--muted); vertical-align: middle; transition: border-color 0.16s, color 0.16s; }
+.vs-mini:hover { border-color: var(--accent); color: var(--accent); text-decoration: none !important; }
+.item-row { display: flex; flex-wrap: wrap; gap: 3px; max-width: 248px; }
+.itm { position: relative; width: 24px; height: 24px; border-radius: 6px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: rgba(16,22,38,0.92); border: 1px solid rgba(255,255,255,0.16); flex-shrink: 0; }
+.itm.weapon { border-color: rgba(245,166,35,0.72); background: rgba(66,42,10,0.62); }
+.itm.vitality { border-color: rgba(110,224,132,0.72); background: rgba(14,54,28,0.62); }
+.itm.spirit { border-color: rgba(192,132,252,0.76); background: rgba(48,22,74,0.66); }
+.itm i { font-style: normal; font-family: var(--mono); font-size: 0.48rem; color: rgba(246,243,235,0.72); }
+.itm img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.itm img.broken { display: none; }
+.death-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.95rem; padding: 0.95rem 1.15rem; align-items: start; }
+.death-svg { width: 100%; height: auto; display: block; }
+.death-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 0.72rem; }
+.dk { padding: 0.54rem 0.66rem; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); }
+.dk span { display: block; font-family: var(--mono); font-size: 0.52rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--faint); }
+.dk b { display: block; margin-top: 0.14rem; font-family: var(--display); font-size: 0.78rem; }
+.death-chips { display: flex; flex-wrap: wrap; gap: 0.36rem; max-height: 150px; overflow-y: auto; }
+.dchip { padding: 0.24rem 0.52rem; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); font-family: var(--mono); font-size: 0.58rem; color: var(--muted); }
+.dchip b { color: var(--ink); font-weight: 600; }
+
+/* ── Global Meta ─────────────────────────────────────────────────────────────────── */
+.meta-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.72rem; margin-top: 1rem; }
+.mk { padding: 0.84rem 1.05rem; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+.mk span { display: block; font-family: var(--mono); font-size: 0.55rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.mk b { display: block; margin-top: 0.2rem; font-family: var(--display); font-size: 1.08rem; }
+.mk small { display: block; margin-top: 0.1rem; font-family: var(--mono); font-size: 0.6rem; color: var(--muted); }
+.meta-tools { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
+.meta-search { padding: 0.36rem 0.78rem; border-radius: 999px; border: 1px solid var(--line-hi); background: rgba(4,7,14,0.72); color: var(--ink); font: inherit; font-size: 0.78rem; width: 195px; }
+.meta-search:focus { outline: none; border-color: var(--accent); }
+.tbadge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; border-radius: 7px; font-family: var(--display); font-size: 0.7rem; font-weight: 700; }
+.t-S { background: rgba(200,255,46,0.22); color: #c8ff2e; border: 1px solid rgba(200,255,46,0.55); }
+.t-A { background: rgba(110,224,196,0.18); color: #6ee0c4; border: 1px solid rgba(110,224,196,0.45); }
+.t-B { background: rgba(94,178,255,0.16); color: #7cc2ff; border: 1px solid rgba(94,178,255,0.42); }
+.t-C { background: rgba(232,190,90,0.16); color: #e8be5a; border: 1px solid rgba(232,190,90,0.42); }
+.t-D { background: rgba(239,108,102,0.16); color: #ef6c66; border: 1px solid rgba(239,108,102,0.42); }
+th[data-msort] { cursor: pointer; user-select: none; }
+th[data-msort]:hover, th[data-msort].on { color: var(--accent); }
+.meta-dual { display: grid; grid-template-columns: 1fr 1fr; gap: 0.95rem; margin-top: 0.95rem; }
+.pair-list { padding: 0.55rem 1.05rem; display: grid; }
+.pair-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.56rem 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.pair-row:last-child { border-bottom: 0; }
+.pair-left { display: flex; align-items: center; gap: 0.45rem; min-width: 0; font-size: 0.81rem; }
+.pair-right { text-align: right; font-family: var(--mono); font-size: 0.66rem; flex-shrink: 0; }
+
 .empty-box { padding: 2.2rem 1.4rem; text-align: center; color: var(--muted); font-size: 0.88rem; }
 .foot { margin-top: 2.4rem; padding-top: 1rem; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-family: var(--mono); font-size: 0.59rem; color: var(--faint); }
 
 @media (max-width: 960px) {
   .dual-form { grid-template-columns: 1fr; }
   .swap-btn { justify-self: center; }
-  .duel-banner, .m-banner, .cmp-grid, .gold-cmp { grid-template-columns: 1fr; }
+  .duel-banner, .m-banner, .cmp-grid, .gold-cmp, .death-grid, .meta-dual { grid-template-columns: 1fr; }
   .db-side.b { flex-direction: row; text-align: left; }
   .mb-team.sapphire { text-align: left; }
 }
 `;
 
-function shell(title: string, active: 'compare' | 'duo' | 'match', body: string, draftUrl?: string | null, extraScript = ''): string {
+function shell(title: string, active: 'compare' | 'duo' | 'match' | 'meta', body: string, draftUrl?: string | null, extraScript = ''): string {
   const inv = scanModelInventory();
   return `<!doctype html>
 <html lang="ru">
@@ -315,6 +362,7 @@ ${buildThreeImportMap(inv.hasLocalThree)}
 <header class="topbar">
   <div class="nav-row">
     <a class="chip" href="/deadlock/player">← Поиск DL</a>
+    <a class="chip${active === 'meta' ? ' active' : ''}" href="/deadlock/meta">◈ Мета</a>
     <a class="chip${active === 'compare' ? ' active' : ''}" href="/deadlock/compare">⚔ Сравнить 1v1</a>
     <a class="chip${active === 'duo' ? ' active' : ''}" href="/deadlock/duo">✦ Дуо-синергии</a>
     <a class="chip" href="/world/deadlock">Планета</a>
@@ -613,19 +661,40 @@ function renderGoldCard(title: string, color: string, g: MatchGoldBreakdown): st
 </section>`;
 }
 
+function renderMatchItems(r: DeadlockMatchPlayerRow): string {
+  if (r.items.length === 0) return '<span class="sub">—</span>';
+  return `<div class="item-row">${r.items
+    .map((it) => {
+      const tip = `${it.name} · T${it.tier} · ${it.boughtLabel}`;
+      const abbr = initials(it.name);
+      return `<span class="itm ${it.slot}" title="${escape(tip)}"><i>${escape(abbr)}</i>${
+        it.imageUrl ? `<img src="${escape(it.imageUrl)}" alt="" loading="lazy" onerror="this.classList.add('broken')">` : ''
+      }</span>`;
+    })
+    .join('')}</div>`;
+}
+
 function renderMatchTeamTable(title: string, color: string, rows: readonly DeadlockMatchPlayerRow[], focusId: number | null): string {
+  const hasItems = rows.some((r) => r.items.length > 0);
   return `<section class="panel">
-  <div class="panel-head"><h2 style="color:${color}">${escape(title)}</h2><span class="ph-sub">${rows.length} игроков · клик по нику открывает профиль</span></div>
+  <div class="panel-head"><h2 style="color:${color}">${escape(title)}</h2><span class="ph-sub">${rows.length} игроков · ник → профиль · ⚔ → 1v1</span></div>
   <div class="scroll-x"><table>
-    <thead><tr><th>Игрок / герой</th><th class="num">K / D / A</th><th class="num">Души</th><th class="num">Урон</th><th class="num">Объекты</th><th class="num">Хил</th><th class="num">LH / DN</th><th class="num">Точность</th><th class="num">Ур.</th></tr></thead>
+    <thead><tr><th>Игрок / герой</th><th class="num">K / D / A</th><th class="num">Души</th><th class="num">Урон</th><th class="num">Объекты</th><th class="num">Хил</th><th class="num">LH / DN</th><th class="num">Точность</th>${hasItems ? '<th>Финальный закуп</th>' : ''}<th class="num">Ур.</th></tr></thead>
     <tbody>${rows
       .map((r) => {
         const mvp = r.mvpRank ? `<span class="mvp">MVP #${r.mvpRank}</span>` : '';
         const laneTxt = r.lane ? ` · линия ${r.lane}` : '';
         const focusCls = focusId && r.accountId === focusId ? ' class="focus-row"' : '';
         const nameHtml = r.accountId > 0 ? `<a href="/deadlock/player/${r.accountId}"><b>${escape(r.name)}</b></a>` : `<b>${escape(r.name)}</b>`;
+        const vsHref =
+          r.accountId > 0 && (!focusId || r.accountId !== focusId)
+            ? focusId
+              ? `/deadlock/compare?a=${focusId}&b=${r.accountId}`
+              : `/deadlock/compare?a=${r.accountId}`
+            : null;
+        const vsBtn = vsHref ? `<a class="vs-mini" href="${vsHref}" title="Сравнить 1v1">⚔</a>` : '';
         return `<tr${focusCls}>
-  <td><span class="pcell">${avatar(r.heroName, r.heroImageUrl, 'hic sm')}<span>${nameHtml}${mvp}<span class="sub">${escape(r.heroName)}${laneTxt}${r.abandoned ? ' · ЛИВ' : ''}</span></span></span></td>
+  <td><span class="pcell">${avatar(r.heroName, r.heroImageUrl, 'hic sm')}<span>${nameHtml}${mvp}${vsBtn}<span class="sub">${escape(r.heroName)}${laneTxt}${r.abandoned ? ' · ЛИВ' : ''}</span></span></span></td>
   <td class="num">${r.kills} / ${r.deaths} / ${r.assists}<span class="sub">KDA ${r.kda.toFixed(2)}</span></td>
   <td class="num">${fmtCompact(r.netWorth)}<span class="sub">${r.soulsPerMin}/м</span></td>
   <td class="num">${fmtCompact(r.playerDamage)}<span class="sub">${r.damageSharePct}%</span><div class="dbar"><i style="width:${Math.min(100, r.damageSharePct * 2.5)}%;background:${color}"></i></div></td>
@@ -633,11 +702,105 @@ function renderMatchTeamTable(title: string, color: string, rows: readonly Deadl
   <td class="num">${fmtCompact(r.healing)}<span class="sub">${r.mitigated > 0 ? `блок ${fmtCompact(r.mitigated)}` : '—'}</span></td>
   <td class="num">${r.lastHits} / ${r.denies}</td>
   <td class="num">${r.accuracyPct !== null ? `${r.accuracyPct.toFixed(0)}%` : '—'}<span class="sub">${r.critPct !== null ? `${r.critPct.toFixed(0)}% крит` : '—'}</span></td>
+  ${hasItems ? `<td>${renderMatchItems(r)}</td>` : ''}
   <td class="num">${r.level || '—'}</td>
 </tr>`;
       })
       .join('')}</tbody>
   </table></div>
+</section>`;
+}
+
+function renderDeathTimelineSvg(buckets: readonly MatchDeathBucket[]): string {
+  const W = 560;
+  const H = 166;
+  const pL = 28;
+  const pR = 12;
+  const pT = 14;
+  const pB = 26;
+  const cw = W - pL - pR;
+  const ch = H - pT - pB;
+  const midY = pT + ch / 2;
+  const peak = Math.max(2, ...buckets.map((b) => Math.max(b.amberDeaths, b.sapphireDeaths)));
+  const slotW = cw / Math.max(1, buckets.length);
+  const bw = Math.max(8, Math.min(34, slotW * 0.62));
+  const bars = buckets
+    .map((b, i) => {
+      const x = pL + i * slotW + (slotW - bw) / 2;
+      const hA = (b.amberDeaths / peak) * (ch / 2 - 6);
+      const hS = (b.sapphireDeaths / peak) * (ch / 2 - 6);
+      return `${hA > 0 ? `<rect x="${x.toFixed(1)}" y="${(midY - hA).toFixed(1)}" width="${bw.toFixed(1)}" height="${hA.toFixed(1)}" rx="3" fill="#f5a623"><title>${escape(b.minLabel)} мин: смертей Amber — ${b.amberDeaths}</title></rect>` : ''}${
+        hS > 0 ? `<rect x="${x.toFixed(1)}" y="${midY.toFixed(1)}" width="${bw.toFixed(1)}" height="${hS.toFixed(1)}" rx="3" fill="#5eb2ff"><title>${escape(b.minLabel)} мин: смертей Sapphire — ${b.sapphireDeaths}</title></rect>` : ''
+      }<text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="ax">${escape(b.minLabel)}</text>`;
+    })
+    .join('');
+  return `<svg class="death-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Смерти команд по 5-минутным отрезкам">
+    <line x1="${pL}" y1="${midY.toFixed(1)}" x2="${W - pR}" y2="${midY.toFixed(1)}" stroke="rgba(255,255,255,0.24)" stroke-dasharray="3 3"/>
+    <text x="${pL - 5}" y="${pT + 8}" text-anchor="end" class="ax">${peak}</text>
+    <text x="${pL - 5}" y="${(midY + 3).toFixed(1)}" text-anchor="end" class="ax">0</text>
+    <text x="${pL - 5}" y="${pT + ch}" text-anchor="end" class="ax">${peak}</text>
+    ${bars}
+  </svg>`;
+}
+
+function renderDeathsPanel(m: DeadlockMatchDetail, focusId: number | null): string {
+  if (m.deathTimeline.length === 0 || m.deathEvents.length === 0) return '';
+  const all = [...m.amber, ...m.sapphire];
+  const focused = focusId ? all.find((r) => r.accountId === focusId) : undefined;
+  let kpisHtml = '';
+  let chipsHtml = '';
+  let subNote = `всего смертей: ${m.deathEvents.length} · вверх Amber, вниз Sapphire (мин)`;
+
+  if (focused) {
+    const mine = m.deathEvents.filter((e) => e.victimSlot === focused.slot);
+    const killerCounts = new Map<string, number>();
+    for (const e of mine) {
+      const label = e.killerHero ? `${e.killerHero}` : e.killerName;
+      killerCounts.set(label, (killerCounts.get(label) ?? 0) + 1);
+    }
+    const nemesis = [...killerCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+    subNote = `фокус: ${focused.name} (${focused.heroName}) · всего смертей в лобби: ${m.deathEvents.length}`;
+    kpisHtml = `<div class="death-kpis">
+      <div class="dk"><span>В таверне</span><b>${fmtDur(focused.timeDeadSec)}</b></div>
+      <div class="dk"><span>Ср. TTK</span><b>${focused.avgTtkSec !== null ? `${focused.avgTtkSec}s` : '—'}</b></div>
+      <div class="dk"><span>Главный враг</span><b>${escape(nemesis ? `${nemesis[0]} ×${nemesis[1]}` : '—')}</b></div>
+    </div>`;
+    chipsHtml = mine.length
+      ? `<div class="death-chips">${mine
+          .map((e) => `<span class="dchip"><b>${escape(e.label)}</b> · от ${escape(e.killerHero ?? e.killerName)}${e.ttkSec !== null ? ` (${e.ttkSec}s)` : ''}</span>`)
+          .join('')}</div>`
+      : '<div class="sub">Игрок завершил матч без единой смерти.</div>';
+  } else {
+    const hunterCounts = new Map<string, number>();
+    let fastest = null as (typeof m.deathEvents)[number] | null;
+    for (const e of m.deathEvents) {
+      if (e.killerHero) {
+        const key = `${e.killerName} (${e.killerHero})`;
+        hunterCounts.set(key, (hunterCounts.get(key) ?? 0) + 1);
+      }
+      if (e.ttkSec !== null && (!fastest || (fastest.ttkSec ?? 999) > e.ttkSec)) fastest = e;
+    }
+    const topHunter = [...hunterCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+    const ttkVals = m.deathEvents.map((e) => e.ttkSec).filter((v): v is number => v !== null);
+    const avgTtk = ttkVals.length > 0 ? (ttkVals.reduce((s, v) => s + v, 0) / ttkVals.length).toFixed(1) : null;
+    kpisHtml = `<div class="death-kpis">
+      <div class="dk"><span>Всего смертей</span><b>${m.deathEvents.length}</b></div>
+      <div class="dk"><span>Ср. TTK</span><b>${avgTtk ? `${avgTtk}s` : '—'}</b></div>
+      <div class="dk"><span>Быстрый фраг</span><b>${fastest?.ttkSec !== null && fastest ? `${fastest.ttkSec}s` : '—'}</b></div>
+    </div>`;
+    chipsHtml = `<div class="death-chips">${
+      topHunter ? `<span class="dchip">Топ-охотник: <b>${escape(topHunter[0])}</b> (${topHunter[1]})</span>` : ''
+    }${
+      fastest ? `<span class="dchip"><b>${escape(fastest.label)}</b> · ${escape(fastest.killerHero ?? fastest.killerName)} → ${escape(fastest.victimHero)} (${fastest.ttkSec}s)</span>` : ''
+    }</div>`;
+  }
+
+  return `<section class="panel">
+  <div class="panel-head"><h2>Анализ смертей и таймлайн</h2><span class="ph-sub">${escape(subNote)}</span></div>
+  <div class="death-grid">
+    <div>${renderDeathTimelineSvg(m.deathTimeline)}</div>
+    <div>${kpisHtml}${chipsHtml}</div>
+  </div>
 </section>`;
 }
 
@@ -787,7 +950,8 @@ ${renderMatchTeamTable('Sapphire Flame', '#5eb2ff', m.sapphire, options.focusAcc
 <div class="gold-cmp">
   ${renderGoldCard('Источники душ · Amber Hand', '#f5a623', m.amberGold)}
   ${renderGoldCard('Источники душ · Sapphire Flame', '#5eb2ff', m.sapphireGold)}
-</div>`;
+</div>
+${renderDeathsPanel(m, options.focusAccountId ?? null)}`;
 
   return shell(
     `Матч #${m.matchId} (${m.amberKills}:${m.sapphireKills}) — Deadlock`,
@@ -796,4 +960,263 @@ ${renderMatchTeamTable('Sapphire Flame', '#5eb2ff', m.sapphire, options.focusAcc
     options.draftUrl,
     m.timeline.length >= 2 ? `<script id="dlLeadData" type="application/json">${leadJson}</script><script>${MATCH_CLIENT_SCRIPT}</script>` : '',
   );
+}
+
+export const META_CLIENT_SCRIPT = String.raw`(function () {
+  var tbody = document.getElementById('dlMetaBody');
+  var search = document.getElementById('dlMetaSearch');
+  if (!tbody) return;
+  var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+  var activeTier = 'ALL';
+  var sortKey = 'score';
+  var sortDir = -1;
+
+  function apply() {
+    var q = search ? search.value.trim().toLowerCase() : '';
+    rows.sort(function (a, b) {
+      if (sortKey === 'name') {
+        var na = a.getAttribute('data-name') || '';
+        var nb = b.getAttribute('data-name') || '';
+        return na.localeCompare(nb) * sortDir;
+      }
+      var va = parseFloat(a.getAttribute('data-' + sortKey) || '-999');
+      var vb = parseFloat(b.getAttribute('data-' + sortKey) || '-999');
+      return (va - vb) * sortDir;
+    });
+    var shown = 0;
+    rows.forEach(function (tr) {
+      var okTier = activeTier === 'ALL' || tr.getAttribute('data-tier') === activeTier;
+      var okName = !q || (tr.getAttribute('data-name') || '').indexOf(q) !== -1;
+      tr.hidden = !(okTier && okName);
+      if (!tr.hidden) shown += 1;
+      tbody.appendChild(tr);
+    });
+    var cnt = document.getElementById('dlMetaCount');
+    if (cnt) cnt.textContent = shown + ' из ' + rows.length;
+  }
+
+  document.querySelectorAll('[data-mtier]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeTier = btn.getAttribute('data-mtier') || 'ALL';
+      document.querySelectorAll('[data-mtier]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      apply();
+    });
+  });
+  document.querySelectorAll('th[data-msort]').forEach(function (th) {
+    th.addEventListener('click', function () {
+      var k = th.getAttribute('data-msort') || 'score';
+      if (sortKey === k) sortDir = -sortDir;
+      else { sortKey = k; sortDir = k === 'name' ? 1 : -1; }
+      document.querySelectorAll('th[data-msort]').forEach(function (h) { h.classList.toggle('on', h === th); });
+      apply();
+    });
+  });
+  if (search) search.addEventListener('input', apply);
+})();`;
+
+export function renderDeadlockMetaPage(options: {
+  report: MetaPageReport;
+  draftUrl?: string | null;
+}): string {
+  const { report } = options;
+  const topWr = [...report.heroes].sort((a, b) => b.winrate - a.winrate)[0];
+  const topPick = [...report.heroes].sort((a, b) => b.pickRatePct - a.pickRatePct)[0];
+  const topDuo = report.topDuos[0];
+  const tiers: ('ALL' | MetaTier)[] = ['ALL', 'S', 'A', 'B', 'C', 'D'];
+  const tierButtons = tiers
+    .map((t) => `<button type="button" class="${t === 'ALL' ? 'active' : ''}" data-mtier="${t}">${t === 'ALL' ? 'Все' : t}</button>`)
+    .join('');
+
+  const rowsHtml = report.heroes
+    .map(
+      (h) => `<tr data-tier="${h.tier}" data-name="${escape(h.name.toLowerCase())}" data-score="${h.score}" data-wr="${h.winrate}" data-pick="${h.pickRatePct}" data-kda="${h.kda}" data-acc="${h.accuracyPct ?? -1}" data-dmg="${h.avgDamage}" data-obj="${h.avgObjDamage}" data-denies="${h.avgDenies}">
+  <td><span class="tbadge t-${h.tier}">${h.tier}</span></td>
+  <td><span class="pcell">${avatar(h.name, h.imageUrl, 'hic sm')}<b>${escape(h.name)}</b></span></td>
+  <td class="num" style="color:${wrTone(h.winrate)};font-weight:700">${h.winrate.toFixed(1)}%</td>
+  <td class="num">${h.pickRatePct.toFixed(1)}%<span class="sub">${fmtCompact(h.matches)} игр</span></td>
+  <td class="num">${h.kda.toFixed(2)}</td>
+  <td class="num">${h.accuracyPct !== null ? `${h.accuracyPct.toFixed(1)}%` : '—'}</td>
+  <td class="num">${fmtCompact(h.avgDamage)}</td>
+  <td class="num">${fmtCompact(h.avgObjDamage)}</td>
+  <td class="num">${h.avgDenies.toFixed(1)}</td>
+</tr>`,
+    )
+    .join('');
+
+  const duosHtml = report.topDuos.length
+    ? `<div class="pair-list">${report.topDuos
+        .map(
+          (d) => `<div class="pair-row">
+  <span class="pair-left">${avatar(d.heroA.name, d.heroA.imageUrl, 'hic sm')}<b>${escape(d.heroA.name)}</b><span style="color:var(--faint)">+</span>${avatar(d.heroB.name, d.heroB.imageUrl, 'hic sm')}<b>${escape(d.heroB.name)}</b></span>
+  <span class="pair-right"><b style="color:${wrTone(d.duoWinrate)}">${d.duoWinrate.toFixed(1)}%</b> <span class="lift up">+${d.synergyLift.toFixed(1)}%</span><span class="sub">${fmtCompact(d.matches)} игр</span></span>
+</div>`,
+        )
+        .join('')}</div>`
+    : '<div class="empty-box">Данные синергий временно недоступны.</div>';
+
+  const countersHtml = report.topCounters.length
+    ? `<div class="pair-list">${report.topCounters
+        .map(
+          (c) => `<div class="pair-row">
+  <span class="pair-left">${avatar(c.counter.name, c.counter.imageUrl, 'hic sm')}<b>${escape(c.counter.name)}</b><span style="color:var(--loss)">▶</span>${avatar(c.hero.name, c.hero.imageUrl, 'hic sm')}<span>${escape(c.hero.name)}</span></span>
+  <span class="pair-right"><b style="color:var(--loss)">${c.matchupWinrate.toFixed(1)}%</b> <span class="lift dn">−${c.edgeLoss.toFixed(1)}%</span><span class="sub">${fmtCompact(c.matches)} игр</span></span>
+</div>`,
+        )
+        .join('')}</div>`
+    : '<div class="empty-box">Данные контрпиков временно недоступны.</div>';
+
+  const body = `<p class="eyebrow">Deadlock · Глобальная мета патча</p>
+<h1>Тир-лист героев</h1>
+<div class="meta-kpis">
+  <div class="mk"><span>Героев в выборке</span><b>${report.heroes.length}</b><small>~${fmtCompact(report.approxMatches)} матчей</small></div>
+  <div class="mk"><span>Лидер винрейта</span><b style="color:var(--accent)">${escape(topWr?.name ?? '—')}</b><small>${topWr ? `${topWr.winrate.toFixed(1)}% WR · ${fmtCompact(topWr.matches)} игр` : 'нет данных'}</small></div>
+  <div class="mk"><span>Частый пик</span><b>${escape(topPick?.name ?? '—')}</b><small>${topPick ? `${topPick.pickRatePct.toFixed(1)}% пикрейт · ${topPick.winrate.toFixed(1)}% WR` : 'нет данных'}</small></div>
+  <div class="mk"><span>Лучшая синергия</span><b style="color:var(--side-b)">${escape(topDuo ? `${topDuo.heroA.name} + ${topDuo.heroB.name}` : '—')}</b><small>${topDuo ? `${topDuo.duoWinrate.toFixed(1)}% (+${topDuo.synergyLift.toFixed(1)}%)` : 'нет данных'}</small></div>
+</div>
+<section class="panel">
+  <div class="panel-head">
+    <div><h2>Тир-лист S–D</h2><span id="dlMetaCount" class="ph-sub">${report.heroes.length} из ${report.heroes.length} · клик по колонке сортирует</span></div>
+    <div class="meta-tools">
+      <div class="seg" role="tablist">${tierButtons}</div>
+      <input id="dlMetaSearch" class="meta-search" type="search" placeholder="Найти героя…">
+    </div>
+  </div>
+  ${
+    report.heroes.length
+      ? `<div class="scroll-x"><table>
+    <thead><tr>
+      <th data-msort="score" class="on">Тир</th>
+      <th data-msort="name">Герой</th>
+      <th data-msort="wr" class="num">WR%</th>
+      <th data-msort="pick" class="num">Пикрейт</th>
+      <th data-msort="kda" class="num">KDA</th>
+      <th data-msort="acc" class="num">Точность</th>
+      <th data-msort="dmg" class="num">Урон</th>
+      <th data-msort="obj" class="num">Объекты</th>
+      <th data-msort="denies" class="num">Денаи</th>
+    </tr></thead>
+    <tbody id="dlMetaBody">${rowsHtml}</tbody>
+  </table></div>`
+      : '<div class="empty-box">Сводка меты временно недоступна от deadlock-api.com.</div>'
+  }
+</section>
+<div class="meta-dual">
+  <section class="panel" style="margin-top:0">
+    <div class="panel-head"><h2>Топ-8 дуо-связок патча</h2><span class="ph-sub">по чистому приросту синергии</span></div>
+    ${duosHtml}
+  </section>
+  <section class="panel" style="margin-top:0">
+    <div class="panel-head"><h2>Топ-8 жёстких контрпиков</h2><span class="ph-sub">просадка WR жертвы от базы</span></div>
+    ${countersHtml}
+  </section>
+</div>`;
+
+  return shell('Мета и тир-лист героев Deadlock', 'meta', body, options.draftUrl, `<script>${META_CLIENT_SCRIPT}</script>`);
+}
+
+function clipText(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length <= max ? clean : `${clean.slice(0, Math.max(1, max - 1))}…`;
+}
+
+/** Генерирует векторную OpenGraph-визитку 1200×630 для предпросмотра профиля Deadlock в Discord и соцсетях. */
+export function renderDeadlockPlayerCardSvg(card: DeadlockPlayerCard): string {
+  const rankColor = card.rank?.color ?? '#b8d94e';
+  const rankLabel = card.rank?.label ?? 'Без ранга';
+  const pct = card.metaSummary.rankPercentile;
+  const rankSub = pct ? `ВЫШЕ ${pct.percentileBetter.toFixed(1)}% · ТОП ${pct.topPct.toFixed(1)}%` : `STEAM3 #${card.accountId}`;
+  const score = Math.max(0, Math.min(100, Math.round(card.advanced.impactScore)));
+  const r = 56;
+  const circ = 2 * Math.PI * r;
+  const dash = ((score / 100) * circ).toFixed(1);
+  const rec = card.advanced.periods.find((p) => p.key === 'last20');
+
+  const kpis = [
+    { label: 'ВИНРЕЙТ', value: `${card.totals.winrate.toFixed(1)}%`, sub: `${card.totals.wins}W · ${card.totals.losses}L`, col: wrTone(card.totals.winrate) },
+    { label: 'ПОСЛ. 20', value: rec && rec.matches > 0 ? `${rec.winrate.toFixed(0)}%` : '—', sub: rec ? `${rec.wins}W · ${rec.losses}L` : 'нет игр', col: rec ? wrTone(rec.winrate) : '#9aa3b2' },
+    { label: 'БОЕВОЙ KDA', value: card.totals.kda.toFixed(2), sub: `${card.totals.avgKills}/${card.totals.avgDeaths}/${card.totals.avgAssists}`, col: '#f6f3eb' },
+    { label: 'ДУШИ / МИН', value: String(Math.round(card.totals.networthPerMin)), sub: `урон ${Math.round(card.totals.damagePerMin)}/м`, col: '#f5a623' },
+    { label: 'ТОЧНОСТЬ', value: card.advanced.accuracyPct !== null ? `${card.advanced.accuracyPct.toFixed(1)}%` : '—', sub: `MVP: ${card.advanced.mvpCounts[0] + card.advanced.mvpCounts[1] + card.advanced.mvpCounts[2]}`, col: '#5eb2ff' },
+  ];
+
+  const kpiSvg = kpis
+    .map((k, i) => {
+      const x = 64 + i * 218;
+      return `<g transform="translate(${x},222)">
+    <rect width="202" height="114" rx="18" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.11)"/>
+    <text x="20" y="34" fill="rgba(242,238,230,0.48)" font-family="ui-monospace,Consolas,monospace" font-size="13" letter-spacing="1.6">${escape(k.label)}</text>
+    <text x="20" y="76" fill="${k.col}" font-family="Segoe UI,Inter,sans-serif" font-size="34" font-weight="700">${escape(k.value)}</text>
+    <text x="20" y="99" fill="rgba(242,238,230,0.58)" font-family="ui-monospace,Consolas,monospace" font-size="13">${escape(k.sub)}</text>
+  </g>`;
+    })
+    .join('');
+
+  const mainsSvg = card.topHeroes
+    .slice(0, 3)
+    .map((h, i) => {
+      const x = 64 + i * 362;
+      const bw = Math.max(12, Math.min(286, Math.round((h.winrate / 100) * 286)));
+      return `<g transform="translate(${x},368)">
+    <rect width="346" height="106" rx="16" fill="rgba(255,255,255,0.035)" stroke="rgba(255,255,255,0.1)"/>
+    <text x="22" y="38" fill="#f6f3eb" font-family="Segoe UI,Inter,sans-serif" font-size="22" font-weight="700">${escape(clipText(h.name, 16))}</text>
+    <text x="324" y="38" text-anchor="end" fill="${wrTone(h.winrate)}" font-family="ui-monospace,Consolas,monospace" font-size="20" font-weight="700">${h.winrate.toFixed(1)}%</text>
+    <text x="22" y="64" fill="rgba(242,238,230,0.58)" font-family="ui-monospace,Consolas,monospace" font-size="13">${h.matches} игр · KDA ${h.kda.toFixed(2)} · ${Math.round(h.networthPerMin)}/м</text>
+    <rect x="22" y="80" width="286" height="8" rx="4" fill="rgba(255,255,255,0.08)"/>
+    <rect x="22" y="80" width="${bw}" height="8" rx="4" fill="${wrTone(h.winrate)}"/>
+  </g>`;
+    })
+    .join('');
+
+  const formSvg = card.recentMatches
+    .slice(0, 12)
+    .map((m, i) => {
+      const x = 64 + i * 32;
+      const fill = m.win ? '#9be05a' : '#ef6c66';
+      return `<rect x="${x}" y="502" width="24" height="24" rx="6" fill="${fill}" fill-opacity="0.24" stroke="${fill}" stroke-opacity="0.72"/>
+  <text x="${x + 12}" y="519" text-anchor="middle" fill="${fill}" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700">${m.win ? 'W' : 'L'}</text>`;
+    })
+    .join('');
+
+  const summary = clipText(card.coach.summary || `${card.advanced.archetype} · ${card.totals.matches} матчей`, 72);
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Карточка игрока ${escape(card.name)}">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#09111f"/>
+      <stop offset="55%" stop-color="#050913"/>
+      <stop offset="100%" stop-color="#0a0e1d"/>
+    </linearGradient>
+    <radialGradient id="gL" cx="14%" cy="10%" r="55%">
+      <stop offset="0%" stop-color="#b8d94e" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#b8d94e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gR" cx="88%" cy="12%" r="52%">
+      <stop offset="0%" stop-color="#5eb2ff" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#5eb2ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#gL)"/>
+  <rect width="1200" height="630" fill="url(#gR)"/>
+  <rect x="28" y="28" width="1144" height="574" rx="28" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+  <rect x="64" y="64" width="6" height="118" rx="3" fill="${escape(rankColor)}"/>
+  <text x="88" y="88" fill="#b8d94e" font-family="ui-monospace,Consolas,monospace" font-size="14" letter-spacing="3.2">DEADLOCK · SCOUTING CARD</text>
+  <text x="88" y="144" fill="#f6f3eb" font-family="Segoe UI,Inter,sans-serif" font-size="52" font-weight="700">${escape(clipText(card.name, 20))}</text>
+  <text x="88" y="177" fill="${escape(rankColor)}" font-family="ui-monospace,Consolas,monospace" font-size="18" font-weight="700">${escape(rankLabel.toUpperCase())}</text>
+  <text x="${88 + Math.min(260, rankLabel.length * 12 + 24)}" y="177" fill="rgba(242,238,230,0.62)" font-family="ui-monospace,Consolas,monospace" font-size="15">${escape(rankSub)} · ${escape(card.advanced.archetype)}</text>
+  <g transform="translate(1062,124)">
+    <circle r="${r}" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.12)" stroke-width="10"/>
+    <circle r="${r}" fill="none" stroke="#b8d94e" stroke-width="10" stroke-linecap="round" stroke-dasharray="${dash} ${circ.toFixed(1)}" transform="rotate(-90)"/>
+    <text y="6" text-anchor="middle" fill="#f6f3eb" font-family="Segoe UI,Inter,sans-serif" font-size="34" font-weight="700">${escape(card.advanced.impactGrade)}</text>
+    <text y="28" text-anchor="middle" fill="#b8d94e" font-family="ui-monospace,Consolas,monospace" font-size="13">${score}/100</text>
+  </g>
+  ${kpiSvg}
+  ${mainsSvg}
+  ${formSvg}
+  <text x="468" y="519" fill="rgba(242,238,230,0.78)" font-family="Segoe UI,Inter,sans-serif" font-size="16">${escape(summary)}</text>
+  <line x1="64" y1="554" x2="1136" y2="554" stroke="rgba(255,255,255,0.09)"/>
+  <text x="64" y="582" fill="rgba(242,238,230,0.45)" font-family="ui-monospace,Consolas,monospace" font-size="14">vichesuki.bothost.tech · /deadlock/player/${card.accountId}</text>
+  <text x="1136" y="582" text-anchor="end" fill="rgba(242,238,230,0.45)" font-family="ui-monospace,Consolas,monospace" font-size="14">api.deadlock-api.com/v1 · ${card.totals.matches} матчей</text>
+</svg>`;
 }

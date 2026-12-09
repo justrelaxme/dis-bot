@@ -231,7 +231,7 @@ const http = createHttpServer({
 
 // Витрина: сетки турниров и лидерборды по рангам. Только чтение, без входа —
 // управление остаётся в Discord, поэтому ни авторизации, ни сессий здесь нет.
-registerWebRoutes(http, { db, cache, logger, guildId: config.DISCORD_GUILD_ID });
+registerWebRoutes(http, { db, cache, logger, guildId: config.DISCORD_GUILD_ID, publicBaseUrl: config.PUBLIC_BASE_URL });
 
 // Драфт — единственная страница витрины, где что-то нажимают. Право действовать даёт
 // ссылка с токеном, которую бот присылает капитану в личку: входа на сайт нет и не будет.
