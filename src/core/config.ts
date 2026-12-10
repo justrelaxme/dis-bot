@@ -144,6 +144,8 @@ const envSchema = z.object({
    * @everyone — в открытый бот дамп не отправит и скажет почему.
    */
   BACKUP_CHANNEL_ID: emptyToUndefined(snowflake.optional()),
+  /** Канал по умолчанию для коротких авто-новостей после перезапуска бота (перекрывается через `/news channel`). */
+  NEWS_CHANNEL_ID: emptyToUndefined(snowflake.optional()),
   /**
    * Строка подключения для `pg_dump`, если основная для него не годится. Нужна на Supabase,
    * когда бот ходит через transaction pooler (порт 6543): `pg_dump` через него не работает, и

@@ -7,3 +7,4 @@ export * from '../../../modules/tournaments/schema.js';
 export * from '../../../modules/welcome/schema.js';
 export * from '../../../modules/predictions/schema.js';
 export * from '../../../modules/web/schema.js';
+export * from '../../../modules/news/schema.js';

@@ -3,6 +3,7 @@ import { createIdentityModule, type IdentityModuleDeps } from './modules/identit
 import { pingModule } from './modules/ping/index.js';
 import { createLfgModule } from './modules/lfg/index.js';
 import { createMaintenanceModule } from './modules/maintenance/index.js';
+import { createNewsModule } from './modules/news/index.js';
 import { createModerationModule } from './modules/moderation/index.js';
 import { createPredictionsModule } from './modules/predictions/index.js';
 import { createProgressionModule } from './modules/progression/index.js';
@@ -50,6 +51,7 @@ export function buildModules(identityDeps: IdentityModuleDeps): BotModule[] {
     createLfgModule({ db: identityDeps.db }),
     createModerationModule({ db: identityDeps.db, cache: identityDeps.cache }),
     createWelcomeModule({ db: identityDeps.db, cache: identityDeps.cache }),
+    createNewsModule({ db: identityDeps.db, config: identityDeps.config }),
     createMaintenanceModule({ config: identityDeps.config, db: identityDeps.db }),
   ];
 }
