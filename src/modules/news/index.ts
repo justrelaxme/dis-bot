@@ -335,7 +335,10 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
           .setDescription('Включить или выключить авто-посты патчей и GigaWrapped')
           .addBooleanOption((opt) => opt.setName('релизы').setDescription('Авто-анонс после ребута бота'))
           .addBooleanOption((opt) => opt.setName('патчи').setDescription('Авто-пост патчей Deadlock / Dota 2 / CS2'))
-          .addBooleanOption((opt) => opt.setName('итоги').setDescription('Еженедельный GigaWrapped по понедельникам')),
+          .addBooleanOption((opt) => opt.setName('итоги').setDescription('Еженедельный GigaWrapped по понедельникам'))
+          .addBooleanOption((opt) => opt.setName('промокоды').setDescription('Новые промокоды Genshin и напоминания о сбросе'))
+          .addBooleanOption((opt) => opt.setName('катки').setDescription('Громкие катки и апы ранга клуба Deadlock'))
+          .addBooleanOption((opt) => opt.setName('ставки').setDescription('Авто-тотализатор на живые пабы Deadlock')),
       )
       .addSubcommand((sub) =>
         sub
@@ -388,6 +391,9 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
           `Авто-релизы после ребута: **${(row?.enabled ?? true) ? 'вкл' : 'выкл'}**`,
           `Авто-патчи (GigaMeta Radar): **${(row?.metaEnabled ?? true) ? 'вкл' : 'выкл'}**`,
           `Итоги по понедельникам (GigaWrapped): **${(row?.wrappedEnabled ?? true) ? 'вкл' : 'выкл'}**`,
+          `Промокоды и сбросы Genshin: **${(row?.promosEnabled ?? true) ? 'вкл' : 'выкл'}**`,
+          `Громкие катки Deadlock: **${(row?.recapsEnabled ?? true) ? 'вкл' : 'выкл'}**`,
+          `Тотализатор лайв-матчей Deadlock: **${(row?.liveBetsEnabled ?? true) ? 'вкл' : 'выкл'}**`,
           `Пинг роли: ${row?.mentionRoleId ? `<@&${row.mentionRoleId}>` : 'без пинга'}`,
           `Релиз: \`${row?.lastReleaseId ?? 'не отправлялся'}\` / \`${LATEST_RELEASE.id}\``,
           `Последний Wrapped: \`${row?.lastWrappedWeek ?? 'не отправлялся'}\``,
@@ -401,9 +407,12 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
         const enabled = interaction.options.getBoolean('релизы') ?? prev?.enabled ?? true;
         const metaEnabled = interaction.options.getBoolean('патчи') ?? prev?.metaEnabled ?? true;
         const wrappedEnabled = interaction.options.getBoolean('итоги') ?? prev?.wrappedEnabled ?? true;
-        await store.save(interaction.guildId, { enabled, metaEnabled, wrappedEnabled });
+        const promosEnabled = interaction.options.getBoolean('промокоды') ?? prev?.promosEnabled ?? true;
+        const recapsEnabled = interaction.options.getBoolean('катки') ?? prev?.recapsEnabled ?? true;
+        const liveBetsEnabled = interaction.options.getBoolean('ставки') ?? prev?.liveBetsEnabled ?? true;
+        await store.save(interaction.guildId, { enabled, metaEnabled, wrappedEnabled, promosEnabled, recapsEnabled, liveBetsEnabled });
         await interaction.editReply(
-          `Релизы: **${enabled ? 'вкл' : 'выкл'}** · Патчи: **${metaEnabled ? 'вкл' : 'выкл'}** · GigaWrapped: **${wrappedEnabled ? 'вкл' : 'выкл'}**.`,
+          `Релизы: **${enabled ? 'вкл' : 'выкл'}** · Патчи: **${metaEnabled ? 'вкл' : 'выкл'}** · Wrapped: **${wrappedEnabled ? 'вкл' : 'выкл'}** · Промо: **${promosEnabled ? 'вкл' : 'выкл'}** · Катки: **${recapsEnabled ? 'вкл' : 'выкл'}** · Ставки: **${liveBetsEnabled ? 'вкл' : 'выкл'}**.`,
         );
         return;
       }

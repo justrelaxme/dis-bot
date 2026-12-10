@@ -1,4 +1,5 @@
 import type { BotModule } from './core/module.js';
+import { createExtrasModule } from './modules/extras/index.js';
 import { createIdentityModule, type IdentityModuleDeps } from './modules/identity/index.js';
 import { pingModule } from './modules/ping/index.js';
 import { createLfgModule } from './modules/lfg/index.js';
@@ -52,6 +53,7 @@ export function buildModules(identityDeps: IdentityModuleDeps): BotModule[] {
     createModerationModule({ db: identityDeps.db, cache: identityDeps.cache }),
     createWelcomeModule({ db: identityDeps.db, cache: identityDeps.cache }),
     createNewsModule({ db: identityDeps.db, cache: identityDeps.cache, config: identityDeps.config }),
+    createExtrasModule({ db: identityDeps.db, cache: identityDeps.cache, config: identityDeps.config }),
     createMaintenanceModule({ config: identityDeps.config, db: identityDeps.db }),
   ];
 }

@@ -253,6 +253,13 @@
       "when": 1796819000000,
       "tag": "0035_meta_wrapped_state",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796820000000,
+      "tag": "0036_genshin_deadlock_extras",
+      "breakpoints": true
     }
   ]
 }

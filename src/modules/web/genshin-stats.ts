@@ -104,6 +104,53 @@ const PROP_META: Record<string, { label: string; short: string; pct: boolean; ma
   FIGHT_PROP_BASE_ATTACK: { label: 'Базовая атака', short: 'Баз. АТК', pct: false },
 };
 
+const CRIT_RATE_ROLL_PCT: Record<number, number> = {
+  501201: 2.722,
+  501202: 3.11,
+  501203: 3.499,
+  501204: 3.888,
+  401201: 2.177,
+  401202: 2.488,
+  401203: 2.799,
+  401204: 3.11,
+  301201: 1.633,
+  301202: 1.866,
+  301203: 2.099,
+  301204: 2.333,
+};
+
+const CRIT_DMG_ROLL_PCT: Record<number, number> = {
+  501221: 5.439,
+  501222: 6.216,
+  501223: 6.993,
+  501224: 7.77,
+  401221: 4.351,
+  401222: 4.973,
+  401223: 5.594,
+  401224: 6.216,
+  301221: 3.264,
+  301222: 3.73,
+  301223: 4.196,
+  301224: 4.662,
+};
+
+/** Вычисляет точный Crit Value артефакта по списку `appendPropIdList` из `ReliquaryAffixExcelConfigData`. */
+export function exactCritCvFromAppendIds(
+  appendPropIdList?: readonly number[],
+): { cr: number; cd: number; cv: number } | null {
+  if (!Array.isArray(appendPropIdList) || appendPropIdList.length < 3) return null;
+  let cr = 0;
+  let cd = 0;
+  for (const id of appendPropIdList) {
+    if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return null;
+    const crRoll = CRIT_RATE_ROLL_PCT[id];
+    if (crRoll !== undefined) cr += crRoll;
+    const cdRoll = CRIT_DMG_ROLL_PCT[id];
+    if (cdRoll !== undefined) cd += cdRoll;
+  }
+  return { cr, cd, cv: cr * 2 + cd };
+}
+
 const HP_SCALERS = new Set([10000046, 10000060, 10000087, 10000089, 10000030, 10000054, 10000070, 10000082, 10000095, 10000102]);
 const DEF_SCALERS = new Set([10000034, 10000038, 10000057, 10000094, 10000103, 10000064]);
 const EM_SCALERS = new Set([10000043, 10000047, 10000073, 10000071, 10000078, 10000065, 10000109]);
@@ -174,7 +221,7 @@ export interface RawEnkaResponse {
     equipList?: {
       itemId?: number;
       weapon?: { level?: number; promoteLevel?: number; affixMap?: Record<string, number> };
-      reliquary?: { level?: number };
+      reliquary?: { level?: number; appendPropIdList?: number[] };
       flat?: {
         nameTextMapHash?: string | number;
         setNameTextMapHash?: string | number;
@@ -212,6 +259,8 @@ export interface GenshinArtifact {
   mainText: string;
   substats: GenshinSubstat[];
   cv: number;
+  rawCv: number;
+  exactCv: boolean;
   rvPct: number;
   grade: GenshinBuildGrade;
 }
@@ -296,12 +345,18 @@ export interface GenshinCharacterBuild {
   artifacts: GenshinArtifact[];
   sets: { name: string; count: number }[];
   totalCv: number;
+  circletMainCv: number;
+  totalCvWithCirclet: number;
+  totalCvFull: number;
+  exactRollCv: boolean;
   avgRvPct: number;
   buildScore: number;
   buildGrade: GenshinBuildGrade;
   radar: GenshinRadarAxis[];
   advice: GenshinBuildAdvice;
 }
+
+export type GenshinCharacterCard = GenshinCharacterBuild;
 
 export interface GenshinPreviewAvatar {
   avatarId: number;
@@ -509,7 +564,7 @@ export function regionFromUid(uid: string): string {
 }
 
 export function artifactGrade(cv: number, rvPct: number, isCircletCrit: boolean): GenshinBuildGrade {
-  const adjCv = isCircletCrit ? cv + 12 : cv;
+  const adjCv = isCircletCrit ? cv + 18 : cv;
   const metric = adjCv * 0.72 + (rvPct / 10) * 0.65;
   if (adjCv >= 46 || metric >= 49) return 'SSS';
   if (adjCv >= 39 || metric >= 42) return 'SS';
@@ -781,6 +836,7 @@ export function parseGenshinProfile(
       const crowns = talents.filter((tl) => tl.crowned).length;
 
       let weapon: GenshinWeapon | null = null;
+      let circletMainVal = 0;
       const artBySlot = new Map<string, GenshinArtifact>();
       const setCounts = new Map<string, number>();
 
@@ -817,18 +873,20 @@ export function parseGenshinProfile(
           setCounts.set(setName, (setCounts.get(setName) ?? 0) + 1);
           const mainId = flat.reliquaryMainstat?.mainPropId ?? '';
           const mainVal = flat.reliquaryMainstat?.statValue ?? 0;
-          let cv = 0;
-          let rvUnits = 0;
+          if (slotInfo.key === 'EQUIP_DRESS') circletMainVal = mainVal;
+          let subCv = 0;
+          let rawRvUnits = 0;
           const substats: GenshinSubstat[] = (flat.reliquarySubstats ?? []).map((sub) => {
             const id = sub.appendPropId ?? '';
             const val = sub.statValue ?? 0;
             const pm = PROP_META[id];
             const isCrit = id === 'FIGHT_PROP_CRITICAL' || id === 'FIGHT_PROP_CRITICAL_HURT';
-            if (id === 'FIGHT_PROP_CRITICAL') cv += val * 2;
-            if (id === 'FIGHT_PROP_CRITICAL_HURT') cv += val;
-            const units = pm?.maxRoll ? r1(val / pm.maxRoll) : 0;
+            if (id === 'FIGHT_PROP_CRITICAL') subCv += val * 2;
+            if (id === 'FIGHT_PROP_CRITICAL_HURT') subCv += val;
+            const rawUnits = pm?.maxRoll ? val / pm.maxRoll : 0;
+            const units = r1(rawUnits);
             const useful = isCrit || isUsefulSubstat(id, scaling);
-            if (useful) rvUnits += units;
+            if (useful) rawRvUnits += rawUnits;
             return {
               id,
               label: pm?.short ?? id,
@@ -838,8 +896,11 @@ export function parseGenshinProfile(
               rollUnits: units,
             };
           });
-          const roundedCv = r1(cv);
-          const rvPct = Math.round(rvUnits * 100);
+          const exact = exactCritCvFromAppendIds(eqItem.reliquary.appendPropIdList);
+          const exactCv = exact !== null && !(exact.cv === 0 && subCv > 0.5);
+          const rawCv = exactCv ? exact.cv : subCv;
+          const roundedCv = r1(rawCv);
+          const rvPct = Math.round(rawRvUnits * 100);
           const isCircletCrit =
             slotInfo.key === 'EQUIP_DRESS' && (mainId === 'FIGHT_PROP_CRITICAL' || mainId === 'FIGHT_PROP_CRITICAL_HURT');
           artBySlot.set(slotInfo.key, {
@@ -855,6 +916,8 @@ export function parseGenshinProfile(
             mainText: formatPropValue(mainId, mainVal),
             substats,
             cv: roundedCv,
+            rawCv,
+            exactCv,
             rvPct,
             grade: artifactGrade(roundedCv, rvPct, isCircletCrit),
           });
@@ -867,7 +930,19 @@ export function parseGenshinProfile(
         .sort((x, y) => y[1] - x[1])
         .map(([setName, count]) => ({ name: setName, count: count >= 4 ? 4 : 2 }));
 
-      const totalCv = r1(artifacts.reduce((sum, ar) => sum + ar.cv, 0));
+      const rawTotalCv = artifacts.reduce((sum, ar) => sum + ar.rawCv, 0);
+      const totalCv = r1(rawTotalCv);
+      const circlet = artBySlot.get('EQUIP_DRESS');
+      const circletMainCv = r1(
+        circlet?.mainId === 'FIGHT_PROP_CRITICAL'
+          ? circletMainVal * 2
+          : circlet?.mainId === 'FIGHT_PROP_CRITICAL_HURT'
+            ? circletMainVal
+            : 0,
+      );
+      const totalCvWithCirclet = r1(rawTotalCv + circletMainCv);
+      const totalCvFull = r1(critRate * 2 + critDmg);
+      const exactRollCv = artifacts.length > 0 && artifacts.every((ar) => ar.exactCv);
       const avgRvPct = artifacts.length > 0 ? Math.round(artifacts.reduce((sum, ar) => sum + ar.rvPct, 0) / artifacts.length) : 0;
 
       const sCrit = scaling === 'em' ? clamp((em / 920) * 100, 15, 100) : clamp((totalCv / 235) * 100, 10, 100);
@@ -918,6 +993,10 @@ export function parseGenshinProfile(
         artifacts,
         sets,
         totalCv,
+        circletMainCv,
+        totalCvWithCirclet,
+        totalCvFull,
+        exactRollCv,
         avgRvPct,
         buildScore,
         buildGrade: buildGradeFromScore(buildScore),
@@ -1251,7 +1330,7 @@ export function createGenshinStatsService(options: {
     if (canForce) lastForced.set(uid, now);
     let loaded = false;
 
-    const result = await cache.swr<GenshinPlayerCard>(`genshin:enka:player:v1:${uid}`, {
+    const result = await cache.swr<GenshinPlayerCard>(`genshin:enka:player:v2:${uid}`, {
       ttlMs: canForce ? 0 : PROFILE_MIN_TTL_MS,
       staleMs: canForce ? 0 : PROFILE_STALE_MS,
       load: async () => {
@@ -1283,6 +1362,39 @@ export function createGenshinStatsService(options: {
   };
 }
 
+export async function loadGenshinClubCards(options: {
+  db: Database;
+  service: GenshinStatsService;
+}): Promise<{ userId: string; card: GenshinPlayerCard }[]> {
+  const rows = await options.db
+    .select({ userId: gameAccounts.userId, externalId: gameAccounts.externalId })
+    .from(gameAccounts)
+    .where(and(eq(gameAccounts.provider, 'enka'), isNotNull(gameAccounts.verifiedAt)))
+    .orderBy(desc(gameAccounts.updatedAt))
+    .limit(CLUB_MAX_MEMBERS);
+  const valid = rows
+    .map((r) => ({ userId: r.userId, uid: parseGenshinUid(r.externalId) }))
+    .filter((x): x is { userId: string; uid: string } => x.uid !== null);
+  if (valid.length === 0) return [];
+
+  const out: { userId: string; card: GenshinPlayerCard }[] = [];
+  let idx = 0;
+  const workers = Array.from({ length: Math.min(CLUB_CONCURRENCY, valid.length) }, async () => {
+    while (idx < valid.length) {
+      const cur = valid[idx]!;
+      idx += 1;
+      try {
+        const res = await options.service.getPlayerCard(cur.uid);
+        out.push({ userId: cur.userId, card: res.card });
+      } catch {
+        // Пропускаем временно недоступный UID, чтобы клуб и лидерборд открывались всегда.
+      }
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
 export async function loadGenshinClubReport(options: {
   db: Database;
   guildId: string;
@@ -1292,32 +1404,7 @@ export async function loadGenshinClubReport(options: {
   now?: Date;
 }): Promise<GenshinClubReport> {
   const build = async (): Promise<GenshinClubReport> => {
-    const rows = await options.db
-      .select({ userId: gameAccounts.userId, externalId: gameAccounts.externalId })
-      .from(gameAccounts)
-      .where(and(eq(gameAccounts.provider, 'enka'), isNotNull(gameAccounts.verifiedAt)))
-      .orderBy(desc(gameAccounts.updatedAt))
-      .limit(CLUB_MAX_MEMBERS);
-    const valid = rows
-      .map((r) => ({ userId: r.userId, uid: parseGenshinUid(r.externalId) }))
-      .filter((x): x is { userId: string; uid: string } => x.uid !== null);
-    if (valid.length === 0) return buildGenshinClubReport([], options.now);
-
-    const out: { userId: string; card: GenshinPlayerCard }[] = [];
-    let idx = 0;
-    const workers = Array.from({ length: Math.min(CLUB_CONCURRENCY, valid.length) }, async () => {
-      while (idx < valid.length) {
-        const cur = valid[idx]!;
-        idx += 1;
-        try {
-          const res = await options.service.getPlayerCard(cur.uid);
-          out.push({ userId: cur.userId, card: res.card });
-        } catch {
-          // Пропускаем временно недоступный UID, чтобы клуб открывался всегда.
-        }
-      }
-    });
-    await Promise.all(workers);
+    const out = await loadGenshinClubCards({ db: options.db, service: options.service });
     return buildGenshinClubReport(out, options.now);
   };
 

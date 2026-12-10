@@ -58,6 +58,7 @@ const GENSHIN_STYLE = `
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body {
   margin: 0; min-height: 100vh; color: var(--ink);
   background:
@@ -307,6 +308,25 @@ h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 0.9rem
   display: grid; grid-template-columns: auto 1fr; gap: 0.75rem; align-items: center;
   padding: 0.65rem 0.82rem; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,0.03);
 }
+.cv-bar {
+  grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.34rem;
+  padding-top: 0.5rem; border-top: 1px solid var(--line);
+}
+.cv-readout {
+  font-family: var(--mono); font-size: 0.63rem; letter-spacing: 0.06em; color: var(--gold);
+  display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap;
+}
+.cv-seg {
+  display: inline-grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px;
+  padding: 2px; border-radius: 999px; border: 1px solid var(--line); background: rgba(4, 7, 17, 0.72);
+}
+.cv-btn {
+  padding: 0.24rem 0.48rem; border-radius: 999px;
+  font-family: var(--mono); font-size: 0.54rem; letter-spacing: 0.04em; color: var(--muted);
+  white-space: nowrap; transition: color 0.16s, background 0.16s;
+}
+.cv-btn:hover { color: var(--ink); }
+.cv-btn.active { background: var(--el); color: #050914; font-weight: 700; }
 .radar-svg { width: 100%; max-width: 240px; height: auto; justify-self: center; overflow: visible; }
 .rad-lbl { fill: rgba(244,240,232,0.78); font-family: var(--mono); font-size: 8.2px; }
 
@@ -397,13 +417,17 @@ td { padding: 0.58rem 0.72rem; border-bottom: 1px solid rgba(255,255,255,0.05); 
 }
 `;
 
-function giShell(
+export type GenshinNavTab = 'player' | 'compare' | 'club' | 'today' | 'leaderboard' | 'promos' | 'optimizer';
+
+export function renderGenshinShell(
   title: string,
-  active: 'player' | 'compare' | 'club',
+  active: GenshinNavTab,
   body: string,
-  opts: { ogTags?: string; elementStyle?: string; script?: string } = {},
+  opts: { ogTags?: string; elementStyle?: string; extraStyle?: string; footerNote?: string; credit?: string; script?: string } = {},
 ): string {
   const inv = scanModelInventory();
+  const footerNote = opts.footerNote ?? 'Данные витрины — Enka.Network · официальные ассеты Genshin Impact';
+  const credit = opts.credit ?? SERVER_CREDIT;
   return `<!doctype html>
 <html lang="ru"${opts.elementStyle ? ` style="${escape(opts.elementStyle)}"` : ''}>
 <head>
@@ -415,7 +439,7 @@ function giShell(
 ${opts.ogTags ?? ''}
 ${FONT_LINKS}
 ${buildThreeImportMap(inv.hasLocalThree)}
-<style>${GENSHIN_STYLE}</style>
+<style>${GENSHIN_STYLE}${opts.extraStyle ?? ''}</style>
 </head>
 <body>
 <canvas id="ambientGL" class="ambient-gl" aria-hidden="true"></canvas>
@@ -425,6 +449,9 @@ ${buildThreeImportMap(inv.hasLocalThree)}
     <a class="chip${active === 'player' ? ' active' : ''}" href="/genshin/player">✦ Витрина UID</a>
     <a class="chip${active === 'club' ? ' active' : ''}" href="/genshin/club">★ Клуб</a>
     <a class="chip${active === 'compare' ? ' active' : ''}" href="/genshin/compare">⚔ Сравнить 1v1</a>
+    <a class="chip${active === 'today' ? ' active' : ''}" href="/genshin/today">Сегодня</a>
+    <a class="chip${active === 'leaderboard' ? ' active' : ''}" href="/genshin/leaderboard">Мини-Akasha</a>
+    <a class="chip${active === 'promos' ? ' active' : ''}" href="/genshin/promos">Промокоды</a>
     <a class="chip" href="/worlds">Система</a>
   </div>
   <div class="nav-row">
@@ -435,12 +462,21 @@ ${buildThreeImportMap(inv.hasLocalThree)}
 </header>
 <main class="wrap">
 ${body}
-<footer class="foot"><span>Данные витрины — Enka.Network · официальные ассеты Genshin Impact</span><span>${escape(SERVER_CREDIT)}</span></footer>
+<footer class="foot"><span>${escape(footerNote)}</span><span>${escape(credit)}</span></footer>
 </main>
 ${opts.script ?? ''}
 <script type="module">${buildAmbientAndTrophyModule(inv.hasLocalThree)}</script>
 </body>
 </html>`;
+}
+
+function giShell(
+  title: string,
+  active: GenshinNavTab,
+  body: string,
+  opts: { ogTags?: string; elementStyle?: string; script?: string } = {},
+): string {
+  return renderGenshinShell(title, active, body, opts);
 }
 
 export const GENSHIN_CLIENT_SCRIPT = String.raw`(function () {
@@ -461,7 +497,18 @@ export const GENSHIN_CLIENT_SCRIPT = String.raw`(function () {
   var chars = JSON.parse(dataEl.textContent || '[]');
   if (!chars.length) return;
   var gCols = { SSS: '#ffdc5e', SS: '#ff9f43', S: '#c8ff2e', A: '#5eead4', B: '#60a5fa', C: '#cbd5e1', D: '#ef6c66' };
+  var cvMode = 'sub';
+  var cvModes = [
+    ['sub', 'Сабстаты'],
+    ['circ', '+ Корона'],
+    ['full', 'Весь персонаж'],
+  ];
   var ns = 'http://www.w3.org/2000/svg';
+  function cvValueFor(c, mode) {
+    if (mode === 'circ') return typeof c.totalCvWithCirclet === 'number' ? c.totalCvWithCirclet : c.totalCv;
+    if (mode === 'full') return typeof c.totalCvFull === 'number' ? c.totalCvFull : c.stats.critRate * 2 + c.stats.critDmg;
+    return c.totalCv;
+  }
   function el(tag, cls, txt) {
     var d = document.createElement(tag);
     if (cls) d.className = cls;
@@ -639,9 +686,44 @@ export const GENSHIN_CLIENT_SCRIPT = String.raw`(function () {
     var ringCol = el('div');
     ringCol.style.textAlign = 'center';
     ringCol.appendChild(buildRing(c.buildScore, c.buildGrade, gc));
-    ringCol.appendChild(el('div', 'ph-sub', c.totalCv.toFixed(1) + ' CV'));
+    var ringCv = el('div', 'ph-sub', cvValueFor(c, cvMode).toFixed(1) + ' CV');
+    ringCol.appendChild(ringCv);
     sb.appendChild(ringCol);
     sb.appendChild(buildRadar(c.radar, c.element.color));
+
+    var cvBar = el('div', 'cv-bar');
+    var cvReadout = el('div', 'cv-readout');
+    cvReadout.setAttribute('data-cv-readout', '');
+    var cvSeg = el('div', 'cv-seg');
+    cvSeg.setAttribute('role', 'group');
+    cvSeg.setAttribute('aria-label', 'Режим отображения CV');
+    var cvBtns = [];
+    function syncCv() {
+      var val = cvValueFor(c, cvMode);
+      var suffix = c.exactRollCv && cvMode !== 'full' ? ' · точные роллы' : '';
+      ringCv.textContent = val.toFixed(1) + ' CV';
+      cvReadout.textContent = val.toFixed(1) + ' CV' + suffix;
+      cvBtns.forEach(function (btn) {
+        var on = btn.getAttribute('data-cv-mode') === cvMode;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    cvModes.forEach(function (pair) {
+      var b = el('button', 'cv-btn', pair[1]);
+      b.type = 'button';
+      b.setAttribute('data-cv-mode', pair[0]);
+      b.addEventListener('click', function () {
+        cvMode = pair[0];
+        syncCv();
+      });
+      cvBtns.push(b);
+      cvSeg.appendChild(b);
+    });
+    syncCv();
+    cvBar.appendChild(cvReadout);
+    cvBar.appendChild(cvSeg);
+    sb.appendChild(cvBar);
     mid.appendChild(sb);
     stage.appendChild(mid);
 
@@ -789,6 +871,7 @@ ${card ? '' : '<h1>Статистика Genshin Impact</h1>'}
     </div>
   </div>
   <div class="pb-right">
+    <a class="chip" href="/genshin/optimizer/${escape(card.uid)}">Смола и эликсир</a>
     <a class="chip" href="/genshin/compare?a=${escape(card.uid)}">⚔ Сравнить</a>
     <button type="button" class="chip" id="giCopyDiscord" data-copy="${escape(discordCopy)}">Для Discord</button>
     <a class="chip hi" href="/genshin/player/${escape(card.uid)}/card.png" target="_blank" rel="noopener">Визитка PNG</a>
@@ -848,7 +931,7 @@ ${card ? '' : '<h1>Статистика Genshin Impact</h1>'}
       body += `<nav class="char-dock" aria-label="Персонажи на витрине">${dock}</nav>
 <section id="giStage" class="stage" aria-live="polite"></section>
 <section class="panel">
-  <div class="panel-head"><h2>Разбор билда и советы</h2><span class="ph-sub">CV = 2×КШ + КУ · RV — эффективность полезных роллов</span></div>
+  <div class="panel-head"><h2>Разбор билда и советы</h2><span class="ph-sub">CV = 2×КШ + КУ (по умолчанию — только сабстаты, как Akasha.cv) · RV — эффективность полезных роллов</span></div>
   <div id="giCoachBody" class="coach-grid"></div>
 </section>
 <section class="panel">

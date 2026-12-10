@@ -8,9 +8,13 @@ export const newsSettings = pgTable('news_settings', {
   enabled: boolean('enabled').notNull().default(true),
   metaEnabled: boolean('meta_enabled').notNull().default(true),
   wrappedEnabled: boolean('wrapped_enabled').notNull().default(true),
+  promosEnabled: boolean('promos_enabled').notNull().default(true),
+  recapsEnabled: boolean('recaps_enabled').notNull().default(true),
+  liveBetsEnabled: boolean('live_bets_enabled').notNull().default(true),
   channelId: text('channel_id'),
   mentionRoleId: text('mention_role_id'),
   lastReleaseId: text('last_release_id'),
+  lastGenshinReminder: text('last_genshin_reminder'),
   /** Последний опубликованный Steam News `gid` по игре (`deadlock`, `dota2`, `cs2`). */
   lastPatchGids: jsonb('last_patch_gids').$type<Record<string, string>>().notNull().default({}),
   /** Снимок винрейтов Deadlock (`heroName -> winrate%`) для показа сдвигов `ΔWR`. */

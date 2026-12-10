@@ -38,7 +38,9 @@ import { registerAppsRoutes } from './apps-page.js';
 import { registerStratRoutes } from './strat-board.js';
 import { registerVodRoutes } from './vod-room.js';
 import { registerWrappedRoutes } from './wrapped-page.js';
+import { registerDeadlockExtrasRoutes } from './deadlock-extras.js';
 import { createDeadlockStatsService, registerDeadlockStatsRoutes } from './deadlock-stats.js';
+import { registerGenshinExtrasRoutes } from './genshin-extras.js';
 import { renderGenshinClubPage } from './genshin-pages.js';
 import { createGenshinStatsService, loadGenshinClubReport, registerGenshinStatsRoutes } from './genshin-stats.js';
 import { registerModelAssetRoutes, scanModelInventory } from './models.js';
@@ -163,6 +165,13 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
   registerVodRoutes(server, {
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
+  registerDeadlockExtrasRoutes(server, {
+    db,
+    cache,
+    guildId: deps.guildId,
+    service: deadlockService,
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
 
   server.get<{ Querystring: { refresh?: string } }>('/deadlock/club', async (request, reply) => {
     const [draftUrl, report] = await Promise.all([
@@ -191,6 +200,14 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
     ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
   });
   registerGenshinStatsRoutes(server, {
+    cache,
+    service: genshinService,
+    ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  registerGenshinExtrasRoutes(server, {
+    db,
+    guildId: deps.guildId,
     cache,
     service: genshinService,
     ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
