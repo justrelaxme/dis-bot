@@ -24,9 +24,9 @@ import { exactCritCvFromAppendIds, type GenshinCharacterCard } from '../../../sr
 
 describe('Genshin Impact extras (#1–#5)', () => {
   it('computes exact 5-star roll CV from appendPropIdList without rounding drift', () => {
-    const res = exactCritCvFromAppendIds([501204, 501204, 501224, 501001]); // 2x 3.888 CR + 7.770 CD
+    const res = exactCritCvFromAppendIds([501204, 501204, 501224, 501001]); // 2x 3.89 CR + 7.77 CD
     expect(res).not.toBeNull();
-    expect(res!.cv).toBeCloseTo(3.888 * 4 + 7.77, 2);
+    expect(res!.cv).toBeCloseTo(3.89 * 4 + 7.77, 4);
     expect(exactCritCvFromAppendIds([])).toBeNull();
   });
 

@@ -105,33 +105,43 @@ const PROP_META: Record<string, { label: string; short: string; pct: boolean; ma
 };
 
 const CRIT_RATE_ROLL_PCT: Record<number, number> = {
-  501201: 2.722,
+  501201: 2.72,
   501202: 3.11,
-  501203: 3.499,
-  501204: 3.888,
-  401201: 2.177,
-  401202: 2.488,
-  401203: 2.799,
+  501203: 3.5,
+  501204: 3.89,
+  401201: 2.18,
+  401202: 2.49,
+  401203: 2.8,
   401204: 3.11,
-  301201: 1.633,
-  301202: 1.866,
-  301203: 2.099,
-  301204: 2.333,
+  301201: 1.63,
+  301202: 1.86,
+  301203: 2.1,
+  301204: 2.33,
+  201201: 1.09,
+  201202: 1.32,
+  201203: 1.55,
+  101201: 0.78,
+  101202: 0.97,
 };
 
 const CRIT_DMG_ROLL_PCT: Record<number, number> = {
-  501221: 5.439,
-  501222: 6.216,
-  501223: 6.993,
+  501221: 5.44,
+  501222: 6.22,
+  501223: 6.99,
   501224: 7.77,
-  401221: 4.351,
-  401222: 4.973,
-  401223: 5.594,
-  401224: 6.216,
-  301221: 3.264,
+  401221: 4.35,
+  401222: 4.97,
+  401223: 5.6,
+  401224: 6.22,
+  301221: 3.26,
   301222: 3.73,
-  301223: 4.196,
-  301224: 4.662,
+  301223: 4.2,
+  301224: 4.66,
+  201221: 2.18,
+  201222: 2.64,
+  201223: 3.11,
+  101221: 1.55,
+  101222: 1.94,
 };
 
 /** Вычисляет точный Crit Value артефакта по списку `appendPropIdList` из `ReliquaryAffixExcelConfigData`. */
@@ -399,8 +409,10 @@ export interface GenshinPlayerCard {
   previews: GenshinPreviewAvatar[];
   characters: GenshinCharacterBuild[];
   avgCv: number;
+  avgCvWithCirclet: number;
+  avgCvFull: number;
   avgBuildScore: number;
-  bestCharacter: { avatarId: number; name: string; element: ElementTheme; totalCv: number; buildGrade: GenshinBuildGrade; buildScore: number } | null;
+  bestCharacter: { avatarId: number; name: string; element: ElementTheme; totalCv: number; totalCvFull: number; buildGrade: GenshinBuildGrade; buildScore: number } | null;
   totalCrowns: number;
   fiveStarCount: number;
   abyssDetail: GenshinAbyssSummary | null;
@@ -800,8 +812,10 @@ export function parseGenshinProfile(
       const def = Math.round(fp['2002'] ?? 0);
       const baseDef = Math.round(fp['7'] ?? 0);
       const em = Math.round(fp['28'] ?? 0);
-      const critRate = r1((fp['20'] ?? 0) * 100);
-      const critDmg = r1((fp['22'] ?? 0) * 100);
+      const rawCritRate = (fp['20'] ?? 0) * 100;
+      const rawCritDmg = (fp['22'] ?? 0) * 100;
+      const critRate = r1(rawCritRate);
+      const critDmg = r1(rawCritDmg);
       const er = r1((fp['23'] ?? 0) * 100);
       const healBonus = r1((fp['26'] ?? 0) * 100);
 
@@ -941,7 +955,7 @@ export function parseGenshinProfile(
             : 0,
       );
       const totalCvWithCirclet = r1(rawTotalCv + circletMainCv);
-      const totalCvFull = r1(critRate * 2 + critDmg);
+      const totalCvFull = r1(rawCritRate * 2 + rawCritDmg);
       const exactRollCv = artifacts.length > 0 && artifacts.every((ar) => ar.exactCv);
       const avgRvPct = artifacts.length > 0 ? Math.round(artifacts.reduce((sum, ar) => sum + ar.rvPct, 0) / artifacts.length) : 0;
 
@@ -1016,6 +1030,9 @@ export function parseGenshinProfile(
   const theaterLabel = theaterAct > 0 ? `Акт ${theaterAct}${theaterStars !== null ? ` · ★${theaterStars}` : ''}` : null;
 
   const avgCv = characters.length > 0 ? r1(characters.reduce((s, c) => s + c.totalCv, 0) / characters.length) : 0;
+  const avgCvWithCirclet =
+    characters.length > 0 ? r1(characters.reduce((s, c) => s + c.totalCvWithCirclet, 0) / characters.length) : 0;
+  const avgCvFull = characters.length > 0 ? r1(characters.reduce((s, c) => s + c.totalCvFull, 0) / characters.length) : 0;
   const avgBuildScore = characters.length > 0 ? Math.round(characters.reduce((s, c) => s + c.buildScore, 0) / characters.length) : 0;
   const best = characters[0];
 
@@ -1042,9 +1059,19 @@ export function parseGenshinProfile(
     previews,
     characters,
     avgCv,
+    avgCvWithCirclet,
+    avgCvFull,
     avgBuildScore,
     bestCharacter: best
-      ? { avatarId: best.avatarId, name: best.name, element: best.element, totalCv: best.totalCv, buildGrade: best.buildGrade, buildScore: best.buildScore }
+      ? {
+          avatarId: best.avatarId,
+          name: best.name,
+          element: best.element,
+          totalCv: best.totalCv,
+          totalCvFull: best.totalCvFull,
+          buildGrade: best.buildGrade,
+          buildScore: best.buildScore,
+        }
       : null,
     totalCrowns: characters.reduce((s, c) => s + c.crowns, 0),
     fiveStarCount: characters.filter((c) => c.rarity === 5).length,
@@ -1330,7 +1357,7 @@ export function createGenshinStatsService(options: {
     if (canForce) lastForced.set(uid, now);
     let loaded = false;
 
-    const result = await cache.swr<GenshinPlayerCard>(`genshin:enka:player:v2:${uid}`, {
+    const result = await cache.swr<GenshinPlayerCard>(`genshin:enka:player:v3:${uid}`, {
       ttlMs: canForce ? 0 : PROFILE_MIN_TTL_MS,
       staleMs: canForce ? 0 : PROFILE_STALE_MS,
       load: async () => {

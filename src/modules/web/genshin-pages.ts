@@ -659,6 +659,7 @@ export const GENSHIN_CLIENT_SCRIPT = String.raw`(function () {
       ['Мастерство стихий', fmt(s.em), ''],
       ['Шанс крит. попадания', s.critRate.toFixed(1) + '%', ''],
       ['Крит. урон', s.critDmg.toFixed(1) + '%', 'КШ:КУ ' + c.advice.critRatioText],
+      ['Общая крит-масса', (typeof c.totalCvFull === 'number' ? c.totalCvFull : (s.critRate * 2 + s.critDmg)).toFixed(1) + ' CV', 'саб. ' + c.totalCv.toFixed(1) + ' · +кор. ' + (typeof c.totalCvWithCirclet === 'number' ? c.totalCvWithCirclet : c.totalCv).toFixed(1)],
       ['Восст. энергии', s.er.toFixed(1) + '%', ''],
     ];
     if (s.dmgBonus > 0) statRows.push([s.dmgBonusLabel, s.dmgBonus.toFixed(1) + '%', '']);
@@ -848,7 +849,7 @@ ${card ? '' : '<h1>Статистика Genshin Impact</h1>'}
       `**${card.nickname}** — Genshin Impact (${card.region}) · AR **${card.ar}** / WL ${card.worldLevel}`,
       `${card.abyssLabel ? `Бездна: **${card.abyssLabel}** · ` : ''}${card.theaterLabel ? `Театр: **${card.theaterLabel}** · ` : ''}Ачивки: **${card.achievements}**`,
       card.bestCharacter
-        ? `Лучший билд: **${card.bestCharacter.name}** (${card.bestCharacter.buildGrade}, ${card.bestCharacter.totalCv.toFixed(1)} CV) · Ср. CV: **${card.avgCv.toFixed(1)}**`
+        ? `Лучший билд: **${card.bestCharacter.name}** (${card.bestCharacter.buildGrade}, арт. ${card.bestCharacter.totalCv.toFixed(1)} / общ. ${card.bestCharacter.totalCvFull.toFixed(1)} CV) · Ср. CV: **${card.avgCv.toFixed(1)}** (общ. **${card.avgCvFull.toFixed(1)}**)`
         : '',
     ]
       .filter(Boolean)
@@ -883,7 +884,7 @@ ${card ? '' : '<h1>Статистика Genshin Impact</h1>'}
   <div class="kpi"><span>Витая Бездна</span><b style="color:var(--gold)">${escape(card.abyssLabel ?? '—')}</b><small>${card.abyssDetail ? `побед ${card.abyssDetail.totalWinTimes}/${card.abyssDetail.totalBattleTimes}` : 'текущий цикл'}</small></div>
   <div class="kpi"><span>Воображариум</span><b style="color:#c48bff">${escape(card.theaterLabel ?? '—')}</b><small>${card.stygianIndex ? `Stygian: ${card.stygianIndex}` : 'театр'}</small></div>
   <div class="kpi"><span>Достижения</span><b>${fmtInt(card.achievements)}</b><small>дружба 10 ур.: ${card.maxFriendship}</small></div>
-  <div class="kpi"><span>Средний CV</span><b style="color:var(--el)">${card.avgCv > 0 ? card.avgCv.toFixed(1) : '—'}</b><small>${card.characters.length} на витрине</small></div>
+  <div class="kpi"><span>Средний CV</span><b style="color:var(--el)">${card.avgCv > 0 ? card.avgCv.toFixed(1) : '—'}</b><small>${card.avgCvFull > 0 ? `общий: ${card.avgCvFull.toFixed(1)} CV` : `${card.characters.length} на витрине`}</small></div>
   <div class="kpi"><span>Лучший билд</span><b style="color:${card.bestCharacter ? gradeColor(card.bestCharacter.buildGrade) : 'var(--muted)'}">${escape(card.bestCharacter ? `${card.bestCharacter.buildGrade} · ${card.bestCharacter.totalCv.toFixed(0)}` : '—')}</b><small>${escape(card.bestCharacter?.name ?? 'витрина скрыта')}</small></div>
   <div class="kpi"><span>Короны / 5★</span><b>♛ ${card.totalCrowns}</b><small>5★ на витрине: ${card.fiveStarCount}</small></div>
 </div>`;
@@ -923,7 +924,7 @@ ${card ? '' : '<h1>Статистика Genshin Impact</h1>'}
           (ch, idx) => `<button type="button" class="ov-row" data-gi-idx="${idx}" style="text-align:left">
   <span><b style="color:${ch.element.color}">${escape(ch.name)}</b> <small style="color:var(--faint);font-family:var(--mono)">C${ch.constellationsUnlocked}</small></span>
   <span class="ov-track"><i style="width:${Math.max(4, Math.round((ch.totalCv / peakCv) * 100))}%;background:${ch.element.color}"></i></span>
-  <span class="num"><b style="color:${gradeColor(ch.buildGrade)}">${ch.buildGrade}</b> · ${ch.totalCv.toFixed(1)} CV</span>
+  <span class="num"><b style="color:${gradeColor(ch.buildGrade)}">${ch.buildGrade}</b> · ${ch.totalCv.toFixed(1)} / <small style="color:var(--muted)">${ch.totalCvFull.toFixed(1)} общ.</small></span>
 </button>`,
         )
         .join('');
@@ -935,7 +936,7 @@ ${card ? '' : '<h1>Статистика Genshin Impact</h1>'}
   <div id="giCoachBody" class="coach-grid"></div>
 </section>
 <section class="panel">
-  <div class="panel-head"><h2>Рейтинг витрины по крит-массе</h2><span class="ph-sub">клик по строке открывает персонажа</span></div>
+  <div class="panel-head"><h2>Рейтинг витрины по крит-массе</h2><span class="ph-sub">сабстаты артефактов (Akasha) / общая 2×КШ + КУ</span></div>
   <div class="ov-bars">${overviewRows}</div>
 </section>`;
 
