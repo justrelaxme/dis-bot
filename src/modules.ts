@@ -51,7 +51,7 @@ export function buildModules(identityDeps: IdentityModuleDeps): BotModule[] {
     createLfgModule({ db: identityDeps.db }),
     createModerationModule({ db: identityDeps.db, cache: identityDeps.cache }),
     createWelcomeModule({ db: identityDeps.db, cache: identityDeps.cache }),
-    createNewsModule({ db: identityDeps.db, config: identityDeps.config }),
+    createNewsModule({ db: identityDeps.db, cache: identityDeps.cache, config: identityDeps.config }),
     createMaintenanceModule({ config: identityDeps.config, db: identityDeps.db }),
   ];
 }

@@ -8,17 +8,37 @@ import {
   type NewsChannel,
   type TextChannel,
 } from 'discord.js';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
+import type { Cache } from '../../core/cache.js';
 import type { Config } from '../../core/config.js';
 import type { Database } from '../../core/db/client.js';
 import { UserError } from '../../core/errors.js';
 import type { Logger } from '../../core/logger.js';
-import type { BotModule, CommandDefinition, EventHandler } from '../../core/module.js';
+import type { BotModule, CommandDefinition, EventHandler, ScheduledJob } from '../../core/module.js';
+import { gameAccounts } from '../identity/schema.js';
+import { renderSvgToPng } from '../web/deadlock-card-png.js';
+import { loadServerClubReport } from '../web/deadlock-club.js';
+import type { DeadlockClubReport } from '../web/deadlock-meta.js';
+import { createDeadlockStatsService, parseDeadlockAccountId, type DeadlockStatsService, type FetchLike } from '../web/deadlock-stats.js';
+import {
+  buildClubWrappedMessage,
+  buildPersonalWrapped,
+  buildPersonalWrappedMessage,
+  isoWeekKey,
+  renderClubWrappedSvg,
+  renderPersonalWrappedSvg,
+} from '../web/wrapped-page.js';
 import { LATEST_RELEASE, type ReleaseNote } from './changelog.js';
 import { buildCustomNewsPayload, buildReleasePayload, splitNewsPoints } from './format.js';
+import { buildMetaDigestPayload, loadGameMetaDigest, TRACKED_GAMES, type TrackedGame } from './meta-radar.js';
 import { newsSettings, type NewsSettingsRow } from './schema.js';
 
 type PostableChannel = TextChannel | NewsChannel;
+type SendOutcome = 'ok' | 'unavailable' | 'failed';
+
+const META_CHECK_CRON = '*/30 * * * *';
+/** Каждый понедельник в 12:00 UTC (15:00 МСК). */
+const WEEKLY_WRAPPED_CRON = '0 12 * * 1';
 
 export interface NewsStore {
   get(guildId: string): Promise<NewsSettingsRow | null>;
@@ -62,13 +82,10 @@ export interface AutoPublishResult {
   releaseId: string;
 }
 
-/**
- * Разовая авто-публикация последнего релиза после ребута бота.
- * Если релиз с таким `id` уже уходил на сервер — ничего не отправляет.
- */
+/** Разовая авто-публикация последнего релиза после ребута бота. */
 export async function publishLatestIfNeeded(deps: {
   store: NewsStore;
-  send: (channelId: string, payload: MessageCreateOptions) => Promise<'ok' | 'unavailable' | 'failed'>;
+  send: (channelId: string, payload: MessageCreateOptions) => Promise<SendOutcome>;
   guildId: string;
   defaultChannelId?: string | undefined;
   publicBaseUrl?: string | undefined;
@@ -110,17 +127,123 @@ export async function publishLatestIfNeeded(deps: {
   return { status: 'published', channelId, releaseId: release.id };
 }
 
+/**
+ * Проверяет Steam News по Deadlock / Dota 2 / CS2.
+ * На первом замере для игры тихо запоминает текущий `gid`, чтобы не выкидывать старые патчи.
+ */
+export async function checkAndPublishPatches(deps: {
+  store: NewsStore;
+  send: (channelId: string, payload: MessageCreateOptions) => Promise<SendOutcome>;
+  guildId: string;
+  defaultChannelId?: string | undefined;
+  publicBaseUrl?: string | undefined;
+  deadlockService?: Pick<DeadlockStatsService, 'getMetaReport'>;
+  fetchImpl?: FetchLike;
+  logger?: Pick<Logger, 'info' | 'warn'>;
+}): Promise<{ seeded: TrackedGame[]; published: TrackedGame[] }> {
+  const row = await deps.store.get(deps.guildId);
+  if (row && !row.metaEnabled) return { seeded: [], published: [] };
+  const channelId = row?.channelId ?? deps.defaultChannelId ?? null;
+  if (!channelId) return { seeded: [], published: [] };
+
+  const gids: Record<string, string> = { ...(row?.lastPatchGids ?? {}) };
+  let metaSnapshot: Record<string, number> = { ...(row?.lastMetaSnapshot ?? {}) };
+  const seeded: TrackedGame[] = [];
+  const published: TrackedGame[] = [];
+  let dirty = false;
+
+  for (const spec of TRACKED_GAMES) {
+    const digest = await loadGameMetaDigest({
+      game: spec.id,
+      prevSnapshot: spec.id === 'deadlock' ? metaSnapshot : {},
+      ...(deps.deadlockService ? { deadlockService: deps.deadlockService } : {}),
+      ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
+    });
+    if (!digest.patch) continue;
+
+    const prevGid = gids[spec.id];
+    if (!prevGid) {
+      gids[spec.id] = digest.patch.gid;
+      if (spec.id === 'deadlock' && Object.keys(digest.snapshot).length > 0) metaSnapshot = digest.snapshot;
+      seeded.push(spec.id);
+      dirty = true;
+      continue;
+    }
+
+    if (prevGid === digest.patch.gid) continue;
+
+    const payload = buildMetaDigestPayload(digest, {
+      mode: 'patch-alert',
+      publicBaseUrl: deps.publicBaseUrl ?? null,
+      mentionRoleId: row?.mentionRoleId ?? null,
+    });
+    const outcome = await deps.send(channelId, payload);
+    if (outcome === 'ok') {
+      gids[spec.id] = digest.patch.gid;
+      if (spec.id === 'deadlock' && Object.keys(digest.snapshot).length > 0) metaSnapshot = digest.snapshot;
+      published.push(spec.id);
+      dirty = true;
+      deps.logger?.info({ game: spec.id, gid: digest.patch.gid, channelId }, 'опубликован анонс патча');
+    }
+  }
+
+  if (dirty) {
+    await deps.store.save(deps.guildId, { lastPatchGids: gids, lastMetaSnapshot: metaSnapshot });
+  }
+  return { seeded, published };
+}
+
+/** Разовая публикация клубного `GigaWrapped` за ISO-неделю. */
+export async function publishWeeklyWrappedIfNeeded(deps: {
+  store: NewsStore;
+  loadClub: () => Promise<DeadlockClubReport>;
+  send: (channelId: string, payload: MessageCreateOptions) => Promise<SendOutcome>;
+  guildId: string;
+  defaultChannelId?: string | undefined;
+  publicBaseUrl?: string | undefined;
+  now?: Date;
+  logger?: Pick<Logger, 'info' | 'warn'>;
+}): Promise<'published' | 'already-sent' | 'disabled' | 'no-channel' | 'empty' | 'failed'> {
+  const row = await deps.store.get(deps.guildId);
+  if (row && !row.wrappedEnabled) return 'disabled';
+  const channelId = row?.channelId ?? deps.defaultChannelId ?? null;
+  if (!channelId) return 'no-channel';
+
+  const week = isoWeekKey(deps.now);
+  if (row?.lastWrappedWeek === week) return 'already-sent';
+
+  const report = await deps.loadClub();
+  if (report.memberCount === 0) return 'empty';
+
+  const png = renderSvgToPng(renderClubWrappedSvg(report), 1200);
+  const payload = buildClubWrappedMessage(report, png, {
+    publicBaseUrl: deps.publicBaseUrl ?? null,
+    mentionRoleId: row?.mentionRoleId ?? null,
+  });
+  const outcome = await deps.send(channelId, payload);
+  if (outcome !== 'ok') return 'failed';
+
+  await deps.store.save(deps.guildId, { lastWrappedWeek: week });
+  deps.logger?.info({ week, channelId, members: report.memberCount }, 'еженедельный GigaWrapped опубликован');
+  return 'published';
+}
+
 export interface NewsModuleDeps {
   db: Database;
-  config: Pick<Config, 'DISCORD_GUILD_ID' | 'PUBLIC_BASE_URL' | 'NEWS_CHANNEL_ID'>;
+  cache: Cache;
+  config: Pick<Config, 'DISCORD_GUILD_ID' | 'PUBLIC_BASE_URL' | 'NEWS_CHANNEL_ID' | 'DEADLOCK_API_KEY'>;
 }
 
 export function createNewsModule(deps: NewsModuleDeps): BotModule {
   const store = createDbNewsStore(deps.db);
-  const { config } = deps;
+  const { config, db, cache } = deps;
+  const deadlockService = createDeadlockStatsService({
+    cache,
+    ...(config.DEADLOCK_API_KEY ? { apiKey: config.DEADLOCK_API_KEY } : {}),
+  });
 
   function makeSender(client: Client, logger: Logger) {
-    return async (channelId: string, payload: MessageCreateOptions): Promise<'ok' | 'unavailable' | 'failed'> => {
+    return async (channelId: string, payload: MessageCreateOptions): Promise<SendOutcome> => {
       const channel = await fetchPostableChannel(client, channelId);
       if (!channel) return 'unavailable';
       try {
@@ -148,15 +271,47 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
     },
   };
 
-  const command: CommandDefinition = {
+  const metaPatchesJob: ScheduledJob = {
+    name: 'news:meta-patches',
+    cron: META_CHECK_CRON,
+    async run(ctx): Promise<void> {
+      await checkAndPublishPatches({
+        store,
+        send: makeSender(ctx.client, ctx.logger),
+        guildId: config.DISCORD_GUILD_ID,
+        defaultChannelId: config.NEWS_CHANNEL_ID,
+        publicBaseUrl: config.PUBLIC_BASE_URL,
+        deadlockService,
+        logger: ctx.logger,
+      });
+    },
+  };
+
+  const weeklyWrappedJob: ScheduledJob = {
+    name: 'news:weekly-wrapped',
+    cron: WEEKLY_WRAPPED_CRON,
+    async run(ctx): Promise<void> {
+      await publishWeeklyWrappedIfNeeded({
+        store,
+        loadClub: () => loadServerClubReport({ db, guildId: config.DISCORD_GUILD_ID, service: deadlockService, cache }),
+        send: makeSender(ctx.client, ctx.logger),
+        guildId: config.DISCORD_GUILD_ID,
+        defaultChannelId: config.NEWS_CHANNEL_ID,
+        publicBaseUrl: config.PUBLIC_BASE_URL,
+        logger: ctx.logger,
+      });
+    },
+  };
+
+  const newsCommand: CommandDefinition = {
     builder: new SlashCommandBuilder()
       .setName('news')
-      .setDescription('Короткие новости и авто-анонсы обновлений бота')
+      .setDescription('Короткие новости, авто-патчи и еженедельные итоги')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
       .addSubcommand((sub) =>
         sub
           .setName('channel')
-          .setDescription('Назначить чат для авто-новостей после перезапуска (по умолчанию — этот)')
+          .setDescription('Назначить чат для авто-новостей (по умолчанию — этот)')
           .addChannelOption((opt) =>
             opt
               .setName('канал')
@@ -164,14 +319,22 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
               .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement),
           )
           .addRoleOption((opt) => opt.setName('роль').setDescription('Кого отмечать в анонсе (необязательно)'))
-          .addBooleanOption((opt) => opt.setName('авто').setDescription('Постить автоматически после обновлений (по умолчанию: да)'))
+          .addBooleanOption((opt) => opt.setName('авто').setDescription('Постить обновления бота после ребута (по умолчанию: да)'))
           .addBooleanOption((opt) => opt.setName('отправить').setDescription('Сразу выложить свежий релиз сюда (по умолчанию: да)'))
-          .addBooleanOption((opt) => opt.setName('сбросить_роль').setDescription('Убрать упоминание роли из авто-постов')),
+          .addBooleanOption((opt) => opt.setName('сбросить_роль').setDescription('Убрать упоминание роли')),
+      )
+      .addSubcommand((sub) =>
+        sub
+          .setName('toggle')
+          .setDescription('Включить или выключить авто-посты патчей и GigaWrapped')
+          .addBooleanOption((opt) => opt.setName('релизы').setDescription('Авто-анонс после ребута бота'))
+          .addBooleanOption((opt) => opt.setName('патчи').setDescription('Авто-пост патчей Deadlock / Dota 2 / CS2'))
+          .addBooleanOption((opt) => opt.setName('итоги').setDescription('Еженедельный GigaWrapped по понедельникам')),
       )
       .addSubcommand((sub) =>
         sub
           .setName('latest')
-          .setDescription('Отправить последний анонс прямо в этот чат и запомнить его для авто-постов')
+          .setDescription('Отправить последний анонс в этот чат и запомнить его для авто-постов')
           .addBooleanOption((opt) => opt.setName('пинг').setDescription('Упомянуть настроенную роль (по умолчанию: да)')),
       )
       .addSubcommand((sub) =>
@@ -182,7 +345,7 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
           .addStringOption((opt) =>
             opt
               .setName('пункты')
-              .setDescription('Основные моменты через «;» (например: Турнир в субботу: старт в 19:00; Новый софт: /apps)')
+              .setDescription('Основные моменты через «;» (например: Турнир: старт в 19:00; Софт: /apps)')
               .setRequired(true)
               .setMaxLength(1800),
           )
@@ -190,7 +353,7 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
           .addRoleOption((opt) => opt.setName('роль').setDescription('Кого отметить в этом посте')),
       )
       .addSubcommand((sub) => sub.setName('preview').setDescription('Тихо посмотреть, как выглядит последний анонс'))
-      .addSubcommand((sub) => sub.setName('status').setDescription('Проверить канал авто-новостей и последнюю версию')),
+      .addSubcommand((sub) => sub.setName('status').setDescription('Проверить канал и включённые авто-рассылки')),
     defer: { ephemeral: true },
     async execute(interaction, ctx): Promise<void> {
       if (!interaction.guildId) throw new UserError('Команда работает только на сервере.');
@@ -214,15 +377,28 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
       if (sub === 'status') {
         const row = await store.get(interaction.guildId);
         const channelId = row?.channelId ?? config.NEWS_CHANNEL_ID ?? null;
-        const enabled = row ? row.enabled : true;
         const lines = [
           `Канал: ${channelId ? `<#${channelId}>` : 'не выбран (вызови `/news channel` в нужном чате)'}`,
-          `Авто-пост после ребута: **${enabled ? 'включён' : 'выключен'}**`,
+          `Авто-релизы после ребута: **${(row?.enabled ?? true) ? 'вкл' : 'выкл'}**`,
+          `Авто-патчи (GigaMeta Radar): **${(row?.metaEnabled ?? true) ? 'вкл' : 'выкл'}**`,
+          `Итоги по понедельникам (GigaWrapped): **${(row?.wrappedEnabled ?? true) ? 'вкл' : 'выкл'}**`,
           `Пинг роли: ${row?.mentionRoleId ? `<@&${row.mentionRoleId}>` : 'без пинга'}`,
-          `Опубликован релиз: \`${row?.lastReleaseId ?? 'ещё не отправлялся'}\``,
-          `Актуальный в коде: \`${LATEST_RELEASE.id}\``,
+          `Релиз: \`${row?.lastReleaseId ?? 'не отправлялся'}\` / \`${LATEST_RELEASE.id}\``,
+          `Последний Wrapped: \`${row?.lastWrappedWeek ?? 'не отправлялся'}\``,
         ];
         await interaction.editReply(lines.join('\n'));
+        return;
+      }
+
+      if (sub === 'toggle') {
+        const prev = await store.get(interaction.guildId);
+        const enabled = interaction.options.getBoolean('релизы') ?? prev?.enabled ?? true;
+        const metaEnabled = interaction.options.getBoolean('патчи') ?? prev?.metaEnabled ?? true;
+        const wrappedEnabled = interaction.options.getBoolean('итоги') ?? prev?.wrappedEnabled ?? true;
+        await store.save(interaction.guildId, { enabled, metaEnabled, wrappedEnabled });
+        await interaction.editReply(
+          `Релизы: **${enabled ? 'вкл' : 'выкл'}** · Патчи: **${metaEnabled ? 'вкл' : 'выкл'}** · GigaWrapped: **${wrappedEnabled ? 'вкл' : 'выкл'}**.`,
+        );
         return;
       }
 
@@ -255,7 +431,7 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
           }
         }
         await interaction.editReply(
-          `Чат новостей: <#${targetId}> · авто-пост после обновлений **${enabled ? 'вкл' : 'выкл'}**.${extra}`,
+          `Чат новостей: <#${targetId}> · релизы **${enabled ? 'вкл' : 'выкл'}** · патчи **${(prev?.metaEnabled ?? true) ? 'вкл' : 'выкл'}** · Wrapped **${(prev?.wrappedEnabled ?? true) ? 'вкл' : 'выкл'}**.${extra}`,
         );
         return;
       }
@@ -276,7 +452,7 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
           enabled: prev?.enabled ?? true,
           lastReleaseId: LATEST_RELEASE.id,
         });
-        const boundNote = prev?.channelId ? '' : ' Этот чат запомнен для будущих авто-постов после ребута.';
+        const boundNote = prev?.channelId ? '' : ' Этот чат запомнен для будущих авто-постов.';
         await interaction.editReply(`Анонс \`${LATEST_RELEASE.id}\` опубликован.${boundNote}`);
         return;
       }
@@ -307,9 +483,106 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
     },
   };
 
+  const metaCommand: CommandDefinition = {
+    builder: new SlashCommandBuilder()
+      .setName('meta')
+      .setDescription('Свежий патч и главные цифры меты в 5 строках')
+      .addStringOption((opt) =>
+        opt
+          .setName('игра')
+          .setDescription('Дисциплина (по умолчанию: Deadlock)')
+          .addChoices(
+            { name: 'Deadlock', value: 'deadlock' },
+            { name: 'Dota 2', value: 'dota2' },
+            { name: 'CS2', value: 'cs2' },
+          ),
+      ),
+    defer: { ephemeral: false },
+    async execute(interaction): Promise<void> {
+      const game = (interaction.options.getString('игра') ?? 'deadlock') as TrackedGame;
+      const guildId = interaction.guildId ?? config.DISCORD_GUILD_ID;
+      const row = await store.get(guildId);
+      const digest = await loadGameMetaDigest({
+        game,
+        prevSnapshot: game === 'deadlock' ? (row?.lastMetaSnapshot ?? {}) : {},
+        deadlockService,
+      });
+      if (game === 'deadlock' && Object.keys(row?.lastMetaSnapshot ?? {}).length === 0 && Object.keys(digest.snapshot).length > 0) {
+        await store.save(guildId, { lastMetaSnapshot: digest.snapshot }).catch(() => {});
+      }
+      const payload = buildMetaDigestPayload(digest, { mode: 'manual', publicBaseUrl: config.PUBLIC_BASE_URL });
+      await interaction.editReply({
+        ...(payload.embeds ? { embeds: payload.embeds } : {}),
+        ...(payload.components ? { components: payload.components } : {}),
+        allowedMentions: { parse: [] },
+      });
+    },
+  };
+
+  const wrappedCommand: CommandDefinition = {
+    builder: new SlashCommandBuilder()
+      .setName('wrapped')
+      .setDescription('GigaWrapped — яркие итоги игрока или сервера с PNG-постером и слайдами')
+      .addSubcommand((sub) =>
+        sub
+          .setName('me')
+          .setDescription('Личный GigaWrapped по Deadlock (свой или любого игрока)')
+          .addStringOption((opt) => opt.setName('игрок').setDescription('Ник Steam или SteamID (если пусто — твой привязанный Steam)')),
+      )
+      .addSubcommand((sub) => sub.setName('club').setDescription('Итоги недели всего сервера с PNG-постером')),
+    defer: { ephemeral: false },
+    async execute(interaction): Promise<void> {
+      const sub = interaction.options.getSubcommand(true);
+      if (sub === 'club') {
+        const guildId = interaction.guildId ?? config.DISCORD_GUILD_ID;
+        const report = await loadServerClubReport({ db, guildId, service: deadlockService, cache });
+        const png = renderSvgToPng(renderClubWrappedSvg(report), 1200);
+        const payload = buildClubWrappedMessage(report, png, { publicBaseUrl: config.PUBLIC_BASE_URL });
+        await interaction.editReply({
+          ...(payload.embeds ? { embeds: payload.embeds } : {}),
+          ...(payload.files ? { files: payload.files } : {}),
+          ...(payload.components ? { components: payload.components } : {}),
+          allowedMentions: { parse: [] },
+        });
+        return;
+      }
+
+      const rawQuery = interaction.options.getString('игрок')?.trim();
+      let accountId: number | null = null;
+      if (rawQuery) {
+        accountId = await deadlockService.resolveAccountQuery(rawQuery);
+        if (accountId === null) throw new UserError('Игрок не найден — проверь ник Steam или SteamID.');
+      } else {
+        const [acc] = await db
+          .select({ externalId: gameAccounts.externalId })
+          .from(gameAccounts)
+          .where(and(eq(gameAccounts.userId, interaction.user.id), eq(gameAccounts.provider, 'steam')))
+          .limit(1);
+        accountId = acc ? parseDeadlockAccountId(acc.externalId) : null;
+        if (accountId === null) {
+          throw new UserError('Сначала привяжи Steam через `/link steam` или передай ник: `/wrapped me игрок:<ник>`.');
+        }
+      }
+
+      const res = await deadlockService.getPlayerCard(accountId).catch(() => {
+        throw new UserError('Не удалось загрузить статистику Deadlock — попробуй через минуту.');
+      });
+      const wrapped = buildPersonalWrapped(res.card);
+      const png = renderSvgToPng(renderPersonalWrappedSvg(wrapped), 1200);
+      const payload = buildPersonalWrappedMessage(wrapped, png, config.PUBLIC_BASE_URL);
+      await interaction.editReply({
+        ...(payload.embeds ? { embeds: payload.embeds } : {}),
+        ...(payload.files ? { files: payload.files } : {}),
+        ...(payload.components ? { components: payload.components } : {}),
+        allowedMentions: { parse: [] },
+      });
+    },
+  };
+
   return {
     name: 'news',
-    commands: [command],
+    commands: [newsCommand, metaCommand, wrappedCommand],
     events: [onReady],
+    jobs: [metaPatchesJob, weeklyWrappedJob],
   };
 }

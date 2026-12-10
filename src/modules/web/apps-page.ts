@@ -1452,6 +1452,7 @@ function renderTopbar(readyCount: number, draftUrl?: string | null): string {
     <a class="chip" href="/worlds">← Миры</a>
     <a class="chip active" href="/apps">Софт (${readyCount})</a>
     <a class="chip" href="/deadlock/player">Deadlock</a>
+    <a class="chip" href="/wrapped">Wrapped</a>
     <a class="chip" href="/genshin/player">Genshin</a>
   </div>
   <div class="nav-row">

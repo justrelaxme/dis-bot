@@ -246,6 +246,13 @@
       "when": 1796818000000,
       "tag": "0034_news_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796819000000,
+      "tag": "0035_meta_wrapped_state",
+      "breakpoints": true
     }
   ]
 }
