@@ -645,7 +645,9 @@ export function renderLeaderboard(game: TournamentGame, entries: LeaderboardEntr
   const statsAction =
     game === 'deadlock'
       ? `\n<p><a class="btn" href="/deadlock/player" target="_top">Статистика игрока Deadlock →</a></p>`
-      : '';
+      : game === 'genshin'
+        ? `\n<p><a class="btn" href="/genshin/player" target="_top">Витрина Genshin по UID →</a></p>`
+        : '';
 
   if (entries.length === 0) {
     return `<p class="eyebrow">Лидерборд</p>

@@ -1110,6 +1110,7 @@ export const UNIVERSE_CLIENT_CODE = String.raw`(function () {
               : '<a class="btn-hero" href="#rosterSec">' + esc(w.inhabitantsLabel) + ' ↓</a>')) +
           (w.liveDraftUrl ? '<a class="btn-line" href="' + esc(w.liveDraftUrl) + '">Открыть драфт ↗</a>' : '') +
           (w.game === 'deadlock' ? '<a class="btn-line" href="/deadlock/player">Статистика игрока ↗</a>' : '') +
+          (w.game === 'genshin' ? '<a class="btn-line" href="/genshin/player">Витрина UID ↗</a>' : '') +
           '<button type="button" class="btn-line" data-drawer="/leaderboard/' + esc(w.game) + '" data-title="Рейтинг · ' + esc(w.label) + '">Рейтинг</button>' +
         '</div>' +
       '</div>' +
@@ -1653,6 +1654,7 @@ ${buildThreeImportMap(hasLocalThree)}
     <button type="button" class="nav-link" data-drawer="/season" data-title="Сезон">Сезон</button>
     <button type="button" class="nav-link" data-drawer="/rules" data-title="Правила">Правила</button>
     <a class="nav-link" href="/deadlock/player">Стата DL</a>
+    <a class="nav-link" href="/genshin/player">Стата GI</a>
     <button type="button" class="pill-ghost" id="moodBtn">Студия</button>
     ${defaultDraftUrl ? `<a class="pill-cta" href="${escape(defaultDraftUrl)}">Драфт</a>` : ''}
   </div>
@@ -1872,6 +1874,7 @@ ${refUrl ? `<canvas class="draft-planet-bg" id="draftPlanetBg" aria-hidden="true
   <div class="draft-nav-l">
     <a class="chip" href="${planetHref}">← Планета ${escape(label)}</a>
     ${options.game === 'deadlock' ? `<a class="chip" href="/deadlock/player" target="_blank" rel="noopener noreferrer">Статистика игрока ↗</a>` : ''}
+    ${options.game === 'genshin' ? `<a class="chip" href="/genshin/player" target="_blank" rel="noopener noreferrer">Витрина UID ↗</a>` : ''}
     <a class="chip" href="/star">★ Звезда</a>
     <a class="chip" href="/worlds">Вся система</a>
   </div>

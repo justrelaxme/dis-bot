@@ -35,6 +35,8 @@ import {
 } from './render.js';
 import { listVerifiedSteamClubLinks, loadServerClubReport, renderDeadlockClubPage } from './deadlock-club.js';
 import { createDeadlockStatsService, registerDeadlockStatsRoutes } from './deadlock-stats.js';
+import { renderGenshinClubPage } from './genshin-pages.js';
+import { createGenshinStatsService, loadGenshinClubReport, registerGenshinStatsRoutes } from './genshin-stats.js';
 import { registerModelAssetRoutes, scanModelInventory } from './models.js';
 import { RULES_STYLE, renderRules } from './rules.js';
 import { renderUniversePage } from './universe-page.js';
@@ -96,6 +98,7 @@ export interface WebRoutesDeps {
   cache: Cache;
   logger: Logger;
   publicBaseUrl?: string;
+  hoyolabCookie?: string;
   /**
    * Сервер, чью летопись показываем. Бот живёт на одном сервере (DISCORD_GUILD_ID), но
    * база на это не рассчитана: страницы без фильтра однажды смешали бы два сервера в
@@ -159,6 +162,31 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
 
   server.get('/api/deadlock/club', async (_request, reply) => {
     const report = await loadServerClubReport({ db, guildId: deps.guildId, service: deadlockService, cache });
+    return reply.header('cache-control', 'private, max-age=60').send(report);
+  });
+
+  const genshinService = createGenshinStatsService({
+    cache,
+    ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
+  });
+  registerGenshinStatsRoutes(server, {
+    cache,
+    service: genshinService,
+    ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  server.get<{ Querystring: { refresh?: string } }>('/genshin/club', async (request, reply) => {
+    const report = await loadGenshinClubReport({
+      db,
+      guildId: deps.guildId,
+      service: genshinService,
+      cache,
+      forceRefresh: request.query.refresh === '1',
+    });
+    return reply.header('cache-control', 'private, max-age=60').type('text/html; charset=utf-8').send(renderGenshinClubPage(report));
+  });
+  server.get('/api/genshin/club', async (_request, reply) => {
+    const report = await loadGenshinClubReport({ db, guildId: deps.guildId, service: genshinService, cache });
     return reply.header('cache-control', 'private, max-age=60').send(report);
   });
 

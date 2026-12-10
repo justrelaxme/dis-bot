@@ -12,8 +12,10 @@ import type { RateLimiter } from '../../core/rate-limit.js';
 import { createCardCommand } from './commands/card.js';
 import { createDlDigestCommand } from './commands/dldigest.js';
 import { createDlStatsCommand } from './commands/dlstats.js';
+import { createGiStatsCommand } from './commands/gistats.js';
 import { buildDeadlockDigestMessage, loadServerClubReport } from '../web/deadlock-club.js';
 import { createDeadlockStatsService } from '../web/deadlock-stats.js';
+import { createGenshinStatsService } from '../web/genshin-stats.js';
 import { createLinkCommand, type IdentityDeps } from './commands/link.js';
 import { createProfileCommand } from './commands/profile.js';
 import { createRankSyncCommand } from './commands/ranksync.js';
@@ -155,6 +157,10 @@ export function createIdentityModule(deps: IdentityModuleDeps): BotModule {
     cache: deps.cache,
     ...(deadlockApiKey ? { apiKey: deadlockApiKey } : {}),
   });
+  const genshinStats = createGenshinStatsService({
+    cache: deps.cache,
+    ...(deps.config.HOYOLAB_COOKIE ? { hoyolabCookie: deps.config.HOYOLAB_COOKIE } : {}),
+  });
 
   return {
     name: 'identity',
@@ -176,6 +182,11 @@ export function createIdentityModule(deps: IdentityModuleDeps): BotModule {
         guildId: deps.config.DISCORD_GUILD_ID,
         service: deadlockStats,
         cache: deps.cache,
+        publicBaseUrl: deps.config.PUBLIC_BASE_URL,
+      }),
+      createGiStatsCommand({
+        linking,
+        service: genshinStats,
         publicBaseUrl: deps.config.PUBLIC_BASE_URL,
       }),
     ],
