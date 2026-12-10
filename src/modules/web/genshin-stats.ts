@@ -161,9 +161,9 @@ export function exactCritCvFromAppendIds(
   return { cr, cd, cv: cr * 2 + cd };
 }
 
-const HP_SCALERS = new Set([10000046, 10000060, 10000087, 10000089, 10000030, 10000054, 10000070, 10000082, 10000095, 10000102]);
+const HP_SCALERS = new Set([10000046, 10000060, 10000087, 10000089, 10000030, 10000054, 10000070, 10000082, 10000095, 10000102, 10000125]);
 const DEF_SCALERS = new Set([10000034, 10000038, 10000057, 10000094, 10000103, 10000064]);
-const EM_SCALERS = new Set([10000043, 10000047, 10000073, 10000071, 10000078, 10000065, 10000109]);
+const EM_SCALERS = new Set([10000043, 10000047, 10000073, 10000071, 10000078, 10000065, 10000109, 10000119]);
 
 export interface RawEnkaAvatarMeta {
   Element?: string;
@@ -482,6 +482,8 @@ export interface GenshinClubShowcaseHit {
   level: number;
   cons: number;
   totalCv: number;
+  totalCvFull?: number;
+  scaling?: GenshinScalingMode;
   buildScore: number;
   buildGrade: GenshinBuildGrade;
   weapon: string;
@@ -603,8 +605,8 @@ function formatPropValue(id: string, value: number): string {
   return Math.round(value).toLocaleString('en-US').replaceAll(',', ' ');
 }
 
-function detectScaling(avatarId: number, hp: number, def: number, em: number): GenshinScalingMode {
-  if (HP_SCALERS.has(avatarId) || hp >= 33_000) return 'hp';
+function detectScaling(avatarId: number, hp: number, def: number, em: number, atk = 2_000): GenshinScalingMode {
+  if (HP_SCALERS.has(avatarId) || hp >= 33_000 || (hp >= 28_500 && atk > 0 && atk < 1_450)) return 'hp';
   if (DEF_SCALERS.has(avatarId) || def >= 2_000) return 'def';
   if (EM_SCALERS.has(avatarId) || em >= 620) return 'em';
   return 'atk';
@@ -831,7 +833,7 @@ export function parseGenshinProfile(
       ];
       bonusCandidates.sort((x, y) => y[1] - x[1]);
       const topBonus: [string, number] = bonusCandidates[0] && bonusCandidates[0][1] > 0.5 ? bonusCandidates[0] : [`${element.label} урон`, 0];
-      const scaling = detectScaling(avatarId, hp, def, em);
+      const scaling = detectScaling(avatarId, hp, def, em, atk);
 
       const unlockedCount = Array.isArray(a.talentIdList) ? a.talentIdList.length : 0;
       const constellations: GenshinConstellation[] = Array.from({ length: 6 }, (_, i) => ({
@@ -1188,13 +1190,15 @@ export function buildGenshinClubReport(
         level: ch.level,
         cons: ch.constellationsUnlocked,
         totalCv: ch.totalCv,
+        totalCvFull: ch.totalCvFull,
+        scaling: ch.scaling,
         buildScore: ch.buildScore,
         buildGrade: ch.buildGrade,
         weapon: ch.weapon?.name ?? '—',
       })),
     )
     .sort((a, b) => b.buildScore - a.buildScore || b.totalCv - a.totalCv)
-    .slice(0, 10);
+    .slice(0, 24);
 
   const awards: GenshinClubAward[] = [];
   const abyssKing = [...members].filter((m) => m.abyssSort > 0).sort((a, b) => b.abyssSort - a.abyssSort)[0];

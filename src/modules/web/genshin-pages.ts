@@ -1061,6 +1061,35 @@ export const GENSHIN_CLUB_SCRIPT = String.raw`(function () {
       rows.forEach(function (tr) { tbody.appendChild(tr); });
     });
   });
+  var bBody = document.getElementById('giBuildsBody');
+  var bBtns = Array.prototype.slice.call(document.querySelectorAll('[data-gbflt]'));
+  if (bBody && bBtns.length) {
+    var bRows = Array.prototype.slice.call(bBody.querySelectorAll('tr'));
+    function applyBFlt(mode) {
+      bBtns.forEach(function (btn) { btn.classList.toggle('active', btn.getAttribute('data-gbflt') === mode); });
+      var list = bRows.filter(function (tr) {
+        var sc = tr.getAttribute('data-sc') || 'atk';
+        if (mode === 'crit') return sc !== 'em';
+        if (mode === 'em') return sc === 'em';
+        return true;
+      });
+      list.sort(function (a, b) {
+        var attr = mode === 'crit' ? 'data-cv' : 'data-score';
+        return (parseFloat(b.getAttribute(attr) || '0') - parseFloat(a.getAttribute(attr) || '0')) || (parseFloat(b.getAttribute('data-cv') || '0') - parseFloat(a.getAttribute('data-cv') || '0'));
+      });
+      var shown = new Set(list.slice(0, 12));
+      bRows.forEach(function (tr) { tr.hidden = !shown.has(tr); });
+      list.slice(0, 12).forEach(function (tr, idx) {
+        var numCell = tr.querySelector('td.num');
+        if (numCell) numCell.textContent = String(idx + 1);
+        bBody.appendChild(tr);
+      });
+    }
+    bBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () { applyBFlt(btn.getAttribute('data-gbflt') || 'all'); });
+    });
+    applyBFlt('all');
+  }
 })();`;
 
 export function renderGenshinClubPage(report: GenshinClubReport): string {
@@ -1092,12 +1121,12 @@ export function renderGenshinClubPage(report: GenshinClubReport): string {
     .join('');
   const builds = report.topBuilds
     .map(
-      (b, i) => `<tr>
+      (b, i) => `<tr data-sc="${escape(b.scaling ?? 'atk')}" data-cv="${b.totalCv}" data-score="${b.buildScore}"${i >= 12 ? ' hidden' : ''}>
   <td class="num">${i + 1}</td>
   <td><b style="color:${b.elementColor}">${escape(b.name)}</b> C${b.cons}</td>
   <td><a href="/genshin/player/${escape(b.uid)}">${escape(b.owner)}</a></td>
   <td>${escape(clip(b.weapon, 26))}</td>
-  <td class="num"><b>${b.totalCv.toFixed(1)} CV</b></td>
+  <td class="num"><b>${b.totalCv.toFixed(1)}</b>${typeof b.totalCvFull === 'number' ? ` <small style="color:var(--muted)">/ ${b.totalCvFull.toFixed(1)} общ.</small>` : ' CV'}</td>
   <td class="num"><b style="color:${gradeColor(b.buildGrade)}">${b.buildGrade}</b> (${b.buildScore})</td>
 </tr>`,
     )
@@ -1114,7 +1143,7 @@ export function renderGenshinClubPage(report: GenshinClubReport): string {
 </section>
 ${
   report.topBuilds.length
-    ? `<section class="panel"><div class="panel-head"><h2>Топ-10 сборок персонажей сервера</h2><span class="ph-sub">по рейтингу билда и CV</span></div><div class="scroll-x"><table><thead><tr><th class="num">#</th><th>Персонаж</th><th>Владелец</th><th>Оружие</th><th class="num">Крит-масса</th><th class="num">Оценка</th></tr></thead><tbody>${builds}</tbody></table></div></section>`
+    ? `<section class="panel"><div class="panel-head"><h2>Топ сборок персонажей сервера</h2><div class="nav-row"><button type="button" class="chip active" data-gbflt="all">Все</button><button type="button" class="chip" data-gbflt="crit">По критмассе (CV)</button><button type="button" class="chip" data-gbflt="em">Мастерство (EM)</button></div></div><div class="scroll-x"><table><thead><tr><th class="num">#</th><th>Персонаж</th><th>Владелец</th><th>Оружие</th><th class="num">Крит-масса (саб. / общ.)</th><th class="num">Оценка</th></tr></thead><tbody id="giBuildsBody">${builds}</tbody></table></div></section>`
     : ''
 }`;
   return giShell('Клуб Genshin Impact', 'club', body, { script: `<script>${GENSHIN_CLUB_SCRIPT}</script>` });

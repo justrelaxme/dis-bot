@@ -993,6 +993,9 @@ const ALL_TALENT_BOOKS: readonly TalentBookMeta[] = [
   { book: 'Соперничество', region: 'Натлан', days: 1 },
   { book: 'Сжигание', region: 'Натлан', days: 2 },
   { book: 'Раздор', region: 'Натлан', days: 3 },
+  { book: 'Лунный свет', region: 'Нод-Край', days: 1 },
+  { book: 'Элизиум', region: 'Нод-Край', days: 2 },
+  { book: 'Скитания', region: 'Нод-Край', days: 3 },
 ];
 
 const B = {
@@ -1014,6 +1017,9 @@ const B = {
   contention: { book: 'Соперничество', region: 'Натлан', days: 1 },
   kindling: { book: 'Сжигание', region: 'Натлан', days: 2 },
   conflict: { book: 'Раздор', region: 'Натлан', days: 3 },
+  moonlight: { book: 'Лунный свет', region: 'Нод-Край', days: 1 },
+  elysium: { book: 'Элизиум', region: 'Нод-Край', days: 2 },
+  vagrancy: { book: 'Скитания', region: 'Нод-Край', days: 3 },
 } as const satisfies Record<string, TalentBookMeta>;
 
 /** Расписание книг талантов популярных персонажей Genshin Impact (`1 = Пн/Чт/Вс`, `2 = Вт/Пт/Вс`, `3 = Ср/Сб/Вс`). */
@@ -1112,6 +1118,13 @@ export const TALENT_BOOK_SCHEDULE: Record<number, TalentBookMeta> = {
   10000110: B.contention, // Иансан
   10000111: B.conflict, // Вареса
   10000114: B.contention, // Скирк
+  // Нод-Край
+  10000119: B.moonlight, // Лаума
+  10000120: B.vagrancy, // Флинс
+  10000121: B.elysium, // Айно
+  10000122: B.elysium, // Нефер
+  10000124: B.vagrancy, // Ягода
+  10000125: B.moonlight, // Коломбина
 };
 
 function rotationForWeekday(weekday: number): TalentBookRotation | 'all' {

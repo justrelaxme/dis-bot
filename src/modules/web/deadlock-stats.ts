@@ -3609,6 +3609,10 @@ ${buildThreeImportMap(inv.hasLocalThree)}
     <a class="chip" href="/deadlock/live">● Лайв</a>
     <a class="chip" href="/deadlock/compare">⚔ Сравнить 1v1</a>
     <a class="chip" href="/deadlock/duo">✦ Дуо-синергии</a>
+    <a class="chip" href="/deadlock/balance">⚖ 6v6</a>
+    <a class="chip" href="/deadlock/timeline">↗ График</a>
+    <a class="chip" href="/deadlock/notes">✎ Заметки</a>
+    <a class="chip" href="/wrapped">Wrapped</a>
     <a class="chip" href="/apps">⬇ Софт</a>
     <a class="chip" href="/leaderboard/deadlock">Лидерборд</a>
     ${options.draftUrl ? `<a class="chip hi" href="${escape(options.draftUrl)}">Драфт ↗</a>` : ''}
