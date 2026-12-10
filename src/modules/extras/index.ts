@@ -37,6 +37,7 @@ import {
 } from '../web/deadlock-extras.js';
 import { createDeadlockStatsService, parseDeadlockAccountId } from '../web/deadlock-stats.js';
 import {
+  buildAccountDpsDiscordMessage,
   buildAkashaDiscordEmbed,
   buildAkashaGroups,
   buildGenshinPromosMessage,
@@ -46,6 +47,7 @@ import {
   fetchActiveGenshinPromos,
   type GenshinServerRegion,
 } from '../web/genshin-extras.js';
+import { evaluateAccountDps, type DpsRankingMode } from '../web/genshin-dps.js';
 import { createGenshinStatsService, loadGenshinClubCards, parseGenshinUid, regionFromUid } from '../web/genshin-stats.js';
 import { deadlockLiveBets, genshinPromoSent } from './schema.js';
 
@@ -357,14 +359,52 @@ export function createExtrasModule(deps: ExtrasModuleDeps): BotModule {
   const giAkashaCmd: CommandDefinition = {
     builder: new SlashCommandBuilder()
       .setName('giakasha')
-      .setDescription('Мини-Akasha сервера: лучшие сборки Genshin по персонажу')
-      .addStringOption((opt) => opt.setName('герой').setDescription('Имя персонажа (если пусто — сводка всех лидеров)').setMaxLength(50)),
+      .setDescription('Мини-Akasha сервера: рейтинг Genshin по честному C0 или абсолютному DPS')
+      .addStringOption((opt) => opt.setName('герой').setDescription('Имя персонажа (если пусто — сводка всех лидеров)').setMaxLength(50))
+      .addStringOption((opt) =>
+        opt
+          .setName('режим')
+          .setDescription('Способ сравнения (по умолчанию: Честный C0)')
+          .addChoices(
+            { name: 'Честный C0 (как Akasha)', value: 'fair' },
+            { name: 'Абсолютный (своя пачка + C)', value: 'account' },
+            { name: 'Эталонная пачка + консты', value: 'benchmark' },
+          ),
+      ),
     defer: { ephemeral: false },
     async execute(interaction): Promise<void> {
       const entries = await loadGenshinClubCards({ db, service: genshinService });
       const groups = buildAkashaGroups(entries.map((e) => ({ uid: e.card.uid, owner: e.card.nickname, card: e.card })));
       const query = interaction.options.getString('герой');
-      await interaction.editReply(toReply(buildAkashaDiscordEmbed(groups, query, config.PUBLIC_BASE_URL)));
+      const mode = (interaction.options.getString('режим') ?? 'fair') as DpsRankingMode;
+      await interaction.editReply(toReply(buildAkashaDiscordEmbed(groups, query, config.PUBLIC_BASE_URL, mode)));
+    },
+  };
+
+  const giDpsCmd: CommandDefinition = {
+    builder: new SlashCommandBuilder()
+      .setName('gidps')
+      .setDescription('Топ персонажей аккаунта Genshin по чистому DPS (в своей лучшей пачке и C0)')
+      .addStringOption((opt) => opt.setName('uid').setDescription('UID Genshin (если пусто — твой привязанный)')),
+    defer: { ephemeral: false },
+    async execute(interaction): Promise<void> {
+      const rawUid = interaction.options.getString('uid')?.trim();
+      let uid = rawUid ? parseGenshinUid(rawUid) : null;
+      if (rawUid && !uid) throw new UserError('Некорректный UID Genshin (9–10 цифр).');
+      if (!uid) {
+        const [acc] = await db
+          .select({ externalId: gameAccounts.externalId })
+          .from(gameAccounts)
+          .where(and(eq(gameAccounts.userId, interaction.user.id), eq(gameAccounts.provider, 'enka')))
+          .limit(1);
+        uid = acc ? parseGenshinUid(acc.externalId) : null;
+      }
+      if (!uid) throw new UserError('Привяжи Genshin через `/link genshin` или передай UID: `/gidps uid:<цифры>`.');
+      const { card } = await genshinService.getPlayerCard(uid).catch(() => {
+        throw new UserError('Не удалось загрузить профиль из Enka.Network — попробуй через минуту.');
+      });
+      const evals = evaluateAccountDps(card);
+      await interaction.editReply(toReply(buildAccountDpsDiscordMessage(card, evals, config.PUBLIC_BASE_URL)));
     },
   };
 
@@ -525,7 +565,7 @@ export function createExtrasModule(deps: ExtrasModuleDeps): BotModule {
 
   return {
     name: 'extras',
-    commands: [giPromosCmd, giTodayCmd, giAkashaCmd, dlBalanceCmd, dlNoteCmd, dlBetCmd],
+    commands: [giPromosCmd, giTodayCmd, giAkashaCmd, giDpsCmd, dlBalanceCmd, dlNoteCmd, dlBetCmd],
     events: [betButtonHandler],
     jobs: [promosJob, genshinResetJob, recapsJob, snapshotsJob, liveBetsJob],
   };

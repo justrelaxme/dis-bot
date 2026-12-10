@@ -12,15 +12,34 @@ import {
 } from '../../../src/modules/web/deadlock-extras.js';
 import type { DeadlockPlayerCard } from '../../../src/modules/web/deadlock-stats.js';
 import {
+  GENSHIN_BUILDER_CLIENT_SCRIPT,
+  renderGenshinBuilderPage,
+} from '../../../src/modules/web/genshin-builder.js';
+import {
+  BENCHMARK_SUPPORT_CATALOG,
+  calcDefMultiplier,
+  calcResMultiplier,
+  detectSignatureWeapon,
+  evaluateCharacterDps,
+  evaluateCustomSquad,
+} from '../../../src/modules/web/genshin-dps.js';
+import {
   analyzeResinElixir,
   buildTodayFarmReport,
   computeBuildDmgIndex,
   computeGenshinResetReminder,
   fetchActiveGenshinPromos,
   GENSHIN_EXTRAS_CLIENT_SCRIPT,
+  renderGenshinAccountDpsPage,
   sanitizePromoCode,
 } from '../../../src/modules/web/genshin-extras.js';
-import { exactCritCvFromAppendIds, type GenshinCharacterCard } from '../../../src/modules/web/genshin-stats.js';
+import { GENSHIN_CLUB_SCRIPT } from '../../../src/modules/web/genshin-pages.js';
+import {
+  buildGenshinClubReport,
+  exactCritCvFromAppendIds,
+  type GenshinCharacterCard,
+  type GenshinPlayerCard,
+} from '../../../src/modules/web/genshin-stats.js';
 
 describe('Genshin Impact extras (#1–#5)', () => {
   it('computes exact 5-star roll CV from appendPropIdList without rounding drift', () => {
@@ -83,6 +102,185 @@ describe('Genshin Impact extras (#1–#5)', () => {
     expect(computeGenshinResetReminder(new Date('2026-12-15T12:00:00Z'))?.key).toBe('2026-12-abyss');
     expect(computeGenshinResetReminder(new Date('2026-12-31T12:00:00Z'))?.key).toBe('2026-12-theater');
     expect(() => new vm.Script(GENSHIN_EXTRAS_CLIENT_SCRIPT)).not.toThrow();
+    expect(GENSHIN_EXTRAS_CLIENT_SCRIPT).not.toMatch(/\b(innerHTML|outerHTML|insertAdjacentHTML)\b/);
+  });
+
+  it('evaluates fair C0 vs absolute DPS, signature weapons, custom squad drop-one & club top artifacts', () => {
+    expect(calcDefMultiplier(90, 90, 0, 0)).toBeCloseTo(0.5, 4);
+    expect(calcDefMultiplier(90, 90, 0, 60)).toBeGreaterThan(0.7);
+    expect(calcResMultiplier(0.1, 40)).toBeCloseTo(1.15, 4);
+
+    const makeChar = (over: Partial<GenshinCharacterCard>): GenshinCharacterCard =>
+      ({
+        avatarId: 10000096,
+        name: 'Арлекино',
+        element: { key: 'Pyro', label: 'Пиро', color: '#ff6b4a', glow: '', soft: '' },
+        rarity: 5,
+        level: 90,
+        maxLevel: 90,
+        friendship: 10,
+        constellationsUnlocked: 0,
+        constellations: [],
+        talents: [
+          { id: 1, base: 10, extra: 0, total: 10, crowned: true, iconUrl: null },
+          { id: 2, base: 8, extra: 0, total: 8, crowned: false, iconUrl: null },
+          { id: 3, base: 8, extra: 0, total: 8, crowned: false, iconUrl: null },
+        ],
+        crowns: 1,
+        iconUrl: null,
+        sideIconUrl: null,
+        splashUrl: null,
+        scaling: 'atk',
+        scalingLabel: 'Сила атаки',
+        stats: {
+          hp: 18500,
+          baseHp: 13103,
+          atk: 2300,
+          baseAtk: 1016,
+          def: 800,
+          baseDef: 765,
+          em: 80,
+          critRate: 85,
+          critDmg: 210,
+          er: 110,
+          healBonus: 0,
+          dmgBonusLabel: 'Пиро урон',
+          dmgBonus: 46.6,
+        },
+        weapon: {
+          itemId: 1,
+          name: 'Очертания алой луны',
+          rarity: 5,
+          level: 90,
+          maxLevel: 90,
+          refinement: 1,
+          iconUrl: null,
+          fallbackIconUrl: null,
+          baseAtk: 674,
+          subLabel: 'КШ',
+          subText: '22.1%',
+        },
+        artifacts: [
+          {
+            slotKey: 'EQUIP_BRACER',
+            slotLabel: 'Цветок',
+            slotShort: 'Цветок',
+            setName: 'Фрагмент гармонической фантазии',
+            rarity: 5,
+            level: 20,
+            iconUrl: null,
+            mainId: 'FIGHT_PROP_HP',
+            mainLabel: 'HP',
+            mainText: '4 780',
+            substats: [],
+            cv: 46.6,
+            rawCv: 46.6,
+            exactCv: true,
+            rvPct: 680,
+            grade: 'SSS',
+          },
+        ],
+        sets: [{ name: 'Фрагмент гармонической фантазии', count: 4 }],
+        totalCv: 210,
+        circletMainCv: 62.2,
+        totalCvWithCirclet: 272.2,
+        totalCvFull: 380,
+        exactRollCv: true,
+        avgRvPct: 560,
+        buildScore: 90,
+        buildGrade: 'SS',
+        radar: [],
+        advice: { summary: '', weakestSlot: null, critRatioText: '', critRatioScore: 90, strengths: [], tips: [] },
+        ...over,
+      }) as GenshinCharacterCard;
+
+    const arleC0 = makeChar({ constellationsUnlocked: 0 });
+    const arleC6 = makeChar({
+      constellationsUnlocked: 6,
+      talents: [
+        { id: 1, base: 10, extra: 3, total: 13, crowned: true, iconUrl: null },
+        { id: 2, base: 8, extra: 0, total: 8, crowned: false, iconUrl: null },
+        { id: 3, base: 8, extra: 3, total: 11, crowned: false, iconUrl: null },
+      ],
+    });
+    const bennett = BENCHMARK_SUPPORT_CATALOG.find((b) => b.avatarId === 10000032)!.build;
+    const kazuha = BENCHMARK_SUPPORT_CATALOG.find((b) => b.avatarId === 10000047)!.build;
+
+    const sigRu = detectSignatureWeapon(10000096, arleC0.weapon);
+    const sigEn = detectSignatureWeapon(10000096, { ...arleC0.weapon!, name: "Crimson Moon's Semblance", refinement: 9 });
+    expect(sigRu.matched).toBe(true);
+    expect(sigEn.matched).toBe(true);
+    expect(sigEn.refinement).toBe(5);
+
+    const evC0Solo = evaluateCharacterDps(arleC0, [arleC0]);
+    const evC0Team = evaluateCharacterDps(arleC0, [arleC0, bennett, kazuha]);
+    const evC6Team = evaluateCharacterDps(arleC6, [arleC6, bennett, kazuha]);
+    expect(evC0Solo.hasSignatureWeapon).toBe(true);
+    expect(evC0Team.fairC0.dps).toBe(evC6Team.fairC0.dps);
+    expect(evC0Team.accountAbs.dps).toBeGreaterThan(evC0Solo.accountAbs.dps);
+    expect(evC6Team.accountAbs.dps).toBeGreaterThan(evC0Team.accountAbs.dps);
+
+    const simOwn = evaluateCustomSquad({
+      carry: arleC0,
+      carryCons: 0,
+      carryWeaponMode: 'own',
+      carryRefinement: 1,
+      includeSigPassive: true,
+      supports: [
+        { char: bennett, cons: 5, setOverride: 'noblesse', isBenchmark: true },
+        { char: kazuha, cons: 0, setOverride: 'vv', isBenchmark: true },
+      ],
+      enemyLevel: 90,
+      enemyResPct: 10,
+      customBuffs: { critRate: 25 },
+    });
+    const simNoSig = evaluateCustomSquad({
+      carry: arleC0,
+      carryCons: 0,
+      carryWeaponMode: 'nosig',
+      carryRefinement: 1,
+      includeSigPassive: false,
+      supports: [
+        { char: bennett, cons: 5, setOverride: 'noblesse', isBenchmark: true },
+        { char: kazuha, cons: 0, setOverride: 'vv', isBenchmark: true },
+      ],
+      enemyLevel: 100,
+      enemyResPct: 50,
+    });
+    expect(simOwn.contributions).toHaveLength(2);
+    expect(simOwn.contributions.every((c) => c.dpsGain > 0)).toBe(true);
+    expect(simOwn.multipliers.crOvercap).toBeGreaterThan(0);
+    expect(simOwn.breakdown.dps).toBeGreaterThan(simNoSig.breakdown.dps);
+
+    const card = {
+      uid: '710633922',
+      region: 'EU',
+      nickname: 'TestPlayer',
+      ar: 60,
+      achievements: 1000,
+      maxFriendship: 10,
+      abyssLabel: '12-3 · ★36',
+      abyssFloor: 12,
+      abyssChamber: 3,
+      abyssStars: 36,
+      theaterLabel: null,
+      avatarUrl: null,
+      avgCv: 210,
+      totalCrowns: 1,
+      bestCharacter: null,
+      characters: [arleC0, bennett],
+    } as unknown as GenshinPlayerCard;
+    const club = buildGenshinClubReport([{ userId: '1', card }]);
+    expect(club.topBuilds[0]?.hasSignature).toBe(true);
+    expect(club.topBuilds[0]?.accountAbsDps).toBeGreaterThan(0);
+    expect(club.topArtifacts?.[0]?.cv).toBeCloseTo(46.6, 1);
+
+    expect(renderGenshinBuilderPage({ isDemo: true })).toContain('gbInitData');
+    expect(renderGenshinAccountDpsPage({ uid: card.uid, card })).toContain('Топ персонажей по DPS');
+    for (const src of [GENSHIN_CLUB_SCRIPT, GENSHIN_BUILDER_CLIENT_SCRIPT]) {
+      expect(() => new vm.Script(src)).not.toThrow();
+      expect(src).not.toMatch(/\b(innerHTML|outerHTML|insertAdjacentHTML)\b/);
+    }
   });
 });
 

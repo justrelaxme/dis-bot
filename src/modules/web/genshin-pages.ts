@@ -417,7 +417,7 @@ td { padding: 0.58rem 0.72rem; border-bottom: 1px solid rgba(255,255,255,0.05); 
 }
 `;
 
-export type GenshinNavTab = 'player' | 'compare' | 'club' | 'today' | 'leaderboard' | 'promos' | 'optimizer';
+export type GenshinNavTab = 'player' | 'compare' | 'club' | 'today' | 'leaderboard' | 'promos' | 'optimizer' | 'dps' | 'builder';
 
 export function renderGenshinShell(
   title: string,
@@ -451,6 +451,7 @@ ${buildThreeImportMap(inv.hasLocalThree)}
     <a class="chip${active === 'compare' ? ' active' : ''}" href="/genshin/compare">⚔ Сравнить 1v1</a>
     <a class="chip${active === 'today' ? ' active' : ''}" href="/genshin/today">Сегодня</a>
     <a class="chip${active === 'leaderboard' ? ' active' : ''}" href="/genshin/leaderboard">Мини-Akasha</a>
+    <a class="chip${active === 'builder' ? ' active' : ''}" href="/genshin/builder">🧩 Конструктор</a>
     <a class="chip${active === 'promos' ? ' active' : ''}" href="/genshin/promos">Промокоды</a>
     <a class="chip" href="/worlds">Система</a>
   </div>
@@ -872,6 +873,8 @@ ${card ? '' : '<h1>Статистика Genshin Impact</h1>'}
     </div>
   </div>
   <div class="pb-right">
+    <a class="chip" href="/genshin/dps/${escape(card.uid)}">⚡ Топ DPS</a>
+    <a class="chip" href="/genshin/builder/${escape(card.uid)}">🧩 Пачки</a>
     <a class="chip" href="/genshin/optimizer/${escape(card.uid)}">Смола и эликсир</a>
     <a class="chip" href="/genshin/compare?a=${escape(card.uid)}">⚔ Сравнить</a>
     <button type="button" class="chip" id="giCopyDiscord" data-copy="${escape(discordCopy)}">Для Discord</button>
@@ -1061,34 +1064,85 @@ export const GENSHIN_CLUB_SCRIPT = String.raw`(function () {
       rows.forEach(function (tr) { tbody.appendChild(tr); });
     });
   });
+  function fmtN(v) { return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
   var bBody = document.getElementById('giBuildsBody');
   var bBtns = Array.prototype.slice.call(document.querySelectorAll('[data-gbflt]'));
+  var bSigBtns = Array.prototype.slice.call(document.querySelectorAll('[data-gbsig]'));
+  var bDpsTh = document.getElementById('giBuildsDpsTh');
+  var bEmpty = document.getElementById('giBuildsEmpty');
   if (bBody && bBtns.length) {
     var bRows = Array.prototype.slice.call(bBody.querySelectorAll('tr'));
-    function applyBFlt(mode) {
-      bBtns.forEach(function (btn) { btn.classList.toggle('active', btn.getAttribute('data-gbflt') === mode); });
+    var curMode = 'abs', curSig = 'all';
+    function applyBFlt() {
+      bBtns.forEach(function (btn) { btn.classList.toggle('active', btn.getAttribute('data-gbflt') === curMode); });
+      bSigBtns.forEach(function (btn) { btn.classList.toggle('active', btn.getAttribute('data-gbsig') === curSig); });
+      if (bDpsTh) {
+        bDpsTh.textContent = curMode === 'fair' ? 'Честный C0 DPS' : curMode === 'bench' ? 'Эталон + C DPS' : 'Абс. DPS';
+      }
       var list = bRows.filter(function (tr) {
         var sc = tr.getAttribute('data-sc') || 'atk';
-        if (mode === 'crit') return sc !== 'em';
-        if (mode === 'em') return sc === 'em';
+        var sig = tr.getAttribute('data-sig') === '1';
+        if (curMode === 'crit' && sc === 'em') return false;
+        if (curMode === 'em' && sc !== 'em') return false;
+        if (curSig === 'sig' && !sig) return false;
+        if (curSig === 'nosig' && sig) return false;
         return true;
       });
+      var attrMap = { abs: 'data-abs', fair: 'data-fair', bench: 'data-bench', crit: 'data-cv', fullcv: 'data-fullcv', score: 'data-score', em: 'data-score' };
+      var attr = attrMap[curMode] || 'data-abs';
+      var dpsAttr = curMode === 'fair' ? 'data-fair' : curMode === 'bench' ? 'data-bench' : 'data-abs';
+      var teamAttr = curMode === 'abs' || curMode === 'score' || curMode === 'crit' || curMode === 'fullcv' || curMode === 'em' ? 'data-ateam' : 'data-bteam';
       list.sort(function (a, b) {
-        var attr = mode === 'crit' ? 'data-cv' : 'data-score';
         return (parseFloat(b.getAttribute(attr) || '0') - parseFloat(a.getAttribute(attr) || '0')) || (parseFloat(b.getAttribute('data-cv') || '0') - parseFloat(a.getAttribute('data-cv') || '0'));
       });
-      var shown = new Set(list.slice(0, 12));
+      var shown = new Set(list.slice(0, 15));
       bRows.forEach(function (tr) { tr.hidden = !shown.has(tr); });
-      list.slice(0, 12).forEach(function (tr, idx) {
+      list.slice(0, 15).forEach(function (tr, idx) {
         var numCell = tr.querySelector('td.num');
         if (numCell) numCell.textContent = String(idx + 1);
+        var dpsCell = tr.querySelector('[data-dps-val]');
+        var teamEl = tr.querySelector('[data-team-val]');
+        var dv = parseFloat(tr.getAttribute(dpsAttr) || '0');
+        if (dpsCell) dpsCell.textContent = dv > 0 ? fmtN(dv) + '/с' : '—';
+        if (teamEl) teamEl.textContent = tr.getAttribute(teamAttr) || '';
         bBody.appendChild(tr);
       });
+      if (bEmpty) bEmpty.hidden = list.length > 0;
     }
     bBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () { applyBFlt(btn.getAttribute('data-gbflt') || 'all'); });
+      btn.addEventListener('click', function () { curMode = btn.getAttribute('data-gbflt') || 'abs'; applyBFlt(); });
     });
-    applyBFlt('all');
+    bSigBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () { curSig = btn.getAttribute('data-gbsig') || 'all'; applyBFlt(); });
+    });
+    applyBFlt();
+  }
+  var aBody = document.getElementById('giArtsBody');
+  var aSlotBtns = Array.prototype.slice.call(document.querySelectorAll('[data-gaslot]'));
+  var aSortBtns = Array.prototype.slice.call(document.querySelectorAll('[data-gasort]'));
+  if (aBody) {
+    var aRows = Array.prototype.slice.call(aBody.querySelectorAll('tr'));
+    var curSlot = 'all', curSort = 'cv';
+    function applyArts() {
+      aSlotBtns.forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-gaslot') === curSlot); });
+      aSortBtns.forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-gasort') === curSort); });
+      var list = aRows.filter(function (tr) { return curSlot === 'all' || tr.getAttribute('data-slot') === curSlot; });
+      var keyAttr = curSort === 'rv' ? 'data-rv' : 'data-cv';
+      var secAttr = curSort === 'rv' ? 'data-cv' : 'data-rv';
+      list.sort(function (a, b) {
+        return (parseFloat(b.getAttribute(keyAttr) || '0') - parseFloat(a.getAttribute(keyAttr) || '0')) || (parseFloat(b.getAttribute(secAttr) || '0') - parseFloat(a.getAttribute(secAttr) || '0'));
+      });
+      var shown = new Set(list.slice(0, 15));
+      aRows.forEach(function (tr) { tr.hidden = !shown.has(tr); });
+      list.slice(0, 15).forEach(function (tr, idx) {
+        var numCell = tr.querySelector('td.num');
+        if (numCell) numCell.textContent = String(idx + 1);
+        aBody.appendChild(tr);
+      });
+    }
+    aSlotBtns.forEach(function (b) { b.addEventListener('click', function () { curSlot = b.getAttribute('data-gaslot') || 'all'; applyArts(); }); });
+    aSortBtns.forEach(function (b) { b.addEventListener('click', function () { curSort = b.getAttribute('data-gasort') || 'cv'; applyArts(); }); });
+    applyArts();
   }
 })();`;
 
@@ -1121,13 +1175,28 @@ export function renderGenshinClubPage(report: GenshinClubReport): string {
     .join('');
   const builds = report.topBuilds
     .map(
-      (b, i) => `<tr data-sc="${escape(b.scaling ?? 'atk')}" data-cv="${b.totalCv}" data-score="${b.buildScore}"${i >= 12 ? ' hidden' : ''}>
+      (b, i) => `<tr data-sc="${escape(b.scaling ?? 'atk')}" data-sig="${b.hasSignature ? '1' : '0'}" data-cv="${b.totalCv}" data-fullcv="${b.totalCvFull ?? b.totalCv}" data-score="${b.buildScore}" data-abs="${b.accountAbsDps ?? 0}" data-fair="${b.fairC0Dps ?? 0}" data-bench="${b.benchmarkAbsDps ?? 0}" data-ateam="${escape(b.accountTeamLabel ?? '')}" data-bteam="${escape(b.benchmarkTeamLabel ?? '')}"${i >= 15 ? ' hidden' : ''}>
   <td class="num">${i + 1}</td>
-  <td><b style="color:${b.elementColor}">${escape(b.name)}</b> C${b.cons}</td>
-  <td><a href="/genshin/player/${escape(b.uid)}">${escape(b.owner)}</a></td>
-  <td>${escape(clip(b.weapon, 26))}</td>
-  <td class="num"><b>${b.totalCv.toFixed(1)}</b>${typeof b.totalCvFull === 'number' ? ` <small style="color:var(--muted)">/ ${b.totalCvFull.toFixed(1)} общ.</small>` : ' CV'}</td>
+  <td><a href="/genshin/leaderboard/${b.avatarId}"><b style="color:${b.elementColor}">${escape(b.name)}</b></a> C${b.cons}</td>
+  <td><a href="/genshin/dps/${escape(b.uid)}">${escape(b.owner)}</a></td>
+  <td>${b.hasSignature ? '<span title="Сигнатурное оружие" style="color:var(--gold)">★</span> ' : ''}${escape(clip(b.weapon, 22))}${b.weaponRefinement ? ` <small style="color:var(--faint)">R${b.weaponRefinement}</small>` : ''}<small data-team-val style="display:block;font-family:var(--mono);font-size:0.56rem;color:var(--faint)">${escape(b.accountTeamLabel ?? '')}</small></td>
+  <td class="num" style="color:var(--gold);font-weight:700" data-dps-val>${b.accountAbsDps ? `${fmtInt(b.accountAbsDps)}/с` : '—'}</td>
+  <td class="num"><b>${b.totalCv.toFixed(1)}</b>${typeof b.totalCvFull === 'number' ? ` <small style="color:var(--muted)">/ ${b.totalCvFull.toFixed(1)}</small>` : ''}</td>
   <td class="num"><b style="color:${gradeColor(b.buildGrade)}">${b.buildGrade}</b> (${b.buildScore})</td>
+</tr>`,
+    )
+    .join('');
+  const artList = report.topArtifacts ?? [];
+  const artRows = artList
+    .map(
+      (a, i) => `<tr data-slot="${escape(a.slotKey)}" data-cv="${a.cv}" data-rv="${a.rvPct}"${i >= 15 ? ' hidden' : ''}>
+  <td class="num">${i + 1}</td>
+  <td><span style="display:inline-flex;align-items:center;gap:0.45rem">${a.iconUrl ? `<img src="${escape(a.iconUrl)}" alt="" width="26" height="26" style="border-radius:6px;background:rgba(255,255,255,0.06)" loading="lazy">` : ''}<span><b>${escape(a.slotShort)}</b> <small style="color:var(--faint)">${escape(a.mainLabel)} ${escape(a.mainText)}</small><small style="display:block;font-size:0.64rem;color:var(--muted)">${escape(clip(a.setName, 26))}</small></span></span></td>
+  <td style="font-family:var(--mono);font-size:0.64rem;color:var(--muted)">${escape(a.subsSummary)}</td>
+  <td><a href="/genshin/player/${escape(a.uid)}"><b style="color:${a.elementColor}">${escape(a.charName)}</b></a> <small style="color:var(--faint)">· ${escape(a.owner)}</small></td>
+  <td class="num"><b style="color:var(--gold)">${a.cv.toFixed(1)} CV</b>${a.exactCv ? ' <small style="color:var(--faint)">★</small>' : ''}</td>
+  <td class="num">${a.rvPct}%</td>
+  <td class="num"><b style="color:${gradeColor(a.grade)}">${a.grade}</b></td>
 </tr>`,
     )
     .join('');
@@ -1143,7 +1212,11 @@ export function renderGenshinClubPage(report: GenshinClubReport): string {
 </section>
 ${
   report.topBuilds.length
-    ? `<section class="panel"><div class="panel-head"><h2>Топ сборок персонажей сервера</h2><div class="nav-row"><button type="button" class="chip active" data-gbflt="all">Все</button><button type="button" class="chip" data-gbflt="crit">По критмассе (CV)</button><button type="button" class="chip" data-gbflt="em">Мастерство (EM)</button></div></div><div class="scroll-x"><table><thead><tr><th class="num">#</th><th>Персонаж</th><th>Владелец</th><th>Оружие</th><th class="num">Крит-масса (саб. / общ.)</th><th class="num">Оценка</th></tr></thead><tbody id="giBuildsBody">${builds}</tbody></table></div></section>`
+    ? `<section class="panel"><div class="panel-head"><h2>Топ сборок персонажей сервера</h2><div class="nav-row"><button type="button" class="chip active" data-gbflt="abs">Абсолютный DPS</button><button type="button" class="chip" data-gbflt="fair">Честный C0</button><button type="button" class="chip" data-gbflt="bench">Эталон + C</button><button type="button" class="chip" data-gbflt="crit">CV саб.</button><button type="button" class="chip" data-gbflt="fullcv">CV общ.</button><button type="button" class="chip" data-gbflt="em">EM</button><button type="button" class="chip" data-gbflt="score">Оценка</button><span style="width:1px;height:18px;background:var(--line-hi);margin:0 0.15rem"></span><button type="button" class="chip active" data-gbsig="all">Все оруж.</button><button type="button" class="chip" data-gbsig="sig">★ С сигной</button><button type="button" class="chip" data-gbsig="nosig">Без сигны</button></div></div><div class="scroll-x"><table><thead><tr><th class="num">#</th><th>Персонаж</th><th>Владелец</th><th>Оружие и пачка</th><th id="giBuildsDpsTh" class="num">Абс. DPS</th><th class="num">CV (саб./общ.)</th><th class="num">Оценка</th></tr></thead><tbody id="giBuildsBody">${builds}</tbody></table></div><div id="giBuildsEmpty" class="empty-box" hidden>По выбранным фильтрам сборок нет.</div></section>`
+    : ''
+}${
+  artList.length
+    ? `<section class="panel"><div class="panel-head"><h2>Топ артефактов сервера</h2><div class="nav-row"><button type="button" class="chip active" data-gaslot="all">Все</button><button type="button" class="chip" data-gaslot="EQUIP_BRACER">Цветок</button><button type="button" class="chip" data-gaslot="EQUIP_NECKLACE">Перо</button><button type="button" class="chip" data-gaslot="EQUIP_SHOES">Часы</button><button type="button" class="chip" data-gaslot="EQUIP_RING">Кубок</button><button type="button" class="chip" data-gaslot="EQUIP_DRESS">Корона</button><button type="button" class="chip active" data-gasort="cv">↓ CV</button><button type="button" class="chip" data-gasort="rv">↓ RV%</button></div></div><div class="scroll-x"><table><thead><tr><th class="num">#</th><th>Артефакт</th><th>Ключевые сабстаты</th><th>Персонаж</th><th class="num">CV</th><th class="num">RV</th><th class="num">Грейд</th></tr></thead><tbody id="giArtsBody">${artRows}</tbody></table></div></section>`
     : ''
 }`;
   return giShell('Клуб Genshin Impact', 'club', body, { script: `<script>${GENSHIN_CLUB_SCRIPT}</script>` });

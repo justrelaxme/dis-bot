@@ -40,6 +40,7 @@ import { registerVodRoutes } from './vod-room.js';
 import { registerWrappedRoutes } from './wrapped-page.js';
 import { registerDeadlockExtrasRoutes } from './deadlock-extras.js';
 import { createDeadlockStatsService, registerDeadlockStatsRoutes } from './deadlock-stats.js';
+import { registerGenshinBuilderRoutes } from './genshin-builder.js';
 import { registerGenshinExtrasRoutes } from './genshin-extras.js';
 import { renderGenshinClubPage } from './genshin-pages.js';
 import { createGenshinStatsService, loadGenshinClubReport, registerGenshinStatsRoutes } from './genshin-stats.js';
@@ -208,6 +209,12 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
   registerGenshinExtrasRoutes(server, {
     db,
     guildId: deps.guildId,
+    cache,
+    service: genshinService,
+    ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  registerGenshinBuilderRoutes(server, {
     cache,
     service: genshinService,
     ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),

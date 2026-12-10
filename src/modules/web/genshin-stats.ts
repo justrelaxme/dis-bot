@@ -6,6 +6,7 @@ import { gameAccounts } from '../identity/schema.js';
 import { serverForUid } from '../identity/providers/hoyolab.js';
 import { renderSvgToPng } from './deadlock-card-png.js';
 import type { FetchLike, SwrCacheLike } from './deadlock-stats.js';
+import { evaluateCharacterDps } from './genshin-dps.js';
 import {
   renderGenshinComparePage,
   renderGenshinPlayerCardSvg,
@@ -484,9 +485,35 @@ export interface GenshinClubShowcaseHit {
   totalCv: number;
   totalCvFull?: number;
   scaling?: GenshinScalingMode;
+  fairC0Dps?: number;
+  accountAbsDps?: number;
+  benchmarkAbsDps?: number;
+  accountTeamLabel?: string;
+  benchmarkTeamLabel?: string;
+  hasSignature?: boolean;
+  weaponRefinement?: number | null;
   buildScore: number;
   buildGrade: GenshinBuildGrade;
   weapon: string;
+}
+
+export interface GenshinClubArtifactHit {
+  uid: string;
+  owner: string;
+  avatarId: number;
+  charName: string;
+  elementColor: string;
+  slotKey: string;
+  slotShort: string;
+  setName: string;
+  iconUrl: string | null;
+  mainLabel: string;
+  mainText: string;
+  subsSummary: string;
+  cv: number;
+  exactCv: boolean;
+  rvPct: number;
+  grade: GenshinBuildGrade;
 }
 
 export interface GenshinClubAward {
@@ -504,6 +531,7 @@ export interface GenshinClubReport {
   memberCount: number;
   members: GenshinClubMemberRow[];
   topBuilds: GenshinClubShowcaseHit[];
+  topArtifacts: GenshinClubArtifactHit[];
   awards: GenshinClubAward[];
 }
 
@@ -1180,25 +1208,78 @@ export function buildGenshinClubReport(
 
   const topBuilds: GenshinClubShowcaseHit[] = entries
     .flatMap(({ card }) =>
-      card.characters.map((ch) => ({
-        uid: card.uid,
-        owner: card.nickname,
-        avatarId: ch.avatarId,
-        name: ch.name,
-        elementColor: ch.element.color,
-        iconUrl: ch.iconUrl,
-        level: ch.level,
-        cons: ch.constellationsUnlocked,
-        totalCv: ch.totalCv,
-        totalCvFull: ch.totalCvFull,
-        scaling: ch.scaling,
-        buildScore: ch.buildScore,
-        buildGrade: ch.buildGrade,
-        weapon: ch.weapon?.name ?? '—',
-      })),
+      card.characters.map((ch) => {
+        const dps = evaluateCharacterDps(ch, card.characters);
+        return {
+          uid: card.uid,
+          owner: card.nickname,
+          avatarId: ch.avatarId,
+          name: ch.name,
+          elementColor: ch.element.color,
+          iconUrl: ch.iconUrl,
+          level: ch.level,
+          cons: ch.constellationsUnlocked,
+          totalCv: ch.totalCv,
+          totalCvFull: ch.totalCvFull,
+          scaling: ch.scaling,
+          fairC0Dps: dps.fairC0.dps,
+          accountAbsDps: dps.accountAbs.dps,
+          benchmarkAbsDps: dps.benchmarkAbs.dps,
+          accountTeamLabel: dps.accountAbs.teamLabel,
+          benchmarkTeamLabel: dps.benchmarkAbs.teamLabel,
+          hasSignature: dps.hasSignatureWeapon,
+          weaponRefinement: dps.weaponRefinement,
+          buildScore: ch.buildScore,
+          buildGrade: ch.buildGrade,
+          weapon: ch.weapon?.name ?? '—',
+        };
+      }),
     )
     .sort((a, b) => b.buildScore - a.buildScore || b.totalCv - a.totalCv)
-    .slice(0, 24);
+    .slice(0, 60);
+
+  const allArtifacts: GenshinClubArtifactHit[] = entries.flatMap(({ card }) =>
+    card.characters.flatMap((ch) =>
+      ch.artifacts
+        .filter((ar) => ar.cv > 0 || ar.rvPct >= 200)
+        .map((ar) => ({
+          uid: card.uid,
+          owner: card.nickname,
+          avatarId: ch.avatarId,
+          charName: ch.name,
+          elementColor: ch.element.color,
+          slotKey: ar.slotKey,
+          slotShort: ar.slotShort,
+          setName: ar.setName,
+          iconUrl: ar.iconUrl,
+          mainLabel: ar.mainLabel,
+          mainText: ar.mainText,
+          subsSummary: [...ar.substats]
+            .sort((x, y) => (x.tier === 'crit' ? 0 : 1) - (y.tier === 'crit' ? 0 : 1) || y.rollUnits - x.rollUnits)
+            .slice(0, 3)
+            .map((x) => `${x.label} ${x.text}`)
+            .join(' · '),
+          cv: ar.cv,
+          exactCv: ar.exactCv,
+          rvPct: ar.rvPct,
+          grade: ar.grade,
+        })),
+    ),
+  );
+  const bySlotPool = new Set<GenshinClubArtifactHit>();
+  for (const s of SLOT_ORDER) {
+    allArtifacts
+      .filter((a) => a.slotKey === s.key)
+      .sort((a, b) => b.cv - a.cv || b.rvPct - a.rvPct)
+      .slice(0, 15)
+      .forEach((a) => bySlotPool.add(a));
+    allArtifacts
+      .filter((a) => a.slotKey === s.key)
+      .sort((a, b) => b.rvPct - a.rvPct || b.cv - a.cv)
+      .slice(0, 10)
+      .forEach((a) => bySlotPool.add(a));
+  }
+  const topArtifacts = [...bySlotPool].sort((a, b) => b.cv - a.cv || b.rvPct - a.rvPct).slice(0, 80);
 
   const awards: GenshinClubAward[] = [];
   const abyssKing = [...members].filter((m) => m.abyssSort > 0).sort((a, b) => b.abyssSort - a.abyssSort)[0];
@@ -1211,7 +1292,11 @@ export function buildGenshinClubReport(
   const achKing = [...members].filter((m) => m.achievements > 0).sort((a, b) => b.achievements - a.achievements)[0];
   if (achKing) awards.push({ icon: '🏆', title: 'Охотник за ачивками', winner: achKing.nickname, uid: achKing.uid, stat: String(achKing.achievements), note: `дружба 10: ${achKing.maxFriendship}`, color: '#5eead4' });
 
-  return { generatedAt: now.toISOString(), memberCount: members.length, members, topBuilds, awards };
+  if (topArtifacts[0]) {
+    const ba = topArtifacts[0];
+    awards.push({ icon: '✦', title: 'Лучший артефакт', winner: ba.owner, uid: ba.uid, stat: `${ba.cv.toFixed(1)} CV`, note: `${ba.slotShort} · ${ba.charName} (RV ${ba.rvPct}%)`, color: '#ffdc5e' });
+  }
+  return { generatedAt: now.toISOString(), memberCount: members.length, members, topBuilds, topArtifacts, awards };
 }
 
 function makeMemoryCache(): SwrCacheLike {
@@ -1440,7 +1525,7 @@ export async function loadGenshinClubReport(options: {
   };
 
   if (!options.cache) return build();
-  const res = await options.cache.swr<GenshinClubReport>(`genshin:club:v1:${options.guildId}`, {
+  const res = await options.cache.swr<GenshinClubReport>(`genshin:club:v2:${options.guildId}`, {
     ttlMs: options.forceRefresh ? 0 : CLUB_TTL_MS,
     staleMs: options.forceRefresh ? 0 : CLUB_TTL_MS * 3,
     load: build,

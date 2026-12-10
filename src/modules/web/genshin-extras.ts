@@ -3,6 +3,14 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../core/db/client.js';
 import { SERVER_CREDIT } from './art.js';
 import type { SwrCacheLike } from './deadlock-stats.js';
+import {
+  DPS_ASSUMPTIONS_NOTE,
+  evaluateAccountDps,
+  evaluateCharacterDps,
+  type CharacterDpsEvaluation,
+  type DpsCalcBreakdown,
+  type DpsRankingMode,
+} from './genshin-dps.js';
 import { renderGenshinShell } from './genshin-pages.js';
 import {
   createGenshinStatsService,
@@ -50,6 +58,7 @@ export interface AkashaBuildEntry {
   cons: number;
   weaponName: string;
   weaponRefinement: number | null;
+  hasSignature: boolean;
   setsLabel: string;
   scaling: GenshinCharacterCard['scaling'];
   scalingLabel: string;
@@ -62,11 +71,18 @@ export interface AkashaBuildEntry {
   critDmg: number;
   dmgBonus: number;
   totalCv: number;
+  totalCvFull: number;
   exactRollCv: boolean;
   avgRvPct: number;
   buildScore: number;
   buildGrade: GenshinBuildGrade;
   dmgIndex: number;
+  fairC0Dps: number;
+  accountAbsDps: number;
+  benchmarkAbsDps: number;
+  accountTeamLabel: string;
+  benchmarkTeamLabel: string;
+  reactionLabel: string;
   formulaLabel: string;
   topPct: number;
 }
@@ -268,6 +284,60 @@ export const GENSHIN_EXTRAS_CLIENT_SCRIPT = String.raw`(function () {
         panels.forEach(function (p) {
           p.hidden = p.getAttribute('data-opt-panel') !== id;
         });
+      });
+    });
+  }
+
+  function fmtNum(v) { return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+  var akBody = document.getElementById('gxAkHeroBody');
+  var akBtns = Array.prototype.slice.call(document.querySelectorAll('[data-akmode]'));
+  var akSigBtns = Array.prototype.slice.call(document.querySelectorAll('[data-aksig]'));
+  var akTh = document.getElementById('gxAkDpsTh');
+  var akEmpty = document.getElementById('gxAkEmpty');
+  if (akBody && akBtns.length) {
+    var akRows = Array.prototype.slice.call(akBody.querySelectorAll('tr'));
+    var curAkMode = 'fair', curAkSig = 'all';
+    function renderAkRows() {
+      akBtns.forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-akmode') === curAkMode); });
+      akSigBtns.forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-aksig') === curAkSig); });
+      if (akTh) akTh.textContent = curAkMode === 'account' ? 'Абс. DPS' : curAkMode === 'benchmark' ? 'Эталон + C' : 'Честный C0';
+      var attr = curAkMode === 'account' ? 'data-abs' : curAkMode === 'benchmark' ? 'data-bench' : 'data-fair';
+      var tAttr = curAkMode === 'account' ? 'data-ateam' : 'data-bteam';
+      var visible = akRows.filter(function (tr) {
+        var sig = tr.getAttribute('data-sig') === '1';
+        if (curAkSig === 'sig') return sig;
+        if (curAkSig === 'nosig') return !sig;
+        return true;
+      });
+      visible.sort(function (a, b) {
+        return (parseFloat(b.getAttribute(attr) || '0') - parseFloat(a.getAttribute(attr) || '0')) || (parseFloat(b.getAttribute('data-cv') || '0') - parseFloat(a.getAttribute('data-cv') || '0'));
+      });
+      var shown = new Set(visible);
+      akRows.forEach(function (tr) { tr.hidden = !shown.has(tr); });
+      var n = visible.length;
+      visible.forEach(function (tr, i) {
+        var rEl = tr.querySelector('[data-ak-rank]');
+        var dEl = tr.querySelector('[data-ak-dps]');
+        var tEl = tr.querySelector('[data-ak-team]');
+        if (rEl) rEl.textContent = '#' + (i + 1) + ' · топ ' + Math.max(1, Math.round(((i + 1) / Math.max(1, n)) * 100)) + '%';
+        if (dEl) dEl.textContent = fmtNum(parseFloat(tr.getAttribute(attr) || '0')) + '/с';
+        if (tEl) tEl.textContent = tr.getAttribute(tAttr) || '';
+        akBody.appendChild(tr);
+      });
+      if (akEmpty) akEmpty.hidden = n > 0;
+    }
+    akBtns.forEach(function (b) { b.addEventListener('click', function () { curAkMode = b.getAttribute('data-akmode') || 'fair'; renderAkRows(); }); });
+    akSigBtns.forEach(function (b) { b.addEventListener('click', function () { curAkSig = b.getAttribute('data-aksig') || 'all'; renderAkRows(); }); });
+  }
+
+  var dpsBtns = Array.prototype.slice.call(document.querySelectorAll('[data-dpsmode]'));
+  var dpsPanels = Array.prototype.slice.call(document.querySelectorAll('[data-dpspanel]'));
+  if (dpsBtns.length && dpsPanels.length) {
+    dpsBtns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var m = b.getAttribute('data-dpsmode') || 'account';
+        dpsBtns.forEach(function (x) { x.classList.toggle('active', x.getAttribute('data-dpsmode') === m); });
+        dpsPanels.forEach(function (p) { p.hidden = p.getAttribute('data-dpspanel') !== m; });
       });
     });
   }
@@ -484,6 +554,7 @@ export function buildAkashaGroups(
   for (const row of cards) {
     for (const ch of row.card.characters) {
       const { index: dmgIndex, formulaLabel } = computeBuildDmgIndex(ch);
+      const dpsEval = evaluateCharacterDps(ch, row.card.characters);
       const setsLabel = ch.sets.length > 0 ? ch.sets.map((s) => `${s.count}× ${s.name}`).join(' + ') : 'Без сета';
       const entry: AkashaBuildEntry = {
         rank: 1,
@@ -498,6 +569,7 @@ export function buildAkashaGroups(
         cons: ch.constellationsUnlocked,
         weaponName: ch.weapon?.name ?? '—',
         weaponRefinement: ch.weapon ? ch.weapon.refinement : null,
+        hasSignature: dpsEval.hasSignatureWeapon,
         setsLabel,
         scaling: ch.scaling,
         scalingLabel: ch.scalingLabel,
@@ -510,11 +582,18 @@ export function buildAkashaGroups(
         critDmg: ch.stats.critDmg,
         dmgBonus: ch.stats.dmgBonus,
         totalCv: ch.totalCv,
+        totalCvFull: ch.totalCvFull,
         exactRollCv: ch.exactRollCv,
         avgRvPct: ch.avgRvPct,
         buildScore: ch.buildScore,
         buildGrade: ch.buildGrade,
         dmgIndex,
+        fairC0Dps: dpsEval.fairC0.dps,
+        accountAbsDps: dpsEval.accountAbs.dps,
+        benchmarkAbsDps: dpsEval.benchmarkAbs.dps,
+        accountTeamLabel: dpsEval.accountAbs.teamLabel,
+        benchmarkTeamLabel: dpsEval.benchmarkAbs.teamLabel,
+        reactionLabel: dpsEval.reactionLabel,
         formulaLabel,
         topPct: 1,
       };
@@ -524,7 +603,7 @@ export function buildAkashaGroups(
         byAvatar.set(ch.avatarId, bucket);
       }
       const prev = bucket.get(row.uid);
-      if (!prev || entry.dmgIndex > prev.dmgIndex) {
+      if (!prev || entry.fairC0Dps > prev.fairC0Dps) {
         bucket.set(row.uid, entry);
       }
     }
@@ -533,7 +612,7 @@ export function buildAkashaGroups(
   const groups: AkashaHeroGroup[] = [];
   for (const bucket of byAvatar.values()) {
     const entries = [...bucket.values()].sort(
-      (a, b) => b.dmgIndex - a.dmgIndex || b.totalCv - a.totalCv || b.buildScore - a.buildScore,
+      (a, b) => b.fairC0Dps - a.fairC0Dps || b.totalCv - a.totalCv || b.buildScore - a.buildScore,
     );
     const total = entries.length;
     entries.forEach((e, i) => {
@@ -562,7 +641,11 @@ export function buildAkashaDiscordEmbed(
   groups: readonly AkashaHeroGroup[],
   query?: string | null,
   publicBaseUrl?: string | null,
+  mode: DpsRankingMode = 'fair',
 ): MessageCreateOptions {
+  const pickDps = (e: AkashaBuildEntry): number =>
+    mode === 'account' ? e.accountAbsDps : mode === 'benchmark' ? e.benchmarkAbsDps : e.fairC0Dps;
+  const modeTitle = mode === 'account' ? 'Абсолютный DPS (своя пачка + C)' : mode === 'benchmark' ? 'Эталон + консты' : 'Честный C0 (Akasha)';
   const base = normalizeHttpBase(publicBaseUrl);
   const q = (query ?? '').trim().toLowerCase();
 
@@ -589,16 +672,17 @@ export function buildAkashaDiscordEmbed(
       return { embeds: [embed] };
     }
 
-    const lines = hit.entries.slice(0, 10).map(
-      (e) =>
-        `**#${e.rank}** **${e.owner}** (C${e.cons}) — индекс **${fmtInt(e.dmgIndex)}** · **${e.totalCv.toFixed(1)} CV** · ${e.critRate.toFixed(0)}/${e.critDmg.toFixed(0)} · ${clip(e.weaponName, 20)}`,
+    const sorted = [...hit.entries].sort((a, b) => pickDps(b) - pickDps(a) || b.totalCv - a.totalCv);
+    const lines = sorted.slice(0, 10).map(
+      (e, i) =>
+        `**#${i + 1}** **${e.owner}** (C${e.cons}) — **${fmtInt(pickDps(e))}/с** · **${e.totalCv.toFixed(1)}**/${e.totalCvFull.toFixed(0)} CV · ${e.critRate.toFixed(0)}/${e.critDmg.toFixed(0)} · ${e.hasSignature ? '★ ' : ''}${clip(e.weaponName, 18)}`,
     );
     const url = base ? `${base}/genshin/leaderboard/${hit.avatarId}` : null;
     const embed = new EmbedBuilder()
       .setColor(hexColor(hit.element.color))
-      .setTitle(`Мини-Akasha · ${hit.name}`)
+      .setTitle(`Мини-Akasha · ${hit.name} · ${modeTitle}`)
       .setDescription(lines.join('\n'))
-      .setFooter({ text: `Оценочный индекс урона без баффов отряда · ${hit.entries.length} билдов` });
+      .setFooter({ text: `${DPS_ASSUMPTIONS_NOTE} Билдов: ${hit.entries.length}` });
     if (url) embed.setURL(url);
     if (hit.iconUrl) embed.setThumbnail(hit.iconUrl);
 
@@ -608,16 +692,16 @@ export function buildAkashaDiscordEmbed(
     return { embeds: [embed], ...(components.length > 0 ? { components } : {}) };
   }
 
-  const lines = groups.slice(0, 12).map(
-    (g) =>
-      `• **${g.name}** (${g.entries.length}) — #1 **${g.leader.owner}**: **${fmtInt(g.leader.dmgIndex)}** · ${g.leader.totalCv.toFixed(1)} CV`,
-  );
+  const lines = groups.slice(0, 12).map((g) => {
+    const top = [...g.entries].sort((a, b) => pickDps(b) - pickDps(a) || b.totalCv - a.totalCv)[0] ?? g.leader;
+    return `• **${g.name}** (${g.entries.length}) — #1 **${top.owner}** (C${top.cons}): **${fmtInt(pickDps(top))}/с** · ${top.totalCv.toFixed(1)} CV`;
+  });
   const url = base ? `${base}/genshin/leaderboard` : null;
   const embed = new EmbedBuilder()
     .setColor(0xf5c451)
-    .setTitle('Мини-Akasha сервера · Лидеры по героям')
+    .setTitle(`Мини-Akasha · ${modeTitle}`)
     .setDescription(lines.join('\n'))
-    .setFooter({ text: `Оценочный индекс урона без баффов отряда · героев: ${groups.length}` });
+    .setFooter({ text: `${DPS_ASSUMPTIONS_NOTE} Героев: ${groups.length}` });
   if (url) embed.setURL(url);
   const components = url
     ? [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Все рейтинги ↗').setURL(url))]
@@ -642,42 +726,55 @@ export function renderGenshinLeaderboardPage(
 
     const rows = group.entries
       .map(
-        (e) => `<tr>
-  <td class="num"><b>#${e.rank}</b> <small style="color:var(--faint)">топ ${e.topPct}%</small></td>
-  <td><a href="/genshin/player/${escape(e.uid)}"><b>${escape(e.owner)}</b></a></td>
+        (e) => `<tr data-sig="${e.hasSignature ? '1' : '0'}" data-fair="${e.fairC0Dps}" data-abs="${e.accountAbsDps}" data-bench="${e.benchmarkAbsDps}" data-cv="${e.totalCv}" data-ateam="${escape(e.accountTeamLabel)}" data-bteam="${escape(e.benchmarkTeamLabel)}">
+  <td class="num"><b data-ak-rank>#${e.rank} · топ ${e.topPct}%</b></td>
+  <td><a href="/genshin/dps/${escape(e.uid)}"><b>${escape(e.owner)}</b></a></td>
   <td class="num">C${e.cons} · ${e.level}</td>
-  <td>${escape(clip(e.weaponName, 24))}${e.weaponRefinement ? ` <small style="color:var(--gold)">R${e.weaponRefinement}</small>` : ''}</td>
+  <td>${e.hasSignature ? '<span title="Сигнатурное оружие" style="color:var(--gold)">★</span> ' : ''}${escape(clip(e.weaponName, 22))}${e.weaponRefinement ? ` <small style="color:var(--gold)">R${e.weaponRefinement}</small>` : ''}<small data-ak-team style="display:block;font-family:var(--mono);font-size:0.56rem;color:var(--faint)">${escape(e.benchmarkTeamLabel)}</small></td>
   <td class="num">${e.scaling === 'hp' ? fmtInt(e.hp) : e.scaling === 'def' ? fmtInt(e.def) : e.scaling === 'em' ? fmtInt(e.em) : fmtInt(e.atk)}</td>
   <td class="num">${e.critRate.toFixed(1)} / ${e.critDmg.toFixed(1)}</td>
-  <td class="num"><b>${e.totalCv.toFixed(1)} CV</b>${e.exactRollCv ? ' <small style="color:var(--gold)">★</small>' : ''}</td>
+  <td class="num"><b>${e.totalCv.toFixed(1)}</b> <small style="color:var(--muted)">/ ${e.totalCvFull.toFixed(0)}</small>${e.exactRollCv ? ' <small style="color:var(--gold)">★</small>' : ''}</td>
   <td class="num">${e.avgRvPct}%</td>
   <td class="num"><b style="color:${gradeColor(e.buildGrade)}">${e.buildGrade}</b></td>
-  <td class="num" style="color:var(--gold);font-weight:700">${fmtInt(e.dmgIndex)}</td>
-  <td class="num"><a class="chip" href="/genshin/optimizer/${escape(e.uid)}?char=${e.avatarId}">Смола</a></td>
+  <td class="num" style="color:var(--gold);font-weight:700" data-ak-dps>${fmtInt(e.fairC0Dps)}/с</td>
+  <td class="num"><span class="nav-row" style="justify-content:flex-end;flex-wrap:nowrap"><a class="chip" href="/genshin/builder/${escape(e.uid)}?char=${e.avatarId}">Пачка</a><a class="chip" href="/genshin/optimizer/${escape(e.uid)}?char=${e.avatarId}">Смола</a></span></td>
 </tr>`,
       )
       .join('');
     const coreCol = group.leader.scaling === 'hp' ? 'HP' : group.leader.scaling === 'def' ? 'DEF' : group.leader.scaling === 'em' ? 'МС' : 'ATK';
     const body = `<div class="gx-toolbar">
   <div>
-    <p class="eyebrow">${escape(group.element.label)} · Мини-Akasha сервера</p>
+    <p class="eyebrow">${escape(group.element.label)} · ${escape(group.leader.reactionLabel)} · Мини-Akasha</p>
     <h1>${escape(group.name)}</h1>
-    <p class="gx-note">Оценочный индекс урона без баффов отряда · формула: ${escape(group.formulaLabel)}</p>
+    <p class="gx-note">${escape(DPS_ASSUMPTIONS_NOTE)}</p>
   </div>
   <a class="chip" href="/genshin/leaderboard">← Все герои</a>
 </div>
 <section class="panel">
-  <div class="panel-head"><h2>Рейтинг сборок (${group.entries.length})</h2><span class="ph-sub">CV — только сабстаты · ★ точные роллы</span></div>
+  <div class="panel-head">
+    <h2>Рейтинг сборок (${group.entries.length})</h2>
+    <div class="nav-row">
+      <button type="button" class="chip active" data-akmode="fair">Честный C0</button>
+      <button type="button" class="chip" data-akmode="account">Абсолютный (своя пачка)</button>
+      <button type="button" class="chip" data-akmode="benchmark">Эталон + C</button>
+      <span style="width:1px;height:18px;background:var(--line-hi);margin:0 0.15rem"></span>
+      <button type="button" class="chip active" data-aksig="all">Все оруж.</button>
+      <button type="button" class="chip" data-aksig="sig">★ С сигной</button>
+      <button type="button" class="chip" data-aksig="nosig">Без сигны</button>
+    </div>
+  </div>
   <div class="scroll-x"><table>
-    <thead><tr><th class="num">#</th><th>Игрок</th><th class="num">С / Ур.</th><th>Оружие</th><th class="num">${coreCol}</th><th class="num">КШ / КУ</th><th class="num">CV</th><th class="num">RV</th><th class="num">Грейд</th><th class="num">Индекс</th><th class="num">Разбор</th></tr></thead>
-    <tbody>${rows}</tbody>
+    <thead><tr><th class="num">#</th><th>Игрок</th><th class="num">С / Ур.</th><th>Оружие и пачка</th><th class="num">${coreCol}</th><th class="num">КШ / КУ</th><th class="num">CV (саб./общ.)</th><th class="num">RV</th><th class="num">Грейд</th><th id="gxAkDpsTh" class="num">Честный C0</th><th class="num">Разбор</th></tr></thead>
+    <tbody id="gxAkHeroBody">${rows}</tbody>
   </table></div>
+  <div id="gxAkEmpty" class="empty-box" hidden>По выбранному фильтру оружия сборок нет.</div>
 </section>`;
 
     return renderGenshinShell(`${group.name} — Мини-Akasha`, 'leaderboard', body, {
       elementStyle: `--el:${group.element.color};--glow:${group.element.glow};--soft:${group.element.soft}`,
       extraStyle: EXTRAS_STYLE,
       credit: SERVER_CREDIT,
+      script: `<script>${GENSHIN_EXTRAS_CLIENT_SCRIPT}</script>`,
     });
   }
 
@@ -693,8 +790,8 @@ export function renderGenshinLeaderboardPage(
     <span class="gx-tag gold">#1 ${escape(clip(g.leader.owner, 12))}</span>
   </div>
   <div class="gx-stat-line">
-    <span style="color:var(--muted)">${g.leader.totalCv.toFixed(1)} CV · ${g.leader.critRate.toFixed(0)}/${g.leader.critDmg.toFixed(0)}</span>
-    <b style="color:var(--gold)">${fmtInt(g.leader.dmgIndex)}</b>
+    <span style="color:var(--muted)">C${g.leader.cons} · ${g.leader.totalCv.toFixed(1)}/${g.leader.totalCvFull.toFixed(0)} CV</span>
+    <b style="color:var(--gold)">${fmtInt(g.leader.fairC0Dps)}/с</b>
   </div>
 </a>`,
     )
@@ -704,7 +801,7 @@ export function renderGenshinLeaderboardPage(
   <div>
     <p class="eyebrow">Genshin Impact · Рейтинг билдов сервера</p>
     <h1>Мини-Akasha</h1>
-    <p class="gx-note">Оценочный индекс урона без баффов отряда · сравнение открытых витрин привязанных UID</p>
+    <p class="gx-note">Ротационный DPS (честный C0, своя пачка + C, эталон + C) и фильтр по сигнатурному оружию</p>
   </div>
   ${groups.length > 0 ? '<input class="gx-input" type="search" data-akasha-filter placeholder="Поиск персонажа…" aria-label="Поиск персонажа">' : ''}
 </div>
@@ -719,6 +816,197 @@ ${
     credit: SERVER_CREDIT,
     script: `<script>${GENSHIN_EXTRAS_CLIENT_SCRIPT}</script>`,
   });
+}
+
+/* ── Account Rotational DPS Ranking (/genshin/dps/:uid & /gidps) ─────────────────────── */
+
+const DPS_MODES: readonly { id: DpsRankingMode; label: string; hint: string }[] = [
+  { id: 'account', label: 'Абсолютный · своя пачка', hint: 'Консты C0–C6, пассивка сигны R1–R5 и лучшая четвёрка из твоих реальных героев витрины.' },
+  { id: 'benchmark', label: 'Эталон + консты', hint: 'Твои консты, сигна и статы в эталонной пачке персонажа.' },
+  { id: 'fair', label: 'Честный C0 (Akasha)', hint: 'Все герои приведены к C0 без пассивки сигны в одинаковой эталонной пачке — сравнение артефактов.' },
+];
+
+function pickBreakdown(ev: CharacterDpsEvaluation, mode: DpsRankingMode): DpsCalcBreakdown {
+  if (mode === 'account') return ev.accountAbs;
+  if (mode === 'benchmark') return ev.benchmarkAbs;
+  return ev.fairC0;
+}
+
+export function renderGenshinAccountDpsPage(options: {
+  uid?: string;
+  card?: GenshinPlayerCard | null;
+  error?: string | null;
+}): string {
+  const card = options.card ?? null;
+  if (!card || options.error) {
+    const body = `<p class="eyebrow">Genshin Impact · Ротационный DPS</p>
+<h1>Топ персонажей аккаунта по DPS</h1>
+${options.error ? `<div class="notice">${escape(options.error)}</div>` : ''}
+<div class="panel"><div class="empty-box">Открой профиль через <a class="chip" href="/genshin/player">Витрину UID</a> или перейди в <a class="chip" href="/genshin/builder">🧩 Конструктор пачек</a>.</div></div>`;
+    return renderGenshinShell('Топ DPS — Genshin Impact', 'dps', body, { extraStyle: EXTRAS_STYLE, credit: SERVER_CREDIT });
+  }
+
+  if (card.characters.length === 0) {
+    const body = `<p class="eyebrow">${escape(card.nickname)} · UID ${escape(card.uid)}</p>
+<h1>Топ персонажей по DPS</h1>
+<div class="gx-actions" style="margin-top:0.8rem"><a class="chip" href="/genshin/player/${escape(card.uid)}">← К витрине</a></div>
+<section class="panel"><div class="empty-box">На витрине нет открытых персонажей. Включи «Показать детали персонажа» в профиле игры и обнови профиль.</div></section>`;
+    return renderGenshinShell(`${card.nickname} — Топ DPS`, 'dps', body, { extraStyle: EXTRAS_STYLE, credit: SERVER_CREDIT });
+  }
+
+  const byId = new Map(card.characters.map((c) => [c.avatarId, c]));
+  const evals = evaluateAccountDps(card);
+  const topAcc = [...evals].sort((a, b) => b.accountAbs.dps - a.accountAbs.dps)[0];
+  const topFair = [...evals].sort((a, b) => b.fairC0.dps - a.fairC0.dps)[0];
+  const sigCount = evals.filter((e) => e.hasSignatureWeapon).length;
+
+  const extraDpsStyle = `${EXTRAS_STYLE}
+.dps-list { display: grid; gap: 0.78rem; margin-top: 0.9rem; }
+.dps-row {
+  padding: 1rem 1.15rem; border-radius: 18px; border: 1px solid var(--line); background: var(--card);
+  border-left: 3px solid var(--cel, var(--gold)); display: grid; gap: 0.65rem;
+}
+.dps-top { display: flex; align-items: center; justify-content: space-between; gap: 0.9rem; flex-wrap: wrap; }
+.dps-id { display: flex; align-items: center; gap: 0.78rem; min-width: 0; }
+.dps-rank { font-family: var(--display); font-size: 0.95rem; color: var(--faint); min-width: 28px; }
+.dps-val { text-align: right; }
+.dps-val strong { display: block; font-family: var(--display); font-size: 1.25rem; color: var(--gold); line-height: 1.05; }
+.dps-val small { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); }
+.dps-mates { display: flex; gap: 0.48rem; flex-wrap: wrap; }
+.dps-mate {
+  display: inline-flex; align-items: center; gap: 0.42rem; padding: 0.28rem 0.62rem; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.032); font-size: 0.74rem;
+}
+.dps-mate img { width: 24px; height: 24px; border-radius: 7px; object-fit: cover; }
+.dps-mate small { font-family: var(--mono); font-size: 0.57rem; color: var(--faint); }
+.dps-pills { display: flex; gap: 0.34rem; flex-wrap: wrap; }
+`;
+
+  const modePanels = DPS_MODES.map((m) => {
+    const sorted = [...evals].sort((a, b) => pickBreakdown(b, m.id).dps - pickBreakdown(a, m.id).dps);
+    const peak = Math.max(1, sorted[0] ? pickBreakdown(sorted[0], m.id).dps : 1);
+    const cards = sorted
+      .map((ev, idx) => {
+        const ch = byId.get(ev.avatarId);
+        const bd = pickBreakdown(ev, m.id);
+        const pct = Math.max(4, Math.round((bd.dps / peak) * 100));
+        const elColor = ch?.element.color ?? '#f5c451';
+        const overcap = bd.effectiveCr > 100.5;
+        const matesHtml =
+          bd.teammates.length > 0
+            ? `<div class="dps-mates">${bd.teammates
+                .map(
+                  (tm) => `<span class="dps-mate" style="border-color:${tm.elementColor}44">${tm.iconUrl ? `<img src="${escape(tm.iconUrl)}" alt="" loading="lazy">` : ''}<b style="color:${tm.elementColor}">${escape(tm.name)}</b> <small>${tm.summary ? escape(clip(tm.summary, 32)) : `C${tm.cons}`}</small></span>`,
+                )
+                .join('')}</div>`
+            : `<div class="gx-note">Пачка: ${escape(bd.teamLabel)}</div>`;
+        const shownBuffs = bd.buffs.slice(0, 8);
+        const hiddenBuffs = bd.buffs.length - shownBuffs.length;
+        const pills = [
+          ...ev.hasSignatureWeapon && m.id !== 'fair'
+            ? [`<span class="gx-tag gold">★ Сигна R${ev.weaponRefinement ?? 1}</span>`]
+            : [],
+          ...bd.activeConstellations.map((c) => `<span class="gx-tag gold">${escape(c)}</span>`),
+          ...shownBuffs.map((b) => `<span class="gx-tag">${escape(b)}</span>`),
+          ...(hiddenBuffs > 0 ? [`<span class="gx-tag">+${hiddenBuffs}</span>`] : []),
+        ].join('');
+        return `<article class="dps-row" style="--cel:${elColor}">
+  <div class="dps-top">
+    <div class="dps-id">
+      <span class="dps-rank">#${idx + 1}</span>
+      <span class="gx-av">${ch?.iconUrl ? `<img src="${escape(ch.iconUrl)}" alt="${escape(ev.name)}" loading="lazy">` : ''}</span>
+      <div class="gx-hero-meta">
+        <b style="color:${elColor}">${escape(ev.name)} <small style="font-family:var(--mono);font-size:0.64rem;color:var(--ink)">C${ev.cons}</small>${ev.hasSignatureWeapon ? ` <small style="font-family:var(--mono);font-size:0.6rem;color:var(--gold)">★ R${ev.weaponRefinement ?? 1}</small>` : ''}</b>
+        <span>${escape(ev.reactionLabel)} · ${escape(clip(ch?.weapon?.name ?? '—', 24))}${ch ? ` · ${ch.totalCv.toFixed(1)}/${ch.totalCvFull.toFixed(0)} CV · ${ch.buildGrade}` : ''}${ev.isEstimatedTemplate ? ' · базовая оценка' : ''}</span>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:0.8rem;flex-wrap:wrap">
+      <div class="dps-val">
+        <strong>${fmtInt(bd.dps)}/с</strong>
+        <small>${fmtInt(bd.rotationDmg)} за ${bd.rotSec} с · эфф. <span style="${overcap ? 'color:#ff9f43;font-weight:700' : ''}">${bd.effectiveCr.toFixed(1)}%</span> / ${bd.effectiveCd.toFixed(1)}%</small>
+      </div>
+      <a class="chip" href="/genshin/builder/${escape(card.uid)}?char=${ev.avatarId}">🧩 В пачку</a>
+    </div>
+  </div>
+  <div class="gx-bar-track"><i style="width:${pct}%"></i></div>
+  ${matesHtml}
+  ${pills ? `<div class="dps-pills">${pills}</div>` : ''}
+</article>`;
+      })
+      .join('');
+    return `<section data-dpspanel="${m.id}"${m.id === 'account' ? '' : ' hidden'}>
+  <p class="gx-note">${escape(m.hint)}</p>
+  <div class="dps-list">${cards}</div>
+</section>`;
+  }).join('');
+
+  const modeTabs = DPS_MODES.map(
+    (m) => `<button type="button" class="chip${m.id === 'account' ? ' active' : ''}" data-dpsmode="${m.id}">${escape(m.label)}</button>`,
+  ).join('');
+
+  const body = `<div class="gx-toolbar">
+  <div>
+    <p class="eyebrow">${escape(card.nickname)} · UID ${escape(card.uid)} · AR ${card.ar}</p>
+    <h1>Топ персонажей по DPS</h1>
+    <p class="gx-note">${escape(DPS_ASSUMPTIONS_NOTE)}</p>
+  </div>
+  <div class="nav-row">
+    <a class="chip" href="/genshin/player/${escape(card.uid)}">← К витрине</a>
+    <a class="chip hi" href="/genshin/builder/${escape(card.uid)}">🧩 Конструктор пачек</a>
+    <a class="chip" href="/genshin/leaderboard">Мини-Akasha</a>
+  </div>
+</div>
+<div class="kpi-strip">
+  <div class="kpi"><span>Лидер (своя пачка)</span><b style="color:var(--gold)">${topAcc ? `${fmtInt(topAcc.accountAbs.dps)}/с` : '—'}</b><small>${escape(topAcc ? `${topAcc.name} C${topAcc.cons}` : '—')}</small></div>
+  <div class="kpi"><span>Лидер (честный C0)</span><b style="color:var(--el)">${topFair ? `${fmtInt(topFair.fairC0.dps)}/с` : '—'}</b><small>${escape(topFair ? `${topFair.name}` : '—')}</small></div>
+  <div class="kpi"><span>Героев на витрине</span><b>${evals.length}</b><small>собрано из Enka.Network</small></div>
+  <div class="kpi"><span>С сигнатурой</span><b style="color:#ffdc5e">★ ${sigCount}</b><small>из ${evals.length} персонажей</small></div>
+</div>
+<div class="gx-tabs">${modeTabs}</div>
+${modePanels}`;
+
+  return renderGenshinShell(`${card.nickname} — Топ DPS`, 'dps', body, {
+    extraStyle: extraDpsStyle,
+    credit: SERVER_CREDIT,
+    script: `<script>${GENSHIN_EXTRAS_CLIENT_SCRIPT}</script>`,
+  });
+}
+
+export function buildAccountDpsDiscordMessage(
+  card: GenshinPlayerCard,
+  evals: readonly CharacterDpsEvaluation[],
+  publicBaseUrl?: string | null,
+): MessageCreateOptions {
+  const base = normalizeHttpBase(publicBaseUrl);
+  const sorted = [...evals].sort((a, b) => b.accountAbs.dps - a.accountAbs.dps);
+  if (sorted.length === 0) {
+    const embed = new EmbedBuilder()
+      .setColor(0xef6c66)
+      .setTitle(`DPS аккаунта · ${card.nickname}`)
+      .setDescription('На витрине нет открытых персонажей. Включи «Показать детали персонажа» в профиле игры.');
+    return { embeds: [embed] };
+  }
+  const lines = sorted.slice(0, 10).map((ev, i) => {
+    const sig = ev.hasSignatureWeapon ? ` ★R${ev.weaponRefinement ?? 1}` : '';
+    return `**#${i + 1} ${ev.name}** C${ev.cons}${sig} — **${fmtInt(ev.accountAbs.dps)}/с** _(C0: ${fmtInt(ev.fairC0.dps)}/с)_\n└ ${clip(ev.accountAbs.teamLabel, 56)}`;
+  });
+  const topChar = card.characters.find((c) => c.avatarId === sorted[0]?.avatarId);
+  const embed = new EmbedBuilder()
+    .setColor(hexColor(topChar?.element.color))
+    .setTitle(`⚡ Топ DPS · ${card.nickname} (AR ${card.ar})`)
+    .setDescription(lines.join('\n'))
+    .setFooter({ text: DPS_ASSUMPTIONS_NOTE });
+  const dpsUrl = base ? `${base}/genshin/dps/${card.uid}` : null;
+  const builderUrl = base ? `${base}/genshin/builder/${card.uid}` : null;
+  if (dpsUrl) embed.setURL(dpsUrl);
+  if (topChar?.iconUrl) embed.setThumbnail(topChar.iconUrl);
+  const buttons: ButtonBuilder[] = [];
+  if (dpsUrl) buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Подробный разбор ↗').setURL(dpsUrl));
+  if (builderUrl) buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Конструктор пачек ↗').setURL(builderUrl));
+  return {
+    embeds: [embed],
+    ...(buttons.length > 0 ? { components: [new ActionRowBuilder<ButtonBuilder>().addComponents(...buttons)] } : {}),
+  };
 }
 
 /* ── #4 Resin & Sanctifying Elixir Advisor ───────────────────────────────────────────── */
@@ -1411,7 +1699,7 @@ export function registerGenshinExtrasRoutes(
       return buildAkashaGroups(entries.map((e) => ({ uid: e.card.uid, owner: e.card.nickname, card: e.card })));
     };
     if (!options.cache) return load();
-    const res = await options.cache.swr<AkashaHeroGroup[]>(`genshin:akasha:v1:${options.guildId ?? 'default'}`, {
+    const res = await options.cache.swr<AkashaHeroGroup[]>(`genshin:akasha:v3:${options.guildId ?? 'default'}`, {
       ttlMs: 6 * 60_000,
       staleMs: 18 * 60_000,
       load,
@@ -1478,6 +1766,28 @@ export function registerGenshinExtrasRoutes(
         .code(502)
         .type('text/html; charset=utf-8')
         .send(renderGenshinOptimizerPage({ uid, error: err instanceof Error ? err.message : 'Ошибка загрузки Enka.Network.' }));
+    }
+  });
+
+  server.get<{ Params: { uid: string } }>('/genshin/dps/:uid', async (request, reply) => {
+    const uid = parseGenshinUid(request.params.uid);
+    if (!uid) {
+      return reply
+        .code(400)
+        .type('text/html; charset=utf-8')
+        .send(renderGenshinAccountDpsPage({ uid: request.params.uid, error: 'Некорректный UID Genshin (9–10 цифр).' }));
+    }
+    try {
+      const { card } = await service.getPlayerCard(uid);
+      return reply
+        .header('cache-control', 'private, max-age=60')
+        .type('text/html; charset=utf-8')
+        .send(renderGenshinAccountDpsPage({ uid, card }));
+    } catch (err) {
+      return reply
+        .code(502)
+        .type('text/html; charset=utf-8')
+        .send(renderGenshinAccountDpsPage({ uid, error: err instanceof Error ? err.message : 'Ошибка загрузки Enka.Network.' }));
     }
   });
 
