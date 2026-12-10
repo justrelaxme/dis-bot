@@ -417,7 +417,7 @@ td { padding: 0.58rem 0.72rem; border-bottom: 1px solid rgba(255,255,255,0.05); 
 }
 `;
 
-export type GenshinNavTab = 'player' | 'compare' | 'club' | 'today' | 'leaderboard' | 'promos' | 'optimizer' | 'dps' | 'builder' | 'king';
+export type GenshinNavTab = 'player' | 'compare' | 'club' | 'today' | 'leaderboard' | 'promos' | 'optimizer' | 'dps' | 'builder' | 'king' | 'abyss';
 
 export function renderGenshinShell(
   title: string,
@@ -453,6 +453,7 @@ ${buildThreeImportMap(inv.hasLocalThree)}
     <a class="chip${active === 'today' ? ' active' : ''}" href="/genshin/today">Сегодня</a>
     <a class="chip${active === 'leaderboard' ? ' active' : ''}" href="/genshin/leaderboard">Мини-Akasha</a>
     <a class="chip${active === 'builder' ? ' active' : ''}" href="/genshin/builder">🧩 Конструктор</a>
+    <a class="chip${active === 'abyss' ? ' active' : ''}" href="/genshin/abyss">⚔ Бездна 2×4</a>
     <a class="chip${active === 'promos' ? ' active' : ''}" href="/genshin/promos">Промокоды</a>
     <a class="chip" href="/worlds">Система</a>
   </div>
@@ -772,6 +773,20 @@ export const GENSHIN_CLIENT_SCRIPT = String.raw`(function () {
       card.appendChild(ic); card.appendChild(body);
       arts.appendChild(card);
     });
+    var stageUid = stage.getAttribute('data-uid');
+    if (stageUid) {
+      var actRow = el('div', 'nav-row');
+      actRow.style.marginTop = '0.35rem';
+      var pngLink = el('a', 'chip', '🖼 Карточка PNG');
+      pngLink.href = '/genshin/player/' + encodeURIComponent(stageUid) + '/char/' + c.avatarId + '.png';
+      pngLink.target = '_blank';
+      pngLink.rel = 'noopener';
+      var bldLink = el('a', 'chip', '🧩 В конструктор');
+      bldLink.href = '/genshin/builder/' + encodeURIComponent(stageUid) + '?char=' + c.avatarId;
+      actRow.appendChild(pngLink);
+      actRow.appendChild(bldLink);
+      arts.appendChild(actRow);
+    }
     stage.appendChild(arts);
 
     /* Build coach panel */
@@ -876,6 +891,7 @@ ${card ? '' : '<h1>Статистика Genshin Impact</h1>'}
   <div class="pb-right">
     <a class="chip" href="/genshin/dps/${escape(card.uid)}">⚡ Топ DPS</a>
     <a class="chip" href="/genshin/builder/${escape(card.uid)}">🧩 Пачки</a>
+    <a class="chip" href="/genshin/abyss/${escape(card.uid)}">⚔ Бездна 2×4</a>
     <a class="chip" href="/genshin/optimizer/${escape(card.uid)}">Смола и эликсир</a>
     <a class="chip" href="/genshin/compare?a=${escape(card.uid)}">⚔ Сравнить</a>
     <button type="button" class="chip" id="giCopyDiscord" data-copy="${escape(discordCopy)}">Для Discord</button>
@@ -934,7 +950,7 @@ ${card ? '' : '<h1>Статистика Genshin Impact</h1>'}
         .join('');
 
       body += `<nav class="char-dock" aria-label="Персонажи на витрине">${dock}</nav>
-<section id="giStage" class="stage" aria-live="polite"></section>
+<section id="giStage" class="stage" data-uid="${escape(card.uid)}" aria-live="polite"></section>
 <section class="panel">
   <div class="panel-head"><h2>Разбор билда и советы</h2><span class="ph-sub">CV = 2×КШ + КУ (по умолчанию — только сабстаты, как Akasha.cv) · RV — эффективность полезных роллов</span></div>
   <div id="giCoachBody" class="coach-grid"></div>
@@ -1213,7 +1229,7 @@ export function renderGenshinClubPage(report: GenshinClubReport): string {
 </section>
 ${
   report.topBuilds.length
-    ? `<section class="panel"><div class="panel-head"><h2>Топ сборок персонажей сервера</h2><div class="nav-row"><button type="button" class="chip active" data-gbflt="abs">Абсолютный DPS</button><button type="button" class="chip" data-gbflt="fair">Честный C0</button><button type="button" class="chip" data-gbflt="bench">Эталон + C</button><button type="button" class="chip" data-gbflt="crit">CV саб.</button><button type="button" class="chip" data-gbflt="fullcv">CV общ.</button><button type="button" class="chip" data-gbflt="em">EM</button><button type="button" class="chip" data-gbflt="score">Оценка</button><span style="width:1px;height:18px;background:var(--line-hi);margin:0 0.15rem"></span><button type="button" class="chip active" data-gbsig="all">Все оруж.</button><button type="button" class="chip" data-gbsig="sig">★ С сигной</button><button type="button" class="chip" data-gbsig="nosig">Без сигны</button></div></div><div class="scroll-x"><table><thead><tr><th class="num">#</th><th>Персонаж</th><th>Владелец</th><th>Оружие и пачка</th><th id="giBuildsDpsTh" class="num">Абс. DPS</th><th class="num">CV (саб./общ.)</th><th class="num">Оценка</th></tr></thead><tbody id="giBuildsBody">${builds}</tbody></table></div><div id="giBuildsEmpty" class="empty-box" hidden>По выбранным фильтрам сборок нет.</div></section>`
+    ? `<section class="panel"><div class="panel-head"><h2>Топ сборок персонажей сервера</h2><div class="nav-row"><button type="button" class="chip active" data-gbflt="abs">F2P → прем</button><button type="button" class="chip" data-gbflt="fair">Честный C0 · F2P</button><button type="button" class="chip" data-gbflt="bench">Прем-эталон + C</button><button type="button" class="chip" data-gbflt="crit">CV саб.</button><button type="button" class="chip" data-gbflt="fullcv">CV общ.</button><button type="button" class="chip" data-gbflt="em">EM</button><button type="button" class="chip" data-gbflt="score">Оценка</button><span style="width:1px;height:18px;background:var(--line-hi);margin:0 0.15rem"></span><button type="button" class="chip active" data-gbsig="all">Все оруж.</button><button type="button" class="chip" data-gbsig="sig">★ С сигной</button><button type="button" class="chip" data-gbsig="nosig">Без сигны</button></div></div><div class="scroll-x"><table><thead><tr><th class="num">#</th><th>Персонаж</th><th>Владелец</th><th>Оружие и пачка</th><th id="giBuildsDpsTh" class="num">Абс. DPS</th><th class="num">CV (саб./общ.)</th><th class="num">Оценка</th></tr></thead><tbody id="giBuildsBody">${builds}</tbody></table></div><div id="giBuildsEmpty" class="empty-box" hidden>По выбранным фильтрам сборок нет.</div></section>`
     : ''
 }${
   artList.length

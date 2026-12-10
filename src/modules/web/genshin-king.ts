@@ -720,7 +720,7 @@ export function registerGenshinKingRoutes(
       return buildKingThroneData({ kingCard: kingRes.card, clubCards, kneels: kneelCounter });
     };
     if (!options.cache) return build();
-    const res = await options.cache.swr<KingThroneData | null>(`genshin:king:v1:${options.guildId ?? 'default'}`, {
+    const res = await options.cache.swr<KingThroneData | null>(`genshin:king:v2:${options.guildId ?? 'default'}`, {
       ttlMs: forceRefresh ? 0 : 6 * 60_000,
       staleMs: forceRefresh ? 0 : 18 * 60_000,
       load: build,

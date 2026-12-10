@@ -40,8 +40,10 @@ import { registerVodRoutes } from './vod-room.js';
 import { registerWrappedRoutes } from './wrapped-page.js';
 import { registerDeadlockExtrasRoutes } from './deadlock-extras.js';
 import { createDeadlockStatsService, registerDeadlockStatsRoutes } from './deadlock-stats.js';
+import { registerGenshinAbyssRoutes } from './genshin-abyss.js';
 import { registerGenshinBuilderRoutes } from './genshin-builder.js';
 import { registerGenshinExtrasRoutes } from './genshin-extras.js';
+import { createGoodImportStore } from './genshin-good.js';
 import { registerGenshinKingRoutes } from './genshin-king.js';
 import { renderGenshinClubPage } from './genshin-pages.js';
 import { createGenshinStatsService, loadGenshinClubReport, registerGenshinStatsRoutes } from './genshin-stats.js';
@@ -215,11 +217,21 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
     ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
+  const goodImportStore = createGoodImportStore();
   registerGenshinBuilderRoutes(server, {
+    db,
     cache,
     service: genshinService,
+    importStore: goodImportStore,
     ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  registerGenshinAbyssRoutes(server, {
+    db,
+    cache,
+    service: genshinService,
+    importStore: goodImportStore,
+    ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
   });
   registerGenshinKingRoutes(server, {
     db,

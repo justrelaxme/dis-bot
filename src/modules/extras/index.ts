@@ -48,6 +48,7 @@ import {
   type GenshinServerRegion,
 } from '../web/genshin-extras.js';
 import { evaluateAccountDps, type DpsRankingMode } from '../web/genshin-dps.js';
+import { loadMergedEnkaRoster } from '../web/genshin-good.js';
 import { createGenshinStatsService, loadGenshinClubCards, parseGenshinUid, regionFromUid } from '../web/genshin-stats.js';
 import { deadlockLiveBets, genshinPromoSent } from './schema.js';
 
@@ -403,8 +404,9 @@ export function createExtrasModule(deps: ExtrasModuleDeps): BotModule {
       const { card } = await genshinService.getPlayerCard(uid).catch(() => {
         throw new UserError('Не удалось загрузить профиль из Enka.Network — попробуй через минуту.');
       });
-      const evals = evaluateAccountDps(card);
-      await interaction.editReply(toReply(buildAccountDpsDiscordMessage(card, evals, config.PUBLIC_BASE_URL)));
+      const merged = await loadMergedEnkaRoster(db, card, { saveCurrent: true });
+      const evals = evaluateAccountDps(merged.card);
+      await interaction.editReply(toReply(buildAccountDpsDiscordMessage(merged.card, evals, config.PUBLIC_BASE_URL)));
     },
   };
 

@@ -57,6 +57,8 @@ export interface ResolvedBuffBundle {
   notes: string[];
 }
 
+export type TeamPickMode = 'hybrid' | 'f2p' | 'roster-only';
+
 export interface ConditionalSetContext {
   hasHpDrain: boolean;
   isFreeze: boolean;
@@ -65,6 +67,7 @@ export interface ConditionalSetContext {
   hasBondOfLife: boolean;
   isPlunge: boolean;
   isBurning: boolean;
+  isNatlan?: boolean;
 }
 
 export interface ConstellationEffect {
@@ -102,6 +105,8 @@ export interface HeroDpsProfile {
   talentWeights: readonly [number, number, number];
   /** Доля урона Взрыва стихий для 4× Эмблемы рассечённой судьбы. */
   burstShare: number;
+  /** Рекомендуемое восстановление энергии (%) для стабильной ротации. */
+  recommendedEr?: number;
   /** Собственный динамический бонус урона/КШ/АТК от пассивок в бою, отсутствующий в Enka-статах. */
   selfBuffs?: BuffBundle;
   reaction?: {
@@ -147,6 +152,7 @@ export interface DpsTeammateNote {
   elementColor: string;
   iconUrl: string | null;
   summary: string;
+  source?: 'account' | 'f2p' | 'benchmark';
 }
 
 export interface DpsCalcBreakdown {
@@ -170,6 +176,10 @@ export interface CharacterDpsEvaluation {
   hasSignatureWeapon: boolean;
   signatureName: string | null;
   weaponRefinement: number | null;
+  erPct: number;
+  erBracket: number;
+  recommendedEr: number;
+  erDeficit: number;
   fairC0: DpsCalcBreakdown;
   accountAbs: DpsCalcBreakdown;
   benchmarkAbs: DpsCalcBreakdown;
@@ -286,17 +296,180 @@ export interface CustomSquadResult {
   activeWeaponLabel: string;
   resonances: string[];
   fairC0Ref: number;
+  recommendedEr: number;
+  erDeficit: number;
+  erAdjustedDps: number;
   carryAvatarId: number;
   carryName: string;
 }
 
+export interface SubstatRollPriority {
+  key: string;
+  label: string;
+  rollText: string;
+  dpsGain: number;
+  pctGain: number;
+}
+
+export interface PullValueOption {
+  id: string;
+  kind: 'constellation' | 'signature' | 'refinement' | 'support';
+  label: string;
+  detail: string;
+  newDps: number;
+  dpsGain: number;
+  pctGain: number;
+  teamLabel: string;
+}
+
+export interface AbyssTeamSolution {
+  carryAvatarId: number;
+  carryName: string;
+  carryCons: number;
+  elementColor: string;
+  iconUrl: string | null;
+  hasSignature: boolean;
+  dps: number;
+  fairC0Dps: number;
+  teamLabel: string;
+  teammates: DpsTeammateNote[];
+}
+
+export interface AbyssTwoTeamAlternative {
+  totalDps: number;
+  carryAId: number;
+  carryBId: number;
+  carryA: string;
+  carryB: string;
+  teamA: string;
+  teamB: string;
+  dpsA: number;
+  dpsB: number;
+}
+
+export interface AbyssTwoTeamResult {
+  totalDps: number;
+  mode: 'hybrid' | 'roster-only';
+  sideA: AbyssTeamSolution | null;
+  sideB: AbyssTeamSolution | null;
+  alternatives: AbyssTwoTeamAlternative[];
+}
+
+export const ER_BRACKETS = [100, 110, 120, 130, 140, 160, 180, 200] as const;
+
+const DEFAULT_RECOMMENDED_ER = 120;
+const STANDARD_FAIR_WEAPON_BASE_ATK = 565;
+const STANDARD_FAIR_WEAPON_CRIT_RATE = 22.1;
+
+/** Возвращает наибольший ER-брекет из `ER_BRACKETS`, не превышающий `erPct` (минимум 100). */
+export function getErBracket(erPct: number): number {
+  const safe = Number.isFinite(erPct) ? erPct : 100;
+  let best: number = ER_BRACKETS[0];
+  for (const bracket of ER_BRACKETS) {
+    if (bracket <= safe) best = bracket;
+    else break;
+  }
+  return best;
+}
+
+/** Заменяет статы оружия на унифицированный стандарт (565 баз. АТК, +22.1% КШ) для честного сравнения артефактов. */
+export function normalizeCarryWeapon(carry: GenshinCharacterBuild): GenshinCharacterBuild {
+  const stats = { ...carry.stats };
+  const oldBaseAtk = Math.max(0, stats.baseAtk);
+  const weapon = carry.weapon;
+  const standardWeapon: NonNullable<GenshinCharacterBuild['weapon']> = {
+    itemId: 0,
+    name: `Стандарт 4★ (${STANDARD_FAIR_WEAPON_BASE_ATK} · ${STANDARD_FAIR_WEAPON_CRIT_RATE}% КШ)`,
+    rarity: 4,
+    level: 90,
+    maxLevel: 90,
+    refinement: 1,
+    iconUrl: null,
+    fallbackIconUrl: null,
+    baseAtk: STANDARD_FAIR_WEAPON_BASE_ATK,
+    subLabel: 'КШ',
+    subText: `${STANDARD_FAIR_WEAPON_CRIT_RATE}%`,
+  };
+
+  if (!weapon) {
+    const newBaseAtk = Math.round(oldBaseAtk + STANDARD_FAIR_WEAPON_BASE_ATK);
+    const atkMult = oldBaseAtk > 0 ? clamp((stats.atk - 311) / oldBaseAtk, 1, 3.8) : 1;
+    stats.baseAtk = newBaseAtk;
+    stats.atk = Math.max(0, Math.round(stats.atk + (newBaseAtk - oldBaseAtk) * (1 + Math.max(0, atkMult - 1))));
+    stats.critRate = r1(Math.max(5, stats.critRate) + STANDARD_FAIR_WEAPON_CRIT_RATE);
+    stats.critDmg = r1(Math.max(50, stats.critDmg));
+    stats.er = r1(Math.max(100, stats.er));
+    return { ...carry, stats, weapon: standardWeapon };
+  }
+
+  const wBase = Math.max(0, weapon.baseAtk);
+  const charBaseAtk = Math.max(100, oldBaseAtk - wBase);
+  const newBaseAtk = Math.round(charBaseAtk + STANDARD_FAIR_WEAPON_BASE_ATK);
+
+  const subMatch = weapon.subText ? /[\d.]+/.exec(weapon.subText.replace(',', '.')) : null;
+  const parsedSub = subMatch ? Number.parseFloat(subMatch[0]) : Number.NaN;
+  const subVal = Number.isFinite(parsedSub) && parsedSub > 0 ? parsedSub : 0;
+  const subLabel = weapon.subLabel?.trim() ?? '';
+
+  const atkWithoutSub = subLabel === 'АТК%' ? stats.atk - oldBaseAtk * (subVal / 100) : stats.atk;
+  const atkMult = oldBaseAtk > 0 ? clamp((atkWithoutSub - 311) / oldBaseAtk, 1, 3.8) : 1;
+  stats.baseAtk = newBaseAtk;
+  stats.atk = Math.max(0, Math.round(atkWithoutSub + (newBaseAtk - oldBaseAtk) * (1 + Math.max(0, atkMult - 1))));
+
+  if (subVal > 0) {
+    if (subLabel === 'HP%') {
+      stats.hp = Math.max(0, Math.round(stats.hp - stats.baseHp * (subVal / 100)));
+    } else if (subLabel === 'ЗАЩ%') {
+      stats.def = Math.max(0, Math.round(stats.def - stats.baseDef * (subVal / 100)));
+    } else if (subLabel === 'КШ') {
+      stats.critRate -= subVal;
+    } else if (subLabel === 'КУ') {
+      stats.critDmg -= subVal;
+    } else if (subLabel === 'ВЭ%' || subLabel === 'ВЭ') {
+      stats.er -= subVal;
+    } else if (subLabel === 'МС') {
+      stats.em = Math.max(0, Math.round(stats.em - subVal));
+    } else if (subLabel === 'Физ%' && stats.dmgBonusLabel.startsWith('Физ')) {
+      stats.dmgBonus = r1(Math.max(0, stats.dmgBonus - subVal));
+    }
+  }
+
+  stats.hp = Math.max(0, stats.hp);
+  stats.def = Math.max(0, stats.def);
+  stats.em = Math.max(0, stats.em);
+  stats.critRate = r1(Math.max(5, stats.critRate) + STANDARD_FAIR_WEAPON_CRIT_RATE);
+  stats.critDmg = r1(Math.max(50, stats.critDmg));
+  stats.er = r1(Math.max(100, stats.er));
+  stats.dmgBonus = r1(Math.max(0, stats.dmgBonus));
+
+  return { ...carry, stats, weapon: standardWeapon };
+}
+
 export const DPS_ASSUMPTIONS_NOTE =
-  'Ротационный расчёт (враг 90 ур., баз. резист 10%, 18–20 с, без покадрового ICD).';
+  'Ротационный расчёт (враг 90 ур., резист 10%, база F2P 4★ → свои прем-герои, без покадрового ICD).';
 
 const DEFAULT_ENEMY_LEVEL = 90;
 const DEFAULT_BASE_RES = 0.1;
 const MAX_TEAMMATES = 3;
-const MAX_EXACT_CANDIDATES = 16;
+const MAX_EXACT_CANDIDATES = 22;
+const BUILT_ROSTER_MIN_LEVEL = 70;
+
+const SHIELDER_AVATAR_IDS = new Set<number>([
+  10000030, // Zhongli
+  10000034, // Noelle
+  10000039, // Diona
+  10000044, // Xinyan
+  10000050, // Thoma
+  10000061, // Kirara
+  10000070, // Candace
+  10000072, // Layla
+  10000082, // Baizhu
+  10000107, // Citlali
+  10000108, // Lan Yan
+  10000116, // Ineffa
+]);
+
+const FRACTURED_HALO_PATTERNS: readonly string[] = ['расколотый ореол', 'fractured halo'];
 
 const PECH_ELEMENTS = new Set<GenshinElementKey>(['Pyro', 'Hydro', 'Cryo', 'Electro']);
 
@@ -540,10 +713,12 @@ const CONDITIONAL_SET_RULES: readonly ConditionalSetRule[] = [
   {
     id: 'obsidian',
     patterns: ['obsidian codex', 'обсидиановый фолиант'],
-    apply: (out) => {
-      out.critRate += 40;
-      out.dmgPct += 15;
-      out.notes.push('4× Обсидиан (+40% КШ, +15% урона)');
+    apply: (out, ctx) => {
+      if (ctx.isNatlan) {
+        out.critRate += 40;
+        out.dmgPct += 15;
+        out.notes.push('4× Обсидиан (+40% КШ, +15% урона)');
+      }
     },
   },
   {
@@ -570,18 +745,20 @@ const CONDITIONAL_SET_RULES: readonly ConditionalSetRule[] = [
     id: 'whimsy',
     patterns: ['fragment of harmonic whimsy', 'harmonic whimsy', 'фрагмент гармонической фантазии'],
     apply: (out, ctx) => {
-      const dmg = ctx.hasBondOfLife ? 54 : 18;
-      out.dmgPct += dmg;
-      out.notes.push(`4× Фантазия (+${dmg}% урона)`);
+      if (ctx.hasBondOfLife) {
+        out.dmgPct += 54;
+        out.notes.push('4× Фантазия (+54% урона)');
+      }
     },
   },
   {
     id: 'reverie',
     patterns: ['unfinished reverie', 'незаконченные грезы'],
     apply: (out, ctx) => {
-      const dmg = ctx.isBurning ? 50 : 18;
-      out.dmgPct += dmg;
-      out.notes.push(`4× Грёзы (+${dmg}% урона)`);
+      if (ctx.isBurning) {
+        out.dmgPct += 50;
+        out.notes.push('4× Грёзы (+50% урона)');
+      }
     },
   },
   {
@@ -605,9 +782,9 @@ const CONDITIONAL_SET_RULES: readonly ConditionalSetRule[] = [
     id: 'crimson_witch',
     patterns: ['crimson witch', 'горящая алая ведьма'],
     apply: (out) => {
-      out.dmgPct += 22.5;
+      out.dmgPct += 15;
       out.reactBonus += 15;
-      out.notes.push('4× Алая ведьма (+22.5% урона, +15% реакц.)');
+      out.notes.push('4× Алая ведьма (+15% урона, +15% реакц.)');
     },
   },
   {
@@ -662,10 +839,10 @@ const CONDITIONAL_SET_RULES: readonly ConditionalSetRule[] = [
   },
   {
     id: 'deep_galleries',
-    patterns: ['finale of the deep galleries', 'финал глубоких галерей'],
+    patterns: ['finale of the deep galleries', 'финал галерей глубин', 'финал глубоких галерей'],
     apply: (out) => {
       out.dmgPct += 55;
-      out.notes.push('4× Глубокие галереи (+55% урона)');
+      out.notes.push('4× Финал галерей глубин (+55% урона)');
     },
   },
   {
@@ -683,13 +860,14 @@ const CONDITIONAL_SET_RULES: readonly ConditionalSetRule[] = [
     patterns: [
       "night of the sky's unveiling",
       'night of the skys unveiling',
+      'ночь открытия неба',
       'ночь откровения',
       'небесного откровения',
     ],
     apply: (out) => {
       out.critRate += 30;
       out.reactBonus += 10;
-      out.notes.push('4× Откровение неба (+30% КШ, +10% реакц.)');
+      out.notes.push('4× Ночь открытия неба (+30% КШ, +10% реакц.)');
     },
   },
 ];
@@ -942,12 +1120,36 @@ export const SIGNATURE_WEAPONS: Readonly<Record<number, SignatureWeaponSpec>> = 
     passive: { dmgPct: 26, em: 50 },
     simStatDelta: { critRate: 30 },
   },
+  10000116: {
+    avatarId: 10000116,
+    name: 'Расколотый ореол',
+    keywords: ['расколотый ореол', 'fractured halo'],
+    baseNote: 'Навык/ульта + щит: +24% АТК, +40% ур. Лунного заряда',
+    passive: { atkPct: 24, reactBonus: 40 },
+    simStatDelta: { baseAtkBonus: 98, critDmg: 36 },
+  },
+  10000119: {
+    avatarId: 10000119,
+    name: 'Зеркало прядильщицы ночи',
+    keywords: ['зеркало прядильщицы ночи', "nightweaver's looking glass", 'nightweavers looking glass'],
+    baseNote: 'Двойной бафф: +120 МС, +40% Лун. бутонизации',
+    passive: { em: 120, reactBonus: 40 },
+    simStatDelta: { em: 100 },
+  },
+  10000120: {
+    avatarId: 10000120,
+    name: 'Окровавленные руины',
+    keywords: ['окровавленные руины', 'bloodsoaked ruins'],
+    baseNote: 'Ульта + Лунный заряд: +36% Лун. заряда, +28% КУ',
+    passive: { reactBonus: 36, critDmg: 28 },
+    simStatDelta: { baseAtkBonus: 110, critRate: 11 },
+  },
   10000122: {
     avatarId: 10000122,
     name: 'Шкатулка истин',
     keywords: ['шкатулка истин', 'reliquary of truth'],
-    baseNote: 'Лунная синергия: +80 МС, +24% КУ, +12% реакц.',
-    passive: { em: 80, critDmg: 24, reactBonus: 12 },
+    baseNote: 'Лунная синергия: +120 МС, +36% КУ',
+    passive: { em: 120, critDmg: 36 },
     simStatDelta: { critDmg: 44, critRate: 8 },
   },
   10000123: {
@@ -957,6 +1159,14 @@ export const SIGNATURE_WEAPONS: Readonly<Record<number, SignatureWeaponSpec>> = 
     baseNote: 'Боевой бафф: +20% АТК, +24% урона, +16% КУ',
     passive: { atkPct: 20, dmgPct: 24, critDmg: 16 },
     simStatDelta: { baseAtkBonus: 98, critRate: 22 },
+  },
+  10000125: {
+    avatarId: 10000125,
+    name: 'Вызов ноктюрна',
+    keywords: ['вызов ноктюрна', "nocturne's curtain call", 'nocturnes curtain call'],
+    baseNote: 'Лунная реакция: +14% HP, +60% КУ лун. реакций (ср. +42% КУ)',
+    passive: { hpPct: 14, critDmg: 42 },
+    simStatDelta: { critDmg: 44, hpPct: 10 },
   },
 };
 
@@ -1044,7 +1254,7 @@ export const SUPPORT_SET_PRESETS: readonly SupportSetPreset[] = [
   { id: 'deepwood', label: '4× Воспоминания дремучего леса', setName: 'Воспоминания дремучего леса' },
   { id: 'instructor', label: '4× Инструктор', setName: 'Инструктор' },
   { id: 'sodp', label: '4× Песнь былых времён', setName: 'Песнь былых времён' },
-  { id: 'silken', label: '4× Шёлковая луна', setName: 'Шёлковая луна' },
+  { id: 'silken', label: '4× Серенада шёлковой луны', setName: 'Серенада шёлковой луны' },
 ];
 
 export const CARRY_SET_PRESETS: readonly SupportSetPreset[] = [
@@ -1058,9 +1268,9 @@ export const CARRY_SET_PRESETS: readonly SupportSetPreset[] = [
   { id: 'gilded', label: '4× Позолоченные сны', setName: 'Позолоченные сны' },
   { id: 'blizzard', label: '4× Заблудший в метели', setName: 'Заблудший в метели' },
   { id: 'golden_troupe', label: '4× Золотая труппа', setName: 'Золотая труппа' },
-  { id: 'deep_galleries', label: '4× Финал глубоких галерей', setName: 'Финал глубоких галерей' },
+  { id: 'deep_galleries', label: '4× Финал галерей глубин', setName: 'Финал галерей глубин' },
   { id: 'long_nights_oath', label: '4× Клятва долгой ночи', setName: 'Клятва долгой ночи' },
-  { id: 'skys_unveiling', label: '4× Ночь небесного откровения', setName: 'Ночь небесного откровения' },
+  { id: 'skys_unveiling', label: '4× Ночь открытия неба', setName: 'Ночь открытия неба' },
   { id: 'reverie', label: '4× Незаконченные грёзы', setName: 'Незаконченные грёзы' },
   { id: 'nighttime_whispers', label: '4× Ночной шёпот', setName: 'Ночной шёпот' },
   { id: 'desert_pavilion', label: '4× Хроники Чертогов в пустыне', setName: 'Хроники Чертогов в пустыне' },
@@ -1112,6 +1322,11 @@ interface BenchmarkSupportSeed {
   role: string;
   scaling: GenshinScalingMode;
   defaultSetId: string;
+  customSetName?: string;
+  cons?: number;
+  talents?: readonly [number, number, number];
+  weaponName?: string;
+  weaponRarity?: 4 | 5;
   hp?: number;
   baseAtk?: number;
   atk?: number;
@@ -1124,7 +1339,20 @@ interface BenchmarkSupportSeed {
 function createBenchmarkSupportEntry(seed: BenchmarkSupportSeed): BenchmarkSupportCatalogEntry {
   const theme = SUPPORT_ELEMENT_THEMES[seed.element];
   const baseAtk = seed.baseAtk ?? 720;
-  const sets = resolvePresetSets([], seed.defaultSetId, SUPPORT_SET_PRESETS);
+  const cons = Math.round(clamp(seed.cons ?? 0, 0, 6));
+  const [t0, t1, t2] = seed.talents ?? [6, 10, 10];
+  const sets = seed.customSetName
+    ? [{ name: seed.customSetName, count: 4 }]
+    : resolvePresetSets([], seed.defaultSetId, SUPPORT_SET_PRESETS);
+  const makeTalent = (idx: number, total: number) => ({
+    id: seed.avatarId * 10 + idx,
+    base: total,
+    extra: 0,
+    total,
+    crowned: total >= 10,
+    iconUrl: null,
+  });
+  const talents = [makeTalent(1, t0), makeTalent(2, t1), makeTalent(3, t2)];
   const build: GenshinCharacterBuild = {
     avatarId: seed.avatarId,
     name: seed.name,
@@ -1133,14 +1361,10 @@ function createBenchmarkSupportEntry(seed: BenchmarkSupportSeed): BenchmarkSuppo
     level: 90,
     maxLevel: 90,
     friendship: 10,
-    constellationsUnlocked: 0,
-    constellations: Array.from({ length: 6 }, (_, i) => ({ index: i + 1, unlocked: false, iconUrl: null })),
-    talents: [
-      { id: seed.avatarId * 10 + 1, base: 6, extra: 0, total: 6, crowned: false, iconUrl: null },
-      { id: seed.avatarId * 10 + 2, base: 10, extra: 0, total: 10, crowned: true, iconUrl: null },
-      { id: seed.avatarId * 10 + 3, base: 10, extra: 0, total: 10, crowned: true, iconUrl: null },
-    ],
-    crowns: 2,
+    constellationsUnlocked: cons,
+    constellations: Array.from({ length: 6 }, (_, i) => ({ index: i + 1, unlocked: i < cons, iconUrl: null })),
+    talents,
+    crowns: talents.filter((t) => t.crowned).length,
     iconUrl: null,
     sideIconUrl: null,
     splashUrl: null,
@@ -1163,8 +1387,8 @@ function createBenchmarkSupportEntry(seed: BenchmarkSupportSeed): BenchmarkSuppo
     },
     weapon: {
       itemId: 0,
-      name: 'Эталонное оружие 90 ур.',
-      rarity: seed.rarity,
+      name: seed.weaponName ?? 'Эталонное оружие 90 ур.',
+      rarity: seed.weaponRarity ?? seed.rarity,
       level: 90,
       maxLevel: 90,
       refinement: 1,
@@ -1186,7 +1410,7 @@ function createBenchmarkSupportEntry(seed: BenchmarkSupportSeed): BenchmarkSuppo
     buildGrade: 'A',
     radar: [],
     advice: {
-      summary: `Эталонный шаблон ${seed.name} (ур. 90, C0, таланты 10).`,
+      summary: `Эталонный шаблон ${seed.name} (ур. 90, C${cons}, таланты ${t0}/${t1}/${t2}).`,
       weakestSlot: null,
       critRatioText: `${seed.critRate ?? 50}:100`,
       critRatioScore: 70,
@@ -1204,6 +1428,27 @@ function createBenchmarkSupportEntry(seed: BenchmarkSupportSeed): BenchmarkSuppo
     build,
   };
 }
+
+/** Базовый каталог из 15 универсальных 4★ F2P-саппортов (ур. 90, 4★ оружие) для Fair C0 и гибридного подбора. */
+export const F2P_SUPPORT_CATALOG: readonly BenchmarkSupportCatalogEntry[] = (
+  [
+    { avatarId: 10000032, name: 'Беннет', element: 'Pyro', rarity: 4, role: 'АТК-бафф · хил', scaling: 'hp', cons: 5, talents: [1, 9, 12], defaultSetId: 'noblesse', weaponName: 'F2P 4★ меч (565)', weaponRarity: 4, hp: 26000, baseAtk: 756, er: 230 },
+    { avatarId: 10000043, name: 'Сахароза', element: 'Anemo', rarity: 4, role: 'МС-бафф · Рассеивание', scaling: 'em', cons: 6, talents: [1, 9, 12], defaultSetId: 'vv', weaponName: 'F2P 4★ катализатор', weaponRarity: 4, baseAtk: 624, em: 800, er: 165 },
+    { avatarId: 10000025, name: 'Син Цю', element: 'Hydro', rarity: 4, role: 'Гидро аппликатор · защита', scaling: 'atk', cons: 6, talents: [1, 12, 12], defaultSetId: 'none', customSetName: 'Эмблема рассечённой судьбы', weaponName: 'F2P 4★ меч (ВЭ)', weaponRarity: 4, baseAtk: 656, atk: 1600, er: 210 },
+    { avatarId: 10000023, name: 'Сян Лин', element: 'Pyro', rarity: 4, role: 'Пиро аппликатор · резонанс', scaling: 'atk', cons: 6, talents: [1, 9, 12], defaultSetId: 'none', customSetName: 'Эмблема рассечённой судьбы', weaponName: 'Улов R5 (4★)', weaponRarity: 4, baseAtk: 735, atk: 1500, em: 240, er: 210 },
+    { avatarId: 10000031, name: 'Фишль', element: 'Electro', rarity: 4, role: 'Электро аппликатор · резонанс', scaling: 'atk', cons: 6, talents: [1, 12, 9], defaultSetId: 'none', customSetName: 'Золотая труппа', weaponName: 'Бесструнный (4★)', weaponRarity: 4, baseAtk: 754, atk: 1900, em: 120, er: 130 },
+    { avatarId: 10000045, name: 'Розария', element: 'Cryo', rarity: 4, role: 'Крио аппликатор · бафф КШ', scaling: 'atk', cons: 6, talents: [1, 9, 12], defaultSetId: 'noblesse', weaponName: 'F2P 4★ копьё', weaponRarity: 4, baseAtk: 694, atk: 1550, critRate: 75, er: 185 },
+    { avatarId: 10000039, name: 'Диона', element: 'Cryo', rarity: 4, role: 'Крио щит/хил · C6 +200 МС', scaling: 'hp', cons: 6, talents: [1, 12, 12], defaultSetId: 'noblesse', weaponName: 'F2P 4★ лук (ВЭ)', weaponRarity: 4, baseAtk: 666, hp: 30000, er: 200 },
+    { avatarId: 10000077, name: 'Яо Яо', element: 'Dendro', rarity: 4, role: 'Дендро хил · аппликатор', scaling: 'hp', cons: 2, talents: [1, 9, 9], defaultSetId: 'deepwood', weaponName: 'F2P 4★ копьё (ВЭ)', weaponRarity: 4, baseAtk: 666, hp: 32000, er: 180 },
+    { avatarId: 10000076, name: 'Фарузан', element: 'Anemo', rarity: 4, role: 'Анемо саппорт · C6 КУ', scaling: 'atk', cons: 6, talents: [1, 9, 12], defaultSetId: 'tenacity', weaponName: 'F2P 4★ лук (ВЭ)', weaponRarity: 4, baseAtk: 650, er: 260 },
+    { avatarId: 10000055, name: 'Горо', element: 'Geo', rarity: 4, role: 'Гео/ЗАЩ саппорт · C6 КУ', scaling: 'def', cons: 6, talents: [1, 12, 9], defaultSetId: 'noblesse', weaponName: 'F2P 4★ лук (ВЭ)', weaponRarity: 4, baseAtk: 637, def: 1500, er: 230 },
+    { avatarId: 10000056, name: 'Кудзё Сара', element: 'Electro', rarity: 4, role: 'Электро саппорт · C6 КУ', scaling: 'atk', cons: 6, talents: [1, 12, 9], defaultSetId: 'none', customSetName: 'Эмблема рассечённой судьбы', weaponName: 'F2P 4★ лук (565)', weaponRarity: 4, baseAtk: 760, er: 210 },
+    { avatarId: 10000090, name: 'Шеврёз', element: 'Pyro', rarity: 4, role: 'Перегрузка · срез и АТК', scaling: 'hp', cons: 0, talents: [1, 9, 6], defaultSetId: 'sodp', weaponName: 'F2P 4★ копьё (HP)', weaponRarity: 4, baseAtk: 647, hp: 40000, er: 165 },
+    { avatarId: 10000100, name: 'Качина', element: 'Geo', rarity: 4, role: 'Натлан · 4× Свиток героя', scaling: 'def', cons: 0, talents: [1, 8, 8], defaultSetId: 'scroll', weaponName: 'F2P 4★ копьё', weaponRarity: 4, baseAtk: 666, def: 2100, er: 170 },
+    { avatarId: 10000110, name: 'Иансан', element: 'Electro', rarity: 4, role: 'Натлан · плоская АТК', scaling: 'atk', cons: 0, talents: [1, 8, 9], defaultSetId: 'scroll', weaponName: 'F2P 4★ копьё (АТК)', weaponRarity: 4, baseAtk: 760, atk: 2350, er: 195 },
+    { avatarId: 10000121, name: 'Айно', element: 'Hydro', rarity: 4, role: 'Нод-Край · Гидро и МС', scaling: 'em', cons: 0, talents: [1, 8, 8], defaultSetId: 'silken', weaponName: 'F2P 4★ оружие', weaponRarity: 4, baseAtk: 660, em: 360, er: 205 },
+  ] satisfies readonly BenchmarkSupportSeed[]
+).map(createBenchmarkSupportEntry);
 
 /** Каталог 27 эталонных саппортов (ур. 90, C0, таланты 6/10/10) для симулятора отряда. */
 export const BENCHMARK_SUPPORT_CATALOG: readonly BenchmarkSupportCatalogEntry[] = (
@@ -1245,6 +1490,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000096,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 100,
     totalMv: 72,
     talentWeights: [0.85, 0.08, 0.07],
     burstShare: 0.07,
@@ -1271,6 +1517,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000106,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 100,
     totalMv: 50,
     talentWeights: [0.05, 0.3, 0.65],
     burstShare: 0.65,
@@ -1299,6 +1546,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000087,
     scaling: 'hp',
     rotSec: 20,
+    recommendedEr: 120,
     totalMv: 5.65,
     talentWeights: [0.8, 0.08, 0.12],
     burstShare: 0.12,
@@ -1324,6 +1572,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000089,
     scaling: 'hp',
     rotSec: 20,
+    recommendedEr: 160,
     totalMv: 3.15,
     talentWeights: [0, 0.88, 0.12],
     burstShare: 0.12,
@@ -1351,6 +1600,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000046,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 105,
     totalMv: 34,
     hpToFlatAtkRatio: 0.0626,
     talentWeights: [0.78, 0.08, 0.14],
@@ -1379,6 +1629,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000114,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 100,
     totalMv: 92,
     talentWeights: [0.68, 0.08, 0.24],
     burstShare: 0.24,
@@ -1408,6 +1659,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000102,
     scaling: 'hp',
     rotSec: 18,
+    recommendedEr: 100,
     totalMv: 2.6,
     talentWeights: [0, 0.78, 0.22],
     burstShare: 0.22,
@@ -1432,6 +1684,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000111,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 115,
     totalMv: 76,
     talentWeights: [0.65, 0.05, 0.3],
     burstShare: 0.3,
@@ -1459,6 +1712,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000101,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 120,
     totalMv: 72,
     talentWeights: [0, 0.85, 0.15],
     burstShare: 0.15,
@@ -1485,6 +1739,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000104,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 105,
     totalMv: 54,
     talentWeights: [0, 0.86, 0.14],
     burstShare: 0.14,
@@ -1513,6 +1768,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000091,
     scaling: 'atk',
     rotSec: 20,
+    recommendedEr: 120,
     totalMv: 68,
     talentWeights: [0.22, 0.62, 0.16],
     burstShare: 0.16,
@@ -1540,6 +1796,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000098,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 110,
     totalMv: 52,
     talentWeights: [0, 0.78, 0.22],
     burstShare: 0.22,
@@ -1567,6 +1824,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000086,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 110,
     totalMv: 58,
     talentWeights: [0.85, 0.05, 0.1],
     burstShare: 0.1,
@@ -1595,6 +1853,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000084,
     scaling: 'atk',
     rotSec: 20,
+    recommendedEr: 115,
     totalMv: 68,
     talentWeights: [0.58, 0.24, 0.18],
     burstShare: 0.18,
@@ -1622,6 +1881,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000099,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 125,
     totalMv: 46,
     talentWeights: [0, 0.72, 0.28],
     burstShare: 0.28,
@@ -1648,6 +1908,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000075,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 105,
     totalMv: 66,
     talentWeights: [0.85, 0.05, 0.1],
     burstShare: 0.1,
@@ -1676,6 +1937,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000026,
     scaling: 'atk',
     rotSec: 20,
+    recommendedEr: 125,
     totalMv: 54,
     talentWeights: [0.86, 0.14, 0],
     burstShare: 0,
@@ -1706,6 +1968,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000052,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 220,
     totalMv: 52,
     talentWeights: [0, 0.1, 0.9],
     burstShare: 0.9,
@@ -1732,6 +1995,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000002,
     scaling: 'atk',
     rotSec: 20,
+    recommendedEr: 140,
     totalMv: 68,
     talentWeights: [0.3, 0.1, 0.6],
     burstShare: 0.6,
@@ -1762,6 +2026,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000060,
     scaling: 'hp',
     rotSec: 18,
+    recommendedEr: 165,
     totalMv: 3.1,
     talentWeights: [0, 0.25, 0.75],
     burstShare: 0.75,
@@ -1788,6 +2053,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000037,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 110,
     totalMv: 46,
     talentWeights: [0.92, 0.08, 0],
     burstShare: 0,
@@ -1813,6 +2079,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000049,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 105,
     totalMv: 52,
     talentWeights: [0.84, 0.08, 0.08],
     burstShare: 0.08,
@@ -1839,6 +2106,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000029,
     scaling: 'atk',
     rotSec: 20,
+    recommendedEr: 120,
     totalMv: 54,
     talentWeights: [0.46, 0.24, 0.3],
     burstShare: 0.3,
@@ -1866,6 +2134,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000078,
     scaling: 'em',
     rotSec: 18,
+    recommendedEr: 125,
     totalMv: 64,
     emMv: 76,
     talentWeights: [0.28, 0.56, 0.16],
@@ -1894,6 +2163,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000073,
     scaling: 'em',
     rotSec: 18,
+    recommendedEr: 120,
     totalMv: 28,
     emMv: 68,
     talentWeights: [0.15, 0.85, 0],
@@ -1919,6 +2189,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000051,
     scaling: 'atk',
     rotSec: 20,
+    recommendedEr: 130,
     totalMv: 64,
     talentWeights: [0.38, 0.08, 0.54],
     burstShare: 0.54,
@@ -1946,6 +2217,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000031,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 120,
     totalMv: 36,
     talentWeights: [0, 0.85, 0.15],
     burstShare: 0.15,
@@ -1968,6 +2240,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000058,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 130,
     totalMv: 44,
     talentWeights: [0, 0.74, 0.26],
     burstShare: 0.26,
@@ -1993,6 +2266,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000069,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 115,
     totalMv: 44,
     emMv: 12,
     talentWeights: [0.62, 0.04, 0.34],
@@ -2019,6 +2293,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000120,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 120,
     totalMv: 92,
     talentWeights: [0.22, 0.18, 0.6],
     burstShare: 0.6,
@@ -2045,6 +2320,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000122,
     scaling: 'em',
     rotSec: 18,
+    recommendedEr: 115,
     totalMv: 16,
     emMv: 125,
     talentWeights: [0.1, 0.75, 0.15],
@@ -2071,6 +2347,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000125,
     scaling: 'hp',
     rotSec: 18,
+    recommendedEr: 150,
     totalMv: 3.4,
     talentWeights: [0.05, 0.68, 0.27],
     burstShare: 0.27,
@@ -2096,6 +2373,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000116,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 130,
     totalMv: 50,
     talentWeights: [0, 0.72, 0.28],
     burstShare: 0.28,
@@ -2121,6 +2399,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000123,
     scaling: 'atk',
     rotSec: 18,
+    recommendedEr: 135,
     totalMv: 52,
     talentWeights: [0.05, 0.25, 0.7],
     burstShare: 0.7,
@@ -2148,6 +2427,7 @@ export const HERO_DPS_PROFILES: Readonly<Record<number, HeroDpsProfile>> = {
     avatarId: 10000119,
     scaling: 'em',
     rotSec: 18,
+    recommendedEr: 155,
     totalMv: 10,
     emMv: 82,
     talentWeights: [0, 0.7, 0.3],
@@ -2228,6 +2508,7 @@ function buildFallbackProfile(carry: GenshinCharacterBuild): HeroDpsProfile {
     totalMv: mvByScaling[scaling],
     talentWeights: [0.3, 0.35, 0.35],
     burstShare: 0.35,
+    recommendedEr: DEFAULT_RECOMMENDED_ER,
     reactionLabel: 'Шаблонная оценка',
     benchmarkTeamLabel,
     benchmarkBuffs,
@@ -2311,12 +2592,12 @@ function applySupportArtifactSet(
       out.notes.push('4× Песнь былых времён');
       return 'sodp';
     }
-    if (hasAnyPattern(norm, ['silken moon', 'шелковая луна'])) {
+    if (hasAnyPattern(norm, ['silken moon', "silken moon's serenade", 'серенада шелковой луны', 'шелковой луны', 'шелковая луна'])) {
       if (!claim('silken_moon')) continue;
       out.em += 120;
       out.reactBonus += 10;
-      tags.push('4× Шёлк. луна');
-      out.notes.push('4× Шёлковая луна (+120 МС, +10% реакц.)');
+      tags.push('4× Серенада луны');
+      out.notes.push('4× Серенада шёлковой луны (+120 МС, +10% реакц.)');
       return 'silken_moon';
     }
   }
@@ -2677,6 +2958,15 @@ export function evaluateSupportForCarry(
       }
       break;
     }
+    case 10000039: {
+      // Diona
+      if (cons >= 6 && (carry.scaling === 'em' || ctx.reactionKind !== undefined || ctx.isBurning)) {
+        out.em += 200;
+        tags.push('+200 МС');
+        out.notes.push('Диона C6 (+200 МС)');
+      }
+      break;
+    }
     case 10000045: {
       // Rosaria
       const crShare = r1(Math.min(15, Math.max(0, support.stats.critRate) * 0.15));
@@ -2822,6 +3112,21 @@ export function evaluateSupportForCarry(
       break;
   }
 
+  if (
+    ctx.reactionKind === 'lunar-charged' &&
+    SHIELDER_AVATAR_IDS.has(support.avatarId) &&
+    support.weapon?.name &&
+    hasAnyPattern(normalizeName(support.weapon.name), FRACTURED_HALO_PATTERNS) &&
+    (!usedSetKeys || !usedSetKeys.has('weapon_fractured_halo'))
+  ) {
+    usedSetKeys?.add('weapon_fractured_halo');
+    const ref = Math.round(clamp(support.weapon.refinement, 1, 5));
+    const bonus = r1(40 * (1 + (ref - 1) * 0.25));
+    out.reactBonus += bonus;
+    tags.push(`Ореол R${ref} (+${bonus}% Лун. зар.)`);
+    out.notes.push(`${support.name}: Ореол R${ref} (+${bonus}% Лун. зар.)`);
+  }
+
   const setKeyUsed = applySupportArtifactSet(support, carry, ctx, out, tags, usedSetKeys);
   return { buffs: out, tags, setKeyUsed };
 }
@@ -2951,6 +3256,7 @@ function resolveAccountReactionScale(
 
 interface CalcRunOptions {
   normalizeC0: boolean;
+  exactConsTalents?: boolean;
   teamBuffs: ResolvedBuffBundle;
   extraBuffs?: BuffBundle;
   teamLabel: string;
@@ -3014,6 +3320,7 @@ function computeRotationDetailed(
     hasBondOfLife: Boolean(profile.hasBondOfLife),
     isPlunge: Boolean(profile.isPlunge),
     isBurning,
+    isNatlan: NATLAN_AVATAR_IDS.has(carry.avatarId),
   });
   mergeBuffs(totalBuffs, setBuffs);
 
@@ -3028,7 +3335,8 @@ function computeRotationDetailed(
       const w = profile.talentWeights[slot];
       if (w <= 0) continue;
       const t = carry.talents[slot];
-      const lv = t ? t.base + Math.max(t.extra, consTalentBonus[slot]) : 1;
+      const bonus = opts.exactConsTalents ? consTalentBonus[slot] : Math.max(t?.extra ?? 0, consTalentBonus[slot]);
+      const lv = t ? t.base + bonus : 1;
       weighted += w * talentMultiplier(lv);
       weightSum += w;
     }
@@ -3171,16 +3479,33 @@ function buildReactionEnablerTag(
   if (kind === 'lunar-bloom' && ((cEl === 'Dendro' && mEl === 'Hydro') || (cEl === 'Hydro' && mEl === 'Dendro'))) {
     return 'Лунная бут.';
   }
+  if (kind === 'lunar' && (mEl === 'Electro' || mEl === 'Dendro' || NOD_KRAI_LUNAR_IDS.has(member.avatarId))) {
+    return 'Лунные реакц.';
+  }
   return null;
 }
 
 interface SquadEvalExtra {
+  normalizeC0?: boolean;
+  exactConsTalents?: boolean;
   extraBuffs?: BuffBundle;
   enemyLevel?: number;
   baseRes?: number;
   rotSec?: number;
   overrideTalentLevel?: number;
   emptyTeamLabel?: string;
+  sourceByAvatarId?: ReadonlyMap<number, 'account' | 'f2p' | 'benchmark'>;
+}
+
+function fracturedHaloRefinement(member: GenshinCharacterBuild): number {
+  if (
+    !SHIELDER_AVATAR_IDS.has(member.avatarId) ||
+    !member.weapon?.name ||
+    !hasAnyPattern(normalizeName(member.weapon.name), FRACTURED_HALO_PATTERNS)
+  ) {
+    return 0;
+  }
+  return Math.round(clamp(member.weapon.refinement, 1, 5));
 }
 
 function evaluateSquadDetailed(
@@ -3201,11 +3526,13 @@ function evaluateSquadDetailed(
     teamBuffs.notes.push('Сверхпроводник (-40% физ. рез.)');
   }
 
-  // Натланцы оцениваются первыми, чтобы 4× Свиток героя отдавал +40%, а не +12%.
+  // Натланцы (4× Свиток +40%) и старшее пробуждение Ореола оцениваются первыми.
   const ordered = [...picked].sort((a, b) => {
     const aNat = NATLAN_AVATAR_IDS.has(a.avatarId) ? 1 : 0;
     const bNat = NATLAN_AVATAR_IDS.has(b.avatarId) ? 1 : 0;
     if (bNat !== aNat) return bNat - aNat;
+    const haloDiff = fracturedHaloRefinement(b) - fracturedHaloRefinement(a);
+    if (haloDiff !== 0) return haloDiff;
     return a.avatarId - b.avatarId;
   });
 
@@ -3229,6 +3556,7 @@ function evaluateSquadDetailed(
       const enabler = buildReactionEnablerTag(mate, carry, profile);
       parts.push(enabler ?? `резонанс ${mate.element.label}`);
     }
+    const source = extra.sourceByAvatarId?.get(mate.avatarId);
     teammates.push({
       avatarId: mate.avatarId,
       name: mate.name,
@@ -3236,6 +3564,7 @@ function evaluateSquadDetailed(
       elementColor: mate.element.color,
       iconUrl: mate.iconUrl,
       summary: parts.slice(0, 3).join(' · '),
+      ...(source ? { source } : {}),
     });
   }
 
@@ -3244,7 +3573,8 @@ function evaluateSquadDetailed(
   }
 
   const result = computeRotationDetailed(carry, profile, {
-    normalizeC0: false,
+    normalizeC0: Boolean(extra.normalizeC0),
+    ...(extra.exactConsTalents ? { exactConsTalents: true } : {}),
     teamBuffs,
     teamLabel:
       teammates.length > 0
@@ -3264,87 +3594,283 @@ function evaluateSquadDetailed(
   return { ...result, resonances };
 }
 
-function evaluateSquadForAccount(
+type CandidateSource = 'account' | 'f2p' | 'benchmark';
+
+interface TaggedCandidate {
+  build: GenshinCharacterBuild;
+  source: CandidateSource;
+}
+
+function getRequiredPartnerElements(
+  profile: HeroDpsProfile,
+  carryEl: GenshinElementKey,
+): GenshinElementKey[] {
+  const required = new Set<GenshinElementKey>();
+  if (profile.isPhysical) {
+    if (carryEl === 'Cryo') required.add('Electro');
+    else if (carryEl === 'Electro') required.add('Cryo');
+    else {
+      required.add('Cryo');
+      required.add('Electro');
+    }
+  }
+  if (profile.isFreeze) {
+    if (carryEl === 'Cryo') required.add('Hydro');
+    else if (carryEl === 'Hydro') required.add('Cryo');
+  }
+  if (profile.isBurning) {
+    if (carryEl === 'Dendro') required.add('Pyro');
+    else if (carryEl === 'Pyro') required.add('Dendro');
+  }
+  if (profile.isChasca) {
+    required.add('Pyro');
+    required.add('Hydro');
+    required.add('Cryo');
+    required.add('Electro');
+  } else if (profile.reaction) {
+    switch (profile.reaction.kind) {
+      case 'vape15':
+      case 'vape20':
+        if (carryEl === 'Pyro') required.add('Hydro');
+        else if (carryEl === 'Hydro') required.add('Pyro');
+        break;
+      case 'melt15':
+      case 'melt20':
+        if (carryEl === 'Pyro') required.add('Cryo');
+        else if (carryEl === 'Cryo') required.add('Pyro');
+        break;
+      case 'aggravate':
+      case 'spread':
+        if (carryEl === 'Electro') required.add('Dendro');
+        else if (carryEl === 'Dendro') required.add('Electro');
+        break;
+      case 'lunar-charged':
+        if (carryEl === 'Electro') required.add('Hydro');
+        else if (carryEl === 'Hydro') required.add('Electro');
+        break;
+      case 'lunar-bloom':
+        if (carryEl === 'Dendro') required.add('Hydro');
+        else if (carryEl === 'Hydro') required.add('Dendro');
+        break;
+      case 'lunar':
+        required.add('Electro');
+        required.add('Dendro');
+        break;
+    }
+  }
+  return Array.from(required);
+}
+
+function evaluateTaggedCombo(
   carry: GenshinCharacterBuild,
   profile: HeroDpsProfile,
-  picked: readonly GenshinCharacterBuild[],
-  sigBuff?: BuffBundle,
+  combo: readonly TaggedCandidate[],
+  baseExtra: SquadEvalExtra,
 ): DpsCalcBreakdown {
-  return evaluateSquadDetailed(carry, profile, picked, sigBuff ? { extraBuffs: sigBuff } : {}).breakdown;
+  const sourceByAvatarId = new Map<number, CandidateSource>();
+  const builds: GenshinCharacterBuild[] = [];
+  for (const item of combo) {
+    sourceByAvatarId.set(item.build.avatarId, item.source);
+    builds.push(item.build);
+  }
+  return evaluateSquadDetailed(carry, profile, builds, { ...baseExtra, sourceByAvatarId }).breakdown;
+}
+
+function buildBenchmarkCandidatePool(carryAvatarId: number): TaggedCandidate[] {
+  const f2pById = new Map<number, GenshinCharacterBuild>();
+  for (const entry of F2P_SUPPORT_CATALOG) {
+    f2pById.set(entry.avatarId, entry.build);
+  }
+  const seen = new Set<number>([carryAvatarId]);
+  const pool: TaggedCandidate[] = [];
+
+  for (const entry of BENCHMARK_SUPPORT_CATALOG) {
+    if (seen.has(entry.avatarId)) continue;
+    seen.add(entry.avatarId);
+    const f2p = f2pById.get(entry.avatarId);
+    let build = entry.build;
+    if (f2p && entry.build.rarity === 4) {
+      const mergedCons = Math.max(entry.build.constellationsUnlocked, f2p.constellationsUnlocked);
+      const mergedTalents = entry.build.talents.map((t, idx) => {
+        const ft = f2p.talents[idx];
+        const total = Math.max(t.total, ft?.total ?? t.total);
+        return { ...t, base: total, extra: 0, total, crowned: total >= 10 };
+      });
+      build = {
+        ...entry.build,
+        stats: {
+          ...entry.build.stats,
+          baseAtk: Math.max(entry.build.stats.baseAtk, f2p.stats.baseAtk),
+          atk: Math.max(entry.build.stats.atk, f2p.stats.atk),
+          hp: Math.max(entry.build.stats.hp, f2p.stats.hp),
+          em: Math.max(entry.build.stats.em, f2p.stats.em),
+        },
+        constellationsUnlocked: mergedCons,
+        constellations: entry.build.constellations.map((c, idx) => ({ ...c, unlocked: idx < mergedCons })),
+        talents: mergedTalents,
+      };
+    }
+    pool.push({ build, source: 'benchmark' });
+  }
+
+  for (const entry of F2P_SUPPORT_CATALOG) {
+    if (seen.has(entry.avatarId)) continue;
+    seen.add(entry.avatarId);
+    pool.push({ build: entry.build, source: 'benchmark' });
+  }
+
+  return pool;
 }
 
 function pruneLargeCandidatePool(
   carry: GenshinCharacterBuild,
   profile: HeroDpsProfile,
-  candidates: readonly GenshinCharacterBuild[],
-  sigBuff?: BuffBundle,
-): readonly GenshinCharacterBuild[] {
+  candidates: readonly TaggedCandidate[],
+  baseExtra: SquadEvalExtra,
+): readonly TaggedCandidate[] {
   if (candidates.length <= MAX_EXACT_CANDIDATES) return candidates;
-  const scored = candidates
-    .map((candidate) => ({
-      candidate,
-      dps: evaluateSquadForAccount(carry, profile, [candidate], sigBuff).dps,
-    }))
-    .sort((a, b) => b.dps - a.dps);
+  // Для реакционных керри добавляем в одиночный скоринг лучшего партнёра, чтобы EM/реакц.-бафферы (Инеффа, Нахида, Сахароза) не получали 0 при прунинге.
+  const requiredElements = getRequiredPartnerElements(profile, carry.element.key);
+  const soloScores = candidates.map((candidate) => ({
+    candidate,
+    solo: evaluateTaggedCombo(carry, profile, [candidate], baseExtra).dps,
+  }));
+  const partnerAnchor =
+    requiredElements.length > 0
+      ? [...soloScores]
+          .filter((x) => requiredElements.includes(x.candidate.build.element.key) && x.candidate.build.avatarId !== carry.avatarId)
+          .sort((a, b) => b.solo - a.solo || a.candidate.build.avatarId - b.candidate.build.avatarId)[0]?.candidate ?? null
+      : null;
+  const scored = soloScores
+    .map(({ candidate, solo }) => {
+      const paired =
+        partnerAnchor && partnerAnchor.build.avatarId !== candidate.build.avatarId
+          ? evaluateTaggedCombo(carry, profile, [candidate, partnerAnchor], baseExtra).dps
+          : solo;
+      return { candidate, dps: Math.max(solo, paired) };
+    })
+    .sort(
+      (a, b) =>
+        b.dps - a.dps ||
+        (a.candidate.source === 'account' ? 0 : 1) - (b.candidate.source === 'account' ? 0 : 1) ||
+        a.candidate.build.avatarId - b.candidate.build.avatarId,
+    );
 
-  const selected = new Map<number, GenshinCharacterBuild>();
+  const keyOf = (c: TaggedCandidate): string => `${c.source}:${c.build.avatarId}`;
+  const selected = new Map<string, TaggedCandidate>();
   const perElement = new Map<GenshinElementKey, number>();
-  for (const item of scored) {
-    const el = item.candidate.element.key;
-    const count = perElement.get(el) ?? 0;
-    if (count < 2) {
-      selected.set(item.candidate.avatarId, item.candidate);
-      perElement.set(el, count + 1);
+
+  const tryAdd = (c: TaggedCandidate): void => {
+    const key = keyOf(c);
+    if (selected.has(key) || selected.size >= MAX_EXACT_CANDIDATES) return;
+    selected.set(key, c);
+    perElement.set(c.build.element.key, (perElement.get(c.build.element.key) ?? 0) + 1);
+  };
+
+  for (const reqEl of requiredElements) {
+    const matches = [...soloScores]
+      .filter((item) => item.candidate.build.element.key === reqEl)
+      .sort((a, b) => b.solo - a.solo || a.candidate.build.avatarId - b.candidate.build.avatarId)
+      .slice(0, 3);
+    for (const match of matches) tryAdd(match.candidate);
+  }
+  const rk = profile.reaction?.kind;
+  if (rk === 'lunar' || rk === 'lunar-charged' || rk === 'lunar-bloom') {
+    for (const item of scored.filter((x) => NOD_KRAI_LUNAR_IDS.has(x.candidate.build.avatarId)).slice(0, 3)) {
+      tryAdd(item.candidate);
     }
+  }
+
+  for (const item of scored) {
     if (selected.size >= MAX_EXACT_CANDIDATES) break;
+    const count = perElement.get(item.candidate.build.element.key) ?? 0;
+    if (count < 3) tryAdd(item.candidate);
   }
   for (const item of scored) {
     if (selected.size >= MAX_EXACT_CANDIDATES) break;
-    selected.set(item.candidate.avatarId, item.candidate);
+    tryAdd(item.candidate);
   }
   return Array.from(selected.values());
 }
 
-function pickBestAccountBreakdown(
+function buildCandidatePool(
   carry: GenshinCharacterBuild,
-  profile: HeroDpsProfile,
   roster: readonly GenshinCharacterBuild[],
-  sigBuff?: BuffBundle,
-): DpsCalcBreakdown {
-  const uniqueMap = new Map<number, GenshinCharacterBuild>();
-  for (const member of roster) {
-    if (member.avatarId === carry.avatarId) continue;
-    if (!uniqueMap.has(member.avatarId)) {
-      uniqueMap.set(member.avatarId, member);
+  mode: TeamPickMode,
+): TaggedCandidate[] {
+  const pool: TaggedCandidate[] = [];
+  const rosterById = new Map<number, GenshinCharacterBuild>();
+  if (mode !== 'f2p') {
+    for (const member of roster) {
+      if (member.avatarId === carry.avatarId) continue;
+      const existing = rosterById.get(member.avatarId);
+      if (!existing || member.level > existing.level) {
+        rosterById.set(member.avatarId, member);
+      }
+    }
+    for (const member of rosterById.values()) {
+      pool.push({ build: member, source: 'account' });
     }
   }
-  const candidates = pruneLargeCandidatePool(carry, profile, Array.from(uniqueMap.values()), sigBuff);
-  let best = evaluateSquadForAccount(carry, profile, [], sigBuff);
+  if (mode === 'f2p' || mode === 'hybrid') {
+    for (const entry of F2P_SUPPORT_CATALOG) {
+      if (entry.avatarId === carry.avatarId) continue;
+      const owned = rosterById.get(entry.avatarId);
+      if (mode === 'hybrid' && owned && owned.level >= BUILT_ROSTER_MIN_LEVEL) continue;
+      pool.push({ build: entry.build, source: 'f2p' });
+    }
+  }
+  return pool;
+}
+
+function isBetterTeamBreakdown(next: DpsCalcBreakdown, current: DpsCalcBreakdown): boolean {
+  if (next.dps !== current.dps) return next.dps > current.dps;
+  const accountCount = (b: DpsCalcBreakdown): number =>
+    b.teammates.reduce((acc, m) => acc + (m.source === 'account' ? 1 : 0), 0);
+  const accDiff = accountCount(next) - accountCount(current);
+  if (accDiff !== 0) return accDiff > 0;
+  return next.teammates.length > current.teammates.length;
+}
+
+function teamSignatureKey(breakdown: DpsCalcBreakdown): string {
+  if (breakdown.teammates.length === 0) return '';
+  return breakdown.teammates
+    .map((m) => m.avatarId)
+    .sort((a, b) => a - b)
+    .join(',');
+}
+
+function pickBestFromPool(
+  carry: GenshinCharacterBuild,
+  profile: HeroDpsProfile,
+  rawPool: readonly TaggedCandidate[],
+  baseExtra: SquadEvalExtra,
+): DpsCalcBreakdown {
+  const candidates = pruneLargeCandidatePool(carry, profile, rawPool, baseExtra);
+  let best = evaluateTaggedCombo(carry, profile, [], baseExtra);
   if (candidates.length === 0) return best;
 
-  const isBetter = (next: DpsCalcBreakdown, current: DpsCalcBreakdown): boolean => {
-    if (next.dps !== current.dps) return next.dps > current.dps;
-    return next.teammates.length > current.teammates.length;
-  };
-
   const maxSize = Math.min(MAX_TEAMMATES, candidates.length);
-  const currentCombo: GenshinCharacterBuild[] = [];
+  const currentCombo: TaggedCandidate[] = [];
+  const usedAvatarIds = new Set<number>();
 
   const search = (startIdx: number, targetSize: number): void => {
     if (currentCombo.length === targetSize) {
-      const candidate = evaluateSquadForAccount(carry, profile, currentCombo, sigBuff);
-      if (isBetter(candidate, best)) {
+      const candidate = evaluateTaggedCombo(carry, profile, currentCombo, baseExtra);
+      if (isBetterTeamBreakdown(candidate, best)) {
         best = candidate;
       }
       return;
     }
     const remainingNeeded = targetSize - currentCombo.length;
     for (let i = startIdx; i <= candidates.length - remainingNeeded; i += 1) {
-      const member = candidates[i];
-      if (!member) continue;
-      currentCombo.push(member);
+      const item = candidates[i];
+      if (!item || usedAvatarIds.has(item.build.avatarId)) continue;
+      usedAvatarIds.add(item.build.avatarId);
+      currentCombo.push(item);
       search(i + 1, targetSize);
       currentCombo.pop();
+      usedAvatarIds.delete(item.build.avatarId);
     }
   };
 
@@ -3354,21 +3880,116 @@ function pickBestAccountBreakdown(
   return best;
 }
 
-function computeFairC0Breakdown(carry: GenshinCharacterBuild, profile: HeroDpsProfile): DpsCalcBreakdown {
-  const benchmarkBuffs = createEmptyBuffs();
-  mergeBuffs(benchmarkBuffs, profile.benchmarkBuffs);
-  return computeRotationDetailed(carry, profile, {
-    normalizeC0: true,
-    teamBuffs: benchmarkBuffs,
-    teamLabel: profile.benchmarkTeamLabel,
-    teammates: [],
-    reactionScale: 1,
-    isFreeze: Boolean(profile.isFreeze),
-    isBurning: Boolean(profile.isBurning),
-  }).breakdown;
+function collectTopTeamBreakdowns(
+  carry: GenshinCharacterBuild,
+  profile: HeroDpsProfile,
+  roster: readonly GenshinCharacterBuild[],
+  mode: TeamPickMode,
+  baseExtra: SquadEvalExtra,
+  limit = 8,
+): DpsCalcBreakdown[] {
+  const rawPool = buildCandidatePool(carry, roster, mode);
+  const candidates = pruneLargeCandidatePool(carry, profile, rawPool, baseExtra);
+  const solo = evaluateTaggedCombo(carry, profile, [], baseExtra);
+  if (candidates.length === 0) return [solo];
+
+  const byKey = new Map<string, DpsCalcBreakdown>();
+  const record = (candidate: DpsCalcBreakdown): void => {
+    const key = teamSignatureKey(candidate);
+    const existing = byKey.get(key);
+    if (!existing || isBetterTeamBreakdown(candidate, existing)) {
+      byKey.set(key, candidate);
+    }
+  };
+
+  const maxSize = Math.min(MAX_TEAMMATES, candidates.length);
+  const currentCombo: TaggedCandidate[] = [];
+  const usedAvatarIds = new Set<number>();
+
+  const search = (startIdx: number, targetSize: number): void => {
+    if (currentCombo.length === targetSize) {
+      record(evaluateTaggedCombo(carry, profile, currentCombo, baseExtra));
+      return;
+    }
+    const remainingNeeded = targetSize - currentCombo.length;
+    for (let i = startIdx; i <= candidates.length - remainingNeeded; i += 1) {
+      const item = candidates[i];
+      if (!item || usedAvatarIds.has(item.build.avatarId)) continue;
+      usedAvatarIds.add(item.build.avatarId);
+      currentCombo.push(item);
+      search(i + 1, targetSize);
+      currentCombo.pop();
+      usedAvatarIds.delete(item.build.avatarId);
+    }
+  };
+
+  for (let size = 1; size <= maxSize; size += 1) {
+    search(0, size);
+  }
+
+  const sorted = Array.from(byKey.values()).sort((a, b) => (isBetterTeamBreakdown(a, b) ? -1 : 1));
+  const picked = new Map<string, DpsCalcBreakdown>();
+  for (const item of sorted.slice(0, limit)) {
+    picked.set(teamSignatureKey(item), item);
+  }
+
+  // Добавляем по 1 лучшему резервному составу без каждого участника топ-1, чтобы обе половины не падали в соло из-за одного саппорта.
+  const topOne = sorted[0];
+  if (topOne) {
+    for (const mate of topOne.teammates) {
+      const backup = sorted.find((sq) => sq.teammates.every((m) => m.avatarId !== mate.avatarId));
+      if (backup) picked.set(teamSignatureKey(backup), backup);
+    }
+  }
+  picked.set('', solo);
+  return Array.from(picked.values()).sort((a, b) => (isBetterTeamBreakdown(a, b) ? -1 : 1));
 }
 
-/** Вычисляет Fair C0, Account Absolute (лучший отряд с витрины) и Benchmark Absolute ДПС персонажа. */
+function pickBestTeamBreakdown(
+  carry: GenshinCharacterBuild,
+  profile: HeroDpsProfile,
+  roster: readonly GenshinCharacterBuild[],
+  mode: TeamPickMode,
+  baseExtra: SquadEvalExtra,
+): DpsCalcBreakdown {
+  return pickBestFromPool(carry, profile, buildCandidatePool(carry, roster, mode), baseExtra);
+}
+
+/** Подбирает оптимальный отряд (до 3 тиммейтов) в режиме `hybrid`, `f2p` или `roster-only`. */
+export function pickBestTeamForCarry(
+  carry: GenshinCharacterBuild,
+  roster: readonly GenshinCharacterBuild[],
+  mode: TeamPickMode = 'hybrid',
+): { source: 'roster' | 'f2p'; avatarId: number; cons: number }[] {
+  const profile = HERO_DPS_PROFILES[carry.avatarId] ?? buildFallbackProfile(carry);
+  const sig = mode === 'f2p' ? null : detectSignatureWeapon(carry.avatarId, carry.weapon);
+  const sigBuff = sig?.matched && sig.spec ? buildSignaturePassiveBuff(sig.spec, sig.refinement) : undefined;
+  const targetCarry = mode === 'f2p' ? normalizeCarryWeapon(carry) : carry;
+  const breakdown = pickBestTeamBreakdown(targetCarry, profile, roster, mode, {
+    normalizeC0: mode === 'f2p',
+    ...(sigBuff ? { extraBuffs: sigBuff } : {}),
+  });
+  return breakdown.teammates.map((mate) => ({
+    source: mate.source === 'f2p' ? 'f2p' : 'roster',
+    avatarId: mate.avatarId,
+    cons: mate.cons,
+  }));
+}
+
+function computeFairC0Breakdown(carry: GenshinCharacterBuild, profile: HeroDpsProfile): DpsCalcBreakdown {
+  return pickBestTeamBreakdown(normalizeCarryWeapon(carry), profile, [], 'f2p', {
+    normalizeC0: true,
+    emptyTeamLabel: 'Соло (F2P)',
+  });
+}
+
+function computeErAdjustedDps(dps: number, erDeficit: number): number {
+  if (erDeficit <= 0) return dps;
+  const penalty = Math.min(1.45, 1 + (erDeficit / 100) * 0.45);
+  return Math.round(dps / penalty);
+}
+
+/** Вычисляет Fair C0 (F2P + стандарт оружия), Account Absolute (F2P → свои прем-герои) и Benchmark Absolute ДПС персонажа. */
 export function evaluateCharacterDps(
   carry: GenshinCharacterBuild,
   roster: readonly GenshinCharacterBuild[] = [],
@@ -3377,24 +3998,18 @@ export function evaluateCharacterDps(
   const profile = known ?? buildFallbackProfile(carry);
   const sig = detectSignatureWeapon(carry.avatarId, carry.weapon);
   const sigBuff = sig.matched && sig.spec ? buildSignaturePassiveBuff(sig.spec, sig.refinement) : undefined;
-
-  const benchmarkBuffs = createEmptyBuffs();
-  mergeBuffs(benchmarkBuffs, profile.benchmarkBuffs);
+  const sigExtra: SquadEvalExtra = sigBuff ? { extraBuffs: sigBuff } : {};
 
   const fairC0 = computeFairC0Breakdown(carry, profile);
+  const accountAbs = pickBestTeamBreakdown(carry, profile, roster, 'hybrid', sigExtra);
+  const benchmarkAbs = pickBestFromPool(carry, profile, buildBenchmarkCandidatePool(carry.avatarId), {
+    ...sigExtra,
+    emptyTeamLabel: profile.benchmarkTeamLabel,
+  });
 
-  const benchmarkAbs = computeRotationDetailed(carry, profile, {
-    normalizeC0: false,
-    teamBuffs: benchmarkBuffs,
-    ...(sigBuff ? { extraBuffs: sigBuff } : {}),
-    teamLabel: profile.benchmarkTeamLabel,
-    teammates: [],
-    reactionScale: 1,
-    isFreeze: Boolean(profile.isFreeze),
-    isBurning: Boolean(profile.isBurning),
-  }).breakdown;
-
-  const accountAbs = pickBestAccountBreakdown(carry, profile, roster, sigBuff);
+  const erPct = r1(Math.max(0, carry.stats.er));
+  const recommendedEr = profile.recommendedEr ?? DEFAULT_RECOMMENDED_ER;
+  const erDeficit = Math.max(0, r1(recommendedEr - erPct));
 
   return {
     avatarId: carry.avatarId,
@@ -3405,6 +4020,10 @@ export function evaluateCharacterDps(
     hasSignatureWeapon: sig.matched,
     signatureName: sig.matched && sig.spec ? sig.spec.name : null,
     weaponRefinement: carry.weapon ? Math.round(clamp(carry.weapon.refinement, 1, 5)) : null,
+    erPct,
+    erBracket: getErBracket(erPct),
+    recommendedEr,
+    erDeficit,
     fairC0,
     accountAbs,
     benchmarkAbs,
@@ -3467,8 +4086,25 @@ function applySimWeaponStatDelta(
   return { ...stats, baseAtk: newBaseAtk, atk, hp, def, em, critRate, critDmg };
 }
 
-/** Симулирует кастомный отряд до 4 слотов с точным разбором множителей и drop-one вкладом саппортов. */
-export function evaluateCustomSquad(input: CustomSquadInput): CustomSquadResult {
+interface PreparedSupport {
+  build: GenshinCharacterBuild;
+  cons: number;
+  isBenchmark: boolean;
+}
+
+interface PreparedCustomSquad {
+  profile: HeroDpsProfile;
+  simCarry: GenshinCharacterBuild;
+  preparedSupports: PreparedSupport[];
+  supportBuilds: GenshinCharacterBuild[];
+  extraBuffs: ResolvedBuffBundle;
+  evalExtra: SquadEvalExtra;
+  hasSignature: boolean;
+  signatureName: string | null;
+  activeWeaponLabel: string;
+}
+
+function prepareCustomSquad(input: CustomSquadInput): PreparedCustomSquad {
   const { carry } = input;
   const profile = HERO_DPS_PROFILES[carry.avatarId] ?? buildFallbackProfile(carry);
   const carryCons = Math.round(clamp(input.carryCons, 0, 6));
@@ -3524,18 +4160,13 @@ export function evaluateCustomSquad(input: CustomSquadInput): CustomSquadResult 
 
   mergeBuffs(extraBuffs, buildCustomOverridesBuff(input.customBuffs));
 
+  const exactConsTalents = carryCons !== Math.round(clamp(carry.constellationsUnlocked, 0, 6));
   const simCarry: GenshinCharacterBuild = {
     ...carry,
     constellationsUnlocked: carryCons,
     stats: simStats,
     sets: resolvePresetSets(carry.sets, input.carrySetOverride, CARRY_SET_PRESETS),
   };
-
-  interface PreparedSupport {
-    build: GenshinCharacterBuild;
-    cons: number;
-    isBenchmark: boolean;
-  }
 
   const seenIds = new Set<number>([carry.avatarId]);
   const preparedSupports: PreparedSupport[] = [];
@@ -3555,25 +4186,47 @@ export function evaluateCustomSquad(input: CustomSquadInput): CustomSquadResult 
     });
   }
 
+  const sourceByAvatarId = new Map<number, CandidateSource>();
+  for (const slot of preparedSupports) {
+    sourceByAvatarId.set(slot.build.avatarId, slot.isBenchmark ? 'benchmark' : 'account');
+  }
+
   const evalExtra: SquadEvalExtra = {
     extraBuffs,
     enemyLevel,
     baseRes,
     rotSec,
+    sourceByAvatarId,
     emptyTeamLabel: 'Соло (добавьте саппортов)',
+    ...(exactConsTalents ? { exactConsTalents: true } : {}),
     ...(overrideTalentLevel !== undefined ? { overrideTalentLevel } : {}),
   };
 
-  const supportBuilds = preparedSupports.map((s) => s.build);
-  const full = evaluateSquadDetailed(simCarry, profile, supportBuilds, evalExtra);
+  return {
+    profile,
+    simCarry,
+    preparedSupports,
+    supportBuilds: preparedSupports.map((s) => s.build),
+    extraBuffs,
+    evalExtra,
+    hasSignature,
+    signatureName: knownSig ? knownSig.name : null,
+    activeWeaponLabel,
+  };
+}
+
+/** Симулирует кастомный отряд до 4 слотов с точным разбором множителей и drop-one вкладом саппортов. */
+export function evaluateCustomSquad(input: CustomSquadInput): CustomSquadResult {
+  const prep = prepareCustomSquad(input);
+  const full = evaluateSquadDetailed(prep.simCarry, prep.profile, prep.supportBuilds, prep.evalExtra);
   const noteById = new Map<number, DpsTeammateNote>();
   for (const note of full.breakdown.teammates) {
     noteById.set(note.avatarId, note);
   }
 
-  const contributions: CustomSquadContribution[] = preparedSupports.map((slot, idx) => {
-    const withoutBuilds = supportBuilds.filter((_, j) => j !== idx);
-    const without = evaluateSquadDetailed(simCarry, profile, withoutBuilds, evalExtra);
+  const contributions: CustomSquadContribution[] = prep.preparedSupports.map((slot, idx) => {
+    const withoutBuilds = prep.supportBuilds.filter((_, j) => j !== idx);
+    const without = evaluateSquadDetailed(prep.simCarry, prep.profile, withoutBuilds, prep.evalExtra);
     const dpsGain = Math.round(full.breakdown.dps - without.breakdown.dps);
     const pctGain =
       without.breakdown.dps > 0 ? r1(((full.breakdown.dps - without.breakdown.dps) / without.breakdown.dps) * 100) : 0;
@@ -3588,18 +4241,367 @@ export function evaluateCustomSquad(input: CustomSquadInput): CustomSquadResult 
     };
   });
 
-  const fairC0Ref = computeFairC0Breakdown(carry, profile).dps;
+  const fairC0Ref = computeFairC0Breakdown(input.carry, prep.profile).dps;
+  const recommendedEr = prep.profile.recommendedEr ?? DEFAULT_RECOMMENDED_ER;
+  const erDeficit = Math.max(0, r1(recommendedEr - prep.simCarry.stats.er));
+  const erAdjustedDps = computeErAdjustedDps(full.breakdown.dps, erDeficit);
 
   return {
     breakdown: full.breakdown,
     multipliers: full.multipliers,
     contributions,
-    hasSignature,
-    signatureName: knownSig ? knownSig.name : null,
-    activeWeaponLabel,
+    hasSignature: prep.hasSignature,
+    signatureName: prep.signatureName,
+    activeWeaponLabel: prep.activeWeaponLabel,
     resonances: full.resonances,
     fairC0Ref,
-    carryAvatarId: carry.avatarId,
-    carryName: carry.name,
+    recommendedEr,
+    erDeficit,
+    erAdjustedDps,
+    carryAvatarId: input.carry.avatarId,
+    carryName: input.carry.name,
+  };
+}
+
+const AVERAGE_FIVE_STAR_ROLLS: readonly { key: string; label: string; rollText: string; patch: BuffBundle }[] = [
+  { key: 'critRate', label: 'КШ', rollText: '+3.3%', patch: { critRate: 3.31 } },
+  { key: 'critDmg', label: 'КУ', rollText: '+6.6%', patch: { critDmg: 6.61 } },
+  { key: 'atkPct', label: 'АТК%', rollText: '+5.0%', patch: { atkPct: 4.96 } },
+  { key: 'flatAtk', label: 'АТК', rollText: '+17', patch: { flatAtk: 16.54 } },
+  { key: 'hpPct', label: 'HP%', rollText: '+5.0%', patch: { hpPct: 4.96 } },
+  { key: 'flatHp', label: 'HP', rollText: '+254', patch: { flatHp: 253.94 } },
+  { key: 'defPct', label: 'ЗАЩ%', rollText: '+6.2%', patch: { defPct: 6.2 } },
+  { key: 'em', label: 'МС', rollText: '+20', patch: { em: 19.81 } },
+];
+
+/** Оценивает прирост ДПС от +1 среднего 5★ ролла каждого сабстата для заданного отряда. */
+export function computeSubstatPriorities(input: CustomSquadInput): SubstatRollPriority[] {
+  const prep = prepareCustomSquad(input);
+  const baseDps = evaluateSquadDetailed(prep.simCarry, prep.profile, prep.supportBuilds, prep.evalExtra).breakdown.dps;
+
+  return AVERAGE_FIVE_STAR_ROLLS.map((roll) => {
+    const rolledExtra = createEmptyBuffs();
+    mergeBuffs(rolledExtra, prep.extraBuffs);
+    mergeBuffs(rolledExtra, roll.patch);
+    const nextDps = evaluateSquadDetailed(prep.simCarry, prep.profile, prep.supportBuilds, {
+      ...prep.evalExtra,
+      extraBuffs: rolledExtra,
+    }).breakdown.dps;
+    const dpsGain = Math.round(nextDps - baseDps);
+    const pctGain = baseDps > 0 ? Math.round(((nextDps - baseDps) / baseDps) * 10000) / 100 : 0;
+    return {
+      key: roll.key,
+      label: roll.label,
+      rollText: roll.rollText,
+      dpsGain,
+      pctGain,
+    };
+  }).sort((a, b) => b.pctGain - a.pctGain || b.dpsGain - a.dpsGain);
+}
+
+/** Оценивает ценность круток (созвездия, сигна/пробуждение, отсутствующие 5★ саппорты) для керри. */
+export function computePullValueRankings(
+  carry: GenshinCharacterBuild,
+  roster: readonly GenshinCharacterBuild[],
+): { baseDps: number; baseTeamLabel: string; options: PullValueOption[] } {
+  const profile = HERO_DPS_PROFILES[carry.avatarId] ?? buildFallbackProfile(carry);
+  const carryCons = Math.round(clamp(carry.constellationsUnlocked, 0, 6));
+  const ownSig = detectSignatureWeapon(carry.avatarId, carry.weapon);
+  const baseSigBuff = ownSig.matched && ownSig.spec ? buildSignaturePassiveBuff(ownSig.spec, ownSig.refinement) : undefined;
+  const baseExtra: SquadEvalExtra = baseSigBuff ? { extraBuffs: baseSigBuff } : {};
+
+  const base = pickBestTeamBreakdown(carry, profile, roster, 'hybrid', baseExtra);
+  const baseDps = base.dps;
+  const optionsById = new Map<string, PullValueOption>();
+
+  const pushOption = (
+    id: string,
+    kind: PullValueOption['kind'],
+    label: string,
+    detail: string,
+    result: DpsCalcBreakdown,
+    alwaysKeep: boolean,
+  ): void => {
+    if (optionsById.has(id)) return;
+    const dpsGain = Math.round(result.dps - baseDps);
+    if (!alwaysKeep && dpsGain <= 0) return;
+    const pctGain = baseDps > 0 ? r1((dpsGain / baseDps) * 100) : 0;
+    optionsById.set(id, {
+      id,
+      kind,
+      label,
+      detail,
+      newDps: result.dps,
+      dpsGain,
+      pctGain,
+      teamLabel: result.teamLabel,
+    });
+  };
+
+  const simulateCons = (targetCons: number): DpsCalcBreakdown => {
+    const clonedCarry: GenshinCharacterBuild = {
+      ...carry,
+      constellationsUnlocked: targetCons,
+      talents: carry.talents.map((t) => ({ ...t, extra: 0, total: t.base })),
+    };
+    return pickBestTeamBreakdown(clonedCarry, profile, roster, 'hybrid', {
+      ...baseExtra,
+      exactConsTalents: true,
+    });
+  };
+
+  const consLabelOf = (step: number): string | undefined => {
+    if (step < 1 || step > 6) return undefined;
+    return profile.cEffects[step as ConstellationNumber]?.label;
+  };
+
+  if (carryCons < 6) {
+    const next1 = carryCons + 1;
+    pushOption(
+      `c${next1}`,
+      'constellation',
+      `C${next1}`,
+      consLabelOf(next1) ?? `Созвездие C${next1}`,
+      simulateCons(next1),
+      true,
+    );
+  }
+  if (carryCons + 2 <= 6) {
+    const next1 = carryCons + 1;
+    const next2 = carryCons + 2;
+    const detail = [consLabelOf(next1), consLabelOf(next2)].filter((s): s is string => Boolean(s)).join(' + ');
+    pushOption(
+      `c${next2}`,
+      'constellation',
+      `C${next2} (от C${carryCons})`,
+      detail || `До созвездия C${next2}`,
+      simulateCons(next2),
+      false,
+    );
+  }
+
+  const knownSig = SIGNATURE_WEAPONS[carry.avatarId];
+  if (knownSig) {
+    if (!ownSig.matched) {
+      const sigCarry: GenshinCharacterBuild = {
+        ...carry,
+        stats: knownSig.simStatDelta ? applySimWeaponStatDelta(carry.stats, knownSig.simStatDelta) : { ...carry.stats },
+      };
+      const sigResult = pickBestTeamBreakdown(sigCarry, profile, roster, 'hybrid', {
+        extraBuffs: buildSignaturePassiveBuff(knownSig, 1),
+      });
+      pushOption(`sig_${knownSig.avatarId}`, 'signature', `${knownSig.name} R1`, knownSig.baseNote, sigResult, true);
+    } else if (ownSig.refinement < 5) {
+      const nextRef = ownSig.refinement + 1;
+      const refResult = pickBestTeamBreakdown(carry, profile, roster, 'hybrid', {
+        extraBuffs: buildSignaturePassiveBuff(knownSig, nextRef),
+      });
+      pushOption(
+        `ref_${knownSig.avatarId}_r${nextRef}`,
+        'refinement',
+        `${knownSig.name} R${nextRef}`,
+        `Пробуждение R${ownSig.refinement} → R${nextRef}`,
+        refResult,
+        true,
+      );
+    }
+  }
+
+  const f2pIds = new Set<number>(F2P_SUPPORT_CATALOG.map((e) => e.avatarId));
+  const builtRosterIds = new Set<number>();
+  for (const member of roster) {
+    if (member.level >= BUILT_ROSTER_MIN_LEVEL) builtRosterIds.add(member.avatarId);
+  }
+
+  for (const entry of BENCHMARK_SUPPORT_CATALOG) {
+    if (entry.avatarId === carry.avatarId || builtRosterIds.has(entry.avatarId) || f2pIds.has(entry.avatarId)) {
+      continue;
+    }
+    const supResult = pickBestTeamBreakdown(carry, profile, [...roster, entry.build], 'hybrid', baseExtra);
+    pushOption(`sup_${entry.avatarId}`, 'support', `${entry.name} C0`, entry.role, supResult, false);
+  }
+
+  const options = Array.from(optionsById.values())
+    .sort((a, b) => b.dpsGain - a.dpsGain || b.pctGain - a.pctGain)
+    .slice(0, 12);
+
+  return { baseDps, baseTeamLabel: base.teamLabel, options };
+}
+
+/** Подбирает 2 непересекающихся отряда для Бездны (даже F2P 4★ не дублируются между половинами). */
+export function solveAbyssTwoTeams(
+  roster: readonly GenshinCharacterBuild[],
+  options?: { mode?: 'hybrid' | 'roster-only'; lockCarryA?: number | null; lockCarryB?: number | null },
+): AbyssTwoTeamResult {
+  const mode: 'hybrid' | 'roster-only' = options?.mode === 'roster-only' ? 'roster-only' : 'hybrid';
+  const lockA = options?.lockCarryA ?? null;
+  const lockB = options?.lockCarryB ?? null;
+  const emptyResult: AbyssTwoTeamResult = { totalDps: 0, mode, sideA: null, sideB: null, alternatives: [] };
+
+  if (lockA !== null && lockB !== null && lockA === lockB) return emptyResult;
+
+  const uniqueMap = new Map<number, GenshinCharacterBuild>();
+  for (const member of roster) {
+    const existing = uniqueMap.get(member.avatarId);
+    if (!existing || member.level > existing.level) {
+      uniqueMap.set(member.avatarId, member);
+    }
+  }
+  const uniqueRoster = Array.from(uniqueMap.values());
+  if (uniqueRoster.length === 0) return emptyResult;
+  if (lockA !== null && !uniqueMap.has(lockA)) return emptyResult;
+  if (lockB !== null && !uniqueMap.has(lockB)) return emptyResult;
+
+  interface RankedCarry {
+    char: GenshinCharacterBuild;
+    profile: HeroDpsProfile;
+    hasSignature: boolean;
+    sigExtra: SquadEvalExtra;
+    bestDps: number;
+    squads: { breakdown: DpsCalcBreakdown; memberIds: number[] }[];
+  }
+
+  const ranked = uniqueRoster
+    .map((char) => {
+      const profile = HERO_DPS_PROFILES[char.avatarId] ?? buildFallbackProfile(char);
+      const sig = detectSignatureWeapon(char.avatarId, char.weapon);
+      const sigBuff = sig.matched && sig.spec ? buildSignaturePassiveBuff(sig.spec, sig.refinement) : undefined;
+      const sigExtra: SquadEvalExtra = sigBuff ? { extraBuffs: sigBuff } : {};
+      const best = pickBestTeamBreakdown(char, profile, uniqueRoster, mode, sigExtra);
+      return { char, profile, hasSignature: sig.matched, sigExtra, bestDps: best.dps, best };
+    })
+    .sort((a, b) => b.bestDps - a.bestDps);
+
+  const toSolution = (entry: { char: GenshinCharacterBuild; profile: HeroDpsProfile; hasSignature: boolean }, breakdown: DpsCalcBreakdown): AbyssTeamSolution => ({
+    carryAvatarId: entry.char.avatarId,
+    carryName: entry.char.name,
+    carryCons: Math.round(clamp(entry.char.constellationsUnlocked, 0, 6)),
+    elementColor: entry.char.element.color,
+    iconUrl: entry.char.iconUrl,
+    hasSignature: entry.hasSignature,
+    dps: breakdown.dps,
+    fairC0Dps: computeFairC0Breakdown(entry.char, entry.profile).dps,
+    teamLabel: breakdown.teamLabel,
+    teammates: breakdown.teammates,
+  });
+
+  if (ranked.length === 1) {
+    const only = ranked[0]!;
+    const sol = toSolution(only, only.best);
+    if (lockB !== null && lockA === null) {
+      return { totalDps: sol.dps, mode, sideA: null, sideB: sol, alternatives: [] };
+    }
+    return { totalDps: sol.dps, mode, sideA: sol, sideB: null, alternatives: [] };
+  }
+
+  const topPool = ranked.slice(0, 10);
+  const ensureIncluded = (avatarId: number | null): void => {
+    if (avatarId === null || topPool.some((item) => item.char.avatarId === avatarId)) return;
+    const found = ranked.find((item) => item.char.avatarId === avatarId);
+    if (found) topPool.push(found);
+  };
+  ensureIncluded(lockA);
+  ensureIncluded(lockB);
+
+  const prepared: RankedCarry[] = topPool.map((item) => ({
+    char: item.char,
+    profile: item.profile,
+    hasSignature: item.hasSignature,
+    sigExtra: item.sigExtra,
+    bestDps: item.bestDps,
+    squads: collectTopTeamBreakdowns(item.char, item.profile, uniqueRoster, mode, item.sigExtra, 8).map((breakdown) => ({
+      breakdown,
+      memberIds: [item.char.avatarId, ...breakdown.teammates.map((m) => m.avatarId)],
+    })),
+  }));
+
+  const isDisjoint = (aIds: readonly number[], bIds: readonly number[]): boolean => {
+    for (const idA of aIds) {
+      for (const idB of bIds) {
+        if (idA === idB) return false;
+      }
+    }
+    return true;
+  };
+
+  interface PairCandidate {
+    totalDps: number;
+    entryA: RankedCarry;
+    entryB: RankedCarry;
+    breakdownA: DpsCalcBreakdown;
+    breakdownB: DpsCalcBreakdown;
+  }
+
+  const pairs: PairCandidate[] = [];
+  const evaluatePair = (first: RankedCarry, second: RankedCarry, preserveOrder: boolean): void => {
+    let bestPair: PairCandidate | null = null;
+    for (const sqA of first.squads) {
+      if (bestPair && sqA.breakdown.dps + second.bestDps <= bestPair.totalDps) break;
+      for (const sqB of second.squads) {
+        const totalDps = sqA.breakdown.dps + sqB.breakdown.dps;
+        if (bestPair && totalDps <= bestPair.totalDps) break;
+        if (!isDisjoint(sqA.memberIds, sqB.memberIds)) continue;
+        const swap = !preserveOrder && sqB.breakdown.dps > sqA.breakdown.dps;
+        bestPair = swap
+          ? { totalDps, entryA: second, entryB: first, breakdownA: sqB.breakdown, breakdownB: sqA.breakdown }
+          : { totalDps, entryA: first, entryB: second, breakdownA: sqA.breakdown, breakdownB: sqB.breakdown };
+        break;
+      }
+    }
+    if (bestPair) pairs.push(bestPair);
+  };
+
+  if (lockA !== null && lockB !== null) {
+    const a = prepared.find((p) => p.char.avatarId === lockA);
+    const b = prepared.find((p) => p.char.avatarId === lockB);
+    if (a && b) evaluatePair(a, b, true);
+  } else if (lockA !== null) {
+    const a = prepared.find((p) => p.char.avatarId === lockA);
+    if (a) {
+      for (const b of prepared) {
+        if (b.char.avatarId !== a.char.avatarId) evaluatePair(a, b, true);
+      }
+    }
+  } else if (lockB !== null) {
+    const b = prepared.find((p) => p.char.avatarId === lockB);
+    if (b) {
+      for (const a of prepared) {
+        if (a.char.avatarId !== b.char.avatarId) evaluatePair(a, b, true);
+      }
+    }
+  } else {
+    for (let i = 0; i < prepared.length; i += 1) {
+      const a = prepared[i];
+      if (!a) continue;
+      for (let j = i + 1; j < prepared.length; j += 1) {
+        const b = prepared[j];
+        if (!b) continue;
+        evaluatePair(a, b, false);
+      }
+    }
+  }
+
+  pairs.sort((a, b) => b.totalDps - a.totalDps);
+  const winner = pairs[0];
+  if (!winner) return emptyResult;
+
+  const alternatives: AbyssTwoTeamAlternative[] = pairs.slice(1, 6).map((p) => ({
+    totalDps: p.totalDps,
+    carryAId: p.entryA.char.avatarId,
+    carryBId: p.entryB.char.avatarId,
+    carryA: p.entryA.char.name,
+    carryB: p.entryB.char.name,
+    teamA: p.breakdownA.teamLabel,
+    teamB: p.breakdownB.teamLabel,
+    dpsA: p.breakdownA.dps,
+    dpsB: p.breakdownB.dps,
+  }));
+
+  return {
+    totalDps: winner.totalDps,
+    mode,
+    sideA: toSolution(winner.entryA, winner.breakdownA),
+    sideB: toSolution(winner.entryB, winner.breakdownB),
+    alternatives,
   };
 }

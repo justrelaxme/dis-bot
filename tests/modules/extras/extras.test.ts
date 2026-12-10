@@ -11,18 +11,27 @@ import {
   renderTimelineSvg,
 } from '../../../src/modules/web/deadlock-extras.js';
 import type { DeadlockPlayerCard } from '../../../src/modules/web/deadlock-stats.js';
+import { renderGenshinAbyssPage } from '../../../src/modules/web/genshin-abyss.js';
 import {
   GENSHIN_BUILDER_CLIENT_SCRIPT,
   renderGenshinBuilderPage,
 } from '../../../src/modules/web/genshin-builder.js';
+import { renderGenshinCharCardSvg } from '../../../src/modules/web/genshin-char-card.js';
+import { renderSvgToPng } from '../../../src/modules/web/deadlock-card-png.js';
 import {
   BENCHMARK_SUPPORT_CATALOG,
   calcDefMultiplier,
   calcResMultiplier,
+  computePullValueRankings,
+  computeSubstatPriorities,
   detectSignatureWeapon,
   evaluateCharacterDps,
   evaluateCustomSquad,
+  getErBracket,
+  normalizeCarryWeapon,
+  solveAbyssTwoTeams,
 } from '../../../src/modules/web/genshin-dps.js';
+import { computeBuildHash, optimizeCharacterArtifacts } from '../../../src/modules/web/genshin-good.js';
 import {
   analyzeResinElixir,
   buildTodayFarmReport,
@@ -211,6 +220,7 @@ describe('Genshin Impact extras (#1–#5)', () => {
       ],
     });
     const bennett = BENCHMARK_SUPPORT_CATALOG.find((b) => b.avatarId === 10000032)!.build;
+    const furinaTop = BENCHMARK_SUPPORT_CATALOG.find((b) => b.avatarId === 10000089)!.build;
     const kazuha = BENCHMARK_SUPPORT_CATALOG.find((b) => b.avatarId === 10000047)!.build;
 
     const sigRu = detectSignatureWeapon(10000096, arleC0.weapon);
@@ -219,13 +229,15 @@ describe('Genshin Impact extras (#1–#5)', () => {
     expect(sigEn.matched).toBe(true);
     expect(sigEn.refinement).toBe(5);
 
-    const evC0Solo = evaluateCharacterDps(arleC0, [arleC0]);
-    const evC0Team = evaluateCharacterDps(arleC0, [arleC0, bennett, kazuha]);
-    const evC6Team = evaluateCharacterDps(arleC6, [arleC6, bennett, kazuha]);
-    expect(evC0Solo.hasSignatureWeapon).toBe(true);
+    const evC0F2p = evaluateCharacterDps(arleC0, [arleC0]);
+    const evC0Team = evaluateCharacterDps(arleC0, [arleC0, furinaTop, kazuha]);
+    const evC6Team = evaluateCharacterDps(arleC6, [arleC6, furinaTop, kazuha]);
+    expect(evC0F2p.hasSignatureWeapon).toBe(true);
+    expect(evC0F2p.fairC0.teammates.every((m) => m.source === 'f2p')).toBe(true);
     expect(evC0Team.fairC0.dps).toBe(evC6Team.fairC0.dps);
-    expect(evC0Team.accountAbs.dps).toBeGreaterThan(evC0Solo.accountAbs.dps);
+    expect(evC0Team.accountAbs.dps).toBeGreaterThan(evC0F2p.accountAbs.dps);
     expect(evC6Team.accountAbs.dps).toBeGreaterThan(evC0Team.accountAbs.dps);
+    expect(evC0Team.benchmarkAbs.dps).toBeGreaterThanOrEqual(evC0Team.accountAbs.dps);
 
     const simOwn = evaluateCustomSquad({
       carry: arleC0,
@@ -299,6 +311,67 @@ describe('Genshin Impact extras (#1–#5)', () => {
       expect(() => new vm.Script(src)).not.toThrow();
       expect(src).not.toMatch(/\b(innerHTML|outerHTML|insertAdjacentHTML)\b/);
     }
+
+    // Akasha-level upgrades: weapon normalization, ER brackets, +1 roll, Pull Value, Abyss 2x4, artifact beam search, PNG card
+    const norm = normalizeCarryWeapon(arleC0);
+    expect(norm.stats.baseAtk).toBe(arleC0.stats.baseAtk - 674 + 565);
+    expect(getErBracket(100)).toBe(100);
+    expect(getErBracket(137)).toBe(130);
+    expect(getErBracket(245)).toBe(200);
+
+    const overcapPrios = computeSubstatPriorities({
+      carry: arleC0,
+      carryCons: 0,
+      carryWeaponMode: 'own',
+      carryRefinement: 1,
+      includeSigPassive: true,
+      supports: [{ char: bennett, cons: 5, isBenchmark: true }],
+      customBuffs: { critRate: 30 },
+    });
+    expect(overcapPrios).toHaveLength(8);
+    expect(overcapPrios.find((p) => p.key === 'critRate')?.dpsGain).toBe(0);
+
+    const pv = computePullValueRankings(arleC0, [arleC0]);
+    expect(pv.options.length).toBeGreaterThan(0);
+    expect(pv.options[0]!.dpsGain).toBeGreaterThan(0);
+
+    const furina = BENCHMARK_SUPPORT_CATALOG.find((b) => b.avatarId === 10000089)!.build;
+    const neuv = makeChar({ avatarId: 10000087, name: 'Нёвиллет', scaling: 'hp', element: { key: 'Hydro', label: 'Гидро', color: '#4fc3ff', glow: '', soft: '' } });
+    const abyss = solveAbyssTwoTeams([arleC0, neuv, furina, kazuha, bennett], { mode: 'hybrid' });
+    expect(abyss.sideA).not.toBeNull();
+    expect(abyss.sideB).not.toBeNull();
+    const idsA = new Set([abyss.sideA!.carryAvatarId, ...abyss.sideA!.teammates.map((t) => t.avatarId)]);
+    const idsB = [abyss.sideB!.carryAvatarId, ...abyss.sideB!.teammates.map((t) => t.avatarId)];
+    expect(idsB.some((id) => idsA.has(id))).toBe(false);
+    expect(renderGenshinAbyssPage({ uid: card.uid, characters: [arleC0, neuv], result: abyss })).toContain('Две пачки без дублей');
+
+    const weakFlower = {
+      id: 1, slotKey: 'EQUIP_BRACER', slotShort: 'Цветок', setId: '15035', setName: 'Фрагмент гармонической фантазии',
+      rarity: 5, level: 20, mainPropNum: '2', mainLabel: 'HP', mainText: '4 780',
+      props: { '2': 4780, '20': 0.03 }, cv: 6, rvWeight: 1, summary: 'Слабый цветок', locationAvatarId: arleC0.avatarId, locationName: 'Арлекино',
+    };
+    const godFlower = {
+      id: 2, slotKey: 'EQUIP_BRACER', slotShort: 'Цветок', setId: '15035', setName: 'Фрагмент гармонической фантазии',
+      rarity: 5, level: 20, mainPropNum: '2', mainLabel: 'HP', mainText: '4 780',
+      props: { '2': 4780, '20': 0.14, '22': 0.22 }, cv: 50, rvWeight: 7, summary: 'Топ цветок', locationAvatarId: null, locationName: null,
+    };
+    const artOpt = optimizeCharacterArtifacts({
+      carry: arleC0,
+      inventory: [weakFlower, godFlower],
+      relicSets: { '15035': { Name: 'x', AddProps: { '6': 0.18 } } },
+      lockEquipped: true,
+      minEr: 100,
+      evaluateDps: (cand) => evaluateCustomSquad({ carry: cand, carryCons: 0, carryWeaponMode: 'own', carryRefinement: 1, includeSigPassive: true, supports: [] }).breakdown.dps,
+    });
+    expect(artOpt.bestDps).toBeGreaterThan(artOpt.currentDps);
+    expect(artOpt.swaps.find((s) => s.slotKey === 'EQUIP_BRACER')?.changed).toBe(true);
+
+    expect(computeBuildHash(arleC0)).toBe(computeBuildHash({ ...arleC0 }));
+    const charSvg = renderGenshinCharCardSvg({ card, ch: arleC0, dpsEval: evC0Team, priorities: overcapPrios });
+    const charPng = renderSvgToPng(charSvg);
+    expect(charPng[0]).toBe(0x89);
+    expect(charPng[1]).toBe(0x50);
+    expect(charPng.byteLength).toBeGreaterThan(10_000);
   });
 });
 

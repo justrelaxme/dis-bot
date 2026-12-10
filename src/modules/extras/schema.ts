@@ -1,4 +1,4 @@
-import { bigint, boolean, index, integer, pgTable, primaryKey, real, serial, text, timestamp, unique } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, real, serial, text, timestamp, unique } from 'drizzle-orm/pg-core';
 
 /** Промокоды Genshin Impact, уже отправленные на сервер. */
 export const genshinPromoSent = pgTable(
@@ -107,6 +107,49 @@ export const deadlockLiveBetPicks = pgTable(
   (t) => [primaryKey({ columns: [t.guildId, t.matchId, t.accountId, t.userId] })],
 );
 
+/** Накопленные проверенные снимки персонажей Genshin с Enka.Network (как на Akasha.cv). */
+export const genshinRosterSnapshots = pgTable(
+  'genshin_roster_snapshots',
+  {
+    uid: text('uid').notNull(),
+    avatarId: integer('avatar_id').notNull(),
+    nickname: text('nickname').notNull().default(''),
+    ar: integer('ar').notNull().default(0),
+    buildJson: jsonb('build_json').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.uid, t.avatarId] }),
+    index('genshin_roster_snapshots_uid_idx').on(t.uid),
+  ],
+);
+
+/** Автоматическая история версий сборок персонажей Genshin (по хэшу экипировки). */
+export const genshinBuildHistory = pgTable(
+  'genshin_build_history',
+  {
+    uid: text('uid').notNull(),
+    avatarId: integer('avatar_id').notNull(),
+    buildHash: text('build_hash').notNull(),
+    level: integer('level').notNull().default(90),
+    cons: integer('cons').notNull().default(0),
+    weaponName: text('weapon_name').notNull().default(''),
+    setsLabel: text('sets_label').notNull().default(''),
+    totalCv: real('total_cv').notNull().default(0),
+    totalCvFull: real('total_cv_full').notNull().default(0),
+    avgRvPct: integer('avg_rv_pct').notNull().default(0),
+    fairC0Dps: integer('fair_c0_dps').notNull().default(0),
+    accountDps: integer('account_dps').notNull().default(0),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.uid, t.avatarId, t.buildHash] }),
+    index('genshin_build_history_lookup_idx').on(t.uid, t.avatarId, t.recordedAt),
+  ],
+);
+
+export type GenshinBuildHistoryRow = typeof genshinBuildHistory.$inferSelect;
+export type GenshinRosterSnapshotRow = typeof genshinRosterSnapshots.$inferSelect;
 export type DeadlockSnapshotRow = typeof deadlockSnapshots.$inferSelect;
 export type DeadlockPlayerNoteRow = typeof deadlockPlayerNotes.$inferSelect;
 export type DeadlockLiveBetRow = typeof deadlockLiveBets.$inferSelect;

@@ -196,6 +196,7 @@ export interface CompactGenshinCatalog {
   namecards: Record<string, string>;
   pfps: Record<string, string>;
   loc: Record<string, string>;
+  relicSets?: Record<string, string>;
 }
 
 export interface RawEnkaResponse {
@@ -236,6 +237,7 @@ export interface RawEnkaResponse {
       flat?: {
         nameTextMapHash?: string | number;
         setNameTextMapHash?: string | number;
+        setId?: number;
         rankLevel?: number;
         itemType?: string;
         icon?: string;
@@ -661,6 +663,7 @@ export function packGenshinCatalog(
   locBaseRu: Record<string, string>,
   locNewRu: Record<string, string>,
   locFallbackEn: Record<string, string>,
+  rawRelicSets: Record<string, { Name?: string | number }> = {},
 ): CompactGenshinCatalog {
   const avatars: CompactGenshinCatalog['avatars'] = {};
   for (const [key, val] of Object.entries(rawAvatars)) {
@@ -693,7 +696,13 @@ export function packGenshinCatalog(
     if (typeof v?.IconPath === 'string' && v.IconPath) pfps[k] = v.IconPath;
   }
   const loc: Record<string, string> = { ...locFallbackEn, ...locBaseRu, ...locNewRu };
-  return { avatars, namecards, pfps, loc };
+  const relicSets: Record<string, string> = {};
+  for (const [sid, meta] of Object.entries(rawRelicSets)) {
+    const h = meta?.Name !== undefined && meta?.Name !== null ? String(meta.Name) : '';
+    const resolved = h ? loc[h] : undefined;
+    if (resolved) relicSets[sid] = resolved;
+  }
+  return { avatars, namecards, pfps, loc, relicSets };
 }
 
 function buildCharacterAdvice(ch: Omit<GenshinCharacterBuild, 'advice'>): GenshinBuildAdvice {
@@ -913,7 +922,12 @@ export function parseGenshinProfile(
         } else if (flat.itemType === 'ITEM_RELIQUARY' && eqItem.reliquary && flat.equipType) {
           const slotInfo = SLOT_ORDER.find((s) => s.key === flat.equipType);
           if (!slotInfo) continue;
-          const setName = t(flat.setNameTextMapHash, 'Артефакт');
+          const rawSetId =
+            flat.setId !== undefined
+              ? String(flat.setId)
+              : /UI_RelicIcon_(\d+)_/.exec(flat.icon ?? '')?.[1] ?? '';
+          const setName =
+            t(flat.setNameTextMapHash, '') || (rawSetId ? catalog.relicSets?.[rawSetId] : undefined) || 'Артефакт';
           setCounts.set(setName, (setCounts.get(setName) ?? 0) + 1);
           const mainId = flat.reliquaryMainstat?.mainPropId ?? '';
           const mainVal = flat.reliquaryMainstat?.statValue ?? 0;
@@ -1110,7 +1124,7 @@ export function parseGenshinProfile(
 }
 
 function abyssScore(c: GenshinPlayerCard): number {
-  return c.abyssFloor * 100 + c.abyssChamber * 10 + (c.abyssStars ?? 0);
+  return c.abyssFloor * 10_000 + c.abyssChamber * 100 + (c.abyssStars ?? 0);
 }
 
 export function computeGenshinCompare(a: GenshinPlayerCard, b: GenshinPlayerCard): GenshinCompareReport {
@@ -1349,20 +1363,21 @@ export function createGenshinStatsService(options: {
 
   async function loadCatalog(): Promise<CompactGenshinCatalog> {
     try {
-      const res = await cache.swr<CompactGenshinCatalog>('genshin:enka:catalog:v1', {
+      const res = await cache.swr<CompactGenshinCatalog>('genshin:enka:catalog:v2', {
         ttlMs: META_TTL_MS,
         staleMs: META_TTL_MS * 2,
         load: async () => {
-          const [avatars, namecards, pfps, locBase, locNew] = await Promise.all([
+          const [avatars, namecards, pfps, locBase, locNew, rawRelics] = await Promise.all([
             fetchJson<Record<string, RawEnkaAvatarMeta>>(`${ENKA_STORE_BASE}/gi/avatars.json`),
             fetchJson<Record<string, { Icon?: string }>>(`${ENKA_STORE_BASE}/gi/namecards.json`).catch(() => ({})),
             fetchJson<Record<string, { IconPath?: string }>>(`${ENKA_STORE_BASE}/gi/pfps.json`).catch(() => ({})),
             fetchJson<Record<string, Record<string, string>>>(`${ENKA_STORE_BASE}/loc.json`).catch(() => ({}) as Record<string, Record<string, string>>),
             fetchJson<Record<string, Record<string, string>>>(`${ENKA_STORE_BASE}/gi/locs.json`).catch(() => ({}) as Record<string, Record<string, string>>),
+            fetchJson<{ Sets?: Record<string, { Name?: string | number }> }>(`${ENKA_STORE_BASE}/gi/relics.json`).catch(() => ({ Sets: {} })),
           ]);
           if (Object.keys(avatars).length === 0) throw new Error('Empty Enka catalog');
           const locEn = { ...(locBase['en'] ?? {}), ...(locNew['en'] ?? {}) };
-          return packGenshinCatalog(avatars, namecards, pfps, locBase['ru'] ?? {}, locNew['ru'] ?? {}, locEn);
+          return packGenshinCatalog(avatars, namecards, pfps, locBase['ru'] ?? {}, locNew['ru'] ?? {}, locEn, rawRelics.Sets ?? {});
         },
       });
       return res.value;
@@ -1446,7 +1461,7 @@ export function createGenshinStatsService(options: {
     if (canForce) lastForced.set(uid, now);
     let loaded = false;
 
-    const result = await cache.swr<GenshinPlayerCard>(`genshin:enka:player:v3:${uid}`, {
+    const result = await cache.swr<GenshinPlayerCard>(`genshin:enka:player:v4:${uid}`, {
       ttlMs: canForce ? 0 : PROFILE_MIN_TTL_MS,
       staleMs: canForce ? 0 : PROFILE_STALE_MS,
       load: async () => {
@@ -1525,7 +1540,7 @@ export async function loadGenshinClubReport(options: {
   };
 
   if (!options.cache) return build();
-  const res = await options.cache.swr<GenshinClubReport>(`genshin:club:v2:${options.guildId}`, {
+  const res = await options.cache.swr<GenshinClubReport>(`genshin:club:v3:${options.guildId}`, {
     ttlMs: options.forceRefresh ? 0 : CLUB_TTL_MS,
     staleMs: options.forceRefresh ? 0 : CLUB_TTL_MS * 3,
     load: build,
