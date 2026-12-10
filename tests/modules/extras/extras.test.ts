@@ -33,6 +33,13 @@ import {
   renderGenshinAccountDpsPage,
   sanitizePromoCode,
 } from '../../../src/modules/web/genshin-extras.js';
+import {
+  buildKingThroneData,
+  GENSHIN_KING_CLIENT_SCRIPT,
+  KING_AVATAR_ID,
+  KING_UID,
+  renderGenshinKingPage,
+} from '../../../src/modules/web/genshin-king.js';
 import { GENSHIN_CLUB_SCRIPT } from '../../../src/modules/web/genshin-pages.js';
 import {
   buildGenshinClubReport,
@@ -277,7 +284,18 @@ describe('Genshin Impact extras (#1–#5)', () => {
 
     expect(renderGenshinBuilderPage({ isDemo: true })).toContain('gbInitData');
     expect(renderGenshinAccountDpsPage({ uid: card.uid, card })).toContain('Топ персонажей по DPS');
-    for (const src of [GENSHIN_CLUB_SCRIPT, GENSHIN_BUILDER_CLIENT_SCRIPT]) {
+    const mitya = makeChar({ avatarId: KING_AVATAR_ID, name: 'Митя', totalCv: 206.8, totalCvFull: 417.4, circletMainCv: 0, avgRvPct: 676 });
+    const throneData = buildKingThroneData({
+      kingCard: { ...card, uid: KING_UID, nickname: 'Римка', characters: [mitya, arleC0] },
+      clubCards: [{ userId: '2', card: { ...card, uid: '700000001', nickname: 'Guest', characters: [bennett] } }],
+      kneels: 7,
+    });
+    expect(throneData?.subjects).toHaveLength(2);
+    expect(throneData?.subjects.some((s) => s.avatarId === KING_AVATAR_ID)).toBe(false);
+    const kingHtml = renderGenshinKingPage({ data: throneData });
+    expect(kingHtml).toContain('На колени перед королём');
+    expect(kingHtml).toContain('Guest');
+    for (const src of [GENSHIN_CLUB_SCRIPT, GENSHIN_BUILDER_CLIENT_SCRIPT, GENSHIN_KING_CLIENT_SCRIPT]) {
       expect(() => new vm.Script(src)).not.toThrow();
       expect(src).not.toMatch(/\b(innerHTML|outerHTML|insertAdjacentHTML)\b/);
     }

@@ -417,7 +417,7 @@ td { padding: 0.58rem 0.72rem; border-bottom: 1px solid rgba(255,255,255,0.05); 
 }
 `;
 
-export type GenshinNavTab = 'player' | 'compare' | 'club' | 'today' | 'leaderboard' | 'promos' | 'optimizer' | 'dps' | 'builder';
+export type GenshinNavTab = 'player' | 'compare' | 'club' | 'today' | 'leaderboard' | 'promos' | 'optimizer' | 'dps' | 'builder' | 'king';
 
 export function renderGenshinShell(
   title: string,
@@ -448,6 +448,7 @@ ${buildThreeImportMap(inv.hasLocalThree)}
     <a class="chip" href="/world/genshin">← Планета Genshin</a>
     <a class="chip${active === 'player' ? ' active' : ''}" href="/genshin/player">✦ Витрина UID</a>
     <a class="chip${active === 'club' ? ' active' : ''}" href="/genshin/club">★ Клуб</a>
+    <a class="chip${active === 'king' ? ' active' : ''}" href="/genshin/king" style="border-color:rgba(255,220,94,0.45);color:#ffdc5e">♛ Король</a>
     <a class="chip${active === 'compare' ? ' active' : ''}" href="/genshin/compare">⚔ Сравнить 1v1</a>
     <a class="chip${active === 'today' ? ' active' : ''}" href="/genshin/today">Сегодня</a>
     <a class="chip${active === 'leaderboard' ? ' active' : ''}" href="/genshin/leaderboard">Мини-Akasha</a>

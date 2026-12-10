@@ -42,6 +42,7 @@ import { registerDeadlockExtrasRoutes } from './deadlock-extras.js';
 import { createDeadlockStatsService, registerDeadlockStatsRoutes } from './deadlock-stats.js';
 import { registerGenshinBuilderRoutes } from './genshin-builder.js';
 import { registerGenshinExtrasRoutes } from './genshin-extras.js';
+import { registerGenshinKingRoutes } from './genshin-king.js';
 import { renderGenshinClubPage } from './genshin-pages.js';
 import { createGenshinStatsService, loadGenshinClubReport, registerGenshinStatsRoutes } from './genshin-stats.js';
 import { registerModelAssetRoutes, scanModelInventory } from './models.js';
@@ -215,6 +216,14 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
   registerGenshinBuilderRoutes(server, {
+    cache,
+    service: genshinService,
+    ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  registerGenshinKingRoutes(server, {
+    db,
+    guildId: deps.guildId,
     cache,
     service: genshinService,
     ...(deps.hoyolabCookie ? { hoyolabCookie: deps.hoyolabCookie } : {}),
