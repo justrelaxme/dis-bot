@@ -35,6 +35,8 @@ import {
 } from './render.js';
 import { listVerifiedSteamClubLinks, loadServerClubReport, renderDeadlockClubPage } from './deadlock-club.js';
 import { registerAppsRoutes } from './apps-page.js';
+import { registerStratRoutes } from './strat-board.js';
+import { registerVodRoutes } from './vod-room.js';
 import { registerWrappedRoutes } from './wrapped-page.js';
 import { createDeadlockStatsService, registerDeadlockStatsRoutes } from './deadlock-stats.js';
 import { renderGenshinClubPage } from './genshin-pages.js';
@@ -153,6 +155,12 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
     cache,
     guildId: deps.guildId,
     service: deadlockService,
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  registerStratRoutes(server, {
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  registerVodRoutes(server, {
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
 

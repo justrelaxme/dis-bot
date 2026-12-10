@@ -34,7 +34,7 @@ describe('apps download hub (/apps) & Dota 2D replay viewer', () => {
     writeFileSync(path.join(iconsDir, 'gigalock-studio.png'), Buffer.from('PNG'));
 
     const apps = scanDownloadableApps({ downloadsDir: dir, iconsDir, env: {} });
-    expect(apps).toHaveLength(14);
+    expect(apps).toHaveLength(15);
     const st = apps.find((a) => a.spec.id === 'gigalock-studio');
     const rp = apps.find((a) => a.spec.id === 'gigalock-replay');
     expect(st?.available).toBe(true);
@@ -116,9 +116,9 @@ describe('apps download hub (/apps) & Dota 2D replay viewer', () => {
     const apiRes = await app.inject({ method: 'GET', url: '/api/apps' });
     expect(apiRes.statusCode).toBe(200);
     const body = apiRes.json() as { apps: { id: string; available: boolean }[]; roadmap: unknown[] };
-    expect(body.apps).toHaveLength(14);
+    expect(body.apps).toHaveLength(15);
     expect(body.apps.find((a) => a.id === 'gigadota-replay')?.available).toBe(true);
-    expect(body.roadmap).toHaveLength(6);
+    expect(body.roadmap).toHaveLength(4);
 
     const fileRes = await app.inject({ method: 'GET', url: '/downloads/gigadota-replay.exe' });
     expect(fileRes.statusCode).toBe(200);

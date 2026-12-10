@@ -25,7 +25,8 @@ export type DownloadableAppId =
   | 'gigascrim-agent'
   | 'gigaping-radar'
   | 'gigacfg-vault'
-  | 'gigasound-deck';
+  | 'gigasound-deck'
+  | 'gigavoice-copilot';
 
 export interface DownloadableAppSpec {
   id: DownloadableAppId;
@@ -636,6 +637,46 @@ export const DOWNLOADABLE_APPS: readonly DownloadableAppSpec[] = [
       'При желании выбери VB-Cable в списке выходов или подключи OBS во вкладке «OBS Mute».',
     ],
   },
+  {
+    id: 'gigavoice-copilot',
+    name: 'GigaVoice Co-Pilot',
+    version: '0.2.0',
+    badge: 'NEW',
+    discipline: 'multi',
+    disciplineLabel: 'Dota 2 · Deadlock',
+    platform: 'Windows 10/11 x64',
+    formatLabel: 'Portable GUI .exe',
+    fileName: 'gigavoice-copilot.exe',
+    iconFile: 'gigavoice-copilot.png',
+    envUrlKey: 'GIGAVOICE_COPILOT_DOWNLOAD_URL',
+    accent: '#6ee0c4',
+    tagline: 'Тихий голосовой аудио-штурман таймингов и анти-тильт сторож в наушники',
+    summary:
+      'Без загромождения экрана оверлеем: мягко озвучивает или отбивает тихим сигналом только в твои наушники ключевые тайминги Dota 2 (через Valve GSI :41935) и Deadlock (console.log / ручной таймер) плюс включает 5-минутную паузу после серии поражений.',
+    webHref: '/apps/gigadota-draft',
+    webLabel: 'Связка с Dota Draft →',
+    quickCmdLabel: 'Горячие клавиши штурмана',
+    quickCmd: 'Alt+Shift+M (Мьют) · Alt+Shift+R (Рошан / Босс) · Alt+Shift+D (Таймер Deadlock)',
+    metrics: [
+      { value: 'GSI :41935', label: 'Dota 2 авто-тайминги' },
+      { value: '5–30 с', label: 'Предупреждение заранее' },
+      { value: 'Анти-тильт', label: 'Пауза после серии L' },
+    ],
+    features: [
+      { title: 'Тайминги Dota 2 по GSI', detail: 'Стак :54, Lotus, Bounty, Power/Wisdom руны, Tormentor, окно Рошана 8–11 мин и предупреждение о байбеке.' },
+      { title: 'Тайминги Deadlock', detail: 'Отслеживает console.log (-condebug) или ручной таймер: руны моста (5:00), урна душ и мид-босс.' },
+      { title: 'Голос, сигнал или оба', detail: 'Русский TTS через SpeechSynthesis и мягкие Web Audio бипы с гибкой громкостью.' },
+      { title: '1-клик установка .cfg', detail: 'Сам находит библиотеку Steam и кладёт gamestate_integration_gigavoice.cfg.' },
+      { title: 'Анти-тильт сторож', detail: 'Считает серию W/L, при достижении порога поражений советует паузу 5 мин и шлёт Windows Toast.' },
+      { title: 'Глобальные хоткеи', detail: 'Переназначаемые сочетания клавиш прямо в окне и журнал последних 12 подсказок.' },
+    ],
+    requirements: ['Windows 10 / 11 (64-bit)', 'WebView2 (встроен в Windows 11)', 'Только Valve GSI и чтение console.log (0 инъекций)'],
+    installSteps: [
+      'Запусти gigavoice-copilot.exe и выбери режим Dota 2 или Deadlock.',
+      'Для Dota 2 нажми «Установить GSI .cfg» (1 раз), для Deadlock добавь -condebug или жми Alt+Shift+D.',
+      'Настрой громкость, режим (голос / сигнал) и проверь звук кнопкой «Тест голоса».',
+    ],
+  },
 ];
 
 export const ROADMAP_APPS: readonly RoadmapAppSpec[] = [
@@ -653,38 +694,6 @@ export const ROADMAP_APPS: readonly RoadmapAppSpec[] = [
       'Авто-импорт истории из data_2 кэша по проверенным доменам HoYoverse.',
       'Расчёт пити 50/50 / 75/25, статистика удачи и импорт/экспорт SRGF/UIGF v4.',
       'Живые таймеры энергии освоения, батареи, Виртуальной вселенной и сбросов.',
-    ],
-  },
-  {
-    id: 'gigastrat-board',
-    name: 'GigaStrat Board',
-    discipline: 'multi',
-    disciplineLabel: 'Праки и капитаны',
-    stage: 'Следующая волна',
-    accent: '#c8ff2e',
-    stack: 'Rust · WebSocket · HiDPI Canvas',
-    safety: 'Полностью внешняя тактическая доска',
-    tagline: 'Интерактивная доска карт Deadlock, Dota 2, CS2 и Valorant для разбора стратегий.',
-    bullets: [
-      'Свободное рисование стрелок, иконок героев/агентов, смоков, вардов и ультов.',
-      'Синхронизация комнаты с тиммейтами по ссылке и пошаговые слайды выхода.',
-      'Экспорт готовой схемы в PNG или JSON для канала #тактики в Discord.',
-    ],
-  },
-  {
-    id: 'gigavod-coach',
-    name: 'GigaVOD Coach',
-    discipline: 'tools',
-    disciplineLabel: 'Разбор видео',
-    stage: 'Следующая волна',
-    accent: '#f5a623',
-    stack: 'Rust · HTTP Range · Canvas Draw',
-    safety: 'Локальные MP4 / MKV записи',
-    tagline: 'Плеер для тренеров: замедление 0.25×, рисование поверх видео и импорт таймкодов.',
-    bullets: [
-      'Покадровая перемотка, стрелки/круги поверх паузы и мгновенный скриншот.',
-      'Импорт JSON/CSV-меток напрямую из GigaScrim Agent и GigaVal Clip.',
-      'Сборка короткого резюме ошибок со скриншотами в Markdown/HTML.',
     ],
   },
   {
@@ -1102,6 +1111,28 @@ function renderAppArtwork(id: DownloadableAppId): string {
     <text x="30" y="216" fill="#7c92b0">Drop JSON into /deadlock/match/151765909/replay</text>
   </g>
 </svg>`;
+    case 'gigavoice-copilot':
+      return `<svg class="app-art" viewBox="0 0 460 250" role="img" aria-label="Превью GigaVoice Co-Pilot">
+  <rect width="460" height="250" rx="16" fill="#061119"/>
+  <rect x="16" y="16" width="428" height="78" rx="13" fill="#0a1a26" stroke="rgba(110,224,196,0.48)"/>
+  <text x="34" y="42" fill="#6ee0c4" font-family="JetBrains Mono, monospace" font-size="7.4">● VALVE GSI :41935 · ГОЛОС + СИГНАЛ · −15с</text>
+  <text x="34" y="76" fill="#f1f6fc" font-family="Unbounded, sans-serif" font-size="24" font-weight="700">13:46</text>
+  <g stroke="#c8ff2e" stroke-width="4" stroke-linecap="round">
+    <line x1="340" y1="48" x2="340" y2="66"/><line x1="354" y1="36" x2="354" y2="78"/>
+    <line x1="368" y1="42" x2="368" y2="72"/><line x1="382" y1="32" x2="382" y2="82"/>
+    <line x1="396" y1="46" x2="396" y2="68"/><line x1="410" y1="52" x2="410" y2="62"/>
+  </g>
+  <g font-family="JetBrains Mono, monospace" font-size="7.5">
+    <rect x="16" y="108" width="136" height="58" rx="11" fill="rgba(200,255,46,0.1)" stroke="rgba(200,255,46,0.4)"/>
+    <text x="28" y="130" fill="#9fb0c8">WISDOM RUNE</text><text x="28" y="151" fill="#c8ff2e" font-size="11" font-weight="700">через 00:14</text>
+    <rect x="162" y="108" width="136" height="58" rx="11" fill="rgba(255,210,87,0.1)" stroke="rgba(255,210,87,0.38)"/>
+    <text x="174" y="130" fill="#9fb0c8">СТАК :54</text><text x="174" y="151" fill="#ffd257" font-size="11" font-weight="700">через 00:08</text>
+    <rect x="308" y="108" width="136" height="58" rx="11" fill="rgba(110,224,196,0.1)" stroke="rgba(110,224,196,0.38)"/>
+    <text x="320" y="130" fill="#9fb0c8">АНТИ-ТИЛЬТ</text><text x="320" y="151" fill="#6ee0c4" font-size="11" font-weight="700">Серия 2W ✓</text>
+  </g>
+  <rect x="16" y="182" width="428" height="48" rx="11" fill="#08141e" stroke="rgba(255,255,255,0.09)"/>
+  <text x="32" y="210" fill="#dbe7fa" font-family="JetBrains Mono, monospace" font-size="7.8">♪ «Через 15 секунд руна мудрости и стак на :54»</text>
+</svg>`;
   }
 }
 
@@ -1453,6 +1484,8 @@ function renderTopbar(readyCount: number, draftUrl?: string | null): string {
     <a class="chip active" href="/apps">Софт (${readyCount})</a>
     <a class="chip" href="/deadlock/player">Deadlock</a>
     <a class="chip" href="/wrapped">Wrapped</a>
+    <a class="chip" href="/strat">Тактики</a>
+    <a class="chip" href="/vod">VOD</a>
     <a class="chip" href="/genshin/player">Genshin</a>
   </div>
   <div class="nav-row">
@@ -1558,6 +1591,9 @@ ${renderTopbar(readyCount, options.draftUrl)}
     <span style="display:flex;gap:1rem;flex-wrap:wrap">
       <a href="/dota/replay" style="color:inherit;text-decoration:none">2D Dota</a>
       <a href="/cs2/replay" style="color:inherit;text-decoration:none">2D CS2</a>
+      <a href="/strat" style="color:inherit;text-decoration:none">GigaStrat</a>
+      <a href="/vod" style="color:inherit;text-decoration:none">GigaVOD</a>
+      <a href="/wrapped" style="color:inherit;text-decoration:none">Wrapped</a>
       <a href="/api/apps" style="color:inherit;text-decoration:none">API</a>
     </span>
     <span>${escape(SERVER_CREDIT)}</span>

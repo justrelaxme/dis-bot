@@ -1,5 +1,9 @@
 import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
+  EmbedBuilder,
   Events,
   PermissionFlagsBits,
   SlashCommandBuilder,
@@ -20,6 +24,8 @@ import { renderSvgToPng } from '../web/deadlock-card-png.js';
 import { loadServerClubReport } from '../web/deadlock-club.js';
 import type { DeadlockClubReport } from '../web/deadlock-meta.js';
 import { createDeadlockStatsService, parseDeadlockAccountId, type DeadlockStatsService, type FetchLike } from '../web/deadlock-stats.js';
+import { generateRoomId, STRAT_MAPS } from '../web/strat-board.js';
+import { generateVodRoomId } from '../web/vod-room.js';
 import {
   buildClubWrappedMessage,
   buildPersonalWrapped,
@@ -579,9 +585,79 @@ export function createNewsModule(deps: NewsModuleDeps): BotModule {
     },
   };
 
+  const stratCommand: CommandDefinition = {
+    builder: new SlashCommandBuilder()
+      .setName('strat')
+      .setDescription('Создать живую тактическую доску по ссылке для всей команды')
+      .addStringOption((opt) =>
+        opt
+          .setName('карта')
+          .setDescription('Карта по умолчанию')
+          .addChoices(
+            { name: 'Deadlock', value: 'dl-cursed-apple' },
+            { name: 'Dota 2', value: 'dota-map' },
+            { name: 'CS2 · Mirage', value: 'cs2-mirage' },
+            { name: 'CS2 · Dust 2', value: 'cs2-dust2' },
+            { name: 'CS2 · Inferno', value: 'cs2-inferno' },
+            { name: 'CS2 · Ancient', value: 'cs2-ancient' },
+            { name: 'CS2 · Anubis', value: 'cs2-anubis' },
+            { name: 'CS2 · Nuke', value: 'cs2-nuke' },
+            { name: 'Valorant · Ascent', value: 'val-ascent' },
+            { name: 'Valorant · Bind', value: 'val-bind' },
+            { name: 'Valorant · Haven', value: 'val-haven' },
+            { name: 'Valorant · Split', value: 'val-split' },
+            { name: 'Valorant · Lotus', value: 'val-lotus' },
+            { name: 'Valorant · Sunset', value: 'val-sunset' },
+          ),
+      )
+      .addStringOption((opt) => opt.setName('название').setDescription('Короткое название тактики').setMaxLength(80)),
+    defer: { ephemeral: false },
+    async execute(interaction): Promise<void> {
+      const mapId = interaction.options.getString('карта') ?? 'dl-cursed-apple';
+      const title = interaction.options.getString('название')?.trim() || '';
+      const mapSpec = STRAT_MAPS.find((m) => m.id === mapId) ?? STRAT_MAPS[0]!;
+      const base = config.PUBLIC_BASE_URL.trim().replace(/\/+$/u, '');
+      const qs = new URLSearchParams({ map: mapSpec.id, ...(title ? { title } : {}) }).toString();
+      const url = `${base}/strat?${qs}`;
+      const embed = new EmbedBuilder()
+        .setColor(0xc8ff2e)
+        .setAuthor({ name: `GigaStrat Board · ${mapSpec.name}` })
+        .setTitle(title || `Тактическая доска #${generateRoomId().slice(0, 4)}`)
+        .setDescription('Стрелки, смоки, варды, фишки команд, слайды выхода и живые курсоры.\nНажми кнопку и скинь открывшийся URL комнаты тиммейтам — или используйте прямо `/strat`.');
+      const directRoom = `${base}/strat/${generateRoomId()}`;
+      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Войти в общую комнату ↗').setURL(directRoom),
+        new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(`Выбрать ${mapSpec.name}`.slice(0, 80)).setURL(url),
+      );
+      await interaction.editReply({ embeds: [embed], components: [row], allowedMentions: { parse: [] } });
+    },
+  };
+
+  const vodCommand: CommandDefinition = {
+    builder: new SlashCommandBuilder()
+      .setName('vod')
+      .setDescription('Создать общую комнату разбора видео или 2D-реплея с рисованием')
+      .addStringOption((opt) => opt.setName('название').setDescription('Что разбираем (матч, раунд, карта)').setMaxLength(80)),
+    defer: { ephemeral: false },
+    async execute(interaction): Promise<void> {
+      const title = interaction.options.getString('название')?.trim() || 'Совместный разбор матча';
+      const base = config.PUBLIC_BASE_URL.trim().replace(/\/+$/u, '');
+      const roomUrl = `${base}/vod/${generateVodRoomId()}`;
+      const embed = new EmbedBuilder()
+        .setColor(0x5eb2ff)
+        .setAuthor({ name: 'GigaVOD Room · Watch-Party' })
+        .setTitle(title)
+        .setDescription('Общие пауза, перемотка, скорость `0.25×`, рисование стрелок поверх кадра, метки времени и загрузка локального MP4/WebM или 2D-реплея JSON.');
+      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Открыть комнату ↗').setURL(roomUrl),
+      );
+      await interaction.editReply({ embeds: [embed], components: [row], allowedMentions: { parse: [] } });
+    },
+  };
+
   return {
     name: 'news',
-    commands: [newsCommand, metaCommand, wrappedCommand],
+    commands: [newsCommand, metaCommand, wrappedCommand, stratCommand, vodCommand],
     events: [onReady],
     jobs: [metaPatchesJob, weeklyWrappedJob],
   };
