@@ -437,6 +437,7 @@ ${buildThreeImportMap(inv.hasLocalThree)}
     <a class="chip" href="/worlds">Система</a>
   </div>
   <div class="nav-row">
+    <a class="chip" href="/apps">⬇ Софт</a>
     <a class="chip" href="/leaderboard/deadlock">Лидерборд</a>
     ${draftUrl ? `<a class="chip hi" href="${escape(draftUrl)}">Драфт ↗</a>` : ''}
   </div>

@@ -428,6 +428,7 @@ ${buildThreeImportMap(inv.hasLocalThree)}
     <a class="chip" href="/worlds">Система</a>
   </div>
   <div class="nav-row">
+    <a class="chip" href="/apps">⬇ Софт</a>
     <a class="chip" href="/deadlock/player">Стата DL</a>
     <a class="chip" href="/leaderboard/genshin">Лидерборд</a>
   </div>

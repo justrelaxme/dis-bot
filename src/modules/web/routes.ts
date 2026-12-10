@@ -34,6 +34,7 @@ import {
   type PlayerView,
 } from './render.js';
 import { listVerifiedSteamClubLinks, loadServerClubReport, renderDeadlockClubPage } from './deadlock-club.js';
+import { registerAppsRoutes } from './apps-page.js';
 import { createDeadlockStatsService, registerDeadlockStatsRoutes } from './deadlock-stats.js';
 import { renderGenshinClubPage } from './genshin-pages.js';
 import { createGenshinStatsService, loadGenshinClubReport, registerGenshinStatsRoutes } from './genshin-stats.js';
@@ -141,6 +142,10 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
     resolveDraftUrl: resolveDeadlockDraftUrl,
     resolveClubAccountIds: async () => new Set((await listVerifiedSteamClubLinks(db)).map((l) => l.accountId)),
+  });
+  registerAppsRoutes(server, {
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+    resolveDraftUrl: resolveDeadlockDraftUrl,
   });
 
   server.get<{ Querystring: { refresh?: string } }>('/deadlock/club', async (request, reply) => {
