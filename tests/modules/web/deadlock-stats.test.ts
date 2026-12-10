@@ -4,6 +4,11 @@ import { createDlDigestCommand } from '../../../src/modules/identity/commands/dl
 import { createDlStatsCommand } from '../../../src/modules/identity/commands/dlstats.js';
 import { renderSvgToPng } from '../../../src/modules/web/deadlock-card-png.js';
 import {
+  buildMetadataReplayFilm,
+  renderDeadlockReplayPage,
+  REPLAY_CLIENT_SCRIPT,
+} from '../../../src/modules/web/deadlock-replay.js';
+import {
   buildDeadlockDigestMessage,
   CLUB_CLIENT_SCRIPT,
   LIVE_CLIENT_SCRIPT,
@@ -648,5 +653,89 @@ describe('статистика игрока Deadlock', () => {
     const payload = editReply.mock.calls[0]?.[0] as { embeds: { data: { title?: string } }[]; components: unknown[] };
     expect(payload.embeds[0]?.data.title).toContain('Yoshi');
     expect(payload.components).toHaveLength(1);
+  });
+
+  it('builds deterministic 2D replay film with death grades, episodes, and valid client script', () => {
+    const match = buildMatchDetail(
+      {
+        match_info: {
+          match_id: 151765909,
+          duration_s: 1620,
+          winning_team: 0,
+          start_time: 1_760_000_000,
+          mid_boss: [{ team_killed: 0, team_claimed: 0, destroyed_time_s: 960 }],
+          players: [
+            {
+              account_id: 101,
+              player_slot: 1,
+              hero_id: 13,
+              team: 0,
+              kills: 6,
+              deaths: 2,
+              assists: 4,
+              net_worth: 26000,
+              level: 16,
+              stats: [
+                { time_stamp_s: 300, net_worth: 5000 },
+                { time_stamp_s: 600, net_worth: 12000 },
+                { time_stamp_s: 900, net_worth: 21000 },
+              ],
+              death_details: [
+                { game_time_s: 210, time_to_kill_s: 1.9, killer_player_slot: 2, death_duration_s: 15, death_pos: { x: 1200, y: -900 }, killer_pos: { x: 800, y: -600 } },
+                { game_time_s: 740, time_to_kill_s: 5.4, killer_player_slot: 2, death_duration_s: 28, death_pos: { x: -400, y: 1500 }, killer_pos: { x: -100, y: 1200 } },
+              ],
+            },
+            {
+              account_id: 202,
+              player_slot: 2,
+              hero_id: 1,
+              team: 1,
+              kills: 2,
+              deaths: 1,
+              assists: 1,
+              net_worth: 19000,
+              level: 14,
+              stats: [
+                { time_stamp_s: 300, net_worth: 4800 },
+                { time_stamp_s: 600, net_worth: 8000 },
+                { time_stamp_s: 900, net_worth: 14500 },
+              ],
+              death_details: [
+                { game_time_s: 744, time_to_kill_s: 4.1, killer_player_slot: 1, death_duration_s: 25, death_pos: { x: -120, y: 1180 }, killer_pos: { x: -380, y: 1480 } },
+              ],
+            },
+          ],
+        },
+      },
+      new Map([
+        [101, 'Alpha'],
+        [202, 'Bravo'],
+      ]),
+      (id) => ({ id, name: id === 13 ? 'Haze' : 'Infernus', imageUrl: null }),
+    );
+    expect(match).not.toBeNull();
+    const film = buildMetadataReplayFilm(match!, 101);
+    expect(film.schemaVersion).toBe(1);
+    expect(film.source).toBe('metadata');
+    expect(film.summary.coachRating).toBeGreaterThanOrEqual(18);
+    expect(film.summary.coachRating).toBeLessThanOrEqual(99);
+    expect(film.summary.deathsGraded.mistake).toBe(1);
+    expect(film.summary.deathsGraded.trade).toBe(1);
+    expect(film.episodes.some((e) => e.kind === 'objective')).toBe(true);
+    expect(film.episodes.some((e) => e.kind === 'mistake' && e.demoCommand.startsWith('demo_gototick '))).toBe(true);
+    for (let i = 1; i < film.episodes.length; i += 1) {
+      expect(film.episodes[i]!.pauseSec).toBeGreaterThanOrEqual(film.episodes[i - 1]!.pauseSec);
+    }
+    const html = renderDeadlockReplayPage({
+      matchId: 151765909,
+      match: match!,
+      film,
+      focusAccountId: 101,
+      salts: { matchId: 151765909, metadataSalt: 1, replaySalt: 2, demoUrl: 'http://example.invalid/demo.dem.bz2' },
+    });
+    expect(html).toContain('rpCanvas');
+    expect(html).toContain('rpDropzone');
+    expect(html).toContain('gigalock-replay.exe --match 151765909 --focus 101');
+    expect(() => new vm.Script(REPLAY_CLIENT_SCRIPT)).not.toThrow();
   });
 });

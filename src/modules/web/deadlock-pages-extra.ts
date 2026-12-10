@@ -1330,6 +1330,7 @@ export function renderDeadlockMatchPage(options: {
   <div>
     <div class="mb-score"><span style="color:var(--amber)">${m.amberKills}</span> : <span style="color:var(--side-b)">${m.sapphireKills}</span></div>
     <div class="mb-meta">${fmtDur(m.durationSec)} · ${fmtDate(m.startTime)}</div>
+    <div style="margin-top:0.5rem"><a class="chip hi" href="/deadlock/match/${m.matchId}/replay${options.focusAccountId ? `?focus=${options.focusAccountId}` : ''}">▶ Авто-разбор (2D)</a></div>
   </div>
   <div class="mb-team sapphire">
     ${m.winner === 'sapphire' ? '<span class="win-pill">Победа</span>' : ''}

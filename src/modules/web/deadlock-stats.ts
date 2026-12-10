@@ -63,6 +63,11 @@ import {
   renderDeadlockMetaPage,
   renderDeadlockPlayerCardSvg,
 } from './deadlock-pages-extra.js';
+import {
+  buildMetadataReplayFilm,
+  renderDeadlockReplayPage,
+  type DeadlockMatchSalts,
+} from './deadlock-replay.js';
 import { buildThreeImportMap } from './greta-stage.js';
 import { scanModelInventory } from './models.js';
 import { escape } from './render.js';
@@ -1516,6 +1521,7 @@ export interface DeadlockStatsService {
   getCompare(accountIdA: number, accountIdB: number): Promise<{ cardA: DeadlockPlayerCard; cardB: DeadlockPlayerCard; report: CompareReport }>;
   getDuoPlan(accountIdA: number, accountIdB: number): Promise<{ cardA: DeadlockPlayerCard; cardB: DeadlockPlayerCard; plan: DuoPlanReport }>;
   getMatchDetail(matchId: number): Promise<DeadlockMatchDetail | null>;
+  getMatchSalts(matchId: number): Promise<DeadlockMatchSalts | null>;
   getMetaReport(): Promise<MetaPageReport>;
   getActiveMatches(): Promise<ActiveMatchSummary[]>;
 }
@@ -1981,6 +1987,32 @@ export function createDeadlockStatsService(options: {
         },
       });
       return res.value;
+    },
+    async getMatchSalts(matchId) {
+      if (!Number.isSafeInteger(matchId) || matchId <= 0) return null;
+      try {
+        const res = await cache.swr<DeadlockMatchSalts | null>(`deadlock:salts:v1:${matchId}`, {
+          ttlMs: 3_600_000,
+          staleMs: 21_600_000,
+          load: async () => {
+            const raw = await fetchJson<{
+              match_id?: number;
+              metadata_salt?: number | null;
+              replay_salt?: number | null;
+              demo_url?: string | null;
+            }>(`${DEADLOCK_API_BASE}/matches/${matchId}/salts`, true);
+            return {
+              matchId: typeof raw.match_id === 'number' ? raw.match_id : matchId,
+              metadataSalt: typeof raw.metadata_salt === 'number' ? raw.metadata_salt : null,
+              replaySalt: typeof raw.replay_salt === 'number' ? raw.replay_salt : null,
+              demoUrl: typeof raw.demo_url === 'string' && raw.demo_url.length > 0 ? raw.demo_url : null,
+            };
+          },
+        });
+        return res.value;
+      } catch {
+        return null;
+      }
     },
     async getMetaReport() {
       const [meta, synergies, counters, heroes] = await Promise.all([
@@ -3870,5 +3902,46 @@ export function registerDeadlockStatsRoutes(
     } catch (err) {
       return reply.code(502).send({ error: err instanceof Error ? err.message : 'Upstream error.' });
     }
+  });
+
+  server.get<{ Params: { matchId: string }; Querystring: { focus?: string } }>('/deadlock/match/:matchId/replay', async (request, reply) => {
+    const matchId = /^\d{1,14}$/.test(request.params.matchId) ? Number(request.params.matchId) : 0;
+    const focusAccountId = request.query.focus ? parseDeadlockAccountId(request.query.focus) : null;
+    const draftUrl = (await options.resolveDraftUrl?.()) ?? null;
+    if (!matchId) {
+      return reply.code(400).type('text/html; charset=utf-8').send(renderDeadlockReplayPage({ matchId: 0, error: 'Некорректный ID матча.', draftUrl }));
+    }
+    try {
+      const [match, salts] = await Promise.all([service.getMatchDetail(matchId), service.getMatchSalts(matchId)]);
+      const film = match ? buildMetadataReplayFilm(match, focusAccountId) : null;
+      return reply
+        .header('cache-control', 'private, max-age=120')
+        .type('text/html; charset=utf-8')
+        .send(renderDeadlockReplayPage({ matchId, match, film, focusAccountId, salts, draftUrl }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Не удалось загрузить реплей матча.';
+      return reply.code(502).type('text/html; charset=utf-8').send(renderDeadlockReplayPage({ matchId, error: message, draftUrl }));
+    }
+  });
+
+  server.get<{ Params: { matchId: string }; Querystring: { focus?: string } }>('/api/deadlock/match/:matchId/replay', async (request, reply) => {
+    const matchId = /^\d{1,14}$/.test(request.params.matchId) ? Number(request.params.matchId) : 0;
+    const focusAccountId = request.query.focus ? parseDeadlockAccountId(request.query.focus) : null;
+    if (!matchId) return reply.code(400).send({ error: 'Invalid match ID.' });
+    try {
+      const match = await service.getMatchDetail(matchId);
+      if (!match) return reply.code(404).send({ error: 'Match not found.' });
+      return reply.header('cache-control', 'private, max-age=120').send(buildMetadataReplayFilm(match, focusAccountId));
+    } catch (err) {
+      return reply.code(502).send({ error: err instanceof Error ? err.message : 'Upstream error.' });
+    }
+  });
+
+  server.get<{ Params: { matchId: string } }>('/api/deadlock/match/:matchId/salts', async (request, reply) => {
+    const matchId = /^\d{1,14}$/.test(request.params.matchId) ? Number(request.params.matchId) : 0;
+    if (!matchId) return reply.code(400).send({ error: 'Invalid match ID.' });
+    const salts = await service.getMatchSalts(matchId);
+    if (!salts) return reply.code(404).send({ error: 'Salts unavailable.' });
+    return reply.header('cache-control', 'public, max-age=300').send(salts);
   });
 }
