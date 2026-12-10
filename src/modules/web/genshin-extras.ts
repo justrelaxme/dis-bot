@@ -1775,7 +1775,7 @@ export function registerGenshinExtrasRoutes(
       return buildAkashaGroups(entries.map((e) => ({ uid: e.card.uid, owner: e.card.nickname, card: e.card })));
     };
     if (!options.cache) return load();
-    const res = await options.cache.swr<AkashaHeroGroup[]>(`genshin:akasha:v5:${options.guildId ?? 'default'}`, {
+    const res = await options.cache.swr<AkashaHeroGroup[]>(`genshin:akasha:v6:${options.guildId ?? 'default'}`, {
       ttlMs: 6 * 60_000,
       staleMs: 18 * 60_000,
       load,

@@ -26,7 +26,8 @@ export type DownloadableAppId =
   | 'gigaping-radar'
   | 'gigacfg-vault'
   | 'gigasound-deck'
-  | 'gigavoice-copilot';
+  | 'gigavoice-copilot'
+  | 'gigascan';
 
 export interface DownloadableAppSpec {
   id: DownloadableAppId;
@@ -677,6 +678,46 @@ export const DOWNLOADABLE_APPS: readonly DownloadableAppSpec[] = [
       'Настрой громкость, режим (голос / сигнал) и проверь звук кнопкой «Тест голоса».',
     ],
   },
+  {
+    id: 'gigascan',
+    name: 'GigaScan',
+    version: '0.2.0',
+    badge: 'NEW',
+    discipline: 'genshin',
+    disciplineLabel: 'Genshin Impact',
+    platform: 'Windows 10/11 x64',
+    formatLabel: 'Portable GUI .exe',
+    fileName: 'gigascan.exe',
+    iconFile: 'gigascan.png',
+    envUrlKey: 'GIGASCAN_DOWNLOAD_URL',
+    accent: '#ffdc5e',
+    tagline: 'Экспорт всех героев и сумки артефактов Genshin в GOOD v3 JSON (RU + EN)',
+    summary:
+      'Два полностью безопасных режима в одном окне (0 чтения памяти и инъекций): мгновенный синк всех персонажей, конст, талантов, оружия и надетых билдов через HoYoLAB Battle Chronicle за 2 секунды плюс экранный OCR-сканер сумки на встроенном Windows OCR с поддержкой русского и английского языка (ручной «Ловец кадров» или автоскан сетки со стопом по ESC).',
+    webHref: '/genshin/builder',
+    webLabel: 'Конструктор пачек →',
+    quickCmdLabel: 'Формат экспорта',
+    quickCmd: '%USERPROFILE%\\Documents\\GigaScan\\gigascan-<UID>.json  (GOOD v3)',
+    metrics: [
+      { value: '2 сек', label: 'Синк HoYoLAB' },
+      { value: 'RU + EN', label: 'Windows WinRT OCR' },
+      { value: 'GOOD v3', label: 'Для /genshin/builder' },
+    ],
+    features: [
+      { title: 'HoYoLAB за 2 секунды', detail: 'Выгружает весь ростер аккаунта, консты, таланты, оружие и надетые артефакты без прокликивания.' },
+      { title: 'Русский и английский OCR', detail: 'Использует системный Windows.Media.Ocr — не нужно переключать язык игры и качать тяжёлые веса.' },
+      { title: 'Режим «Ловец кадров»', detail: 'Без единого автоклика: сам листаешь сумку в игре, GigaScan ловит смену карточки и убирает дубли.' },
+      { title: 'Автоскан сетки + ESC-стоп', detail: 'Последовательно обходит слоты сумки до выбранного уровня (+12/+16/+20), останавливается по ESC или рывку мыши.' },
+      { title: 'Живая калибровка рамки', detail: 'Кнопка «Тест кадра» показывает обрезанный скрин, сырой текст и распарсенный артефакт прямо в окне.' },
+      { title: 'Умная склейка в GOOD v3', detail: 'Объединяет точный ростер из HoYoLAB со снятыми артефактами из сумки для оптимизатора на сайте.' },
+    ],
+    requirements: ['Windows 10 / 11 (64-bit)', 'WebView2 (встроен в Windows 11)', 'Языковой пакет Windows OCR (ru-RU и/или en-US) для режима сумки'],
+    installSteps: [
+      'Запусти gigascan.exe — для всех героев и надетых билдов введи UID и Cookie на вкладке «HoYoLAB».',
+      'Для снятых артефактов из сумки открой сумку в окне Genshin (16:9), проверь рамку кнопкой «Тест кадра» и запусти «Ловец кадров» или «Автоскан».',
+      'Нажми «Сохранить GOOD JSON» и перетащи файл в /genshin/builder.',
+    ],
+  },
 ];
 
 export const ROADMAP_APPS: readonly RoadmapAppSpec[] = [
@@ -1132,6 +1173,28 @@ function renderAppArtwork(id: DownloadableAppId): string {
   </g>
   <rect x="16" y="182" width="428" height="48" rx="11" fill="#08141e" stroke="rgba(255,255,255,0.09)"/>
   <text x="32" y="210" fill="#dbe7fa" font-family="JetBrains Mono, monospace" font-size="7.8">♪ «Через 15 секунд руна мудрости и стак на :54»</text>
+</svg>`;
+    case 'gigascan':
+      return `<svg class="app-art" viewBox="0 0 460 250" role="img" aria-label="Превью GigaScan">
+  <rect width="460" height="250" rx="16" fill="#080a16"/>
+  <rect x="16" y="16" width="204" height="218" rx="13" fill="#0f1224" stroke="rgba(255,220,94,0.45)"/>
+  <text x="30" y="42" fill="#ffdc5e" font-family="JetBrains Mono, monospace" font-size="7.4">✦ WINDOWS OCR · RU + EN</text>
+  <rect x="30" y="56" width="176" height="104" rx="10" fill="#151933" stroke="rgba(94,234,212,0.5)" stroke-dasharray="4 3"/>
+  <line x1="30" y1="108" x2="206" y2="108" stroke="#5eead4" stroke-width="2.5"/>
+  <text x="42" y="82" fill="#f7f4ec" font-family="Unbounded, sans-serif" font-size="10.5" font-weight="600">Цветок +20</text>
+  <text x="42" y="100" fill="#ffdc5e" font-family="JetBrains Mono, monospace" font-size="8.2">КШ +10.9% · КУ +22.5%</text>
+  <text x="42" y="130" fill="#9fb0c8" font-family="JetBrains Mono, monospace" font-size="7.4">МС +21 · Ночь открытия неба</text>
+  <text x="42" y="148" fill="#5eead4" font-family="JetBrains Mono, monospace" font-size="7.2">44.3 CV · добавлен ✓</text>
+  <text x="30" y="190" fill="#f7f4ec" font-family="JetBrains Mono, monospace" font-size="8">ESC — мгновенный стоп</text>
+  <text x="30" y="210" fill="#7c92b0" font-family="JetBrains Mono, monospace" font-size="7">0 чтения памяти игры</text>
+  <rect x="236" y="16" width="208" height="102" rx="13" fill="#0f1426" stroke="rgba(196,139,255,0.42)"/>
+  <text x="252" y="42" fill="#c48bff" font-family="JetBrains Mono, monospace" font-size="7.4">⚡ HOYOLAB СИНК · 2 СЕК</text>
+  <text x="252" y="74" fill="#f7f4ec" font-family="Unbounded, sans-serif" font-size="18" font-weight="700">68 героев</text>
+  <text x="252" y="96" fill="#9fb0c8" font-family="JetBrains Mono, monospace" font-size="7.4">консты · таланты · оружие</text>
+  <rect x="236" y="132" width="208" height="102" rx="13" fill="#0e161d" stroke="rgba(94,234,212,0.42)"/>
+  <text x="252" y="158" fill="#5eead4" font-family="JetBrains Mono, monospace" font-size="7.4">📦 ЭКСПОРТ GOOD v3 JSON</text>
+  <text x="252" y="190" fill="#ffdc5e" font-family="Unbounded, sans-serif" font-size="16" font-weight="700">gigascan.json</text>
+  <text x="252" y="212" fill="#9fb0c8" font-family="JetBrains Mono, monospace" font-size="7.4">→ /genshin/builder</text>
 </svg>`;
   }
 }

@@ -339,6 +339,90 @@ export function buildGoodGameDataIndex(raw: {
   return { ...raw, charByKey, weaponByKey, setByKey };
 }
 
+export interface PlayableCatalogEntry {
+  avatarId: number;
+  name: string;
+  element: string;
+  rarity: 4 | 5;
+  build: GenshinCharacterBuild;
+}
+
+/** Строит список всех остальных играбельных персонажей из Enka `avatars.json` (lv.90 C0 с реальной базой) для выбора в конструкторе. */
+export function buildPlayableCatalogFromGoodData(data: GoodGameData): PlayableCatalogEntry[] {
+  const out: PlayableCatalogEntry[] = [];
+  for (const [idStr, meta] of Object.entries(data.avatars)) {
+    if (!/^\d+$/.test(idStr)) continue;
+    const avatarId = Number.parseInt(idStr, 10);
+    if (avatarId < 10_000_002 || avatarId >= 10_000_900 || avatarId === 10_000_117 || avatarId === 10_000_118) continue;
+    const elKey = ENKA_EL_MAP[meta.Element ?? ''];
+    if (!elKey) continue;
+    const hash = meta.NameTextMapHash !== undefined ? String(meta.NameTextMapHash) : '';
+    const name = (hash && (data.locRu[hash] || data.locEn[hash])) || '';
+    if (!name || name.toLowerCase().includes('manekin') || name.toLowerCase().includes('манекен')) continue;
+    const promo = meta.PromoteProps?.[6] ?? {};
+    const baseHp = Math.round((meta.BaseProps?.['1'] ?? 1000) * lookupCurve(data.curves, meta.PropGrowCurves?.['1'], 90) + (promo['1'] ?? 0));
+    const baseAtk = Math.round((meta.BaseProps?.['4'] ?? 25) * lookupCurve(data.curves, meta.PropGrowCurves?.['4'], 90) + (promo['4'] ?? 0) + 510);
+    const baseDef = Math.round((meta.BaseProps?.['7'] ?? 55) * lookupCurve(data.curves, meta.PropGrowCurves?.['7'], 90) + (promo['7'] ?? 0));
+    const element = ELEMENT_THEME[elKey];
+    const imgs = deriveImages(meta.SideIconName);
+    const rarity: 4 | 5 = meta.QualityType === 'QUALITY_PURPLE' ? 4 : 5;
+    out.push({
+      avatarId,
+      name,
+      element: element.label,
+      rarity,
+      build: {
+        avatarId,
+        name,
+        element,
+        rarity,
+        level: 90,
+        maxLevel: 90,
+        friendship: 10,
+        constellationsUnlocked: 0,
+        constellations: [],
+        talents: [6, 9, 9].map((lv, i) => ({ id: i + 1, base: lv, extra: 0, total: lv, crowned: false, iconUrl: null })),
+        crowns: 0,
+        iconUrl: imgs.iconUrl,
+        sideIconUrl: imgs.sideIconUrl,
+        splashUrl: imgs.splashUrl,
+        scaling: HP_SCALERS.has(avatarId) ? 'hp' : DEF_SCALERS.has(avatarId) ? 'def' : EM_SCALERS.has(avatarId) ? 'em' : 'atk',
+        scalingLabel: SCALING_LABELS[HP_SCALERS.has(avatarId) ? 'hp' : DEF_SCALERS.has(avatarId) ? 'def' : EM_SCALERS.has(avatarId) ? 'em' : 'atk'],
+        stats: {
+          hp: Math.round(baseHp * 1.45 + 4780),
+          baseHp,
+          atk: Math.round(baseAtk * 1.7 + 311),
+          baseAtk,
+          def: Math.round(baseDef * 1.2),
+          baseDef,
+          em: EM_SCALERS.has(avatarId) ? 720 : 80,
+          critRate: 55,
+          critDmg: 110,
+          er: 170,
+          healBonus: 0,
+          dmgBonusLabel: `${element.label} урон`,
+          dmgBonus: 0,
+        },
+        weapon: null,
+        artifacts: [],
+        sets: [],
+        totalCv: 0,
+        circletMainCv: 0,
+        totalCvWithCirclet: 0,
+        totalCvFull: 220,
+        exactRollCv: false,
+        avgRvPct: 0,
+        buildScore: 0,
+        buildGrade: 'B',
+        radar: [],
+        advice: { summary: '', weakestSlot: null, critRatioText: '', critRatioScore: 70, strengths: [], tips: [] },
+      },
+    });
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  return out;
+}
+
 let memoryGoodData: { data: GoodGameData; expiresAt: number } | null = null;
 
 /** Загружает официальные таблицы кривых, персонажей, оружия и сетов Enka.Network (кэш 12 ч). */

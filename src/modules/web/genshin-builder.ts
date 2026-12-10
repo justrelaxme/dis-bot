@@ -9,6 +9,7 @@ import {
   F2P_SUPPORT_CATALOG,
   SIGNATURE_WEAPONS,
   SUPPORT_SET_PRESETS,
+  SUPPORT_WEAPON_PRESETS,
   computePullValueRankings,
   computeSubstatPriorities,
   detectSignatureWeapon,
@@ -22,12 +23,14 @@ import {
   type SubstatRollPriority,
 } from './genshin-dps.js';
 import {
+  buildPlayableCatalogFromGoodData,
   createGoodImportStore,
   loadGoodGameData,
   loadMergedEnkaRoster,
   optimizeCharacterArtifacts,
   parseGoodJsonRoster,
   type GoodImportStore,
+  type PlayableCatalogEntry,
   type RosterEntrySource,
 } from './genshin-good.js';
 import { renderGenshinShell } from './genshin-pages.js';
@@ -45,6 +48,7 @@ const IMPORT_BODY_LIMIT = 5_242_880; // 5 MB (полный GOOD JSON)
 const SYNC_BODY_LIMIT = 4_096;
 const VALID_WEAPON_MODES = new Set(['own', 'signature', 'nosig']);
 const VALID_SUPPORT_SETS = new Set(SUPPORT_SET_PRESETS.map((s) => s.id));
+const VALID_SUPPORT_WEAPONS = new Set(SUPPORT_WEAPON_PRESETS.map((w) => w.id));
 const VALID_CARRY_SETS = new Set(CARRY_SET_PRESETS.map((s) => s.id));
 const BENCHMARK_BY_ID = new Map(BENCHMARK_SUPPORT_CATALOG.map((b) => [b.avatarId, b]));
 const F2P_BY_ID = new Map(F2P_SUPPORT_CATALOG.map((b) => [b.avatarId, b]));
@@ -411,10 +415,15 @@ const BUILDER_STYLE = `
 .gb-slot-meta { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); min-height: 1em; }
 .gb-field { display: grid; gap: 0.24rem; }
 .gb-field label { font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
-.gb-field select, .gb-field input[type="number"] {
+.gb-field select, .gb-field input[type="number"], .gb-field input[type="search"] {
   width: 100%; padding: 0.48rem 0.68rem; border-radius: 11px;
   border: 1px solid var(--line-hi); background: #0a1020; color: var(--ink); font: 400 0.8rem/1.3 var(--sans);
 }
+.gb-row-wep { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(66px, 0.58fr); gap: 0.45rem; }
+.gb-help { margin-top: 0.42rem; font-size: 0.75rem; color: var(--muted); }
+.gb-help summary { cursor: pointer; font-family: var(--mono); font-size: 0.6rem; color: var(--el); }
+.gb-help ol { margin: 0.45rem 0 0; padding-left: 1.25rem; display: grid; gap: 0.25rem; line-height: 1.45; }
+.gb-help a { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; }
 .gb-field select:focus, .gb-field input:focus { outline: none; border-color: var(--el); }
 .gb-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .gb-row3 { display: grid; grid-template-columns: 1.25fr 0.75fr 0.75fr; gap: 0.45rem; }
@@ -491,6 +500,8 @@ export const GENSHIN_BUILDER_CLIENT_SCRIPT = String.raw`(function () {
   var topDpsRows = init.topAccountDps || [];
   var f2pList = init.f2p || [];
   var benchmarks = init.benchmarks || [];
+  var extraChars = init.extraChars || [];
+  var supWepDefaults = init.supWepDefaults || {};
   var sigs = init.signatures || {};
   var baseRoster = roster.slice();
   var baseTopDps = topDpsRows.slice();
@@ -501,8 +512,10 @@ export const GENSHIN_BUILDER_CLIENT_SCRIPT = String.raw`(function () {
   var rosterMap = {};
   var f2pMap = {};
   var benchMap = {};
+  var extraMap = {};
   f2pList.forEach(function (f) { f2pMap[String(f.avatarId)] = f; });
   benchmarks.forEach(function (b) { benchMap[String(b.avatarId)] = b; });
+  extraChars.forEach(function (x) { extraMap[String(x.avatarId)] = x; });
   function rebuildRosterMap() {
     rosterMap = {};
     roster.forEach(function (r) { rosterMap[String(r.avatarId)] = r; });
@@ -535,9 +548,12 @@ export const GENSHIN_BUILDER_CLIENT_SCRIPT = String.raw`(function () {
 
   var supEls = [0, 1, 2].map(function (i) {
     return {
+      search: document.getElementById('gbSupSearch' + i),
       sel: document.getElementById('gbSupSel' + i),
       cons: document.getElementById('gbSupCons' + i),
       set: document.getElementById('gbSupSet' + i),
+      wep: document.getElementById('gbSupWep' + i),
+      ref: document.getElementById('gbSupRef' + i),
       meta: document.getElementById('gbSupMeta' + i),
     };
   });
@@ -570,6 +586,52 @@ export const GENSHIN_BUILDER_CLIENT_SCRIPT = String.raw`(function () {
     return d;
   }
 
+  function fillOneSupportSelect(s, query) {
+    if (!s.sel) return;
+    var q = String(query || '').trim().toLowerCase().replace(/ё/g, 'е');
+    var match = function (txt) { return !q || txt.toLowerCase().replace(/ё/g, 'е').indexOf(q) !== -1; };
+    var prev = s.sel.value;
+    var frag = document.createDocumentFragment();
+    var emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = q ? '— Показаны совпадения —' : '— Пустой слот —';
+    frag.appendChild(emptyOpt);
+
+    var addGroup = function (label, items) {
+      if (!items.length) return;
+      var og = document.createElement('optgroup');
+      og.label = label + ' (' + items.length + ')';
+      items.forEach(function (it) {
+        var o = document.createElement('option');
+        o.value = it.val;
+        o.textContent = it.txt;
+        og.appendChild(o);
+      });
+      frag.appendChild(og);
+    };
+
+    var mineItems = roster
+      .filter(function (r) { return ('roster:' + r.avatarId) === prev || match(r.name + ' ' + r.elementLabel); })
+      .map(function (r) { return { val: 'roster:' + r.avatarId, txt: r.name + ' (C' + r.cons + ' · ур.' + r.level + ' · ' + srcText(r.source) + ')' }; });
+    var f2pItems = f2pList
+      .filter(function (f) { return ('f2p:' + f.avatarId) === prev || match(f.name + ' ' + f.element + ' ' + f.role); })
+      .map(function (f) { return { val: 'f2p:' + f.avatarId, txt: f.name + ' (F2P C' + f.cons + ' · ' + f.role + ')' }; });
+    var benchItems = benchmarks
+      .filter(function (b) { return ('benchmark:' + b.avatarId) === prev || match(b.name + ' ' + b.element + ' ' + b.role); })
+      .map(function (b) { return { val: 'benchmark:' + b.avatarId, txt: b.name + ' (' + b.element + ' · ' + b.role + ')' }; });
+    var extraItems = extraChars
+      .filter(function (x) { return ('extra:' + x.avatarId) === prev || match(x.name + ' ' + x.element); })
+      .map(function (x) { return { val: 'extra:' + x.avatarId, txt: x.name + ' (' + x.element + ' · резонанс/сет/оруж.)' }; });
+
+    addGroup(importToken ? 'Загруженный ростер' : init.isDemo ? 'Демо-витрина' : 'Мой ростер', mineItems);
+    addGroup('База F2P 4★', f2pItems);
+    addGroup('Эталонные саппорты', benchItems);
+    addGroup('Все остальные персонажи', extraItems);
+
+    s.sel.replaceChildren(frag);
+    if (prev) s.sel.value = prev;
+  }
+
   function populateSelects(selectedCarryId) {
     var carryOpts = roster.map(function (r) {
       var o = document.createElement('option');
@@ -581,46 +643,7 @@ export const GENSHIN_BUILDER_CLIENT_SCRIPT = String.raw`(function () {
     carrySel.replaceChildren.apply(carrySel, carryOpts);
 
     supEls.forEach(function (s) {
-      if (!s.sel) return;
-      var prev = s.sel.value;
-      var frag = document.createDocumentFragment();
-      var emptyOpt = document.createElement('option');
-      emptyOpt.value = '';
-      emptyOpt.textContent = '— Пустой слот —';
-      frag.appendChild(emptyOpt);
-
-      var ogMine = document.createElement('optgroup');
-      ogMine.label = (importToken ? 'Загруженный ростер' : init.isDemo ? 'Демо-витрина' : 'Мой ростер') + ' (' + roster.length + ')';
-      roster.forEach(function (r) {
-        var o = document.createElement('option');
-        o.value = 'roster:' + r.avatarId;
-        o.textContent = r.name + ' (C' + r.cons + ' · ур.' + r.level + ' · ' + srcText(r.source) + ')';
-        ogMine.appendChild(o);
-      });
-      frag.appendChild(ogMine);
-
-      var ogF2p = document.createElement('optgroup');
-      ogF2p.label = 'База F2P 4★ (' + f2pList.length + ')';
-      f2pList.forEach(function (f) {
-        var o = document.createElement('option');
-        o.value = 'f2p:' + f.avatarId;
-        o.textContent = f.name + ' (F2P C' + f.cons + ' · ' + f.role + ')';
-        ogF2p.appendChild(o);
-      });
-      frag.appendChild(ogF2p);
-
-      var ogBench = document.createElement('optgroup');
-      ogBench.label = 'Эталонные саппорты (' + benchmarks.length + ')';
-      benchmarks.forEach(function (b) {
-        var o = document.createElement('option');
-        o.value = 'benchmark:' + b.avatarId;
-        o.textContent = b.name + ' (' + b.element + ' · ' + b.role + ')';
-        ogBench.appendChild(o);
-      });
-      frag.appendChild(ogBench);
-
-      s.sel.replaceChildren(frag);
-      if (prev) s.sel.value = prev;
+      fillOneSupportSelect(s, s.search ? s.search.value : '');
     });
   }
 
@@ -701,13 +724,16 @@ export const GENSHIN_BUILDER_CLIENT_SCRIPT = String.raw`(function () {
       seen[id] = true;
       if (src === 'roster' && rosterMap[id]) {
         var r = rosterMap[id];
-        s.meta.textContent = 'Мой (' + srcText(r.source) + ') · ур.' + r.level + ' · ' + r.setsShort;
+        s.meta.textContent = 'Мой (' + srcText(r.source) + ') · ' + r.weaponName + ' R' + r.weaponRefinement + ' · ' + r.setsShort;
       } else if (src === 'f2p' && f2pMap[id]) {
         var f = f2pMap[id];
         s.meta.textContent = 'База F2P 4★ · ' + f.element + ' · ' + f.role;
-      } else if (benchMap[id]) {
+      } else if (src === 'benchmark' && benchMap[id]) {
         var b = benchMap[id];
         s.meta.textContent = 'Эталон lv.90 · ' + b.element + ' · ' + b.role;
+      } else if (extraMap[id]) {
+        var x = extraMap[id];
+        s.meta.textContent = x.element + ' · учитываются резонанс, 4pc сет и выбранное оружие';
       } else {
         s.meta.textContent = '';
       }
@@ -733,25 +759,37 @@ export const GENSHIN_BUILDER_CLIENT_SCRIPT = String.raw`(function () {
     carrySet.value = 'own';
     var team = mode === 'f2p' ? (rc.bestF2p || []) : mode === 'roster' ? (rc.bestRoster || []) : (rc.bestHybrid || []);
     supEls.forEach(function (s, idx) {
+      if (s.search && s.search.value) {
+        s.search.value = '';
+        fillOneSupportSelect(s, '');
+      }
       var pick = team[idx];
       if (!pick) {
         s.sel.value = '';
         s.cons.value = '0';
         s.set.value = 'own';
+        if (s.wep) s.wep.value = 'own';
+        if (s.ref) s.ref.value = '1';
         return;
       }
       if (pick.source === 'f2p' && f2pMap[String(pick.avatarId)]) {
         s.sel.value = 'f2p:' + pick.avatarId;
         s.cons.value = String(f2pMap[String(pick.avatarId)].cons);
         s.set.value = 'own';
+        if (s.wep) s.wep.value = 'own';
+        if (s.ref) s.ref.value = '1';
       } else if (rosterMap[String(pick.avatarId)]) {
         s.sel.value = 'roster:' + pick.avatarId;
         s.cons.value = String(rosterMap[String(pick.avatarId)].cons);
         s.set.value = 'own';
+        if (s.wep) s.wep.value = 'own';
+        if (s.ref) s.ref.value = String(rosterMap[String(pick.avatarId)].weaponRefinement || 1);
       } else {
         s.sel.value = '';
         s.cons.value = '0';
         s.set.value = 'own';
+        if (s.wep) s.wep.value = 'own';
+        if (s.ref) s.ref.value = '1';
       }
     });
     updateSlotMeta();
@@ -895,10 +933,12 @@ export const GENSHIN_BUILDER_CLIENT_SCRIPT = String.raw`(function () {
       var avatarId = parseInt(parts[1] || '0', 10);
       if (!avatarId) return;
       supports.push({
-        source: parts[0] === 'roster' ? 'roster' : parts[0] === 'f2p' ? 'f2p' : 'benchmark',
+        source: parts[0] === 'roster' ? 'roster' : parts[0] === 'f2p' ? 'f2p' : parts[0] === 'extra' ? 'extra' : 'benchmark',
         avatarId: avatarId,
         cons: parseInt(s.cons.value || '0', 10) || 0,
         setOverride: s.set.value || 'own',
+        weaponOverride: s.wep ? (s.wep.value || 'own') : 'own',
+        weaponRefinement: s.ref ? (parseInt(s.ref.value || '1', 10) || 1) : 1,
       });
     });
     var customBuffs = {};
@@ -1164,16 +1204,42 @@ export const GENSHIN_BUILDER_CLIENT_SCRIPT = String.raw`(function () {
     });
   }
   supEls.forEach(function (s) {
+    if (s.search) {
+      s.search.addEventListener('input', function () {
+        fillOneSupportSelect(s, s.search.value);
+      });
+    }
     if (s.sel) {
       s.sel.addEventListener('change', function () {
         var p = String(s.sel.value || '').split(':');
-        if (p[0] === 'roster' && rosterMap[p[1]]) s.cons.value = String(rosterMap[p[1]].cons);
-        else if (p[0] === 'f2p' && f2pMap[p[1]]) s.cons.value = String(f2pMap[p[1]].cons);
-        else s.cons.value = '0';
+        if (p[0] === 'roster' && rosterMap[p[1]]) {
+          s.cons.value = String(rosterMap[p[1]].cons);
+          if (s.ref) s.ref.value = String(rosterMap[p[1]].weaponRefinement || 1);
+        } else if (p[0] === 'f2p' && f2pMap[p[1]]) {
+          s.cons.value = String(f2pMap[p[1]].cons);
+          if (s.ref) s.ref.value = '1';
+        } else {
+          s.cons.value = '0';
+          if (s.ref) s.ref.value = '1';
+        }
         s.set.value = 'own';
+        if (s.wep) s.wep.value = 'own';
         scheduleSim();
       });
     }
+    if (s.wep) {
+      s.wep.addEventListener('change', function () {
+        var wid = s.wep.value || 'own';
+        if (wid === 'own') {
+          var p = String(s.sel.value || '').split(':');
+          if (s.ref) s.ref.value = p[0] === 'roster' && rosterMap[p[1]] ? String(rosterMap[p[1]].weaponRefinement || 1) : '1';
+        } else if (s.ref && supWepDefaults[wid]) {
+          s.ref.value = String(supWepDefaults[wid]);
+        }
+        scheduleSim();
+      });
+    }
+    if (s.ref) s.ref.addEventListener('change', scheduleSim);
     if (s.cons) s.cons.addEventListener('change', scheduleSim);
     if (s.set) s.set.addEventListener('change', scheduleSim);
   });
@@ -1417,6 +1483,7 @@ function refOptions(selected: number): string {
 export function renderGenshinBuilderPage(options: {
   card?: GenshinPlayerCard | null;
   sources?: Readonly<Record<number, RosterEntrySource>>;
+  allPlayable?: readonly PlayableCatalogEntry[];
   showcaseCount?: number;
   archivedCount?: number;
   selectedAvatarId?: number | null;
@@ -1463,6 +1530,9 @@ ${options.error ? `<div class="notice">${escape(options.error)}</div>` : ''}
   const supSetOptsHtml = SUPPORT_SET_PRESETS.map(
     (s) => `<option value="${escape(s.id)}">${escape(s.label)}</option>`,
   ).join('');
+  const supWepOptsHtml = SUPPORT_WEAPON_PRESETS.map(
+    (w) => `<option value="${escape(w.id)}">${escape(w.label)}</option>`,
+  ).join('');
   const talentOptsHtml = [
     '<option value="" selected>Как на аккаунте</option>',
     ...[6, 7, 8, 9, 10, 11, 12, 13].map((lv) => `<option value="${lv}">Все таланты ур. ${lv}</option>`),
@@ -1473,8 +1543,19 @@ ${options.error ? `<div class="notice">${escape(options.error)}</div>` : ''}
     <span class="gb-slot-role">Слот ${idx + 2} · Саппорт</span>
   </div>
   <div class="gb-field">
-    <label for="gbSupSel${idx}">Персонаж</label>
+    <label for="gbSupSearch${idx}">Персонаж</label>
+    <input id="gbSupSearch${idx}" type="search" placeholder="Поиск героя (напр. Николь, Фурина)…" autocomplete="off" style="margin-bottom:0.28rem;padding:0.36rem 0.64rem;font-size:0.74rem">
     <select id="gbSupSel${idx}"></select>
+  </div>
+  <div class="gb-row-wep">
+    <div class="gb-field">
+      <label for="gbSupWep${idx}">Оружие саппорта</label>
+      <select id="gbSupWep${idx}">${supWepOptsHtml}</select>
+    </div>
+    <div class="gb-field">
+      <label for="gbSupRef${idx}">Пробужд.</label>
+      <select id="gbSupRef${idx}">${refOptions(1)}</select>
+    </div>
   </div>
   <div class="gb-row2">
     <div class="gb-field">
@@ -1532,9 +1613,13 @@ ${options.error ? `<div class="notice">${escape(options.error)}</div>` : ''}
     benchmarks: BENCHMARK_SUPPORT_CATALOG.map((b) => ({
       avatarId: b.avatarId,
       name: b.name,
-      element: b.element,
+      element: b.build.element.label,
       role: b.role,
     })),
+    extraChars: (options.allPlayable ?? [])
+      .filter((p) => !BENCHMARK_BY_ID.has(p.avatarId) && !F2P_BY_ID.has(p.avatarId))
+      .map((p) => ({ avatarId: p.avatarId, name: p.name, element: p.element })),
+    supWepDefaults: Object.fromEntries(SUPPORT_WEAPON_PRESETS.map((w) => [w.id, w.defaultRef])),
     signatures: Object.fromEntries(
       Object.values(SIGNATURE_WEAPONS).map((s) => [String(s.avatarId), { name: s.name, baseNote: s.baseNote }]),
     ),
@@ -1569,8 +1654,18 @@ ${options.error ? `<div class="notice">${escape(options.error)}</div>` : ''}
 </section>
 <div class="gb-import-info">
   <span id="gbRosterBadge">${escape(baseBadgeText)}</span>
-  <span style="color:var(--faint)">Перетащи сюда экспорт из Inventory Kamera, Artiscan или Genshin Optimizer (до 5 МБ; только для твоего расчёта, клубный рейтинг не затрагивается)</span>
+  <span style="color:var(--faint)">Перетащи сюда GOOD / Enka JSON (до 5 МБ; только для твоего расчёта, клубный рейтинг не затрагивается)</span>
 </div>
+<details class="gb-help">
+  <summary>? Как выгрузить файл GOOD JSON со всеми персонажами и артефактами</summary>
+  <ol>
+    <li><b>GigaScan (наш софт, RU + EN):</b> скачай <a href="/apps/gigascan">gigascan.exe</a> — быстрый экспорт всех героев через HoYoLAB за 2 сек и безопасный Windows OCR-сканер сумки прямо на русском языке.</li>
+    <li><b>Inventory Kamera (ПК, ~2–3 мин):</b> скачай с <a href="https://github.com/Andrewthe13th/Inventory_Kamera/releases" target="_blank" rel="noopener">GitHub Releases</a>, временно поставь язык текста <b>English</b> и окно 16:9, отметь Characters / Weapons / Artifacts → <code>Scan</code>.</li>
+    <li><b>Artiscan (браузер / телефон):</b> запиши видео пролистывания инвентаря (на English) и конвертируй на <a href="https://artiscan.ninjabay.org/" target="_blank" rel="noopener">artiscan.ninjabay.org</a>.</li>
+    <li><b>Genshin Optimizer:</b> если база уже там — вкладка <code>Database → Download</code> (GOOD).</li>
+    <li><b>Без сторонних программ:</b> меняй по 12 героев на стенде в игре и жми <b>«↻ Добавить стенд в архив»</b> — все герои склеятся в один точный Enka-ростер.</li>
+  </ol>
+</details>
 <div id="gbImportWarn" class="notice" hidden></div>
 
 <div class="gb-toolbar">
@@ -1779,12 +1874,16 @@ export function registerGenshinBuilderRoutes(
         .type('text/html; charset=utf-8')
         .send(renderGenshinBuilderPage({ queryUid: rawUid, error: 'Некорректный UID Genshin (ожидается 9–10 цифр).' }));
     }
+    const allPlayable = await loadGoodGameData(options.cache)
+      .then(buildPlayableCatalogFromGoodData)
+      .catch(() => [] as PlayableCatalogEntry[]);
     return reply
       .header('cache-control', 'public, max-age=120')
       .type('text/html; charset=utf-8')
       .send(
         renderGenshinBuilderPage({
           isDemo: true,
+          allPlayable,
           selectedAvatarId,
           ...(options.publicBaseUrl ? { publicBaseUrl: options.publicBaseUrl } : {}),
         }),
@@ -1802,7 +1901,12 @@ export function registerGenshinBuilderRoutes(
     const parsedChar = request.query.char ? Number.parseInt(request.query.char, 10) : Number.NaN;
     const selectedAvatarId = Number.isInteger(parsedChar) && parsedChar > 0 ? parsedChar : null;
     try {
-      const { card } = await service.getPlayerCard(uid, { forceRefresh: request.query.refresh === '1' });
+      const [{ card }, allPlayable] = await Promise.all([
+        service.getPlayerCard(uid, { forceRefresh: request.query.refresh === '1' }),
+        loadGoodGameData(options.cache)
+          .then(buildPlayableCatalogFromGoodData)
+          .catch(() => [] as PlayableCatalogEntry[]),
+      ]);
       const merged = await loadMergedEnkaRoster(options.db, card, { saveCurrent: true });
       return reply
         .header('cache-control', 'private, max-age=30')
@@ -1811,6 +1915,7 @@ export function registerGenshinBuilderRoutes(
           renderGenshinBuilderPage({
             card: merged.card,
             sources: merged.sources,
+            allPlayable,
             showcaseCount: merged.showcaseCount,
             archivedCount: merged.archivedCount,
             isDemo: false,
@@ -1968,6 +2073,12 @@ export function registerGenshinBuilderRoutes(
           : null;
 
       const rawSupports = Array.isArray(body.supports) ? body.supports.slice(0, 3) : [];
+      const needsExtra = rawSupports.some((it) => it && typeof it === 'object' && (it as Record<string, unknown>)['source'] === 'extra');
+      const extraById = needsExtra
+        ? new Map(
+            (await loadGoodGameData(options.cache).then(buildPlayableCatalogFromGoodData).catch(() => [])).map((e) => [e.avatarId, e.build]),
+          )
+        : new Map<number, GenshinCharacterBuild>();
       const supports: CustomSupportSlotInput[] = [];
       for (const item of rawSupports) {
         if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
@@ -1980,14 +2091,20 @@ export function registerGenshinBuilderRoutes(
             ? F2P_BY_ID.get(sid)?.build
             : src === 'benchmark'
               ? BENCHMARK_BY_ID.get(sid)?.build
-              : rosterById.get(sid) ?? F2P_BY_ID.get(sid)?.build ?? BENCHMARK_BY_ID.get(sid)?.build;
+              : src === 'extra'
+                ? extraById.get(sid)
+                : rosterById.get(sid) ?? F2P_BY_ID.get(sid)?.build ?? BENCHMARK_BY_ID.get(sid)?.build;
         if (!resolved) continue;
-        const isTemplate = src === 'f2p' || src === 'benchmark' || !rosterById.has(sid);
+        const isTemplate = src === 'f2p' || src === 'benchmark' || src === 'extra' || !rosterById.has(sid);
         const setRaw = typeof slot['setOverride'] === 'string' ? slot['setOverride'] : 'own';
+        const wepRaw = typeof slot['weaponOverride'] === 'string' ? slot['weaponOverride'] : 'own';
+        const wepRef = Math.round(clampNum(slot['weaponRefinement'], 1, 5, resolved.weapon?.refinement ?? 1));
         supports.push({
           char: resolved,
           cons: Math.round(clampNum(slot['cons'], 0, 6, resolved.constellationsUnlocked)),
           setOverride: VALID_SUPPORT_SETS.has(setRaw) ? setRaw : 'own',
+          weaponOverride: VALID_SUPPORT_WEAPONS.has(wepRaw) ? wepRaw : 'own',
+          weaponRefinement: wepRef,
           isBenchmark: isTemplate,
         });
       }
@@ -2060,6 +2177,12 @@ export function registerGenshinBuilderRoutes(
       if (!carry) return reply.code(400).send({ error: 'Выбранный керри не найден в файле.' });
 
       const rawSupports = Array.isArray(body.supports) ? body.supports.slice(0, 3) : [];
+      const needsExtra = rawSupports.some((it) => it && typeof it === 'object' && (it as Record<string, unknown>)['source'] === 'extra');
+      const extraById = needsExtra
+        ? new Map(
+            (await loadGoodGameData(options.cache).then(buildPlayableCatalogFromGoodData).catch(() => [])).map((e) => [e.avatarId, e.build]),
+          )
+        : new Map<number, GenshinCharacterBuild>();
       const supports: CustomSupportSlotInput[] = [];
       for (const item of rawSupports) {
         if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
@@ -2072,14 +2195,20 @@ export function registerGenshinBuilderRoutes(
             ? F2P_BY_ID.get(sid)?.build
             : src === 'benchmark'
               ? BENCHMARK_BY_ID.get(sid)?.build
-              : session.byId.get(sid) ?? F2P_BY_ID.get(sid)?.build ?? BENCHMARK_BY_ID.get(sid)?.build;
+              : src === 'extra'
+                ? extraById.get(sid)
+                : session.byId.get(sid) ?? F2P_BY_ID.get(sid)?.build ?? BENCHMARK_BY_ID.get(sid)?.build;
         if (!resolved) continue;
         const setRaw = typeof slot['setOverride'] === 'string' ? slot['setOverride'] : 'own';
+        const wepRaw = typeof slot['weaponOverride'] === 'string' ? slot['weaponOverride'] : 'own';
+        const wepRef = Math.round(clampNum(slot['weaponRefinement'], 1, 5, resolved.weapon?.refinement ?? 1));
         supports.push({
           char: resolved,
           cons: Math.round(clampNum(slot['cons'], 0, 6, resolved.constellationsUnlocked)),
           setOverride: VALID_SUPPORT_SETS.has(setRaw) ? setRaw : 'own',
-          isBenchmark: src === 'f2p' || src === 'benchmark' || !session.byId.has(sid),
+          weaponOverride: VALID_SUPPORT_WEAPONS.has(wepRaw) ? wepRaw : 'own',
+          weaponRefinement: wepRef,
+          isBenchmark: src === 'f2p' || src === 'benchmark' || src === 'extra' || !session.byId.has(sid),
         });
       }
       const weaponModeRaw = typeof body.carryWeaponMode === 'string' ? body.carryWeaponMode : 'own';

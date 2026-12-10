@@ -366,6 +366,27 @@ describe('Genshin Impact extras (#1–#5)', () => {
     expect(artOpt.bestDps).toBeGreaterThan(artOpt.currentDps);
     expect(artOpt.swaps.find((s) => s.slotKey === 'EQUIP_BRACER')?.changed).toBe(true);
 
+    const nicole = BENCHMARK_SUPPORT_CATALOG.find((b) => b.avatarId === 10000131)?.build;
+    expect(nicole).toBeDefined();
+    const withNicoleC0 = evaluateCustomSquad({
+      carry: arleC0,
+      carryCons: 0,
+      carryWeaponMode: 'own',
+      carryRefinement: 1,
+      includeSigPassive: true,
+      supports: [{ char: nicole!, cons: 0, setOverride: 'noblesse', weaponOverride: 'none', isBenchmark: true }],
+    });
+    const withNicoleSigC2 = evaluateCustomSquad({
+      carry: arleC0,
+      carryCons: 0,
+      carryWeaponMode: 'own',
+      carryRefinement: 1,
+      includeSigPassive: true,
+      supports: [{ char: nicole!, cons: 2, setOverride: 'noblesse', weaponOverride: 'angelos_heptades', weaponRefinement: 1, isBenchmark: true }],
+    });
+    expect(withNicoleSigC2.breakdown.dps).toBeGreaterThan(withNicoleC0.breakdown.dps);
+    expect(withNicoleSigC2.breakdown.buffs.some((b) => b.includes('Гептада'))).toBe(true);
+
     expect(computeBuildHash(arleC0)).toBe(computeBuildHash({ ...arleC0 }));
     const charSvg = renderGenshinCharCardSvg({ card, ch: arleC0, dpsEval: evC0Team, priorities: overcapPrios });
     const charPng = renderSvgToPng(charSvg);

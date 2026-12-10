@@ -1540,7 +1540,7 @@ export async function loadGenshinClubReport(options: {
   };
 
   if (!options.cache) return build();
-  const res = await options.cache.swr<GenshinClubReport>(`genshin:club:v3:${options.guildId}`, {
+  const res = await options.cache.swr<GenshinClubReport>(`genshin:club:v4:${options.guildId}`, {
     ttlMs: options.forceRefresh ? 0 : CLUB_TTL_MS,
     staleMs: options.forceRefresh ? 0 : CLUB_TTL_MS * 3,
     load: build,

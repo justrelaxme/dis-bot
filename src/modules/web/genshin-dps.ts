@@ -68,6 +68,10 @@ export interface ConditionalSetContext {
   isPlunge: boolean;
   isBurning: boolean;
   isNatlan?: boolean;
+  isHexerei?: boolean;
+  isPhysical?: boolean;
+  elementKey?: GenshinElementKey;
+  reactionKind?: DpsReactionKind;
 }
 
 export interface ConstellationEffect {
@@ -218,6 +222,15 @@ export interface SupportSetPreset {
   setName: string | null;
 }
 
+export interface SupportWeaponPreset {
+  id: string;
+  label: string;
+  weaponName: string | null;
+  defaultRef: number;
+  baseAtkOverride?: number;
+  note: string;
+}
+
 export interface BenchmarkSupportCatalogEntry {
   avatarId: number;
   name: string;
@@ -242,6 +255,8 @@ export interface CustomSupportSlotInput {
   char: GenshinCharacterBuild;
   cons: number;
   setOverride?: string | null;
+  weaponOverride?: string | null;
+  weaponRefinement?: number | null;
   isBenchmark?: boolean;
 }
 
@@ -455,18 +470,47 @@ const MAX_EXACT_CANDIDATES = 22;
 const BUILT_ROSTER_MIN_LEVEL = 70;
 
 const SHIELDER_AVATAR_IDS = new Set<number>([
+  10000024, // Beidou
   10000030, // Zhongli
   10000034, // Noelle
   10000039, // Diona
   10000044, // Xinyan
+  10000048, // Yanfei
   10000050, // Thoma
   10000061, // Kirara
-  10000070, // Candace
-  10000072, // Layla
+  10000070, // Nilou (legacy entry retained)
+  10000072, // Candace
+  10000074, // Layla
   10000082, // Baizhu
   10000107, // Citlali
   10000108, // Lan Yan
   10000116, // Ineffa
+  10000131, // Nicole
+]);
+
+const HEALER_AVATAR_IDS = new Set<number>([
+  10000003, // Jean
+  10000014, // Barbara
+  10000032, // Bennett
+  10000034, // Noelle
+  10000035, // Qiqi
+  10000039, // Diona
+  10000053, // Sayu
+  10000054, // Sangonomiya Kokomi
+  10000065, // Kuki Shinobu
+  10000068, // Dori
+  10000077, // Yaoyao
+  10000080, // Mika
+  10000082, // Baizhu
+  10000088, // Charlotte
+  10000090, // Chevreuse
+  10000093, // Xianyun
+  10000095, // Sigewinne
+  10000103, // Xilonen
+  10000109, // Yumemizuki Mizuki
+  10000110, // Iansan
+  10000112, // Escoffier
+  10000113, // Ifa
 ]);
 
 const FRACTURED_HALO_PATTERNS: readonly string[] = ['расколотый ореол', 'fractured halo'];
@@ -494,6 +538,20 @@ const NOD_KRAI_LUNAR_IDS = new Set<number>([
   10000121, // Aino
   10000122, // Nefer
   10000125, // Columbina
+]);
+
+export const HEXEREI_AVATAR_IDS = new Set<number>([
+  10000020, // Razor
+  10000022, // Venti
+  10000029, // Klee
+  10000031, // Fischl
+  10000038, // Albedo
+  10000041, // Mona
+  10000043, // Sucrose
+  10000123, // Durin
+  10000128, // Varka
+  10000131, // Nicole
+  10000132, // Prune
 ]);
 
 /** Стандартная кривая множителя талантов Genshin Impact, нормированная к 10 ур. (= 1.0). */
@@ -870,6 +928,167 @@ const CONDITIONAL_SET_RULES: readonly ConditionalSetRule[] = [
       out.notes.push('4× Ночь открытия неба (+30% КШ, +10% реакц.)');
     },
   },
+  {
+    id: 'aubade',
+    patterns: ['aubade of morningstar and moon', 'рассветная песнь звезды и луны', 'рассветная песнь'],
+    apply: (out, ctx) => {
+      const isLunar =
+        ctx.reactionKind === 'lunar' ||
+        ctx.reactionKind === 'lunar-charged' ||
+        ctx.reactionKind === 'lunar-bloom';
+      if (isLunar) {
+        out.reactBonus += 60;
+        out.notes.push('4× Рассветная песнь (+60% лун. реакц.)');
+      } else {
+        out.notes.push('4× Рассветная песнь (нужна лун. реакц.)');
+      }
+    },
+  },
+  {
+    id: 'rising_winds',
+    patterns: ['a day carved from rising winds', 'day carved from rising winds', 'день восходящих ветров'],
+    apply: (out, ctx) => {
+      out.atkPct += 25;
+      if (ctx.isHexerei) {
+        out.critRate += 20;
+        out.notes.push('4× День восходящих ветров (+25% АТК, +20% КШ)');
+      } else {
+        out.notes.push('4× День восходящих ветров (+25% АТК)');
+      }
+    },
+  },
+  {
+    id: 'deep_shadow',
+    patterns: ['disenchantment in deep shadow', 'застывшее в тени разочарование', 'застывшее в тени'],
+    apply: (out, ctx) => {
+      out.critRate += 16;
+      const qualifies =
+        ctx.elementKey === undefined ||
+        ctx.elementKey === 'Cryo' ||
+        ctx.elementKey === 'Electro' ||
+        Boolean(ctx.isPhysical);
+      if (qualifies) {
+        out.reactBonus += 40;
+        out.notes.push('4× Застывшее в тени (+16% КШ, +40% реакц.)');
+      } else {
+        out.notes.push('4× Застывшее в тени (+16% КШ)');
+      }
+    },
+  },
+  {
+    id: 'scarlet_proof',
+    patterns: ['scarlet proof', 'багряное доказательство'],
+    apply: (out, ctx) => {
+      out.critRate += 16;
+      const qualifies =
+        ctx.elementKey === undefined ||
+        ctx.elementKey === 'Anemo' ||
+        PECH_ELEMENTS.has(ctx.elementKey);
+      if (qualifies) {
+        out.reactBonus += 40;
+        out.notes.push('4× Багряное доказательство (+16% КШ, +40% реакц.)');
+      } else {
+        out.notes.push('4× Багряное доказательство (+16% КШ)');
+      }
+    },
+  },
+  {
+    id: 'heart_furnace',
+    patterns: ['heart of the furnace', 'сердце горна'],
+    apply: (out) => {
+      out.atkPct += 12;
+      out.reactBonus += 50;
+      out.notes.push('4× Сердце горна (+12% АТК, +50% реакц.)');
+    },
+  },
+  {
+    id: 'husk',
+    patterns: ['husk of opulent dreams', 'кокон сладких грез'],
+    apply: (out) => {
+      out.defPct += 24;
+      out.dmgPct += 24;
+      out.notes.push('4× Кокон (+24% ЗАЩ, +24% Гео)');
+    },
+  },
+  {
+    id: 'nymphs_dream',
+    patterns: ["nymph's dream", 'nymphs dream', 'сон нимфы'],
+    apply: (out) => {
+      out.atkPct += 25;
+      out.dmgPct += 15;
+      out.notes.push('4× Сон нимфы (+25% АТК, +15% Гидро)');
+    },
+  },
+  {
+    id: 'heart_of_depth',
+    patterns: ['heart of depth', 'сердце глубин'],
+    apply: (out) => {
+      out.dmgPct += 30;
+      out.notes.push('4× Сердце глубин (+30% урона)');
+    },
+  },
+  {
+    id: 'thundering_fury',
+    patterns: ['thundering fury', 'громогласный рев ярости'],
+    apply: (out) => {
+      out.reactBonus += 20;
+      out.notes.push('4× Рёв ярости (+20% Обостр.)');
+    },
+  },
+  {
+    id: 'pale_flame',
+    patterns: ['pale flame', 'бледный огонь'],
+    apply: (out, ctx) => {
+      out.atkPct += 18;
+      if (ctx.isPhysical) {
+        out.dmgPct += 25;
+        out.notes.push('4× Бледный огонь (+18% АТК, +25% физ.)');
+      } else {
+        out.notes.push('4× Бледный огонь (+18% АТК)');
+      }
+    },
+  },
+  {
+    id: 'retracing_bolide',
+    patterns: ['retracing bolide', 'встречная комета'],
+    apply: (out) => {
+      out.dmgPct += 35;
+      out.notes.push('4× Встречная комета (+35% урона)');
+    },
+  },
+  {
+    id: 'echoes',
+    patterns: ['echoes of an offering', 'отголоски подношения'],
+    apply: (out) => {
+      out.dmgPct += 28;
+      out.notes.push('4× Отголоски подношения (+28% ур. ср.)');
+    },
+  },
+  {
+    id: 'vourukasha',
+    patterns: ["vourukasha's glow", 'vourukashas glow', 'сияние вурукаши'],
+    apply: (out, ctx) => {
+      const dmg = ctx.hasHpDrain ? 40 : 10;
+      out.dmgPct += dmg;
+      out.notes.push(`4× Вурукаши (+${dmg}% урона)`);
+    },
+  },
+  {
+    id: 'paradise_lost',
+    patterns: ['flower of paradise lost', 'цветок потерянного рая'],
+    apply: (out) => {
+      out.reactBonus += 80;
+      out.notes.push('4× Цветок потерянного рая (+80% бутон.)');
+    },
+  },
+  {
+    id: 'bloodstained',
+    patterns: ['bloodstained chivalry', 'рыцарь крови'],
+    apply: (out) => {
+      out.dmgPct += 25;
+      out.notes.push('4× Рыцарь крови (+25% урона ср.)');
+    },
+  },
 ];
 
 /** Определяет условные бонусы полных (4×) сетов артефактов керри на RU и EN. */
@@ -1168,6 +1387,20 @@ export const SIGNATURE_WEAPONS: Readonly<Record<number, SignatureWeaponSpec>> = 
     passive: { hpPct: 14, critDmg: 42 },
     simStatDelta: { critDmg: 44, hpPct: 10 },
   },
+  10000131: {
+    avatarId: 10000131,
+    name: 'Гептада ангела',
+    keywords: ['гептада ангела', "angelos' heptades", 'angelos heptades'],
+    baseNote: 'Щит: до +26% урона активному герою от АТК',
+    passive: { dmgPct: 26 },
+  },
+  10000136: {
+    avatarId: 10000136,
+    name: 'Звёздный указ',
+    keywords: ['звездный указ', 'starsealed edict'],
+    baseNote: 'Навык + 3 стака реакций: +120 МС, +36% КУ реакц.',
+    passive: { em: 120, critDmg: 28 },
+  },
 };
 
 /** Проверяет, экипировано ли на персонаже подтверждённое сигнатурное 5★ оружие. */
@@ -1248,34 +1481,76 @@ export const SUPPORT_SET_PRESETS: readonly SupportSetPreset[] = [
   { id: 'own', label: 'Свой сет', setName: null },
   { id: 'none', label: 'Без командного сета', setName: null },
   { id: 'noblesse', label: '4× Церемония древней знати', setName: 'Церемония древней знати' },
-  { id: 'tenacity', label: '4× Стойкость Миллелита', setName: 'Стойкость Миллелита' },
   { id: 'scroll', label: '4× Свиток героя сожжённого города', setName: 'Свиток героя сожжённого города' },
+  { id: 'silken', label: '4× Серенада шёлковой луны', setName: 'Серенада шёлковой луны' },
+  { id: 'celestial_gift', label: '4× Дар небес', setName: 'Дар небес' },
+  { id: 'heart_furnace', label: '4× Сердце горна', setName: 'Сердце горна' },
   { id: 'vv', label: '4× Изумрудная тень', setName: 'Изумрудная тень' },
   { id: 'deepwood', label: '4× Воспоминания дремучего леса', setName: 'Воспоминания дремучего леса' },
+  { id: 'tenacity', label: '4× Стойкость Миллелита', setName: 'Стойкость Миллелита' },
+  { id: 'archaic_petra', label: '4× Архаичный камень', setName: 'Архаичный камень' },
   { id: 'instructor', label: '4× Инструктор', setName: 'Инструктор' },
   { id: 'sodp', label: '4× Песнь былых времён', setName: 'Песнь былых времён' },
-  { id: 'silken', label: '4× Серенада шёлковой луны', setName: 'Серенада шёлковой луны' },
+];
+
+export const SUPPORT_WEAPON_PRESETS: readonly SupportWeaponPreset[] = [
+  { id: 'own', label: 'Своё оружие', weaponName: null, defaultRef: 1, note: 'Оружие из профиля / шаблона' },
+  { id: 'none', label: 'Без бафф-пассивки', weaponName: '', defaultRef: 1, note: 'Отключить командную пассивку' },
+  { id: 'ttds', label: 'Эпос о драконоборцах (3★)', weaponName: 'Эпос о драконоборцах', defaultRef: 5, note: '+48% АТК (R5)' },
+  { id: 'freedom_sworn', label: 'Клятва свободы', weaponName: 'Клятва свободы', defaultRef: 1, note: '+20% АТК, +16% ур.' },
+  { id: 'elegy', label: 'Элегия погибели', weaponName: 'Элегия погибели', defaultRef: 1, note: '+100 МС, +20% АТК' },
+  { id: 'angelos_heptades', label: 'Гептада ангела (сигна Николь)', weaponName: 'Гептада ангела', defaultRef: 1, note: 'Щит: до +26% ур.' },
+  { id: 'starcallers_watch', label: 'Бдение взывающего к звёздам', weaponName: 'Бдение взывающего к звёздам', defaultRef: 1, note: 'Щит: +28% ур.' },
+  { id: 'peak_patrol', label: 'Песнь патруля пиков', weaponName: 'Песнь патруля пиков', defaultRef: 1, note: 'До +25.6% эл. ур.' },
+  { id: 'symphonist', label: 'Симфонист ароматов', weaponName: 'Симфонист ароматов', defaultRef: 1, note: 'Хил: +32% АТК' },
+  { id: 'khaj_nisut', label: 'Ключ Хадж-Нисут', weaponName: 'Ключ Хадж-Нисут', defaultRef: 1, note: '0.2% HP → МС отряду' },
+  { id: 'fractured_halo', label: 'Расколотый ореол', weaponName: 'Расколотый ореол', defaultRef: 1, note: 'Щит: +40% Лун. зар.' },
+  { id: 'nightweaver', label: 'Зеркало прядильщицы ночи', weaponName: 'Зеркало прядильщицы ночи', defaultRef: 1, note: '+40% Лун. бут.' },
+  { id: 'athame_artis', label: 'Атаме артис', weaponName: 'Атаме артис', defaultRef: 1, note: '+16% АТК отряду' },
+  { id: 'thousand_dreams', label: 'Сновидения тысячи ночей', weaponName: 'Сновидения тысячи ночей', defaultRef: 1, note: '+40 МС отряду' },
+  { id: 'hakushin', label: 'Кольцо Хакусин (4★)', weaponName: 'Кольцо Хакусин', defaultRef: 5, note: '+20% эл. ур. (R5)' },
+  { id: 'hymn_maelstrom', label: 'Ода водоворота', weaponName: 'Ода водоворота', defaultRef: 1, note: 'Хил (HP>40k): до +24% АТК' },
+  { id: 'aquila', label: 'Высокая база 674 (Сокол / Туман)', weaponName: 'Меч Сокола', defaultRef: 1, baseAtkOverride: 674, note: 'Для Беннета / Сары' },
+  { id: 'sapwood', label: '4★ стандарт 565 (Фавоний / Дерев.)', weaponName: 'Деревянный клинок', defaultRef: 1, baseAtkOverride: 565, note: 'Базовая 4★ пушка' },
 ];
 
 export const CARRY_SET_PRESETS: readonly SupportSetPreset[] = [
   { id: 'own', label: 'Свой сет', setName: null },
   { id: 'none', label: 'Без 4× сета', setName: null },
-  { id: 'mh', label: '4× Охотник Сумеречного двора', setName: 'Охотник Сумеречного двора' },
+  // 6.x Нод-Край и новые 5★ сеты
+  { id: 'skys_unveiling', label: '4× Ночь открытия неба', setName: 'Ночь открытия неба' },
+  { id: 'aubade', label: '4× Рассветная песнь звезды и луны', setName: 'Рассветная песнь звезды и луны' },
+  { id: 'rising_winds', label: '4× День восходящих ветров', setName: 'День восходящих ветров' },
+  { id: 'deep_shadow', label: '4× Застывшее в тени разочарование', setName: 'Застывшее в тени разочарование' },
+  { id: 'scarlet_proof', label: '4× Багряное доказательство', setName: 'Багряное доказательство' },
+  { id: 'heart_furnace', label: '4× Сердце горна', setName: 'Сердце горна' },
+  // Натлан / Фонтейн
   { id: 'obsidian', label: '4× Обсидиановый фолиант', setName: 'Обсидиановый фолиант' },
-  { id: 'whimsy', label: '4× Фрагмент гармонической фантазии', setName: 'Фрагмент гармонической фантазии' },
-  { id: 'crimson_witch', label: '4× Горящая алая ведьма', setName: 'Горящая алая ведьма' },
-  { id: 'emblem', label: '4× Эмблема рассечённой судьбы', setName: 'Эмблема рассечённой судьбы' },
-  { id: 'gilded', label: '4× Позолоченные сны', setName: 'Позолоченные сны' },
-  { id: 'blizzard', label: '4× Заблудший в метели', setName: 'Заблудший в метели' },
-  { id: 'golden_troupe', label: '4× Золотая труппа', setName: 'Золотая труппа' },
   { id: 'deep_galleries', label: '4× Финал галерей глубин', setName: 'Финал галерей глубин' },
   { id: 'long_nights_oath', label: '4× Клятва долгой ночи', setName: 'Клятва долгой ночи' },
-  { id: 'skys_unveiling', label: '4× Ночь открытия неба', setName: 'Ночь открытия неба' },
+  { id: 'mh', label: '4× Охотник Сумеречного двора', setName: 'Охотник Сумеречного двора' },
+  { id: 'golden_troupe', label: '4× Золотая труппа', setName: 'Золотая труппа' },
+  { id: 'whimsy', label: '4× Фрагмент гармонической фантазии', setName: 'Фрагмент гармонической фантазии' },
   { id: 'reverie', label: '4× Незаконченные грёзы', setName: 'Незаконченные грёзы' },
-  { id: 'nighttime_whispers', label: '4× Ночной шёпот', setName: 'Ночной шёпот' },
+  { id: 'nighttime_whispers', label: '4× Ночной шёпот в лесу эха', setName: 'Ночной шёпот в лесу эха' },
+  // Сумеру / Инадзума / классика
+  { id: 'gilded', label: '4× Позолоченные сны', setName: 'Позолоченные сны' },
   { id: 'desert_pavilion', label: '4× Хроники Чертогов в пустыне', setName: 'Хроники Чертогов в пустыне' },
-  { id: 'vermillion', label: '4× Киноварное загробье', setName: 'Киноварное загробье' },
+  { id: 'paradise_lost', label: '4× Цветок потерянного рая', setName: 'Цветок потерянного рая' },
+  { id: 'nymphs_dream', label: '4× Сон нимфы', setName: 'Сон нимфы' },
+  { id: 'vourukasha', label: '4× Сияние Вурукаши', setName: 'Сияние Вурукаши' },
+  { id: 'emblem', label: '4× Эмблема рассечённой судьбы', setName: 'Эмблема рассечённой судьбы' },
   { id: 'shimenawa', label: '4× Воспоминания Симэнавы', setName: 'Воспоминания Симэнавы' },
+  { id: 'husk', label: '4× Кокон сладких грёз', setName: 'Кокон сладких грёз' },
+  { id: 'vermillion', label: '4× Киноварное загробье', setName: 'Киноварное загробье' },
+  { id: 'echoes', label: '4× Отголоски подношения', setName: 'Отголоски подношения' },
+  { id: 'crimson_witch', label: '4× Горящая алая ведьма', setName: 'Горящая алая ведьма' },
+  { id: 'blizzard', label: '4× Заблудший в метели', setName: 'Заблудший в метели' },
+  { id: 'heart_of_depth', label: '4× Сердце глубин', setName: 'Сердце глубин' },
+  { id: 'thundering_fury', label: '4× Громогласный рёв ярости', setName: 'Громогласный рёв ярости' },
+  { id: 'pale_flame', label: '4× Бледный огонь', setName: 'Бледный огонь' },
+  { id: 'bloodstained', label: '4× Рыцарь крови', setName: 'Рыцарь крови' },
+  { id: 'retracing_bolide', label: '4× Встречная комета', setName: 'Встречная комета' },
   { id: 'gladiator', label: '4× Конец гладиатора', setName: 'Конец гладиатора' },
   { id: 'wanderers_troupe', label: '4× Странствующий ансамбль', setName: 'Странствующий ансамбль' },
 ];
@@ -1327,9 +1602,12 @@ interface BenchmarkSupportSeed {
   talents?: readonly [number, number, number];
   weaponName?: string;
   weaponRarity?: 4 | 5;
+  weaponBaseAtk?: number;
+  baseHp?: number;
   hp?: number;
   baseAtk?: number;
   atk?: number;
+  baseDef?: number;
   def?: number;
   em?: number;
   critRate?: number;
@@ -1372,11 +1650,11 @@ function createBenchmarkSupportEntry(seed: BenchmarkSupportSeed): BenchmarkSuppo
     scalingLabel: SCALING_LABELS[seed.scaling],
     stats: {
       hp: seed.hp ?? 20000,
-      baseHp: 12000,
+      baseHp: seed.baseHp ?? 12000,
       atk: seed.atk ?? 1600,
       baseAtk,
       def: seed.def ?? 800,
-      baseDef: 700,
+      baseDef: seed.baseDef ?? 700,
       em: seed.em ?? 0,
       critRate: seed.critRate ?? 50,
       critDmg: 100,
@@ -1394,7 +1672,7 @@ function createBenchmarkSupportEntry(seed: BenchmarkSupportSeed): BenchmarkSuppo
       refinement: 1,
       iconUrl: null,
       fallbackIconUrl: null,
-      baseAtk: Math.max(454, baseAtk - 200),
+      baseAtk: seed.weaponBaseAtk ?? Math.max(454, baseAtk - 200),
       subLabel: null,
       subText: null,
     },
@@ -1450,7 +1728,7 @@ export const F2P_SUPPORT_CATALOG: readonly BenchmarkSupportCatalogEntry[] = (
   ] satisfies readonly BenchmarkSupportSeed[]
 ).map(createBenchmarkSupportEntry);
 
-/** Каталог 27 эталонных саппортов (ур. 90, C0, таланты 6/10/10) для симулятора отряда. */
+/** Каталог 28 эталонных саппортов (ур. 90, C0, таланты 6/10/10) для симулятора отряда. */
 export const BENCHMARK_SUPPORT_CATALOG: readonly BenchmarkSupportCatalogEntry[] = (
   [
     { avatarId: 10000032, name: 'Беннет', element: 'Pyro', rarity: 4, role: 'АТК-бафф · хил', scaling: 'hp', defaultSetId: 'noblesse', hp: 28000, baseAtk: 799, er: 220 },
@@ -1480,6 +1758,27 @@ export const BENCHMARK_SUPPORT_CATALOG: readonly BenchmarkSupportCatalogEntry[] 
     { avatarId: 10000121, name: 'Айно', element: 'Hydro', rarity: 4, role: 'МС-бафф · Гидро статус', scaling: 'em', defaultSetId: 'silken', em: 400, er: 200 },
     { avatarId: 10000082, name: 'Бай Чжу', element: 'Dendro', rarity: 5, role: 'Хил · бонус реакций', scaling: 'hp', defaultSetId: 'deepwood', hp: 50000, er: 190 },
     { avatarId: 10000105, name: 'Оророн', element: 'Electro', rarity: 4, role: 'Свиток героя · Электро', scaling: 'atk', defaultSetId: 'scroll', atk: 1900, er: 180 },
+    {
+      avatarId: 10000131,
+      name: 'Николь',
+      element: 'Pyro',
+      rarity: 5,
+      role: 'Щит · +АТК · C2 срез · C6 игнор',
+      scaling: 'atk',
+      defaultSetId: 'noblesse',
+      weaponName: 'Кодекс Фавония',
+      weaponRarity: 4,
+      weaponBaseAtk: 510,
+      baseHp: 10410,
+      hp: 16200,
+      baseAtk: 907,
+      atk: 3450,
+      baseDef: 563,
+      def: 680,
+      em: 60,
+      critRate: 50,
+      er: 175,
+    },
   ] satisfies readonly BenchmarkSupportSeed[]
 ).map(createBenchmarkSupportEntry);
 
@@ -2600,8 +2899,197 @@ function applySupportArtifactSet(
       out.notes.push('4× Серенада шёлковой луны (+120 МС, +10% реакц.)');
       return 'silken_moon';
     }
+    if (hasAnyPattern(norm, ['celestial gift', 'дар небес'])) {
+      if (isPhysical) continue;
+      const squad = ctx.squad ?? [carry, support];
+      let hexCount = 0;
+      for (const member of squad) {
+        if (HEXEREI_AVATAR_IDS.has(member.avatarId)) hexCount += 1;
+      }
+      const isSupHex = HEXEREI_AVATAR_IDS.has(support.avatarId);
+      const dmg = hexCount >= 2 ? 40 : support.element.key === carryEl || isSupHex ? 20 : 0;
+      if (dmg <= 0 || !claim('set_celestial_gift')) continue;
+      out.dmgPct += dmg;
+      tags.push(`4× Дар небес +${dmg}%`);
+      out.notes.push(`4× Дар небес (+${dmg}% эл. урона)`);
+      return 'set_celestial_gift';
+    }
+    if (hasAnyPattern(norm, ['heart of the furnace', 'сердце горна'])) {
+      if (!claim('set_heart_furnace')) continue;
+      out.reactBonus += 50;
+      tags.push('4× Сердце горна');
+      out.notes.push('4× Сердце горна (+50% реакц.)');
+      return 'set_heart_furnace';
+    }
+    if (hasAnyPattern(norm, ['archaic petra', 'архаичный камень'])) {
+      if (isPhysical || !PECH_ELEMENTS.has(carryEl) || !claim('set_petra')) continue;
+      out.dmgPct += 35;
+      tags.push('4× Арх. камень');
+      out.notes.push('4× Архаичный камень (+35% эл. урона)');
+      return 'set_petra';
+    }
+    if (hasAnyPattern(norm, ['aubade of morningstar and moon', 'рассветная песнь звезды и луны'])) {
+      tags.push('4× Рассветная песнь');
+      return 'aubade_self';
+    }
+    if (hasAnyPattern(norm, ['a day carved from rising winds', 'day carved from rising winds', 'день восходящих ветров'])) {
+      tags.push('4× Восх. ветра');
+      return 'rising_winds_self';
+    }
   }
   return null;
+}
+
+function applySupportWeaponBuff(
+  support: GenshinCharacterBuild,
+  carry: GenshinCharacterBuild,
+  ctx: SupportEvalContext,
+  out: ResolvedBuffBundle,
+  tags: string[],
+  usedSetKeys?: Set<string>,
+): void {
+  const weapon = support.weapon;
+  if (!weapon?.name) return;
+  const norm = normalizeName(weapon.name);
+  const ref = Math.round(clamp(weapon.refinement, 1, 5));
+  const refScale = 1 + (ref - 1) * 0.25;
+  const isShielder = SHIELDER_AVATAR_IDS.has(support.avatarId);
+  const isHealer = HEALER_AVATAR_IDS.has(support.avatarId);
+  const claim = (key: string): boolean => {
+    if (!usedSetKeys) return true;
+    if (usedSetKeys.has(key)) return false;
+    usedSetKeys.add(key);
+    return true;
+  };
+
+  if (hasAnyPattern(norm, ['эпос о драконоборцах', 'thrilling tales'])) {
+    if (!claim('weapon_ttds')) return;
+    const atkPct = r1(24 * refScale);
+    out.atkPct += atkPct;
+    tags.push(`Эпос R${ref} (+${atkPct}% АТК)`);
+    out.notes.push(`${support.name}: Эпос R${ref} (+${atkPct}% АТК)`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['клятва свободы', 'freedom-sworn', 'freedom sworn'])) {
+    if (!claim('weapon_freedom_sworn')) return;
+    const dmgPct = r1(16 * refScale);
+    out.dmgPct += dmgPct;
+    const parts = [`+${dmgPct}% ур.`];
+    if (claim('weapon_millennial_atk')) {
+      const atkPct = r1(20 * refScale);
+      out.atkPct += atkPct;
+      parts.unshift(`+${atkPct}% АТК`);
+    }
+    tags.push(`Клятва R${ref}`);
+    out.notes.push(`${support.name}: Клятва свободы R${ref} (${parts.join(', ')})`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['элегия погибели', 'elegy for the end'])) {
+    if (!claim('weapon_elegy')) return;
+    const em = Math.round(100 * refScale);
+    out.em += em;
+    const parts = [`+${em} МС`];
+    if (claim('weapon_millennial_atk')) {
+      const atkPct = r1(20 * refScale);
+      out.atkPct += atkPct;
+      parts.push(`+${atkPct}% АТК`);
+    }
+    tags.push(`Элегия R${ref}`);
+    out.notes.push(`${support.name}: Элегия погибели R${ref} (${parts.join(', ')})`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['гептада ангела', "angelos' heptades", 'angelos heptades'])) {
+    if (!isShielder || !claim('weapon_angelos_heptades')) return;
+    const dmgPct = r1(Math.min(26, (Math.max(0, support.stats.atk) / 1000) * 10) * refScale);
+    if (dmgPct <= 0) return;
+    out.dmgPct += dmgPct;
+    tags.push(`Гептада R${ref} (+${dmgPct}% ур.)`);
+    out.notes.push(`${support.name}: Гептада ангела R${ref} (+${dmgPct}% урона)`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['бдение взывающего к звездам', "starcaller's watch", 'starcallers watch'])) {
+    if (!isShielder || !claim('weapon_starcallers_watch')) return;
+    const dmgPct = r1(28 * refScale);
+    out.dmgPct += dmgPct;
+    tags.push(`Бдение R${ref} (+${dmgPct}% ур.)`);
+    out.notes.push(`${support.name}: Бдение R${ref} (+${dmgPct}% урона)`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['песнь патруля пиков', 'peak patrol song'])) {
+    if (ctx.isPhysical || !claim('weapon_peak_patrol')) return;
+    const dmgPct = r1(Math.min(25.6, (Math.max(0, support.stats.def) / 1000) * 8) * refScale);
+    if (dmgPct <= 0) return;
+    out.dmgPct += dmgPct;
+    tags.push(`Патруль R${ref} (+${dmgPct}% ур.)`);
+    out.notes.push(`${support.name}: Песнь патруля пиков R${ref} (+${dmgPct}% эл. ур.)`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['симфонист ароматов', 'symphonist of scents'])) {
+    if (!isHealer || !claim('weapon_symphonist')) return;
+    const atkPct = r1(32 * refScale);
+    out.atkPct += atkPct;
+    tags.push(`Симфонист R${ref} (+${atkPct}% АТК)`);
+    out.notes.push(`${support.name}: Симфонист ароматов R${ref} (+${atkPct}% АТК)`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['ключ хадж-нисут', 'key of khaj-nisut', 'key of khaj nisut'])) {
+    if (!claim('weapon_khaj_nisut')) return;
+    const em = Math.round(Math.max(0, support.stats.hp) * 0.002 * refScale);
+    if (em <= 0) return;
+    out.em += em;
+    tags.push(`Ключ R${ref} (+${em} МС)`);
+    out.notes.push(`${support.name}: Ключ Хадж-Нисут R${ref} (+${em} МС)`);
+    return;
+  }
+  if (hasAnyPattern(norm, FRACTURED_HALO_PATTERNS)) {
+    if (ctx.reactionKind !== 'lunar-charged' || !isShielder || !claim('weapon_fractured_halo')) return;
+    const bonus = r1(40 * refScale);
+    out.reactBonus += bonus;
+    tags.push(`Ореол R${ref} (+${bonus}% Лун. зар.)`);
+    out.notes.push(`${support.name}: Ореол R${ref} (+${bonus}% Лун. зар.)`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['зеркало прядильщицы ночи', "nightweaver's looking glass", 'nightweavers looking glass'])) {
+    if (ctx.reactionKind !== 'lunar-bloom' || !claim('weapon_nightweaver')) return;
+    const bonus = r1(40 * refScale);
+    out.reactBonus += bonus;
+    tags.push(`Зеркало R${ref} (+${bonus}% Лун. бут.)`);
+    out.notes.push(`${support.name}: Зеркало прядильщицы ночи R${ref} (+${bonus}% Лун. бут.)`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['атаме артис', 'athame artis'])) {
+    if (!claim('weapon_athame_artis')) return;
+    const atkPct = r1(16 * refScale);
+    out.atkPct += atkPct;
+    tags.push(`Атаме R${ref} (+${atkPct}% АТК)`);
+    out.notes.push(`${support.name}: Атаме артис R${ref} (+${atkPct}% АТК)`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['сновидения тысячи ночей', 'a thousand floating dreams', 'thousand floating dreams'])) {
+    if (!claim('weapon_thousand_dreams')) return;
+    const em = Math.round(40 + (ref - 1) * 2);
+    out.em += em;
+    tags.push(`Сновидения R${ref} (+${em} МС)`);
+    out.notes.push(`${support.name}: Сновидения тысячи ночей R${ref} (+${em} МС)`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['кольцо хакусин', 'hakushin ring'])) {
+    if (ctx.isPhysical || (carry.element.key !== 'Electro' && support.element.key !== 'Electro')) return;
+    if (!claim('weapon_hakushin')) return;
+    const dmgPct = r1(10 * refScale);
+    out.dmgPct += dmgPct;
+    tags.push(`Хакусин R${ref} (+${dmgPct}% ур.)`);
+    out.notes.push(`${support.name}: Кольцо Хакусин R${ref} (+${dmgPct}% эл. ур.)`);
+    return;
+  }
+  if (hasAnyPattern(norm, ['ода водоворота', 'hymn of the maelstrom'])) {
+    if (!isHealer || support.stats.hp <= 40_000 || !claim('weapon_hymn_maelstrom')) return;
+    const atkPct = r1(Math.min(8, ((support.stats.hp - 40_000) / 1000) * 0.4) * 3 * refScale);
+    if (atkPct <= 0) return;
+    out.atkPct += atkPct;
+    tags.push(`Водоворот R${ref} (+${atkPct}% АТК)`);
+    out.notes.push(`${support.name}: Ода водоворота R${ref} (+${atkPct}% АТК)`);
+  }
 }
 
 /** Оценивает реальный бафф конкретного саппорта с витрины аккаунта для данного керри. */
@@ -3108,25 +3596,60 @@ export function evaluateSupportForCarry(
       }
       break;
     }
+    case 10000131: {
+      // Nicole (Pyro shield / ATK / C2 shred / C6 def ignore)
+      const baseELv = readSupportTalent(support, 1, 10);
+      const eLv = clamp(baseELv + (cons >= 3 && (support.talents[1]?.extra ?? 0) === 0 ? 3 : 0), 1, 15);
+      const ratio =
+        eLv >= 13
+          ? 0.177
+          : eLv >= 12
+            ? 0.168
+            : eLv >= 11
+              ? 0.159
+              : eLv >= 10
+                ? 0.15
+                : eLv >= 9
+                  ? 0.1425
+                  : 0.15 * talentMultiplier(eLv);
+      const cap = ratio * 4000;
+      const graceAtk = Math.min(cap, Math.max(0, support.stats.atk) * ratio);
+      const p1Atk = support.level >= 20 ? 300 : 0;
+      const c2Atk = cons >= 2 ? 300 : 0;
+      const totalFlat = Math.round(graceAtk + p1Atk + c2Atk);
+      if (totalFlat > 0) {
+        out.flatAtk += totalFlat;
+        const label = `Николь (+${totalFlat} АТК)`;
+        tags.push(label);
+        out.notes.push(label);
+      }
+      if (cons >= 1 && !ctx.isPhysical) {
+        out.flatDmgPerRot += Math.round(Math.max(0, carry.stats.atk) * 15);
+        tags.push('C1 коорд.');
+        out.notes.push('Николь C1 (коорд. атаки)');
+      }
+      if (cons >= 2 && !ctx.isPhysical) {
+        out.resShred += 25;
+        tags.push('-25% рез.');
+        out.notes.push('Николь C2 (-25% рез.)');
+      }
+      if (cons >= 4) {
+        out.flatDmgPerRot += Math.round(Math.max(0, support.stats.atk) * 5.6);
+        tags.push('C4 +ур.');
+        out.notes.push('Николь C4 (+70% АТК × 8)');
+      }
+      if (cons >= 6) {
+        out.defIgnore += 40;
+        tags.push('C6 -40% игн. ЗАЩ');
+        out.notes.push('Николь C6 (игнор 40% ЗАЩ)');
+      }
+      break;
+    }
     default:
       break;
   }
 
-  if (
-    ctx.reactionKind === 'lunar-charged' &&
-    SHIELDER_AVATAR_IDS.has(support.avatarId) &&
-    support.weapon?.name &&
-    hasAnyPattern(normalizeName(support.weapon.name), FRACTURED_HALO_PATTERNS) &&
-    (!usedSetKeys || !usedSetKeys.has('weapon_fractured_halo'))
-  ) {
-    usedSetKeys?.add('weapon_fractured_halo');
-    const ref = Math.round(clamp(support.weapon.refinement, 1, 5));
-    const bonus = r1(40 * (1 + (ref - 1) * 0.25));
-    out.reactBonus += bonus;
-    tags.push(`Ореол R${ref} (+${bonus}% Лун. зар.)`);
-    out.notes.push(`${support.name}: Ореол R${ref} (+${bonus}% Лун. зар.)`);
-  }
-
+  applySupportWeaponBuff(support, carry, ctx, out, tags, usedSetKeys);
   const setKeyUsed = applySupportArtifactSet(support, carry, ctx, out, tags, usedSetKeys);
   return { buffs: out, tags, setKeyUsed };
 }
@@ -3321,6 +3844,10 @@ function computeRotationDetailed(
     isPlunge: Boolean(profile.isPlunge),
     isBurning,
     isNatlan: NATLAN_AVATAR_IDS.has(carry.avatarId),
+    isHexerei: HEXEREI_AVATAR_IDS.has(carry.avatarId),
+    isPhysical: Boolean(profile.isPhysical),
+    elementKey: carry.element.key,
+    ...(profile.reaction ? { reactionKind: profile.reaction.kind } : {}),
   });
   mergeBuffs(totalBuffs, setBuffs);
 
@@ -4104,6 +4631,69 @@ interface PreparedCustomSquad {
   activeWeaponLabel: string;
 }
 
+function applySupportWeaponOverride(
+  char: GenshinCharacterBuild,
+  weaponOverride: string | null | undefined,
+  weaponRefinement: number | null | undefined,
+): { weapon: GenshinCharacterBuild['weapon']; stats: GenshinCharacterBuild['stats'] } {
+  const explicitRef =
+    weaponRefinement !== null && weaponRefinement !== undefined && Number.isFinite(weaponRefinement)
+      ? Math.round(clamp(weaponRefinement, 1, 5))
+      : undefined;
+
+  if (!weaponOverride || weaponOverride === 'own') {
+    if (explicitRef !== undefined && char.weapon) {
+      return { weapon: { ...char.weapon, refinement: explicitRef }, stats: char.stats };
+    }
+    return { weapon: char.weapon, stats: char.stats };
+  }
+  if (weaponOverride === 'none') {
+    return { weapon: null, stats: char.stats };
+  }
+  const preset = SUPPORT_WEAPON_PRESETS.find((p) => p.id === weaponOverride);
+  if (!preset || preset.weaponName === null) {
+    return { weapon: char.weapon, stats: char.stats };
+  }
+  if (preset.weaponName === '') {
+    return { weapon: null, stats: char.stats };
+  }
+
+  const ref = explicitRef ?? preset.defaultRef;
+  const oldWeapon = char.weapon;
+  const nextWeapon: NonNullable<GenshinCharacterBuild['weapon']> = oldWeapon
+    ? { ...oldWeapon, name: preset.weaponName, refinement: ref }
+    : {
+        itemId: 0,
+        name: preset.weaponName,
+        rarity: 5,
+        level: 90,
+        maxLevel: 90,
+        refinement: ref,
+        iconUrl: null,
+        fallbackIconUrl: null,
+        baseAtk: preset.baseAtkOverride ?? 565,
+        subLabel: null,
+        subText: null,
+      };
+
+  if (preset.baseAtkOverride !== undefined) {
+    const oldWBase = oldWeapon?.baseAtk ?? 510;
+    const charBaseAtk = Math.max(100, char.stats.baseAtk - oldWBase);
+    const newBaseAtk = Math.round(charBaseAtk + preset.baseAtkOverride);
+    const deltaBase = newBaseAtk - char.stats.baseAtk;
+    return {
+      weapon: { ...nextWeapon, baseAtk: preset.baseAtkOverride },
+      stats: {
+        ...char.stats,
+        baseAtk: newBaseAtk,
+        atk: Math.max(0, Math.round(char.stats.atk + deltaBase)),
+      },
+    };
+  }
+
+  return { weapon: nextWeapon, stats: char.stats };
+}
+
 function prepareCustomSquad(input: CustomSquadInput): PreparedCustomSquad {
   const { carry } = input;
   const profile = HERO_DPS_PROFILES[carry.avatarId] ?? buildFallbackProfile(carry);
@@ -4175,12 +4765,15 @@ function prepareCustomSquad(input: CustomSquadInput): PreparedCustomSquad {
     if (seenIds.has(slot.char.avatarId)) continue;
     seenIds.add(slot.char.avatarId);
     const cons = Math.round(clamp(slot.cons, 0, 6));
+    const resolvedWeapon = applySupportWeaponOverride(slot.char, slot.weaponOverride, slot.weaponRefinement);
     preparedSupports.push({
       cons,
       isBenchmark: Boolean(slot.isBenchmark),
       build: {
         ...slot.char,
         constellationsUnlocked: cons,
+        weapon: resolvedWeapon.weapon,
+        stats: resolvedWeapon.stats,
         sets: resolvePresetSets(slot.char.sets, slot.setOverride, SUPPORT_SET_PRESETS),
       },
     });
