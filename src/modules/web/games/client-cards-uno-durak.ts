@@ -8,14 +8,16 @@ export const UNO_CLIENT_SCRIPT = String.raw`(function () {
   if (!API) return;
 
   function ensureStyle() {
-    if (document.getElementById('unoClientStyle')) return;
-    var st = document.createElement('style');
-    st.id = 'unoClientStyle';
-    st.textContent = [
+    API.injectStyle('unoClientStyle', [
       '.uno-wrap{display:flex;flex-direction:column;gap:14px;}',
+      '.uno-lobby-stage{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:24px 18px;border-radius:24px;background:radial-gradient(ellipse at 50% 35%,rgba(20,104,80,0.92),rgba(8,38,30,0.96));border:3px solid rgba(255,255,255,0.84);box-shadow:inset 0 0 0 4px rgba(10,48,38,0.85),0 18px 42px rgba(0,0,0,0.46);}',
+      '.uno-lobby-seats{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:640px;}',
+      '.uno-seat-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px 6px 8px;border-radius:999px;background:rgba(6,28,22,0.82);border:1.5px solid rgba(255,255,255,0.42);font-size:12px;font-weight:800;color:#fff;}',
+      '.uno-seat-chip.me{border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,0.28);}',
+      '.uno-seat-chip.empty{background:rgba(6,28,22,0.36);border:1.5px dashed rgba(255,255,255,0.28);color:rgba(255,255,255,0.58);font-weight:700;padding:7px 12px;}',
       '.uno-opp-bar{display:flex;flex-wrap:wrap;gap:9px;align-items:stretch;}',
-      '.uno-opp{position:relative;flex:1 1 150px;min-width:142px;max-width:240px;padding:10px 11px;border-radius:14px;background:rgba(15,23,44,0.86);border:1.5px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:7px;transition:transform 0.16s,border-color 0.2s,box-shadow 0.2s;}',
-      '.uno-opp.me{background:rgba(20,32,62,0.9);border-color:rgba(56,189,248,0.42);}',
+      '.uno-opp{position:relative;flex:1 1 150px;min-width:142px;max-width:240px;padding:10px 11px;border-radius:14px;background:rgba(8,40,31,0.9);border:1.5px solid rgba(255,255,255,0.24);display:flex;flex-direction:column;gap:7px;transition:transform 0.16s,border-color 0.2s,box-shadow 0.2s;}',
+      '.uno-opp.me{background:rgba(12,56,44,0.94);border-color:rgba(250,204,21,0.62);}',
       '.uno-opp.turn{border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,0.34),0 0 24px rgba(250,204,21,0.28);transform:translateY(-2px);}',
       '.uno-opp.vuln{border-color:#ff4d6d;box-shadow:0 0 0 2px rgba(255,77,109,0.4),0 0 22px rgba(255,77,109,0.35);}',
       '.uno-opp-top{display:flex;align-items:center;gap:8px;min-width:0;}',
@@ -30,15 +32,15 @@ export const UNO_CLIENT_SCRIPT = String.raw`(function () {
       '.uno-catch-btn:hover{filter:brightness(1.12);transform:scale(1.02);}',
       '@keyframes unoFlash{from{box-shadow:0 0 10px rgba(255,46,85,0.45);transform:scale(1);}to{box-shadow:0 0 24px rgba(255,77,109,0.92);transform:scale(1.03);}}',
 
-      '.uno-table{position:relative;overflow:hidden;border-radius:22px;padding:22px 18px 18px;border:1.5px solid rgba(255,255,255,0.16);background:rgba(10,16,34,0.88);display:flex;flex-direction:column;align-items:center;gap:16px;transition:box-shadow 0.45s ease,border-color 0.45s ease,background 0.45s ease;}',
-      '.uno-table.col-red{border-color:rgba(244,63,94,0.68);background:radial-gradient(70% 80% at 50% 42%,rgba(239,68,68,0.34),rgba(11,17,34,0.94) 72%);box-shadow:0 16px 40px rgba(0,0,0,0.42),0 0 42px rgba(239,68,68,0.26);}',
-      '.uno-table.col-blue{border-color:rgba(56,189,248,0.68);background:radial-gradient(70% 80% at 50% 42%,rgba(37,99,235,0.36),rgba(11,17,34,0.94) 72%);box-shadow:0 16px 40px rgba(0,0,0,0.42),0 0 42px rgba(59,130,246,0.28);}',
-      '.uno-table.col-green{border-color:rgba(52,211,153,0.68);background:radial-gradient(70% 80% at 50% 42%,rgba(16,185,129,0.34),rgba(11,17,34,0.94) 72%);box-shadow:0 16px 40px rgba(0,0,0,0.42),0 0 42px rgba(16,185,129,0.26);}',
-      '.uno-table.col-yellow{border-color:rgba(250,204,21,0.72);background:radial-gradient(70% 80% at 50% 42%,rgba(245,158,11,0.34),rgba(11,17,34,0.94) 72%);box-shadow:0 16px 40px rgba(0,0,0,0.42),0 0 42px rgba(250,204,21,0.26);}',
+      '.uno-table{position:relative;overflow:hidden;border-radius:22px;padding:22px 18px 18px;border:2px solid rgba(255,255,255,0.34);background:rgba(8,38,30,0.92);display:flex;flex-direction:column;align-items:center;gap:16px;transition:box-shadow 0.45s ease,border-color 0.45s ease,background 0.45s ease;}',
+      '.uno-table.col-red{border-color:rgba(244,63,94,0.75);background:radial-gradient(70% 80% at 50% 42%,rgba(239,68,68,0.34),rgba(8,34,26,0.95) 72%);box-shadow:0 16px 40px rgba(0,0,0,0.42),0 0 42px rgba(239,68,68,0.26);}',
+      '.uno-table.col-blue{border-color:rgba(56,189,248,0.75);background:radial-gradient(70% 80% at 50% 42%,rgba(37,99,235,0.36),rgba(8,34,26,0.95) 72%);box-shadow:0 16px 40px rgba(0,0,0,0.42),0 0 42px rgba(59,130,246,0.28);}',
+      '.uno-table.col-green{border-color:rgba(52,211,153,0.75);background:radial-gradient(70% 80% at 50% 42%,rgba(16,185,129,0.34),rgba(8,34,26,0.95) 72%);box-shadow:0 16px 40px rgba(0,0,0,0.42),0 0 42px rgba(16,185,129,0.26);}',
+      '.uno-table.col-yellow{border-color:rgba(250,204,21,0.78);background:radial-gradient(70% 80% at 50% 42%,rgba(245,158,11,0.34),rgba(8,34,26,0.95) 72%);box-shadow:0 16px 40px rgba(0,0,0,0.42),0 0 42px rgba(250,204,21,0.26);}',
 
       '.uno-table-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}',
-      '.uno-dir-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-family:var(--mono);font-size:11px;font-weight:800;background:rgba(7,11,23,0.65);border:1px solid rgba(255,255,255,0.18);color:#e2ecff;}',
-      '.uno-color-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;font-size:12px;font-weight:800;border:1.5px solid rgba(255,255,255,0.28);box-shadow:0 6px 18px rgba(0,0,0,0.28);}',
+      '.uno-dir-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-family:var(--mono);font-size:11px;font-weight:800;background:rgba(5,24,18,0.7);border:1px solid rgba(255,255,255,0.24);color:#ecfdf5;}',
+      '.uno-color-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;font-size:12px;font-weight:800;border:1.5px solid rgba(255,255,255,0.34);box-shadow:0 6px 18px rgba(0,0,0,0.28);}',
       '.uno-color-pill.red{background:linear-gradient(135deg,rgba(239,68,68,0.88),rgba(185,28,28,0.92));color:#fff;}',
       '.uno-color-pill.blue{background:linear-gradient(135deg,rgba(59,130,246,0.88),rgba(29,78,216,0.92));color:#fff;}',
       '.uno-color-pill.green{background:linear-gradient(135deg,rgba(16,185,129,0.88),rgba(4,120,87,0.92));color:#fff;}',
@@ -46,7 +48,7 @@ export const UNO_CLIENT_SCRIPT = String.raw`(function () {
 
       '.uno-center-row{display:flex;align-items:center;justify-content:center;gap:clamp(18px,4vw,42px);flex-wrap:wrap;padding:6px 0;}',
       '.uno-pile-col{display:flex;flex-direction:column;align-items:center;gap:8px;}',
-      '.uno-pile-cap{font-family:var(--mono);font-size:11px;font-weight:700;color:#cbd5e1;}',
+      '.uno-pile-cap{font-family:var(--mono);font-size:11px;font-weight:700;color:#d1fae5;}',
 
       /* ── Классическая глянцевая UNO-карта ── */
       '.uno-card{position:relative;width:82px;height:122px;border-radius:14px;border:3px solid rgba(255,255,255,0.92);padding:6px;display:flex;align-items:center;justify-content:center;user-select:none;overflow:hidden;box-shadow:0 10px 22px rgba(0,0,0,0.46),inset 0 1px 0 rgba(255,255,255,0.45);transition:transform 0.16s cubic-bezier(0.22,1,0.36,1),box-shadow 0.16s,filter 0.16s,opacity 0.16s;font-family:var(--display);color:#fff;}',
@@ -84,10 +86,10 @@ export const UNO_CLIENT_SCRIPT = String.raw`(function () {
       '.uno-draw-btn.stack-alert .uno-draw-back{border-color:#ff4d6d;animation:unoFlash 0.6s infinite alternate;}',
       '.uno-stack-badge{position:absolute;top:-10px;right:-12px;z-index:5;padding:5px 10px;border-radius:999px;background:linear-gradient(135deg,#ff2e55,#f97316);color:#fff;font-family:var(--display);font-size:12px;font-weight:800;border:2px solid #fff;box-shadow:0 6px 18px rgba(244,63,94,0.65);white-space:nowrap;}',
 
-      '.uno-toast-line{width:100%;padding:9px 13px;border-radius:12px;background:rgba(5,9,22,0.72);border:1px solid rgba(255,255,255,0.12);font-size:12px;font-weight:700;color:#dbeafe;text-align:center;line-height:1.45;}',
+      '.uno-toast-line{width:100%;padding:9px 13px;border-radius:12px;background:rgba(5,22,16,0.76);border:1px solid rgba(255,255,255,0.16);font-size:12px;font-weight:700;color:#ecfdf5;text-align:center;line-height:1.45;}',
       '.uno-turn-banner{padding:8px 14px;border-radius:12px;font-size:13px;font-weight:800;text-align:center;}',
       '.uno-turn-banner.mine{background:linear-gradient(135deg,rgba(250,204,21,0.22),rgba(249,115,22,0.2));border:1.5px solid rgba(250,204,21,0.72);color:#fef08a;}',
-      '.uno-turn-banner.wait{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);color:#cbd5e1;}',
+      '.uno-turn-banner.wait{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);color:#d1fae5;}',
 
       /* ── Веер руки игрока ── */
       '.uno-hand-box{display:flex;flex-direction:column;gap:12px;}',
@@ -105,9 +107,9 @@ export const UNO_CLIENT_SCRIPT = String.raw`(function () {
       '@keyframes unoPulseBtn{from{transform:scale(1);box-shadow:0 0 14px rgba(249,115,22,0.55);}to{transform:scale(1.06);box-shadow:0 0 28px rgba(250,204,21,0.85);}}',
 
       /* ── Оверлей выбора цвета дикой карты ── */
-      '.uno-wild-overlay{position:fixed;inset:0;z-index:90;background:rgba(4,8,20,0.78);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;animation:unoFadeIn 0.16s ease;}',
+      '.uno-wild-overlay{position:fixed;inset:0;z-index:90;background:rgba(4,20,15,0.78);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;animation:unoFadeIn 0.16s ease;}',
       '@keyframes unoFadeIn{from{opacity:0;}to{opacity:1;}}',
-      '.uno-wild-modal{width:min(420px,100%);padding:20px;border-radius:20px;background:rgba(13,20,40,0.96);border:2px solid rgba(255,255,255,0.24);box-shadow:0 24px 60px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:14px;text-align:center;}',
+      '.uno-wild-modal{width:min(420px,100%);padding:20px;border-radius:20px;background:#0a3026;border:2.5px solid rgba(255,255,255,0.82);box-shadow:0 24px 60px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:14px;text-align:center;}',
       '.uno-wild-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}',
       '.uno-wild-pick{padding:18px 12px;border-radius:15px;border:2px solid rgba(255,255,255,0.4);font-family:var(--display);font-size:14px;font-weight:800;cursor:pointer;transition:transform 0.12s,filter 0.14s,box-shadow 0.14s;box-shadow:0 8px 20px rgba(0,0,0,0.35);}',
       '.uno-wild-pick:hover{transform:translateY(-3px) scale(1.03);filter:brightness(1.08);border-color:#fff;}',
@@ -117,14 +119,13 @@ export const UNO_CLIENT_SCRIPT = String.raw`(function () {
       '.uno-wild-pick.yellow{background:linear-gradient(135deg,#fde047,#d97706);color:#1f1102;}',
 
       /* ── Пьедестал финала ── */
-      '.uno-podium{text-align:center;padding:24px 18px;border-radius:20px;border:2px solid rgba(250,204,21,0.72);background:radial-gradient(85% 95% at 50% 0%,rgba(250,204,21,0.28),rgba(13,20,39,0.95));box-shadow:0 18px 44px rgba(0,0,0,0.42),0 0 32px rgba(250,204,21,0.2);}',
+      '.uno-podium{text-align:center;padding:24px 18px;border-radius:20px;border:2.5px solid #fde047;background:radial-gradient(85% 95% at 50% 0%,rgba(250,204,21,0.28),#092b22);box-shadow:0 18px 44px rgba(0,0,0,0.42),0 0 32px rgba(250,204,21,0.2);}',
       '.uno-standings{display:flex;flex-direction:column;gap:8px;}',
-      '.uno-st-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:13px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);font-size:13px;font-weight:700;}',
-      '.uno-st-row.first{background:rgba(250,204,21,0.14);border-color:rgba(250,204,21,0.58);}',
+      '.uno-st-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:13px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);font-size:13px;font-weight:700;}',
+      '.uno-st-row.first{background:rgba(250,204,21,0.16);border-color:rgba(250,204,21,0.68);}',
 
       '@media (max-width:640px){.uno-card{width:68px;height:102px;border-radius:12px;}.uno-card-mid{font-size:24px;}.uno-card-tl,.uno-card-br{font-size:11px;}.uno-card-lg{width:96px;height:142px;}.uno-card-lg .uno-card-mid{font-size:36px;}.uno-draw-back{width:92px;height:138px;}.uno-draw-logo{font-size:19px;}.uno-opp{min-width:126px;}}'
-    ].join('');
-    document.head.appendChild(st);
+    ].join(''));
   }
 
   var COLOR_META = {
@@ -186,18 +187,18 @@ export const UNO_CLIENT_SCRIPT = String.raw`(function () {
 
     if (prevPhase !== null) {
       if (g.phase === 'finished' && prevPhase !== 'finished') {
-        API.sfx.win();
+        API.sfx.fanfare();
       } else if (g.phase === 'playing' && prevPhase !== 'playing') {
-        API.sfx.reveal();
+        API.sfx.cardFlip();
       } else if (g.phase === 'playing' && actTs && actTs !== prevActionTs) {
         var t = g.lastAction.type;
         if (t === 'uno') API.sfx.day();
         else if (t === 'catch_uno') API.sfx.buzz();
-        else if (t === 'draw') API.sfx.click();
+        else if (t === 'draw') API.sfx.cardFlip();
         else if (t === 'play') {
           var v = g.lastAction.card && g.lastAction.card.value;
           if (v === 'draw2' || v === 'wild4' || v === 'skip' || v === 'reverse' || v === 'wild') API.sfx.reveal();
-          else API.sfx.pop();
+          else API.sfx.cardFlip();
         }
       }
     }
@@ -226,62 +227,58 @@ export const UNO_CLIENT_SCRIPT = String.raw`(function () {
     var wins = g.wins || {};
     var canStart = players.length >= 2 && players.length <= 8;
 
-    var rosterHtml = players.map(function (p) {
+    var seatsHtml = players.map(function (p) {
       var w = wins[p.playerId] || 0;
-      return '<div class="uno-opp' + (p.playerId === meId ? ' me' : '') + '" style="max-width:none">' +
-        '<div class="uno-opp-top">' +
-          '<span class="pr-av" style="background:' + API.esc(p.color) + '">' + API.esc(p.avatar) + '</span>' +
-          '<span class="uno-opp-name">' + (p.isHost ? '👑 ' : '') + API.esc(p.name) + (p.playerId === meId ? ' (ты)' : '') + '</span>' +
-        '</div>' +
-        (w > 0 ? '<div class="uno-opp-meta"><span class="p-badge">🏆 Побед: ' + w + '</span></div>' : '') +
+      return '<div class="uno-seat-chip' + (p.playerId === meId ? ' me' : '') + '">' +
+        '<span class="pr-av" style="background:' + API.esc(p.color) + '">' + API.esc(p.avatar) + '</span>' +
+        '<span>' + (p.isHost ? '👑 ' : '') + API.esc(p.name) + (p.playerId === meId ? ' (ты)' : '') + '</span>' +
+        (w > 0 ? '<span style="color:#fde047">🏆' + w + '</span>' : '') +
       '</div>';
     }).join('');
+    var emptyCnt = Math.max(0, Math.min(3, 4 - players.length));
+    for (var ei = 0; ei < emptyCnt; ei++) {
+      seatsHtml += '<div class="uno-seat-chip empty">+ Свободное место</div>';
+    }
+
+    var rulesSummary = (cfg.stacking ? 'Стэкинг +2/+4 ВКЛ' : 'Без стэкинга') + ' · ' + cfg.startCards + ' карт на старте';
 
     return '<div class="uno-wrap">' +
       API.inviteBarHtml() +
-      '<section class="p-card p-card-glow">' +
-        '<div class="p-between">' +
-          '<div>' +
-            '<h1 class="p-h1">🃏 UNO · Карточная битва</h1>' +
-            '<p class="p-sub">Сбрасывай карты по цвету или номиналу, копи стэк +2/+4 и не забывай кричать «UNO!» на последней карте.</p>' +
-          '</div>' +
-          '<span class="p-badge">👥 ' + players.length + ' / 8 (мин. 2)</span>' +
+      '<section class="uno-lobby-stage">' +
+        '<div>' +
+          '<h1 class="p-h1">🃏 UNO · Карточная битва</h1>' +
+          '<p class="p-sub">Сбрасывай по цвету или номиналу и успей крикнуть «UNO!» на последней карте</p>' +
         '</div>' +
-      '</section>' +
-
-      '<section class="p-card">' +
-        '<div class="p-between" style="margin-bottom:12px">' +
-          '<h2 class="p-h2">⚙️ Настройки партии</h2>' +
-          (!isHost ? '<span class="p-badge">Меняет только хост</span>' : '') +
-        '</div>' +
-        '<div class="p-grid-2">' +
-          '<div>' +
-            '<span class="p-label">Стэкинг +2 / +4</span>' +
-            '<div class="p-seg">' +
-              '<button type="button" class="' + (cfg.stacking ? 'active' : '') + '" data-uno-cfg="stacking" data-val="true"' + (!isHost ? ' disabled' : '') + '>⚡ Вкл</button>' +
-              '<button type="button" class="' + (!cfg.stacking ? 'active' : '') + '" data-uno-cfg="stacking" data-val="false"' + (!isHost ? ' disabled' : '') + '>🛡️ Выкл</button>' +
-            '</div>' +
-          '</div>' +
-          '<div>' +
-            '<span class="p-label">Карт на старте</span>' +
-            '<div class="p-seg">' +
-              '<button type="button" class="' + (cfg.startCards === 5 ? 'active' : '') + '" data-uno-cfg="startCards" data-val="5"' + (!isHost ? ' disabled' : '') + '>🃏 5 карт</button>' +
-              '<button type="button" class="' + (cfg.startCards === 7 ? 'active' : '') + '" data-uno-cfg="startCards" data-val="7"' + (!isHost ? ' disabled' : '') + '>🃏 7 карт</button>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-      '</section>' +
-
-      '<section class="p-card">' +
-        '<span class="p-label" style="margin-bottom:10px">Игроки за столом (' + players.length + ')</span>' +
-        '<div class="p-grid-auto">' + rosterHtml + '</div>' +
-        '<div style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+        '<div class="uno-lobby-seats">' + seatsHtml + '</div>' +
+        '<div class="p-row" style="justify-content:center">' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-primary p-btn-lg" data-uno-start="1"' + (!canStart ? ' disabled' : '') + '>🃏 Раздать UNO!</button>' +
-              (!canStart ? '<span class="p-sub" style="margin:0">' + (players.length < 2 ? 'Пригласи хотя бы ещё 1 друга по ссылке выше.' : 'Максимум 8 игроков за столом.') + '</span>' : '<span class="p-sub" style="margin:0">Всё готово к раздаче!</span>')
-            : '<span class="p-badge">⏳ Ждём, пока хост раздаст карты...</span>') +
+            ? '<button type="button" class="p-btn p-btn-primary p-btn-lg" data-uno-start="1"' + (!canStart ? ' disabled' : '') + '>🃏 РАЗДАТЬ UNO!</button>'
+            : '<span class="p-badge">⏳ Ждём, пока хост раздаст карты (' + players.length + '/8)</span>') +
         '</div>' +
+        (isHost && !canStart ? '<span class="p-sub" style="margin:0">' + (players.length < 2 ? 'Пригласи хотя бы ещё 1 друга по ссылке выше.' : 'Максимум 8 игроков за столом.') + '</span>' : '') +
       '</section>' +
+
+      '<details class="p-rules-drawer">' +
+        '<summary><span>🃏 ' + API.esc(rulesSummary) + '</span></summary>' +
+        '<div class="p-rules-drawer-body">' +
+          '<div class="p-grid-2">' +
+            '<div>' +
+              '<span class="p-label">Стэкинг +2 / +4</span>' +
+              '<div class="p-seg">' +
+                '<button type="button" class="' + (cfg.stacking ? 'active' : '') + '" data-uno-cfg="stacking" data-val="true"' + (!isHost ? ' disabled' : '') + '>⚡ Вкл</button>' +
+                '<button type="button" class="' + (!cfg.stacking ? 'active' : '') + '" data-uno-cfg="stacking" data-val="false"' + (!isHost ? ' disabled' : '') + '>🛡️ Выкл</button>' +
+              '</div>' +
+            '</div>' +
+            '<div>' +
+              '<span class="p-label">Карт на старте</span>' +
+              '<div class="p-seg">' +
+                '<button type="button" class="' + (cfg.startCards === 5 ? 'active' : '') + '" data-uno-cfg="startCards" data-val="5"' + (!isHost ? ' disabled' : '') + '>🃏 5 карт</button>' +
+                '<button type="button" class="' + (cfg.startCards === 7 ? 'active' : '') + '" data-uno-cfg="startCards" data-val="7"' + (!isHost ? ' disabled' : '') + '>🃏 7 карт</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</details>' +
     '</div>';
   }
 
@@ -634,16 +631,30 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
   if (!API) return;
 
   function ensureStyle() {
-    if (document.getElementById('durakClientStyle')) return;
-    var st = document.createElement('style');
-    st.id = 'durakClientStyle';
-    st.textContent = [
+    API.injectStyle('durakClientStyle', [
       '.drk-wrap{display:flex;flex-direction:column;gap:14px;}',
+
+      /* ── Лобби Дурака: суконный стол + винтажная эмблема + 2 карточные плашки ── */
+      '.drk-lobby-felt{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;padding:24px 18px 22px;border-radius:26px;background:radial-gradient(ellipse at 50% 35%,#176840 0%,#0b3e24 62%,#062415 100%);border:2.5px solid #d4af37;box-shadow:inset 0 0 0 5px rgba(44,16,8,0.52),inset 0 0 54px rgba(0,0,0,0.48),0 20px 48px rgba(0,0,0,0.5);}',
+      '.drk-lobby-crest{display:inline-flex;flex-direction:column;align-items:center;gap:4px;}',
+      '.drk-lobby-svg{width:min(310px,92%);height:auto;filter:drop-shadow(0 6px 16px rgba(0,0,0,0.5));}',
+      '.drk-lobby-sub{margin:0;font-size:13px;color:#d6e9dc;max-width:460px;}',
+      '.drk-lobby-seats{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;max-width:640px;}',
+      '.drk-lobby-seat{display:inline-flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:999px;background:linear-gradient(180deg,#3a190e,#220d07);border:1.5px solid rgba(212,175,55,0.62);color:#f9e6b3;font-size:12px;font-weight:800;box-shadow:0 5px 14px rgba(0,0,0,0.42);}',
+      '.drk-lobby-seat.me{border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,0.28),0 6px 16px rgba(0,0,0,0.46);}',
+      '.drk-lobby-seat.empty{background:rgba(5,28,16,0.46);border:1.5px dashed rgba(212,175,55,0.34);color:rgba(249,230,179,0.58);font-weight:700;padding:8px 14px;box-shadow:none;}',
+      '.drk-mode-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;max-width:520px;}',
+      '.drk-mode-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:13px 14px;border-radius:14px;cursor:pointer;background:rgba(6,28,17,0.72);border:2px solid rgba(212,175,55,0.34);color:#e6f2ea;transition:transform 0.14s,border-color 0.16s,background 0.16s,box-shadow 0.16s;}',
+      '.drk-mode-card:hover:not(:disabled){transform:translateY(-2px);border-color:#e5c158;}',
+      '.drk-mode-card.active{background:linear-gradient(160deg,rgba(212,175,55,0.28),rgba(44,16,8,0.88));border-color:#fde047;color:#fef9c3;box-shadow:0 0 0 2px rgba(250,204,21,0.3),0 8px 22px rgba(0,0,0,0.42);}',
+      '.drk-mode-card:disabled{opacity:0.65;cursor:default;}',
+      '.drk-mode-card b{font-family:var(--display);font-size:14px;}',
+      '.drk-mode-card small{font-size:11px;opacity:0.82;}',
 
       /* ── Полоса соперников ── */
       '.drk-opp-strip{display:flex;flex-wrap:wrap;gap:9px;}',
-      '.drk-opp{flex:1 1 150px;min-width:142px;max-width:250px;padding:10px 12px;border-radius:14px;background:rgba(13,20,39,0.88);border:1.5px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:7px;transition:transform 0.16s,border-color 0.2s,box-shadow 0.2s;}',
-      '.drk-opp.me{border-color:rgba(56,189,248,0.45);background:rgba(18,30,58,0.9);}',
+      '.drk-opp{flex:1 1 150px;min-width:142px;max-width:250px;padding:10px 12px;border-radius:14px;background:rgba(7,34,20,0.92);border:1.5px solid rgba(212,175,55,0.34);display:flex;flex-direction:column;gap:7px;transition:transform 0.16s,border-color 0.2s,box-shadow 0.2s;}',
+      '.drk-opp.me{border-color:rgba(212,175,55,0.72);background:rgba(12,50,30,0.94);}',
       '.drk-opp.atk{border-color:#fb923c;box-shadow:0 0 20px rgba(251,146,60,0.28);}',
       '.drk-opp.def{border-color:#38bdf8;box-shadow:0 0 20px rgba(56,189,248,0.32);}',
       '.drk-opp.out{opacity:0.74;border-color:rgba(52,211,153,0.52);background:rgba(6,44,32,0.55);}',
@@ -654,28 +665,29 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
       '.drk-role-pill.atk{background:rgba(251,146,60,0.22);border:1px solid rgba(251,146,60,0.65);color:#fed7aa;}',
       '.drk-role-pill.def{background:rgba(56,189,248,0.22);border:1px solid rgba(56,189,248,0.65);color:#bae6fd;}',
       '.drk-role-pill.out{background:rgba(52,211,153,0.22);border:1px solid rgba(52,211,153,0.65);color:#bbf7d0;}',
-      '.drk-cnt{font-family:var(--mono);font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);}',
+      '.drk-cnt{font-family:var(--mono);font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(212,175,55,0.24);}',
 
       /* ── Изумрудно-бархатный карточный стол ── */
-      '.drk-felt{position:relative;border-radius:24px;padding:18px;border:3px solid rgba(217,172,72,0.45);background:radial-gradient(ellipse at 50% 42%,#16653e 0%,#0c4329 58%,#062617 100%);box-shadow:inset 0 0 60px rgba(0,0,0,0.52),inset 0 0 0 1px rgba(250,204,21,0.22),0 18px 42px rgba(0,0,0,0.46);display:flex;flex-direction:column;gap:16px;}',
-      '.drk-felt::before{content:"";position:absolute;inset:8px;border-radius:17px;border:1px dashed rgba(250,204,21,0.18);pointer-events:none;}',
+      '.drk-felt{position:relative;border-radius:24px;padding:18px;border:3px solid rgba(217,172,72,0.52);background:radial-gradient(ellipse at 50% 42%,#16653e 0%,#0c4329 58%,#062617 100%);box-shadow:inset 0 0 60px rgba(0,0,0,0.52),inset 0 0 0 1px rgba(250,204,21,0.24),0 18px 42px rgba(0,0,0,0.48);display:flex;flex-direction:column;gap:16px;}',
+      '.drk-felt::before{content:"";position:absolute;inset:8px;border-radius:17px;border:1px dashed rgba(250,204,21,0.2);pointer-events:none;}',
       '.drk-felt-head{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}',
       '.drk-felt-body{position:relative;z-index:2;display:grid;grid-template-columns:168px minmax(0,1fr);gap:18px;align-items:center;min-height:220px;}',
 
       /* ── Колода и козырь (левый угол) ── */
-      '.drk-deck-zone{display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 10px;border-radius:16px;background:rgba(3,18,11,0.45);border:1px solid rgba(255,255,255,0.12);}',
+      '.drk-deck-zone{display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 10px;border-radius:16px;background:rgba(3,18,11,0.45);border:1px solid rgba(212,175,55,0.24);}',
       '.drk-deck-stage{position:relative;width:128px;height:118px;display:flex;align-items:center;justify-content:center;}',
-      '.drk-trump-peek{position:absolute;left:50%;top:50%;transform:translate(-18%,-50%) rotate(90deg);z-index:1;filter:drop-shadow(0 6px 12px rgba(0,0,0,0.5));}',
-      '.drk-deck-stack{position:absolute;left:10px;top:50%;transform:translateY(-50%);z-index:2;width:68px;height:98px;border-radius:10px;border:2.5px solid #f8fafc;background:repeating-linear-gradient(45deg,#1d4ed8 0,#1d4ed8 5px,#1e3a8a 5px,#1e3a8a 10px);box-shadow:-3px 3px 0 #cbd5e1,-6px 6px 0 rgba(15,23,42,0.7),0 10px 20px rgba(0,0,0,0.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}',
+      '.drk-trump-peek{position:absolute;left:50%;top:50%;transform:translate(-18%,-50%) rotate(90deg);z-index:1;filter:drop-shadow(0 6px 12px rgba(0,0,0,0.5));transition:transform 0.22s ease;}',
+      '.drk-deck-stage:hover .drk-trump-peek{transform:translate(-10%,-50%) rotate(95deg);}',
+      '.drk-deck-stack{position:absolute;left:10px;top:50%;transform:translateY(-50%);z-index:2;width:68px;height:98px;border-radius:10px;border:2.5px solid #f8fafc;background:repeating-linear-gradient(45deg,#7f1d1d 0,#7f1d1d 5px,#991b1b 5px,#991b1b 10px);box-shadow:-3px 3px 0 #e2e8f0,-6px 6px 0 rgba(15,23,42,0.7),0 10px 20px rgba(0,0,0,0.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}',
       '.drk-deck-stack b{font-family:var(--display);font-size:18px;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,0.8);}',
-      '.drk-deck-stack small{font-family:var(--mono);font-size:9px;font-weight:700;color:#dbeafe;text-transform:uppercase;}',
-      '.drk-deck-empty{width:78px;height:106px;border-radius:12px;border:2px dashed rgba(255,255,255,0.28);background:rgba(0,0,0,0.2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}',
+      '.drk-deck-stack small{font-family:var(--mono);font-size:9px;font-weight:700;color:#fef3c7;text-transform:uppercase;}',
+      '.drk-deck-empty{width:78px;height:106px;border-radius:12px;border:2px dashed rgba(212,175,55,0.34);background:rgba(0,0,0,0.2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}',
       '.drk-trump-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(7,15,12,0.72);border:1px solid rgba(250,204,21,0.52);font-size:12px;font-weight:800;color:#fef08a;}',
       '.drk-suit-red{color:#ef4444;}',
       '.drk-suit-dark{color:#e2e8f0;}',
       '.drk-card .drk-suit-dark{color:#0f172a;}',
 
-      /* ── 6 слотов боя на столе ── */
+      /* ── 6 слотов боя на столе + шлепок карты ── */
       '.drk-bouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:center;justify-items:center;padding:6px 4px;}',
       '.drk-bout{position:relative;width:112px;height:132px;border-radius:14px;display:flex;align-items:center;justify-content:center;transition:transform 0.14s,box-shadow 0.16s,border-color 0.16s;}',
       '.drk-bout.empty{border:2px dashed rgba(255,255,255,0.14);background:rgba(0,0,0,0.12);}',
@@ -685,13 +697,17 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
       '.drk-bout.selected-target{box-shadow:0 0 0 3px #facc15,0 0 26px rgba(250,204,21,0.55);background:rgba(250,204,21,0.12);}',
       '.drk-bout-atk{position:relative;z-index:1;transform:translate(-8px,-6px) rotate(-2deg);}',
       '.drk-bout-def{position:absolute;z-index:2;transform:translate(14px,14px) rotate(7deg);}',
+      '.drk-slap{animation:drkSlapIn 0.24s cubic-bezier(0.22,1,0.36,1) both;}',
+      '@keyframes drkSlapIn{0%{transform:translateY(-28px) scale(1.18) rotate(-10deg);opacity:0.25;}70%{transform:translateY(2px) scale(0.97) rotate(2deg);opacity:1;}100%{transform:none;opacity:1;}}',
       '.drk-bout-tag{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);z-index:4;padding:2px 8px;border-radius:999px;font-family:var(--mono);font-size:9px;font-weight:800;white-space:nowrap;background:#facc15;color:#1f1102;box-shadow:0 4px 10px rgba(0,0,0,0.45);}',
 
-      /* ── Классическая белая игральная карта ── */
-      '.drk-card{position:relative;width:76px;height:110px;border-radius:11px;border:1.5px solid #cbd5e1;background:linear-gradient(165deg,#ffffff 0%,#f8fafc 60%,#e2e8f0 100%);color:#0f172a;box-shadow:0 8px 18px rgba(0,0,0,0.42),inset 0 1px 0 #ffffff;display:flex;align-items:center;justify-content:center;user-select:none;transition:transform 0.16s cubic-bezier(0.22,1,0.36,1),box-shadow 0.16s,border-color 0.16s,opacity 0.16s;overflow:hidden;}',
+      /* ── Классическая белая игральная карта + золотое тиснение козырей ── */
+      '.drk-card{position:relative;width:78px;height:112px;border-radius:11px;border:1.5px solid #cbd5e1;background:linear-gradient(165deg,#ffffff 0%,#f8fafc 60%,#e2e8f0 100%);color:#0f172a;box-shadow:0 8px 18px rgba(0,0,0,0.46),inset 0 1px 0 #ffffff;display:flex;align-items:center;justify-content:center;user-select:none;transition:transform 0.16s cubic-bezier(0.22,1,0.36,1),box-shadow 0.16s,border-color 0.16s,opacity 0.16s;overflow:hidden;}',
       '.drk-card.sm{width:66px;height:94px;border-radius:9px;}',
       '.drk-card.red{color:#dc2626;}',
-      '.drk-card.trump{border:2px solid #f59e0b;box-shadow:0 8px 18px rgba(0,0,0,0.42),0 0 14px rgba(250,204,21,0.38),inset 0 0 0 1px rgba(250,204,21,0.45);background:linear-gradient(165deg,#fffef5 0%,#fef9c3 18%,#ffffff 55%,#fef3c7 100%);}',
+      '.drk-card.trump{border:2px solid #d4af37;box-shadow:0 8px 18px rgba(0,0,0,0.46),0 0 16px rgba(250,204,21,0.4),inset 0 0 0 1px rgba(250,204,21,0.52);background:linear-gradient(165deg,#fffef5 0%,#fef9c3 20%,#ffffff 55%,#fef08a 100%);}',
+      '.drk-card.trump::after{content:"";position:absolute;inset:-40% -20%;background:linear-gradient(115deg,transparent 35%,rgba(255,244,180,0.55) 50%,transparent 65%);transform:translateX(-60%);pointer-events:none;transition:transform 0.45s ease;}',
+      '.drk-hand-btn:hover .drk-card.trump::after{transform:translateX(60%);}',
       '.drk-card-tl,.drk-card-br{position:absolute;display:flex;flex-direction:column;align-items:center;line-height:0.95;font-weight:800;}',
       '.drk-card-tl{top:5px;left:6px;}',
       '.drk-card-br{bottom:5px;right:6px;transform:rotate(180deg);}',
@@ -707,34 +723,38 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
       /* ── Панель действий под столом ── */
       '.drk-action-bar{display:flex;flex-direction:column;gap:10px;}',
       '.drk-hint{padding:10px 14px;border-radius:13px;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}',
-      '.drk-hint.active{background:linear-gradient(135deg,rgba(52,211,153,0.2),rgba(56,189,248,0.18));border:1.5px solid rgba(52,211,153,0.62);color:#ecfdf5;}',
+      '.drk-hint.active{background:linear-gradient(135deg,rgba(52,211,153,0.2),rgba(212,175,55,0.18));border:1.5px solid rgba(52,211,153,0.62);color:#ecfdf5;}',
       '.drk-hint.defend{background:linear-gradient(135deg,rgba(56,189,248,0.24),rgba(99,102,241,0.2));border:1.5px solid rgba(56,189,248,0.7);color:#e0f2fe;}',
-      '.drk-hint.wait{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);color:#cbd5e1;}',
+      '.drk-hint.wait{background:rgba(255,255,255,0.05);border:1px solid rgba(212,175,55,0.22);color:#d6e9dc;}',
       '.drk-btns-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}',
       '.drk-xfer-ribbon{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:13px;background:linear-gradient(135deg,rgba(14,165,233,0.2),rgba(168,85,247,0.18));border:1.5px solid rgba(56,189,248,0.65);}',
-      '.drk-last-line{font-size:12px;color:#b8d4c4;background:rgba(3,18,11,0.52);border:1px solid rgba(255,255,255,0.12);padding:7px 12px;border-radius:10px;text-align:center;}',
+      '.drk-last-line{font-size:12px;color:#d6e9dc;background:rgba(3,18,11,0.52);border:1px solid rgba(212,175,55,0.24);padding:7px 12px;border-radius:10px;text-align:center;}',
 
-      /* ── Рука игрока ── */
-      '.drk-hand-fan{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:12px 4px 4px;}',
-      '.drk-hand-btn{padding:0;border:none;background:none;cursor:default;position:relative;}',
+      /* ── Безрамочный дуговой веер карт в руке ── */
+      '.drk-hand-stage{display:flex;flex-direction:column;gap:4px;padding:4px 0 8px;}',
+      '.drk-hand-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 6px;}',
+      '.drk-hand-fan{display:flex;flex-wrap:nowrap;justify-content:center;align-items:flex-end;padding:34px 24px 16px;min-height:164px;overflow-x:auto;overflow-y:visible;}',
+      '.drk-hand-btn{padding:0;border:none;background:none;cursor:default;position:relative;flex:0 0 auto;margin-left:-18px;transform:translateY(var(--fan-y,0px)) rotate(var(--fan-rot,0deg));transform-origin:center bottom;transition:transform 0.18s cubic-bezier(0.22,1,0.36,1),filter 0.16s;z-index:1;}',
+      '.drk-hand-btn:first-child{margin-left:0;}',
       '.drk-hand-btn.clickable{cursor:pointer;}',
-      '.drk-hand-btn.clickable .drk-card{box-shadow:0 10px 20px rgba(0,0,0,0.48),0 0 0 2px rgba(52,211,153,0.75);}',
-      '.drk-hand-btn.clickable:hover .drk-card{transform:translateY(-14px) scale(1.06);box-shadow:0 18px 30px rgba(0,0,0,0.58),0 0 0 3px #34d399,0 0 22px rgba(52,211,153,0.52);z-index:8;}',
+      '.drk-hand-btn.clickable .drk-card{box-shadow:0 10px 20px rgba(0,0,0,0.48),0 0 0 2px rgba(52,211,153,0.78);}',
+      '.drk-hand-btn:hover{transform:translateY(-22px) rotate(0deg) scale(1.08);z-index:24;}',
+      '.drk-hand-btn.clickable:hover .drk-card{box-shadow:0 20px 34px rgba(0,0,0,0.62),0 0 0 3px #34d399,0 0 24px rgba(52,211,153,0.55);}',
       '.drk-hand-btn.xfer-ready .drk-card{box-shadow:0 10px 20px rgba(0,0,0,0.48),0 0 0 2.5px #38bdf8,0 0 18px rgba(56,189,248,0.45);}',
-      '.drk-hand-btn.xfer-selected .drk-card{transform:translateY(-14px) scale(1.06);box-shadow:0 16px 28px rgba(0,0,0,0.58),0 0 0 3px #facc15,0 0 24px rgba(250,204,21,0.62);}',
-      '.drk-hand-btn.dimmed .drk-card{opacity:0.55;filter:saturate(0.76);}',
+      '.drk-hand-btn.xfer-selected{transform:translateY(-22px) rotate(0deg) scale(1.08);z-index:20;}',
+      '.drk-hand-btn.xfer-selected .drk-card{box-shadow:0 18px 30px rgba(0,0,0,0.6),0 0 0 3px #facc15,0 0 26px rgba(250,204,21,0.64);}',
+      '.drk-hand-btn.dimmed .drk-card{opacity:0.58;filter:saturate(0.75);}',
 
       /* ── Финальный экран ДУРАК ── */
       '.drk-finish-banner{text-align:center;padding:26px 18px;border-radius:20px;border:2px solid transparent;}',
-      '.drk-finish-banner.loser{background:radial-gradient(85% 95% at 50% 0%,rgba(244,63,94,0.34),rgba(13,20,39,0.95));border-color:#ff4d6d;box-shadow:0 18px 46px rgba(225,29,72,0.28);}',
-      '.drk-finish-banner.draw{background:radial-gradient(85% 95% at 50% 0%,rgba(52,211,153,0.28),rgba(13,20,39,0.95));border-color:#34d399;box-shadow:0 18px 46px rgba(16,185,129,0.24);}',
-      '.drk-rank-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:13px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);font-size:13px;font-weight:700;}',
+      '.drk-finish-banner.loser{background:radial-gradient(85% 95% at 50% 0%,rgba(244,63,94,0.34),rgba(14,26,18,0.96));border-color:#ff4d6d;box-shadow:0 18px 46px rgba(225,29,72,0.28);}',
+      '.drk-finish-banner.draw{background:radial-gradient(85% 95% at 50% 0%,rgba(52,211,153,0.28),rgba(8,36,21,0.96));border-color:#34d399;box-shadow:0 18px 46px rgba(16,185,129,0.24);}',
+      '.drk-rank-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:13px;background:rgba(255,255,255,0.05);border:1px solid rgba(212,175,55,0.22);font-size:13px;font-weight:700;}',
       '.drk-rank-row.durak{background:rgba(244,63,94,0.16);border-color:rgba(255,77,109,0.62);}',
       '.drk-rank-row.first{background:rgba(250,204,21,0.14);border-color:rgba(250,204,21,0.52);}',
 
-      '@media (max-width:760px){.drk-felt-body{grid-template-columns:1fr;gap:12px;}.drk-deck-zone{flex-direction:row;justify-content:center;}.drk-bouts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.drk-bout{width:100px;height:118px;}.drk-card{width:66px;height:96px;}.drk-card-mid{font-size:26px;}}'
-    ].join('');
-    document.head.appendChild(st);
+      '@media (max-width:760px){.drk-mode-cards{grid-template-columns:1fr;}.drk-felt-body{grid-template-columns:1fr;gap:12px;}.drk-deck-zone{flex-direction:row;justify-content:center;}.drk-bouts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}.drk-bout{width:100px;height:118px;}.drk-card{width:66px;height:96px;}.drk-card-mid{font-size:26px;}.drk-hand-btn{margin-left:-20px;}}'
+    ].join(''));
   }
 
   var SUITS = {
@@ -757,6 +777,7 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
   var selectedTransferCardId = null;
   var prevPhase = null;
   var prevActionTs = 0;
+  var lastHoverFlipTs = 0;
 
   function suitInfo(suit) {
     return SUITS[suit] || { sym: '♠', name: 'Пики', red: false };
@@ -829,16 +850,15 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
     if (prevPhase !== null) {
       if (g.phase === 'finished' && prevPhase !== 'finished') {
         if (g.loserId === API.me().playerId) API.sfx.buzz();
-        else API.sfx.win();
+        else API.sfx.fanfare();
       } else if (g.phase === 'playing' && prevPhase !== 'playing') {
-        API.sfx.reveal();
+        API.sfx.cardFlip();
       } else if (g.phase === 'playing' && actTs && actTs !== prevActionTs) {
         var t = g.lastAction.type;
         if (t === 'bito') API.sfx.day();
         else if (t === 'take') API.sfx.buzz();
         else if (t === 'transfer') API.sfx.reveal();
-        else if (t === 'defend') API.sfx.pop();
-        else if (t === 'attack') API.sfx.click();
+        else if (t === 'defend' || t === 'attack') API.sfx.cardFlip();
       }
     }
     prevPhase = g.phase;
@@ -870,49 +890,53 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
       durakMap[ps.playerId] = ps.durakCount || 0;
     });
 
-    var rosterHtml = players.map(function (p) {
+    var seatsHtml = players.map(function (p) {
       var dc = durakMap[p.playerId] || 0;
-      return '<div class="drk-opp' + (p.playerId === meId ? ' me' : '') + '" style="max-width:none">' +
-        '<div class="drk-opp-top">' +
-          '<span class="pr-av" style="background:' + API.esc(p.color) + '">' + API.esc(p.avatar) + '</span>' +
-          '<span class="drk-opp-name">' + (p.isHost ? '👑 ' : '') + API.esc(p.name) + (p.playerId === meId ? ' (ты)' : '') + '</span>' +
-        '</div>' +
-        (dc > 0 ? '<div class="drk-opp-meta"><span class="p-badge">🃏 Дурак: ' + dc + '</span></div>' : '') +
+      return '<div class="drk-lobby-seat' + (p.playerId === meId ? ' me' : '') + '">' +
+        '<span class="pr-av" style="background:' + API.esc(p.color) + '">' + API.esc(p.avatar) + '</span>' +
+        '<span>' + (p.isHost ? '👑 ' : '') + API.esc(p.name) + (p.playerId === meId ? ' (ты)' : '') + '</span>' +
+        (dc > 0 ? '<span style="color:#fda4af">🃏' + dc + '</span>' : '') +
       '</div>';
     }).join('');
+    var emptySlots = Math.max(0, Math.min(3, 4 - players.length));
+    for (var ei = 0; ei < emptySlots; ei++) {
+      seatsHtml += '<div class="drk-lobby-seat empty">+ Свободное место</div>';
+    }
 
     return '<div class="drk-wrap">' +
       API.inviteBarHtml() +
-      '<section class="p-card p-card-glow">' +
-        '<div class="p-between">' +
-          '<div>' +
-            '<h1 class="p-h1">♣️ Дурак · Карточный стол</h1>' +
-            '<p class="p-sub">Колода 36 карт, козыри, подкидывание и переводной режим. Сбрось все карты и не останься в дураках!</p>' +
-          '</div>' +
-          '<span class="p-badge">👥 ' + players.length + ' / 6 (мин. 2)</span>' +
+      '<section class="drk-lobby-felt">' +
+        '<div class="drk-lobby-crest">' +
+          '<svg class="drk-lobby-svg" viewBox="0 0 320 68" fill="none" aria-hidden="true">' +
+            '<rect x="6" y="6" width="308" height="56" rx="28" fill="#2c1008" stroke="#d4af37" stroke-width="2.5"/>' +
+            '<rect x="12" y="12" width="296" height="44" rx="22" stroke="rgba(212,175,55,0.36)" stroke-dasharray="4 4" stroke-width="1.2"/>' +
+            '<text x="36" y="42" fill="#f9e6b3" font-size="22" font-family="Georgia,serif">♣</text>' +
+            '<text x="160" y="34" text-anchor="middle" fill="#f9e6b3" font-size="22" font-weight="800" letter-spacing="4" font-family="Playfair Display,Georgia,serif">ДУРАК</text>' +
+            '<text x="160" y="49" text-anchor="middle" fill="#d4af37" font-size="9.5" font-weight="700" letter-spacing="3" font-family="JetBrains Mono,monospace">36 КАРТ · КОЗЫРНОЙ СТОЛ</text>' +
+            '<text x="284" y="42" text-anchor="end" fill="#f87171" font-size="22" font-family="Georgia,serif">♥</text>' +
+          '</svg>' +
+          '<p class="drk-lobby-sub">Козыри, подкидывание и переводной режим на 2–6 игроков</p>' +
         '</div>' +
-      '</section>' +
 
-      '<section class="p-card">' +
-        '<div class="p-between" style="margin-bottom:12px">' +
-          '<h2 class="p-h2">⚙️ Режим игры</h2>' +
-          (!isHost ? '<span class="p-badge">Меняет только хост</span>' : '') +
-        '</div>' +
-        '<div class="p-seg">' +
-          '<button type="button" class="' + (cfg.transferable ? 'active' : '') + '" data-drk-cfg="transferable" data-val="true"' + (!isHost ? ' disabled' : '') + '>🔁 Переводной дурак</button>' +
-          '<button type="button" class="' + (!cfg.transferable ? 'active' : '') + '" data-drk-cfg="transferable" data-val="false"' + (!isHost ? ' disabled' : '') + '>⚔️ Классический подкидной</button>' +
-        '</div>' +
-      '</section>' +
+        '<div class="drk-lobby-seats">' + seatsHtml + '</div>' +
 
-      '<section class="p-card">' +
-        '<span class="p-label" style="margin-bottom:10px">Игроки за столом (' + players.length + ')</span>' +
-        '<div class="p-grid-auto">' + rosterHtml + '</div>' +
-        '<div style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+        '<div class="drk-mode-cards">' +
+          '<button type="button" class="drk-mode-card' + (cfg.transferable ? ' active' : '') + '" data-drk-cfg="transferable" data-val="true"' + (!isHost ? ' disabled' : '') + '>' +
+            '<b>🔁 Переводной</b>' +
+            '<small>Перекидывай атаку картой того же номинала</small>' +
+          '</button>' +
+          '<button type="button" class="drk-mode-card' + (!cfg.transferable ? ' active' : '') + '" data-drk-cfg="transferable" data-val="false"' + (!isHost ? ' disabled' : '') + '>' +
+            '<b>⚔️ Подкидной</b>' +
+            '<small>Классические правила без перевода</small>' +
+          '</button>' +
+        '</div>' +
+
+        '<div class="p-row" style="justify-content:center;margin-top:2px">' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-green p-btn-lg" data-drk-start="1"' + (!canStart ? ' disabled' : '') + '>♣️ Раздать карты!</button>' +
-              (!canStart ? '<span class="p-sub" style="margin:0">' + (players.length < 2 ? 'Пригласи хотя бы ещё 1 друга по ссылке выше.' : 'Максимум 6 игроков за столом.') + '</span>' : '<span class="p-sub" style="margin:0">Колода перетасована и готова!</span>')
-            : '<span class="p-badge">⏳ Ждём, пока хост раздаст карты...</span>') +
+            ? '<button type="button" class="p-btn p-btn-primary p-btn-lg" data-drk-start="1"' + (!canStart ? ' disabled' : '') + '>♣️ РАЗДАТЬ КАРТЫ!</button>'
+            : '<span class="p-badge">⏳ Ждём, пока хост раздаст карты (' + players.length + '/6)</span>') +
         '</div>' +
+        (isHost && !canStart ? '<span class="p-sub" style="margin:0">' + (players.length < 2 ? 'Пригласи хотя бы ещё 1 друга по ссылке выше.' : 'Максимум 6 игроков за столом.') + '</span>' : '') +
       '</section>' +
     '</div>';
   }
@@ -988,8 +1012,8 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
         var isSelectedTarget = isTargetable && selectedBoutIndex === s;
         var bCls = 'drk-bout' + (isTargetable ? ' targetable' : '') + (isSelectedTarget ? ' selected-target' : '');
         boutsHtml += '<div class="' + bCls + '"' + (isTargetable ? (' data-drk-bout="' + s + '"') : '') + '>' +
-          '<div class="drk-bout-atk">' + renderPlayingCardHtml(bout.attack, trSuit, { sm: true }) + '</div>' +
-          (bout.defense ? '<div class="drk-bout-def">' + renderPlayingCardHtml(bout.defense, trSuit, { sm: true }) + '</div>' : '') +
+          '<div class="drk-bout-atk"><div class="drk-slap">' + renderPlayingCardHtml(bout.attack, trSuit, { sm: true }) + '</div></div>' +
+          (bout.defense ? '<div class="drk-bout-def"><div class="drk-slap">' + renderPlayingCardHtml(bout.defense, trSuit, { sm: true }) + '</div></div>' : '') +
           (isSelectedTarget ? '<span class="drk-bout-tag">🎯 Отбей</span>' : '') +
         '</div>';
       }
@@ -1090,7 +1114,10 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
       '</section>';
     } else {
       var targetBout = selectedBoutIndex !== null ? table[selectedBoutIndex] : null;
-      var cardsHtml = myHand.map(function (c) {
+      var fanTotal = myHand.length;
+      var fanMid = (fanTotal - 1) / 2;
+      var fanStep = fanTotal > 9 ? 2.1 : (fanTotal > 6 ? 3.2 : 4.4);
+      var cardsHtml = myHand.map(function (c, cIdx) {
         var isAtkCard = !isDefender && Boolean(atkSet[c.id]);
         var isXferCard = isDefender && Boolean(xferSet[c.id]);
         var canBeatTarget = isDefender && targetBout && !targetBout.defense && canBeat(targetBout.attack, c, trSuit);
@@ -1125,13 +1152,18 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
           }
         }
 
-        return '<button type="button" class="drk-hand-btn' + extraCls + '" data-drk-card="' + API.esc(c.id) + '" data-drk-clickable="' + (clickable ? '1' : '0') + '">' +
+        var off = cIdx - fanMid;
+        var rot = Math.max(-20, Math.min(20, off * fanStep));
+        var liftY = Math.min(26, off * off * (fanTotal > 8 ? 0.85 : 1.7));
+        var fanStyle = '--fan-rot:' + rot.toFixed(1) + 'deg;--fan-y:' + liftY.toFixed(1) + 'px';
+
+        return '<button type="button" class="drk-hand-btn' + extraCls + '" style="' + fanStyle + '" data-drk-card="' + API.esc(c.id) + '" data-drk-clickable="' + (clickable ? '1' : '0') + '">' +
           renderPlayingCardHtml(c, trSuit, { transferBadge: isXferCard }) +
         '</button>';
       }).join('');
 
-      handHtml = '<section class="p-card">' +
-        '<div class="p-between" style="margin-bottom:6px">' +
+      handHtml = '<section class="drk-hand-stage">' +
+        '<div class="drk-hand-meta">' +
           '<div class="p-row">' +
             '<h2 class="p-h2">🃏 Твои карты (' + myHand.length + ')</h2>' +
             '<span class="p-badge">★ Козырь: <b class="' + (trInfo.red ? 'drk-suit-red' : 'drk-suit-dark') + '">' + trInfo.sym + ' ' + trInfo.name + '</b></span>' +
@@ -1280,7 +1312,7 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
 
     if (!isDefender) {
       if ((g.attackableCardIds || []).indexOf(cardId) >= 0) {
-        API.sfx.click();
+        API.sfx.cardFlip();
         API.act('attack', { cardId: cardId }).catch(function () {});
       } else {
         API.sfx.buzz();
@@ -1316,7 +1348,7 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
 
     if (canBeat(table[targetIdx].attack, card, g.trumpSuit)) {
       selectedTransferCardId = null;
-      API.sfx.pop();
+      API.sfx.cardFlip();
       API.act('defend', { attackIndex: targetIdx, cardId: cardId }).catch(function () {});
       return;
     }
@@ -1327,7 +1359,7 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
       if (canBeat(table[idx].attack, card, g.trumpSuit)) {
         selectedBoutIndex = idx;
         selectedTransferCardId = null;
-        API.sfx.pop();
+        API.sfx.cardFlip();
         API.act('defend', { attackIndex: idx, cardId: cardId }).catch(function () {});
         return;
       }
@@ -1430,6 +1462,13 @@ export const DURAK_CLIENT_SCRIPT = String.raw`(function () {
     });
 
     root.querySelectorAll('[data-drk-card]').forEach(function (btn) {
+      btn.addEventListener('mouseenter', function () {
+        var now = Date.now();
+        if (now - lastHoverFlipTs > 110) {
+          lastHoverFlipTs = now;
+          API.sfx.cardFlip();
+        }
+      });
       btn.addEventListener('click', function () {
         var cid = btn.getAttribute('data-drk-card');
         if (!cid) return;

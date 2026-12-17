@@ -26,10 +26,8 @@ export const AVALON_CLIENT_SCRIPT = String.raw`(function () {
   };
 
   function injectStyles() {
-    if (document.getElementById('avlUiCss')) return;
-    var s = document.createElement('style');
-    s.id = 'avlUiCss';
-    s.textContent =
+    API.injectStyle(
+      'avlUiCss',
       '.avl-stack{display:flex;flex-direction:column;gap:14px}' +
       '.avl-orbs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:10px}' +
       '.avl-orb{position:relative;border-radius:16px;padding:12px 8px;text-align:center;border:1.5px solid rgba(255,255,255,.14);' +
@@ -82,8 +80,8 @@ export const AVALON_CLIENT_SCRIPT = String.raw`(function () {
       '.avl-win-good{border:2px solid #34d399;background:linear-gradient(135deg,rgba(8,78,66,.78),rgba(13,26,56,.92));text-align:center;padding:24px 18px}' +
       '.avl-win-evil{border:2px solid #f43f5e;background:linear-gradient(135deg,rgba(105,10,36,.82),rgba(20,12,34,.94));text-align:center;padding:24px 18px}' +
       '.avl-vote-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-size:12px}' +
-      '@media(max-width:680px){.avl-orbs{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.avl-orb{padding:8px 3px}.avl-orb-ico{font-size:18px}.avl-toggle-grid,.avl-big-choice{grid-template-columns:1fr}}';
-    document.head.appendChild(s);
+      '@media(max-width:680px){.avl-orbs{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.avl-orb{padding:8px 3px}.avl-orb-ico{font-size:18px}.avl-toggle-grid,.avl-big-choice{grid-template-columns:1fr}}'
+    );
   }
 
   var lastSig = '';
@@ -674,33 +672,31 @@ export const WHOAMI_CLIENT_SCRIPT = String.raw`(function () {
   ];
 
   function injectStyles() {
-    if (document.getElementById('whoUiCss')) return;
-    var s = document.createElement('style');
-    s.id = 'whoUiCss';
-    s.textContent =
+    API.injectStyle(
+      'whoUiCss',
       '.who-stack{display:flex;flex-direction:column;gap:14px}' +
       '.who-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}' +
-      '.who-card{position:relative;border-radius:16px;padding:13px;background:rgba(15,23,42,.86);border:1.5px solid rgba(255,255,255,.12);' +
-      'display:flex;flex-direction:column;gap:10px;transition:transform .15s,border-color .15s,box-shadow .15s}' +
-      '.who-card.turn{border-color:#38bdf8;box-shadow:0 0 26px rgba(56,189,248,.28)}' +
-      '.who-card.guessed{border-color:#34d399;background:rgba(6,42,32,.72)}' +
-      '.who-card.me{border-color:#c084fc}' +
+      '.who-card{position:relative;border-radius:8px;padding:13px;background:#fffdf0;border:1.5px solid #d4b46a;color:#261a0d;' +
+      'box-shadow:3px 6px 14px rgba(74,44,16,0.16);display:flex;flex-direction:column;gap:10px;transition:transform .15s,border-color .15s,box-shadow .15s}' +
+      '.who-card.turn{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.22),3px 6px 16px rgba(74,44,16,.2)}' +
+      '.who-card.guessed{border-color:#16a34a;background:#dcfce7}' +
+      '.who-card.me{border-color:#9333ea}' +
       '.who-sticky{position:relative;min-height:76px;padding:14px 12px;border-radius:4px 14px 14px 14px;display:flex;align-items:center;justify-content:center;text-align:center;' +
-      'font-family:var(--display);font-size:15px;font-weight:800;line-height:1.25;word-break:break-word;box-shadow:0 10px 20px rgba(0,0,0,.32)}' +
-      '.who-sticky.yellow{background:linear-gradient(155deg,#fef08a 0%,#facc15 68%,#eab308 100%);color:#1c1917;transform:rotate(-1deg);border:1px solid rgba(255,255,255,.55)}' +
+      'font-family:var(--display);font-size:15px;font-weight:800;line-height:1.25;word-break:break-word;box-shadow:0 8px 18px rgba(60,35,10,.22)}' +
+      '.who-sticky.yellow{background:linear-gradient(155deg,#fef08a 0%,#facc15 68%,#eab308 100%);color:#1c1917;transform:rotate(-1deg);border:1.5px solid #ca8a04}' +
       '.who-sticky.yellow.alt{background:linear-gradient(155deg,#fde68a 0%,#fbbf24 72%,#f59e0b 100%);transform:rotate(1deg)}' +
-      '.who-sticky.yellow::before{content:"";position:absolute;top:-7px;left:50%;transform:translateX(-50%);width:48px;height:14px;border-radius:3px;background:rgba(255,255,255,.42);backdrop-filter:blur(2px)}' +
-      '.who-sticky.secret{background:linear-gradient(135deg,#1e1b4b 0%,#4c1d95 52%,#701a75 100%);color:#f5d0fe;border:2px dashed rgba(232,121,249,.7);letter-spacing:.06em;font-size:18px;text-shadow:0 0 18px rgba(232,121,249,.75)}' +
-      '.who-sticky.revealed{background:linear-gradient(135deg,#bbf7d0,#34d399);color:#052e16;border:2px solid #86efac}' +
-      '.who-sticky.locked{background:rgba(30,41,59,.8);color:#94a3b8;border:1.5px dashed rgba(148,163,184,.35);font-size:12px;font-family:var(--body)}' +
+      '.who-sticky.yellow::before{content:"";position:absolute;top:-7px;left:50%;transform:translateX(-50%);width:48px;height:14px;border-radius:3px;background:rgba(255,255,255,.55);border:1px solid rgba(107,68,35,.22)}' +
+      '.who-sticky.secret{background:linear-gradient(135deg,#fff7ed 0%,#fde68a 100%);color:#9a3412;border:2px dashed #dc2626;letter-spacing:.06em;font-size:18px}' +
+      '.who-sticky.revealed{background:linear-gradient(135deg,#bbf7d0,#86efac);color:#052e16;border:2px solid #16a34a}' +
+      '.who-sticky.locked{background:#f5ecd6;color:#5c452b;border:1.5px dashed #b58d47;font-size:12px;font-family:var(--body)}' +
       '.who-notes-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}' +
-      '.who-note-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;background:rgba(250,204,21,.13);border:1px solid rgba(250,204,21,.4);font-size:12px;font-weight:700;color:#fef9c3}' +
-      '.who-note-del{background:none;border:none;color:#fda4af;cursor:pointer;font-weight:800;padding:0 2px;font-size:13px;line-height:1}' +
+      '.who-note-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:#fef08a;border:1.5px solid #ca8a04;font-size:12px;font-weight:800;color:#422006}' +
+      '.who-note-del{background:none;border:none;color:#b91c1c;cursor:pointer;font-weight:900;padding:0 2px;font-size:13px;line-height:1}' +
       '.who-log{display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;margin-top:8px}' +
-      '.who-log-item{font-size:12px;padding:6px 10px;border-radius:9px;background:rgba(255,255,255,.04);border-left:3px solid #64748b}' +
-      '.who-log-item.ok{border-left-color:#34d399;background:rgba(52,211,153,.12);color:#bbf7d0}' +
-      '.who-podium-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 13px;border-radius:13px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)}';
-    document.head.appendChild(s);
+      '.who-log-item{font-size:12px;padding:6px 10px;border-radius:8px;background:#fffaf0;border-left:3px solid #b45309;color:#261a0d}' +
+      '.who-log-item.ok{border-left-color:#16a34a;background:#dcfce7;color:#14532d;font-weight:700}' +
+      '.who-podium-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 13px;border-radius:10px;background:#fffdf0;border:1.5px solid #d4b46a;color:#261a0d}'
+    );
   }
 
   var lastSig = '';
@@ -732,22 +728,31 @@ export const WHOAMI_CLIENT_SCRIPT = String.raw`(function () {
     var canStart = pCount >= g.minPlayers && pCount <= g.maxPlayers;
     var startHtml = isHost
       ? '<button type="button" class="p-btn p-btn-primary p-btn-lg" data-who-act="start"' + (canStart ? '' : ' disabled') + '>🏷️ Наклеить стикеры!</button>' +
-        (!canStart ? '<span style="font-size:12px;color:#fda4af">Нужно минимум ' + g.minPlayers + ' игрока (сейчас ' + pCount + ')</span>' : '')
+        (!canStart ? '<span style="font-size:12px;color:#b91c1c;font-weight:700">Нужно минимум ' + g.minPlayers + ' игрока (сейчас ' + pCount + ')</span>' : '')
       : '<div class="p-badge" style="padding:9px 14px;font-size:12px">⏳ Ждём старта от хоста (' + pCount + ' в комнате)</div>';
+
+    var packLbl = 'Все подряд';
+    for (var pi = 0; pi < PACK_OPTS.length; pi++) {
+      if (PACK_OPTS[pi].id === cfg.pack) { packLbl = PACK_OPTS[pi].label; break; }
+    }
+    var modeLbl = cfg.assignMode === 'friends' ? 'Загадываем соседу' : 'Авто-раздача';
 
     return '<div class="who-stack">' +
       API.inviteBarHtml() +
-      '<section class="p-card p-card-glow">' +
-        '<div class="p-between">' +
-          '<div><h1 class="p-h1">🏷️ Кто я? · Лобби</h1><p class="p-sub">Каждому приклеят стикер на лоб: ты видишь персонажей всех друзей, кроме своего! Задавай да/нет вопросы и угадай себя.</p></div>' +
-          '<span class="p-badge">👥 ' + pCount + ' / ' + g.maxPlayers + '</span>' +
-        '</div>' +
-        '<div class="p-grid-2" style="margin-top:16px">' +
-          '<div><span class="p-label">📚 Набор персонажей</span><div class="p-seg">' + packBtns + '</div></div>' +
-          '<div><span class="p-label">🎯 Режим раздачи</span><div class="p-seg">' + modeBtns + '</div></div>' +
-        '</div>' +
-        '<div class="p-row" style="margin-top:18px">' + startHtml + '</div>' +
+      '<section class="p-card p-card-glow" style="text-align:center">' +
+        '<h1 class="p-h1">🏷️ Кто я? · Стикер на лбу</h1>' +
+        '<p class="p-sub" style="max-width:480px;margin:6px auto 0">Ты видишь стикеры всех друзей, кроме своего — задавай «Да/Нет» вопросы и угадай себя!</p>' +
+        '<div class="p-row" style="justify-content:center;margin-top:16px">' + startHtml + '</div>' +
       '</section>' +
+      '<details class="p-rules-drawer">' +
+        '<summary><span>📌 ' + esc(packLbl) + ' · ' + esc(modeLbl) + ' · 👥 ' + pCount + '/' + g.maxPlayers + '</span></summary>' +
+        '<div class="p-rules-drawer-body">' +
+          '<div class="p-grid-2">' +
+            '<div><span class="p-label">📚 Набор персонажей</span><div class="p-seg">' + packBtns + '</div></div>' +
+            '<div><span class="p-label">🎯 Режим раздачи</span><div class="p-seg">' + modeBtns + '</div></div>' +
+          '</div>' +
+        '</div>' +
+      '</details>' +
     '</div>';
   }
 
@@ -757,17 +762,17 @@ export const WHOAMI_CLIENT_SCRIPT = String.raw`(function () {
     var target = g.myAssignTarget;
 
     var statusChips = (g.participants || []).map(function (p) {
-      return '<span class="p-badge" style="border-color:' + (p.hasAssignedSticker ? '#34d399' : 'rgba(255,255,255,.15)') + ';color:' + (p.hasAssignedSticker ? '#a7f3d0' : '#94a3b8') + '">' +
+      return '<span class="p-badge" style="border-color:' + (p.hasAssignedSticker ? '#16a34a' : '#b58d47') + ';background:' + (p.hasAssignedSticker ? '#dcfce7' : '#fffdf0') + ';color:' + (p.hasAssignedSticker ? '#14532d' : '#5c452b') + '">' +
         (p.hasAssignedSticker ? '✅ ' : '✍️ ') + esc(p.avatar) + ' ' + esc(p.name) +
       '</span>';
     }).join('');
 
     var formHtml = target
       ? '<form id="whoAssignForm" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">' +
-          '<div class="p-row" style="padding:12px 14px;border-radius:13px;background:rgba(250,204,21,.12);border:1.5px solid rgba(250,204,21,.45)">' +
+          '<div class="p-row" style="padding:12px 14px;border-radius:10px;background:#fef08a;border:1.5px solid #ca8a04;color:#261a0d">' +
             '<span class="pr-av" style="width:36px;height:36px;font-size:20px;background:' + esc(target.color) + '">' + esc(target.avatar) + '</span>' +
-            '<div><div style="font-weight:800;font-size:15px">Придумай персонажа на лоб для ' + esc(target.name) + '!</div>' +
-            '<div style="font-size:12px;color:#fef08a">' + (g.hasAssigned ? ('Сейчас записано: «' + esc(g.myAssignedText) + '» (можешь поменять до старта)') : 'Любой герой, мем, знаменитость или предмет — ' + esc(target.name) + ' его не увидит!') + '</div></div>' +
+            '<div><div style="font-weight:800;font-size:15px;color:#261a0d">Придумай персонажа на лоб для ' + esc(target.name) + '!</div>' +
+            '<div style="font-size:12px;color:#78350f;font-weight:700">' + (g.hasAssigned ? ('Сейчас записано: «' + esc(g.myAssignedText) + '» (можешь поменять до старта)') : 'Любой герой, мем, знаменитость или предмет — ' + esc(target.name) + ' его не увидит!') + '</div></div>' +
           '</div>' +
           '<div class="p-row">' +
             '<input class="p-input" id="whoAssignInp" style="flex:1" maxlength="48" placeholder="Например: Шрек, Пудж, Гослинг, Пылесос..." autocomplete="off" value="' + esc(draftAssign || g.myAssignedText || '') + '">' +
@@ -815,8 +820,8 @@ export const WHOAMI_CLIENT_SCRIPT = String.raw`(function () {
       }
 
       var statusBadge = p.guessed
-        ? '<span class="p-badge" style="border-color:#34d399;color:#a7f3d0">🏆 Угадал #' + (p.guessedOrder || '') + '</span>'
-        : (p.isCurrentTurn ? '<span class="p-badge" style="border-color:#38bdf8;color:#bae6fd">🎤 Задаёт вопросы</span>' : '<span class="p-badge" style="opacity:.75">Заметок: ' + p.notesCount + '</span>');
+        ? '<span class="p-badge" style="border-color:#16a34a;background:#dcfce7;color:#14532d">🏆 Угадал #' + (p.guessedOrder || '') + '</span>'
+        : (p.isCurrentTurn ? '<span class="p-badge" style="border-color:#dc2626;background:#fee2e2;color:#991b1b">🎤 Задаёт вопросы</span>' : '<span class="p-badge" style="opacity:.85">Заметок: ' + p.notesCount + '</span>');
 
       var confirmBtn = (!isMe && !p.guessed && (g.isParticipant || isHost))
         ? '<button type="button" class="p-btn p-btn-green p-btn-sm" style="width:100%" data-who-act="confirm_guessed" data-id="' + esc(p.playerId) + '">✅ Угадал в голосе!</button>'
@@ -835,7 +840,7 @@ export const WHOAMI_CLIENT_SCRIPT = String.raw`(function () {
     var selfPanel = '';
     if (g.isParticipant) {
       var guessArea = g.amGuessed
-        ? '<div style="padding:12px 14px;border-radius:13px;background:rgba(52,211,153,.18);border:1.5px solid #34d399;font-weight:800;color:#bbf7d0">' +
+        ? '<div style="padding:12px 14px;border-radius:10px;background:#dcfce7;border:1.5px solid #16a34a;font-weight:800;color:#14532d">' +
             '🎉 Поздравляем! Ты угадал себя — это «' + esc(g.mySticker || '') + '» (место #' + (g.myGuessedOrder || '') + ')! Помогай остальным ответами «Да / Нет».' +
           '</div>'
         : '<form id="whoGuessForm" class="p-row">' +
@@ -907,7 +912,7 @@ export const WHOAMI_CLIENT_SCRIPT = String.raw`(function () {
           '<span class="pr-av" style="background:' + esc(p.color) + '">' + esc(p.avatar) + '</span>' +
           '<span><b>' + esc(p.name) + '</b>' + (author ? '<small style="display:block;font-size:11px;color:var(--muted)">загадал: ' + esc(author.name) + '</small>' : '') + '</span>' +
         '</span>' +
-        '<span class="p-badge" style="font-size:13px;padding:6px 12px;border-color:#facc15;background:rgba(250,204,21,.16);color:#fef08a">🏷️ ' + esc(p.sticker || '—') + '</span>' +
+        '<span class="p-badge" style="font-size:13px;padding:6px 12px;border-color:#ca8a04;background:#fef08a;color:#422006">🏷️ ' + esc(p.sticker || '—') + '</span>' +
       '</div>';
     }).join('');
 
@@ -1065,46 +1070,44 @@ export const ALIAS_CLIENT_SCRIPT = String.raw`(function () {
   ];
 
   function injectStyles() {
-    if (document.getElementById('alsUiCss')) return;
-    var s = document.createElement('style');
-    s.id = 'alsUiCss';
-    s.textContent =
+    API.injectStyle(
+      'alsUiCss',
       '.als-stack{display:flex;flex-direction:column;gap:14px}' +
       '.als-teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}' +
-      '.als-team-box{border-radius:16px;padding:14px;border:1.5px solid;display:flex;flex-direction:column;gap:10px}' +
-      '.als-team-box.red{border-color:rgba(255,77,109,.55);background:linear-gradient(155deg,rgba(120,16,44,.42),rgba(13,20,39,.9))}' +
-      '.als-team-box.blue{border-color:rgba(56,189,248,.55);background:linear-gradient(155deg,rgba(12,68,118,.42),rgba(13,20,39,.9))}' +
+      '.als-team-box{border-radius:16px;padding:14px;border:2px solid;display:flex;flex-direction:column;gap:10px;color:#1c1917}' +
+      '.als-team-box.red{border-color:#f43f5e;background:#fff1f2}' +
+      '.als-team-box.blue{border-color:#0d9488;background:#f0fdfa}' +
       '.als-scoreboard{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}' +
-      '.als-sc-side{padding:12px 14px;border-radius:14px;border:1.5px solid}' +
-      '.als-sc-side.red{border-color:rgba(255,77,109,.55);background:rgba(255,77,109,.12)}' +
-      '.als-sc-side.blue{border-color:rgba(56,189,248,.55);background:rgba(56,189,248,.12);text-align:right}' +
-      '.als-sc-side.active{box-shadow:0 0 24px rgba(250,204,21,.28);border-color:#facc15}' +
+      '.als-sc-side{padding:12px 14px;border-radius:14px;border:2px solid}' +
+      '.als-sc-side.red{border-color:#f43f5e;background:#ffe4e6;color:#881337}' +
+      '.als-sc-side.blue{border-color:#0d9488;background:#ccfbf1;color:#134e4a;text-align:right}' +
+      '.als-sc-side.active{box-shadow:0 0 0 3px rgba(249,115,22,.32);border-color:#f97316}' +
       '.als-sc-val{font-family:var(--display);font-size:clamp(24px,4vw,36px);font-weight:800;line-height:1}' +
-      '.als-bar{height:6px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:8px}' +
+      '.als-bar{height:7px;border-radius:999px;background:rgba(28,25,23,.12);overflow:hidden;margin-top:8px}' +
       '.als-bar-fill{height:100%;border-radius:999px;transition:width .25s ease}' +
-      '.als-word-stage{padding:clamp(26px,4.5vw,44px) 18px;border-radius:20px;text-align:center;border:2px solid rgba(250,204,21,.65);' +
-      'background:radial-gradient(circle at 50% 0%,rgba(250,204,21,.2),rgba(15,23,42,.95));box-shadow:0 18px 46px rgba(0,0,0,.45),0 0 36px rgba(250,204,21,.18)}' +
-      '.als-word-big{font-family:var(--display);font-size:clamp(28px,5.2vw,52px);font-weight:800;letter-spacing:.02em;color:#fff;word-break:break-word;text-shadow:0 4px 24px rgba(0,0,0,.5)}' +
+      '.als-word-stage{padding:clamp(26px,4.5vw,44px) 18px;border-radius:20px;text-align:center;border:3px solid #f97316;' +
+      'background:linear-gradient(180deg,#ffffff,#fff7ed);box-shadow:0 10px 0 rgba(249,115,22,.2),0 16px 32px rgba(28,25,23,.1)}' +
+      '.als-word-big{font-family:var(--display);font-size:clamp(28px,5.2vw,52px);font-weight:800;letter-spacing:.02em;color:#1c1917;word-break:break-word;text-shadow:none}' +
       '.als-tactile{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-top:16px}' +
-      '.als-act-btn{padding:22px 16px;border-radius:16px;border:2px solid rgba(255,255,255,.2);font-family:var(--display);font-size:clamp(15px,2.2vw,19px);font-weight:800;cursor:pointer;' +
+      '.als-act-btn{padding:22px 16px;border-radius:16px;border:2px solid rgba(28,25,23,.24);font-family:var(--display);font-size:clamp(15px,2.2vw,19px);font-weight:800;cursor:pointer;' +
       'display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .08s,filter .12s;user-select:none}' +
-      '.als-act-btn:active{transform:scale(.97)}' +
-      '.als-act-hit{background:linear-gradient(135deg,#22c55e,#059669);color:#042013;box-shadow:0 12px 28px rgba(34,197,94,.34)}' +
-      '.als-act-skip{background:linear-gradient(135deg,#475569,#334155);color:#f8fafc;border-color:rgba(255,255,255,.18)}' +
+      '.als-act-btn:active{transform:translateY(3px)}' +
+      '.als-act-hit{background:linear-gradient(135deg,#22c55e,#15803d);color:#ffffff;box-shadow:0 5px 0 #14532d}' +
+      '.als-act-skip{background:linear-gradient(135deg,#64748b,#475569);color:#ffffff;box-shadow:0 5px 0 #1e293b}' +
       '.als-live-counter{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin:18px 0}' +
-      '.als-counter-box{min-width:130px;padding:16px 20px;border-radius:16px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.14);text-align:center}' +
+      '.als-counter-box{min-width:130px;padding:16px 20px;border-radius:16px;background:#fff7ed;border:2px solid #fdba74;color:#1c1917;text-align:center}' +
       '.als-counter-num{font-family:var(--display);font-size:38px;font-weight:800;line-height:1}' +
       '.als-sum-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px;margin-top:12px}' +
-      '.als-sum-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:800;border:1.5px solid;text-align:left;width:100%;transition:transform .1s,filter .12s}' +
-      '.als-sum-item.hit{border-color:#34d399;background:rgba(52,211,153,.16);color:#d1fae5}' +
-      '.als-sum-item.skip{border-color:rgba(251,113,133,.5);background:rgba(244,63,94,.12);color:#fecdd3}' +
+      '.als-sum-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:800;border:2px solid;text-align:left;width:100%;transition:transform .1s,filter .12s}' +
+      '.als-sum-item.hit{border-color:#16a34a;background:#dcfce7;color:#14532d}' +
+      '.als-sum-item.skip{border-color:#ef4444;background:#fee2e2;color:#991b1b}' +
       '.als-sum-item.clickable{cursor:pointer}' +
-      '.als-sum-item.clickable:hover{transform:translateY(-1px);filter:brightness(1.12)}' +
-      '.als-podium{text-align:center;padding:26px 18px;border-width:2px}' +
-      '.als-podium.red{border-color:#ff4d6d;background:linear-gradient(135deg,rgba(130,16,46,.76),rgba(13,20,39,.94))}' +
-      '.als-podium.blue{border-color:#38bdf8;background:linear-gradient(135deg,rgba(12,78,136,.76),rgba(13,20,39,.94))}' +
-      '@media(max-width:680px){.als-teams,.als-tactile{grid-template-columns:1fr}.als-scoreboard{grid-template-columns:1fr;text-align:center}.als-sc-side.blue{text-align:left}}';
-    document.head.appendChild(s);
+      '.als-sum-item.clickable:hover{transform:translateY(-1px);filter:brightness(0.97)}' +
+      '.als-podium{text-align:center;padding:26px 18px;border-width:2.5px;color:#ffffff}' +
+      '.als-podium.red{border-color:#fda4af;background:linear-gradient(135deg,#e11d48,#9f1239)}' +
+      '.als-podium.blue{border-color:#5eead4;background:linear-gradient(135deg,#0d9488,#115e59)}' +
+      '@media(max-width:680px){.als-teams,.als-tactile{grid-template-columns:1fr}.als-scoreboard{grid-template-columns:1fr;text-align:center}.als-sc-side.blue{text-align:left}}'
+    );
   }
 
   var lastSig = '';
@@ -1133,7 +1136,7 @@ export const ALIAS_CLIENT_SCRIPT = String.raw`(function () {
     return ids.map(function (pid) {
       var p = findPlayer(snap, pid);
       if (!p) return '';
-      return '<div class="p-row" style="gap:7px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.05)">' +
+      return '<div class="p-row" style="gap:7px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.78);border:1px solid rgba(28,25,23,.12);color:#1c1917">' +
         '<span class="pr-av" style="background:' + esc(p.color) + '">' + esc(p.avatar) + '</span>' +
         '<b style="font-size:13px">' + esc(p.name) + (pid === meId ? ' (ты)' : '') + '</b>' +
       '</div>';
@@ -1150,7 +1153,7 @@ export const ALIAS_CLIENT_SCRIPT = String.raw`(function () {
     return '<section class="p-card">' +
       '<div class="als-scoreboard">' +
         '<div class="als-sc-side red' + (g.currentTeam === 'red' && g.phase !== 'finished' ? ' active' : '') + '">' +
-          '<div style="font-size:12px;font-weight:800;color:#fda4af">🔴 КРАСНЫЕ</div>' +
+          '<div style="font-size:12px;font-weight:800;color:#be123c">🔴 КРАСНЫЕ</div>' +
           '<div class="als-sc-val">' + rScore + ' <span style="font-size:13px;color:var(--muted)">/ ' + target + '</span></div>' +
           '<div class="als-bar"><div class="als-bar-fill" style="width:' + rPct + '%;background:linear-gradient(90deg,#fb7185,#e11d48)"></div></div>' +
         '</div>' +
@@ -1160,9 +1163,9 @@ export const ALIAS_CLIENT_SCRIPT = String.raw`(function () {
           (isHost && g.phase !== 'finished' ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-als-act="to_lobby">⚙️ Лобби</button>' : '') +
         '</div>' +
         '<div class="als-sc-side blue' + (g.currentTeam === 'blue' && g.phase !== 'finished' ? ' active' : '') + '">' +
-          '<div style="font-size:12px;font-weight:800;color:#7dd3fc">🔵 СИНИЕ</div>' +
+          '<div style="font-size:12px;font-weight:800;color:#0f766e">🔵 СИНИЕ</div>' +
           '<div class="als-sc-val">' + bScore + ' <span style="font-size:13px;color:var(--muted)">/ ' + target + '</span></div>' +
-          '<div class="als-bar"><div class="als-bar-fill" style="width:' + bPct + '%;background:linear-gradient(90deg,#38bdf8,#2563eb)"></div></div>' +
+          '<div class="als-bar"><div class="als-bar-fill" style="width:' + bPct + '%;background:linear-gradient(90deg,#14b8a6,#0f766e)"></div></div>' +
         '</div>' +
       '</div>' +
     '</section>';
@@ -1192,8 +1195,14 @@ export const ALIAS_CLIENT_SCRIPT = String.raw`(function () {
     var startArea = isHost
       ? '<button type="button" class="p-btn p-btn-primary p-btn-lg" data-als-act="start"' + (canStart ? '' : ' disabled') + '>🗣️ Начать Алиас!</button>' +
         '<button type="button" class="p-btn p-btn-ghost" data-als-act="randomize_teams">🎲 Перемешать команды</button>' +
-        (!canStart ? '<span style="font-size:12px;color:#fda4af">Нужно минимум ' + g.minPlayers + ' игрока</span>' : '')
+        (!canStart ? '<span style="font-size:12px;color:#be123c;font-weight:700">Нужно минимум ' + g.minPlayers + ' игрока</span>' : '')
       : '<div class="p-badge" style="padding:9px 14px;font-size:12px">⏳ Выбери команду и жди старта от хоста</div>';
+
+    var packLbl = 'Классика';
+    for (var pi = 0; pi < PACKS.length; pi++) {
+      if (PACKS[pi].id === cfg.pack) { packLbl = PACKS[pi].label; break; }
+    }
+    var rulesSummary = packLbl + ' · ' + (cfg.roundSeconds || 60) + 'с · До ' + (cfg.targetScore || 40) + ' очк. · ' + (cfg.skipPenalty ? 'Штраф −1' : 'Без штрафа');
 
     return '<div class="als-stack">' +
       API.inviteBarHtml() +
@@ -1204,26 +1213,31 @@ export const ALIAS_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         '<div class="als-teams" style="margin-top:14px">' +
           '<div class="als-team-box red">' +
-            '<div class="p-between"><b style="color:#fda4af;font-family:var(--display)">🔴 Красные (' + redIds.length + ')</b>' +
+            '<div class="p-between"><b style="color:#be123c;font-family:var(--display)">🔴 Красные (' + redIds.length + ')</b>' +
               '<button type="button" class="p-btn p-btn-red p-btn-sm" data-als-act="join_team" data-team="red"' + (g.viewerTeam === 'red' ? ' disabled' : '') + '>' + (g.viewerTeam === 'red' ? '✓ Ты тут' : 'Вступить') + '</button>' +
             '</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px">' + renderTeamList(snap, redIds, meId) + '</div>' +
           '</div>' +
           '<div class="als-team-box blue">' +
-            '<div class="p-between"><b style="color:#7dd3fc;font-family:var(--display)">🔵 Синие (' + blueIds.length + ')</b>' +
+            '<div class="p-between"><b style="color:#0f766e;font-family:var(--display)">🔵 Синие (' + blueIds.length + ')</b>' +
               '<button type="button" class="p-btn p-btn-blue p-btn-sm" data-als-act="join_team" data-team="blue"' + (g.viewerTeam === 'blue' ? ' disabled' : '') + '>' + (g.viewerTeam === 'blue' ? '✓ Ты тут' : 'Вступить') + '</button>' +
             '</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px">' + renderTeamList(snap, blueIds, meId) + '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="p-grid-2" style="margin-top:14px">' +
-          '<div><span class="p-label">📚 Пак слов</span><div class="p-seg">' + packBtns + '</div></div>' +
-          '<div><span class="p-label">⏱️ Таймер хода</span><div class="p-seg">' + secBtns + '</div></div>' +
-          '<div><span class="p-label">🏆 Цель очков</span><div class="p-seg">' + goalBtns + '</div></div>' +
-          '<div><span class="p-label">⏭️ Штраф за пропуск</span><div class="p-seg">' + penBtns + '</div></div>' +
-        '</div>' +
-        '<div class="p-row" style="margin-top:16px">' + startArea + '</div>' +
+        '<div class="p-row" style="margin-top:16px;justify-content:center">' + startArea + '</div>' +
       '</section>' +
+      '<details class="p-rules-drawer">' +
+        '<summary><span>⏳ ' + esc(rulesSummary) + '</span></summary>' +
+        '<div class="p-rules-drawer-body">' +
+          '<div class="p-grid-2">' +
+            '<div><span class="p-label">📚 Пак слов</span><div class="p-seg">' + packBtns + '</div></div>' +
+            '<div><span class="p-label">⏱️ Таймер хода</span><div class="p-seg">' + secBtns + '</div></div>' +
+            '<div><span class="p-label">🏆 Цель очков</span><div class="p-seg">' + goalBtns + '</div></div>' +
+            '<div><span class="p-label">⏭️ Штраф за пропуск</span><div class="p-seg">' + penBtns + '</div></div>' +
+          '</div>' +
+        '</div>' +
+      '</details>' +
     '</div>';
   }
 
@@ -1261,12 +1275,12 @@ export const ALIAS_CLIENT_SCRIPT = String.raw`(function () {
         renderScoreboard(g, isHost) +
         '<section class="p-card p-card-glow">' +
           '<div class="p-between" style="margin-bottom:12px">' +
-            '<span class="p-badge" style="border-color:#34d399;color:#a7f3d0">✅ Угадано: ' + g.turnHits + '</span>' +
-            '<span class="p-badge" style="border-color:#fb7185;color:#fecdd3">⏭️ Пропуски: ' + g.turnSkips + '</span>' +
+            '<span class="p-badge" style="border-color:#16a34a;background:#dcfce7;color:#14532d">✅ Угадано: ' + g.turnHits + '</span>' +
+            '<span class="p-badge" style="border-color:#ef4444;background:#fee2e2;color:#991b1b">⏭️ Пропуски: ' + g.turnSkips + '</span>' +
             '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-als-act="end_turn">⏹️ Завершить ход</button>' +
           '</div>' +
           '<div class="als-word-stage">' +
-            '<span class="p-label" style="color:#fde047">ОБЪЯСНИ ЭТО СЛОВО (ВИДИШЬ ТОЛЬКО ТЫ)</span>' +
+            '<span class="p-label" style="color:#c2410c">ОБЪЯСНИ ЭТО СЛОВО (ВИДИШЬ ТОЛЬКО ТЫ)</span>' +
             '<div class="als-word-big">' + esc(g.currentWord || '...') + '</div>' +
           '</div>' +
           '<div class="als-tactile">' +
@@ -1289,8 +1303,8 @@ export const ALIAS_CLIENT_SCRIPT = String.raw`(function () {
         '<h1 class="p-h1" style="margin-top:10px">🗣️ ' + esc(g.explainerName || 'Игрок') + ' объясняет слова!</h1>' +
         '<p class="p-sub">Слово скрыто от всех, кроме ведущего хода — кричи догадки в голос!</p>' +
         '<div class="als-live-counter">' +
-          '<div class="als-counter-box" style="border-color:#34d399"><div class="als-counter-num" style="color:#6ee7b7">' + g.turnHits + '</div><div style="font-size:12px;color:var(--muted);margin-top:4px;font-weight:700">Угадано</div></div>' +
-          '<div class="als-counter-box" style="border-color:rgba(251,113,133,.5)"><div class="als-counter-num" style="color:#fda4af">' + g.turnSkips + '</div><div style="font-size:12px;color:var(--muted);margin-top:4px;font-weight:700">Пропущено</div></div>' +
+          '<div class="als-counter-box" style="border-color:#16a34a;background:#dcfce7"><div class="als-counter-num" style="color:#15803d">' + g.turnHits + '</div><div style="font-size:12px;color:#14532d;margin-top:4px;font-weight:700">Угадано</div></div>' +
+          '<div class="als-counter-box" style="border-color:#ef4444;background:#fee2e2"><div class="als-counter-num" style="color:#dc2626">' + g.turnSkips + '</div><div style="font-size:12px;color:#991b1b;margin-top:4px;font-weight:700">Пропущено</div></div>' +
         '</div>' +
         (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-als-act="end_turn">⏹️ Остановить ход (хост)</button>' : '') +
       '</section>' +
@@ -1322,7 +1336,7 @@ export const ALIAS_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="p-between">' +
           '<div><h2 class="p-h2">📋 Итоги хода: ' + esc(g.explainerName || 'Игрок') + '</h2>' +
           '<p class="p-sub">' + (canEdit ? 'Нажми на любое спорное слово, чтобы переключить «Угадано ↔ Пропуск».' : 'Проверяем спорные слова хода.') + '</p></div>' +
-          '<span class="p-badge" style="font-size:14px;border-color:#facc15;color:#fef08a">Итог: ' + deltaStr + '</span>' +
+          '<span class="p-badge" style="font-size:14px;border-color:#f97316;background:#ffedd5;color:#9a3412">Итог: ' + deltaStr + '</span>' +
         '</div>' +
         '<div class="als-sum-list">' + wordsHtml + '</div>' +
         '<div class="p-between" style="margin-top:16px">' +
@@ -1346,7 +1360,7 @@ export const ALIAS_CLIENT_SCRIPT = String.raw`(function () {
     if (g.turnHistory && g.turnHistory.length) {
       var rows = g.turnHistory.slice(-8).reverse().map(function (h) {
         var d = h.delta >= 0 ? ('+' + h.delta) : String(h.delta);
-        return '<div class="p-between" style="padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.04);font-size:12px">' +
+        return '<div class="p-between" style="padding:7px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#1c1917;font-size:12px">' +
           '<span>' + (h.team === 'red' ? '🔴 ' : '🔵 ') + '<b>' + esc(h.explainerName) + '</b> (ход #' + h.turnNumber + ')</span>' +
           '<span style="font-family:var(--mono);font-weight:800">✅ ' + h.hits + ' · ⏭️ ' + h.skips + ' (' + d + ')</span>' +
         '</div>';
@@ -1469,46 +1483,46 @@ export const WORDLE_CLIENT_SCRIPT = String.raw`(function () {
   };
 
   function injectStyles() {
-    if (document.getElementById('wrdUiCss')) return;
-    var s = document.createElement('style');
-    s.id = 'wrdUiCss';
-    s.textContent =
+    API.injectStyle(
+      'wrdUiCss',
       '.wrd-stack{display:flex;flex-direction:column;gap:14px}' +
       '.wrd-arena{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:start}' +
       '.wrd-board{display:grid;grid-template-rows:repeat(6,1fr);gap:7px;width:min(330px,100%);margin:0 auto}' +
       '.wrd-row{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}' +
-      '.wrd-tile{aspect-ratio:1/1;border-radius:11px;border:2px solid rgba(255,255,255,.16);background:rgba(15,23,42,.72);' +
-      'display:grid;place-items:center;font-family:var(--display);font-size:clamp(20px,3vw,28px);font-weight:800;color:#fff;user-select:none;transition:transform .12s,border-color .14s,background .18s}' +
-      '.wrd-tile.filled{border-color:rgba(148,163,184,.72);transform:scale(1.03)}' +
-      '.wrd-tile.st-correct{background:#22c55e;border-color:#4ade80;color:#052e16;box-shadow:0 4px 16px rgba(34,197,94,.32)}' +
-      '.wrd-tile.st-present{background:#eab308;border-color:#fde047;color:#1f1202;box-shadow:0 4px 16px rgba(234,179,8,.28)}' +
-      '.wrd-tile.st-absent{background:#334155;border-color:#475569;color:#e2e8f0}' +
+      '.wrd-tile{aspect-ratio:1/1;border-radius:2px;border:2px solid #d3d6da;background:#ffffff;' +
+      'display:grid;place-items:center;font-family:var(--body);font-size:clamp(20px,3vw,28px);font-weight:800;color:#111111;user-select:none;transition:transform .12s,border-color .14s,background .18s}' +
+      '.wrd-tile.filled{border-color:#878a8c;color:#111111;transform:scale(1.03)}' +
+      '.wrd-tile.st-correct{background:#6aaa64;border-color:#6aaa64;color:#ffffff;box-shadow:none}' +
+      '.wrd-tile.st-present{background:#c9b458;border-color:#c9b458;color:#ffffff;box-shadow:none}' +
+      '.wrd-tile.st-absent{background:#787c7e;border-color:#787c7e;color:#ffffff}' +
       '.wrd-kb{display:flex;flex-direction:column;gap:6px;margin-top:16px;user-select:none}' +
       '.wrd-kb-row{display:flex;justify-content:center;gap:4px}' +
-      '.wrd-key{height:44px;min-width:26px;flex:1;max-width:44px;padding:0 4px;border-radius:9px;border:1px solid rgba(255,255,255,.14);' +
-      'background:rgba(255,255,255,.1);color:#f8fafc;font-weight:800;font-size:13px;cursor:pointer;display:grid;place-items:center;transition:transform .08s,background .15s}' +
-      '.wrd-key:hover:not(:disabled){filter:brightness(1.15)}' +
+      '.wrd-key{height:44px;min-width:26px;flex:1;max-width:44px;padding:0 4px;border-radius:4px;border:none;' +
+      'background:#d3d6da;color:#111111;font-weight:800;font-size:13px;cursor:pointer;display:grid;place-items:center;transition:transform .08s,background .15s}' +
+      '.wrd-key:hover:not(:disabled){filter:brightness(0.94)}' +
       '.wrd-key:active:not(:disabled){transform:scale(.94)}' +
       '.wrd-key:disabled{opacity:.45;cursor:not-allowed}' +
       '.wrd-key.wide{max-width:74px;flex:1.65;font-size:11px;font-family:var(--mono)}' +
-      '.wrd-key.st-correct{background:#22c55e;border-color:#4ade80;color:#052e16}' +
-      '.wrd-key.st-present{background:#eab308;border-color:#fde047;color:#1f1202}' +
-      '.wrd-key.st-absent{background:#334155;border-color:#475569;color:#94a3b8;opacity:.75}' +
+      '.wrd-key.enter-key,body[data-game="wordle"] .wrd-key.enter-key{background:#538d4e;color:#ffffff}' +
+      '.wrd-key.st-correct{background:#6aaa64;color:#ffffff}' +
+      '.wrd-key.st-present{background:#c9b458;color:#ffffff}' +
+      '.wrd-key.st-absent{background:#787c7e;color:#ffffff;opacity:1}' +
       '.wrd-opp-list{display:flex;flex-direction:column;gap:9px;max-height:520px;overflow-y:auto}' +
-      '.wrd-opp-card{padding:10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:6px}' +
-      '.wrd-opp-card.solved{border-color:#22c55e;background:rgba(34,197,94,.12)}' +
-      '.wrd-opp-card.failed{border-color:rgba(244,63,94,.45);opacity:.78}' +
+      '.wrd-opp-card{padding:10px;border-radius:2px;background:#faf9f5;border:1px solid #18181b;color:#111111;display:flex;flex-direction:column;gap:6px}' +
+      '.wrd-opp-card.solved{border-color:#538d4e;background:#eef6ee}' +
+      '.wrd-opp-card.failed{border-color:#dc2626;background:#fef2f2;opacity:.88}' +
       '.wrd-mini-grid{display:grid;grid-template-rows:repeat(6,1fr);gap:3px;width:78px}' +
       '.wrd-mini-row{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}' +
-      '.wrd-mini-cell{width:13px;height:13px;border-radius:3px;background:rgba(255,255,255,.08)}' +
-      '.wrd-mini-cell.st-correct{background:#22c55e}' +
-      '.wrd-mini-cell.st-present{background:#eab308}' +
-      '.wrd-mini-cell.st-absent{background:#334155}' +
+      '.wrd-mini-cell{width:13px;height:13px;border-radius:2px;background:#e2e2dc}' +
+      '.wrd-mini-cell.st-correct{background:#6aaa64}' +
+      '.wrd-mini-cell.st-present{background:#c9b458}' +
+      '.wrd-mini-cell.st-absent{background:#787c7e}' +
       '.wrd-secret-tiles{display:flex;justify-content:center;gap:8px;margin:14px 0}' +
-      '.wrd-secret-tile{width:52px;height:52px;border-radius:12px;background:#22c55e;border:2px solid #86efac;color:#052e16;display:grid;place-items:center;font-family:var(--display);font-size:26px;font-weight:800;box-shadow:0 8px 24px rgba(34,197,94,.36)}' +
-      '.wrd-res-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);font-size:13px}' +
-      '@media(max-width:820px){.wrd-arena{grid-template-columns:1fr}.wrd-opp-list{flex-direction:row;flex-wrap:wrap;max-height:none}.wrd-opp-card{min-width:165px;flex:1}}';
-    document.head.appendChild(s);
+      '.wrd-secret-tile{width:52px;height:52px;border-radius:2px;background:#6aaa64;border:2px solid #538d4e;color:#ffffff;display:grid;place-items:center;font-family:var(--body);font-size:26px;font-weight:800;box-shadow:none}' +
+      '.wrd-res-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;border-radius:2px;background:#faf9f5;border:1px solid #d4d3cc;color:#111111;font-size:13px}' +
+      '.wrd-legend-absent,body[data-game="wordle"] .p-badge.wrd-legend-absent{background:#787c7e;border-color:#525252;color:#ffffff}' +
+      '@media(max-width:820px){.wrd-arena{grid-template-columns:1fr}.wrd-opp-list{flex-direction:row;flex-wrap:wrap;max-height:none}.wrd-opp-card{min-width:165px;flex:1}}'
+    );
   }
 
   var lastSig = '';
@@ -1639,22 +1653,25 @@ export const WORDLE_CLIENT_SCRIPT = String.raw`(function () {
 
     return '<div class="wrd-stack">' +
       API.inviteBarHtml() +
-      '<section class="p-card p-card-glow">' +
-        '<div class="p-between">' +
-          '<div><h1 class="p-h1">🟩 Wordle-Дуэль · Лобби</h1><p class="p-sub">Общее русское слово из 5 букв для всех! 6 попыток, бонус +300 первому отгадавшему и живые цветные мини-сетки соперников.</p></div>' +
-          '<span class="p-badge">👥 ' + pCount + '</span>' +
+      '<section class="p-card p-card-glow" style="text-align:center">' +
+        '<h1 class="p-h1">🟩 Wordle-Дуэль</h1>' +
+        '<p class="p-sub" style="max-width:480px;margin:6px auto 0">Общее слово из 5 букв, 6 попыток, бонус +300 первому и живые мини-сетки соперников.</p>' +
+        '<div class="p-row" style="justify-content:center;margin-top:14px;gap:8px;font-size:12px">' +
+          '<span class="p-badge" style="background:#6aaa64;color:#ffffff;border-color:#538d4e">🟩 Буква на месте</span>' +
+          '<span class="p-badge" style="background:#c9b458;color:#ffffff;border-color:#b59f3b">🟨 Есть в слове</span>' +
+          '<span class="p-badge wrd-legend-absent">⬛ Нет в слове</span>' +
         '</div>' +
-        '<div class="p-grid-2" style="margin-top:16px">' +
-          '<div><span class="p-label">🔁 Раундов</span><div class="p-seg">' + roundsBtns + '</div></div>' +
-          '<div><span class="p-label">⏱️ Время на раунд</span><div class="p-seg">' + timeBtns + '</div></div>' +
-        '</div>' +
-        '<div class="p-row" style="margin-top:14px;gap:8px;font-size:12px">' +
-          '<span class="p-badge" style="background:#22c55e;color:#052e16;border-color:#4ade80">🟩 Буква на месте</span>' +
-          '<span class="p-badge" style="background:#eab308;color:#1f1202;border-color:#fde047">🟨 Есть в слове</span>' +
-          '<span class="p-badge" style="background:#334155;color:#e2e8f0;border-color:#475569">⬛ Нет в слове</span>' +
-        '</div>' +
-        '<div class="p-row" style="margin-top:18px">' + startHtml + '</div>' +
+        '<div class="p-row" style="justify-content:center;margin-top:18px">' + startHtml + '</div>' +
       '</section>' +
+      '<details class="p-rules-drawer">' +
+        '<summary><span>📰 ' + (cfg.rounds || 3) + ' раунд. · ' + (cfg.roundSeconds || 120) + 'с на слово · 👥 ' + pCount + '</span></summary>' +
+        '<div class="p-rules-drawer-body">' +
+          '<div class="p-grid-2">' +
+            '<div><span class="p-label">🔁 Раундов</span><div class="p-seg">' + roundsBtns + '</div></div>' +
+            '<div><span class="p-label">⏱️ Время на раунд</span><div class="p-seg">' + timeBtns + '</div></div>' +
+          '</div>' +
+        '</div>' +
+      '</details>' +
     '</div>';
   }
 
@@ -1703,7 +1720,7 @@ export const WORDLE_CLIENT_SCRIPT = String.raw`(function () {
     var kbHtml = '<div class="wrd-kb">' + KB_ROWS.map(function (row) {
       return '<div class="wrd-kb-row">' + row.map(function (k) {
         if (k === 'ENTER') {
-          return '<button type="button" class="wrd-key wide" style="background:rgba(34,197,94,.26);border-color:#22c55e;color:#bbf7d0" data-wrd-key="ENTER"' + kbDisabled + '>ВВОД</button>';
+          return '<button type="button" class="wrd-key wide enter-key" data-wrd-key="ENTER"' + kbDisabled + '>ВВОД</button>';
         }
         if (k === 'BACK') {
           return '<button type="button" class="wrd-key wide" data-wrd-key="BACK"' + kbDisabled + '>⌫</button>';
@@ -1715,9 +1732,9 @@ export const WORDLE_CLIENT_SCRIPT = String.raw`(function () {
 
     var statusBanner = '';
     if (g.mySolved) {
-      statusBanner = '<div style="margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(34,197,94,.18);border:1.5px solid #22c55e;text-align:center;font-weight:800;color:#bbf7d0">🎉 Слово разгадано! Ждём остальных игроков или таймер...</div>';
+      statusBanner = '<div style="margin-top:12px;padding:10px 14px;border-radius:2px;background:#eef6ee;border:1.5px solid #538d4e;text-align:center;font-weight:800;color:#14532d">🎉 Слово разгадано! Ждём остальных игроков или таймер...</div>';
     } else if (g.myFailed) {
-      statusBanner = '<div style="margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(244,63,94,.16);border:1.5px solid #f43f5e;text-align:center;font-weight:800;color:#fecdd3">⬛ Все 6 попыток исчерпаны! Слово откроется в конце раунда.</div>';
+      statusBanner = '<div style="margin-top:12px;padding:10px 14px;border-radius:2px;background:#fef2f2;border:1.5px solid #dc2626;text-align:center;font-weight:800;color:#991b1b">⬛ Все 6 попыток исчерпаны! Слово откроется в конце раунда.</div>';
     }
 
     var scoreMap = {};
@@ -1725,8 +1742,8 @@ export const WORDLE_CLIENT_SCRIPT = String.raw`(function () {
 
     var oppHtml = (g.boards || []).map(function (b) {
       var stBadge = b.solved
-        ? '<span class="p-badge" style="border-color:#22c55e;color:#bbf7d0">' + (b.isFirstSolver ? '⚡ ' : '✅ ') + b.attemptsUsed + '/' + maxAtt + '</span>'
-        : (b.failed ? '<span class="p-badge" style="border-color:#f43f5e;color:#fecdd3">❌ 6/6</span>' : '<span class="p-badge">' + b.attemptsUsed + '/' + maxAtt + '</span>');
+        ? '<span class="p-badge" style="border-color:#538d4e;background:#eef6ee;color:#14532d">' + (b.isFirstSolver ? '⚡ ' : '✅ ') + b.attemptsUsed + '/' + maxAtt + '</span>'
+        : (b.failed ? '<span class="p-badge" style="border-color:#dc2626;background:#fef2f2;color:#991b1b">❌ 6/6</span>' : '<span class="p-badge">' + b.attemptsUsed + '/' + maxAtt + '</span>');
       return '<div class="wrd-opp-card' + (b.solved ? ' solved' : (b.failed ? ' failed' : '')) + '">' +
         '<div class="p-between">' +
           '<span class="p-row" style="gap:6px;min-width:0"><span class="pr-av" style="width:22px;height:22px;font-size:12px;background:' + esc(b.color) + '">' + esc(b.avatar) + '</span><b style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(b.name) + (b.playerId === meId ? ' (ты)' : '') + '</b></span>' +
@@ -1734,7 +1751,7 @@ export const WORDLE_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         '<div class="p-between" style="align-items:flex-end">' +
           renderMiniGrid(b.rows, maxAtt) +
-          '<span style="font-family:var(--mono);font-size:12px;font-weight:800;color:#fde047">' + (scoreMap[b.playerId] || 0) + ' оч.</span>' +
+          '<span style="font-family:var(--mono);font-size:12px;font-weight:800;color:#111111">' + (scoreMap[b.playerId] || 0) + ' оч.</span>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -1742,7 +1759,7 @@ export const WORDLE_CLIENT_SCRIPT = String.raw`(function () {
     return '<div class="wrd-stack">' +
       '<section class="p-card">' +
         '<div class="p-between">' +
-          '<div class="p-row"><span class="p-badge" style="border-color:#22c55e;color:#bbf7d0">Раунд ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
+          '<div class="p-row"><span class="p-badge" style="border-color:#538d4e;background:#eef6ee;color:#14532d">Раунд ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
           '<span class="p-badge">Попыток осталось: ' + g.myAttemptsLeft + '</span></div>' +
           '<div class="p-row">' + timerBadgeHtml(g.phaseEndsAtMs) + (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-wrd-act="to_lobby">⚙️ Лобби</button>' : '') + '</div>' +
         '</div>' +
@@ -1776,12 +1793,12 @@ export const WORDLE_CLIENT_SCRIPT = String.raw`(function () {
           '<span style="font-family:var(--mono);font-weight:800;color:var(--muted)">#' + (idx + 1) + '</span>' +
           '<span class="pr-av" style="background:' + esc(r.color) + '">' + esc(r.avatar) + '</span>' +
           '<b>' + esc(r.name) + '</b>' +
-          (r.isFirstSolver ? '<span class="p-badge" style="border-color:#facc15;color:#fef08a">⚡ Первый</span>' : '') +
+          (r.isFirstSolver ? '<span class="p-badge" style="border-color:#b59f3b;background:#fef3c7;color:#78350f">⚡ Первый</span>' : '') +
         '</span>' +
         '<span class="p-row" style="gap:8px">' +
-          '<span class="p-badge" style="border-color:' + (r.solved ? '#22c55e' : '#f43f5e') + '">' + (r.solved ? ('✅ ' + r.attemptsUsed + '/6' + timeStr) : '❌ Не угадал') + '</span>' +
-          '<span style="font-family:var(--mono);font-weight:800;color:#6ee7b7">+' + r.delta + '</span>' +
-          '<span style="font-family:var(--mono);font-weight:800;color:#fde047">' + r.totalScore + '</span>' +
+          '<span class="p-badge" style="border-color:' + (r.solved ? '#538d4e' : '#dc2626') + ';color:' + (r.solved ? '#14532d' : '#991b1b') + '">' + (r.solved ? ('✅ ' + r.attemptsUsed + '/6' + timeStr) : '❌ Не угадал') + '</span>' +
+          '<span style="font-family:var(--mono);font-weight:800;color:#15803d">+' + r.delta + '</span>' +
+          '<span style="font-family:var(--mono);font-weight:800;color:#111111">' + r.totalScore + '</span>' +
         '</span>' +
       '</div>';
     }).join('');
@@ -1808,13 +1825,13 @@ export const WORDLE_CLIENT_SCRIPT = String.raw`(function () {
     var list = g.podium || g.leaderboard || [];
     var rows = list.map(function (e) {
       var medal = e.rank === 1 ? '🥇' : (e.rank === 2 ? '🥈' : (e.rank === 3 ? '🥉' : ('#' + e.rank)));
-      return '<div class="wrd-res-row" style="' + (e.isWinner ? 'border-color:#facc15;background:rgba(250,204,21,.13)' : '') + '">' +
+      return '<div class="wrd-res-row" style="' + (e.isWinner ? 'border-color:#538d4e;background:#eef6ee' : '') + '">' +
         '<span class="p-row" style="gap:9px">' +
           '<span style="font-size:20px;min-width:26px;text-align:center">' + medal + '</span>' +
           '<span class="pr-av" style="background:' + esc(e.color) + '">' + esc(e.avatar) + '</span>' +
           '<span><b>' + esc(e.name) + '</b><small style="display:block;font-size:11px;color:var(--muted)">Угадано: ' + e.roundsSolved + '/' + g.totalRounds + (e.avgAttempts != null ? (' · ср. попыток: ' + e.avgAttempts) : '') + '</small></span>' +
         '</span>' +
-        '<span style="font-family:var(--display);font-size:18px;font-weight:800;color:#fde047">' + e.score + '</span>' +
+        '<span style="font-family:var(--display);font-size:18px;font-weight:800;color:#111111">' + e.score + '</span>' +
       '</div>';
     }).join('');
 
@@ -1920,10 +1937,8 @@ export const BATTLESHIP_CLIENT_SCRIPT = String.raw`(function () {
   var COLS = ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж', 'З', 'И', 'К'];
 
   function injectStyles() {
-    if (document.getElementById('shpUiCss')) return;
-    var s = document.createElement('style');
-    s.id = 'shpUiCss';
-    s.textContent =
+    API.injectStyle(
+      'shpUiCss',
       '.shp-stack{display:flex;flex-direction:column;gap:14px}' +
       '.shp-vs{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin-top:14px}' +
       '.shp-slot{padding:16px;border-radius:16px;border:1.5px solid var(--line);background:rgba(255,255,255,.04);display:flex;align-items:center;gap:11px}' +
@@ -1949,8 +1964,8 @@ export const BATTLESHIP_CLIENT_SCRIPT = String.raw`(function () {
       '.shp-cell.last-shot{box-shadow:0 0 0 2px #facc15,0 0 14px rgba(250,204,21,.65);z-index:3}' +
       '.shp-fleet-strip{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;font-family:var(--mono);font-size:11px}' +
       '.shp-win-card{text-align:center;padding:24px 18px;border:2px solid #facc15;background:linear-gradient(135deg,rgba(250,204,21,.2),rgba(13,20,39,.94))}' +
-      '@media(max-width:860px){.shp-boards{grid-template-columns:1fr}.shp-vs{grid-template-columns:1fr;text-align:center}}';
-    document.head.appendChild(s);
+      '@media(max-width:860px){.shp-boards{grid-template-columns:1fr}.shp-vs{grid-template-columns:1fr;text-align:center}}'
+    );
   }
 
   var lastSig = '';

@@ -20,10 +20,12 @@ import { IMPOSTER_CLIENT_SCRIPT, MEME_CLIENT_SCRIPT, TIERLIST_CLIENT_SCRIPT } fr
 import { registerCraftWorldRoutes } from './craft-world.js';
 import {
   getDubMedia,
+  isGroqWhisperConfigured,
   MAX_DUB_AUDIO_BYTES,
   MAX_DUB_VIDEO_BYTES,
   saveDubMedia,
   searchInternetDubClips,
+  transcribeDubMediaWithGroq,
 } from './dub-media.js';
 import { aliasEngine } from './engine-alias.js';
 import { avalonEngine } from './engine-avalon.js';
@@ -67,6 +69,7 @@ import {
   MUSIC_PLAYLIST_PRESETS,
   parseSiqBuffer,
   saveServerSiqPack,
+  searchCommunitySiqPacks,
 } from './media-services.js';
 import { renderPartyRoomPage } from './room-shell.js';
 
@@ -137,10 +140,20 @@ const MUSIC_PREPARE_BODY = z.object({
 
 const SIGAME_IMPORT_URL_BODY = z.object({
   url: z.string().min(8).max(1200),
+  title: z.string().max(100).optional(),
 });
 
 const SIGAME_GEN_MUSIC_BODY = z.object({
   query: z.string().max(100).optional(),
+});
+
+const DUB_TRANSCRIBE_BODY = z.object({
+  mediaId: z.string().max(48).optional(),
+  videoUrl: z.string().max(1200).optional(),
+  startSec: z.number().min(0).max(3600).optional(),
+  durationSec: z.number().min(10).max(90).optional(),
+  roleCount: z.number().int().min(1).max(4).optional(),
+  language: z.string().max(8).optional(),
 });
 
 const HEARTBEAT_MS = 20_000;
@@ -271,12 +284,24 @@ export function registerGamesHubRoutes(
     },
   );
 
+  // ── Живой поиск по 10 900+ пользовательским `.siq`-пакам SIGame прямо из интерфейса! ──
+  server.get<{ Querystring: { q?: string; sort?: string } }>(
+    '/api/games/sigame/search-community',
+    async (request, reply) => {
+      const q = String(request.query.q ?? '').trim().slice(0, 80);
+      const rawSort = String(request.query.sort ?? 'popular');
+      const sort = rawSort === 'newest' || rawSort === 'small' ? rawSort : 'popular';
+      const data = await searchCommunitySiqPacks(q, sort);
+      return reply.header('cache-control', 'no-store').send({ ok: true, ...data });
+    },
+  );
+
   // ── Импорт `.siq` пака по прямой URL-ссылке (с SSRF-защитой) ──
   server.post('/api/games/sigame/import-url', async (request, reply) => {
     const parsed = SIGAME_IMPORT_URL_BODY.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Вставь корректную ссылку https://... на файл .siq.' });
     try {
-      const pack = await fetchSiqFromUrl(parsed.data.url);
+      const pack = await fetchSiqFromUrl(parsed.data.url, parsed.data.title);
       return reply.header('cache-control', 'no-store').send({
         ok: true,
         pack: {
@@ -324,6 +349,36 @@ export function registerGamesHubRoutes(
     const q = String(request.query.q ?? '').trim().slice(0, 80);
     const results = await searchInternetDubClips(q);
     return reply.header('cache-control', 'no-store').send({ ok: true, results });
+  });
+
+  // ── Студия Дубляжа: статус доступности Groq Whisper AI ──
+  server.get('/api/games/dub/capabilities', async (_request, reply) => {
+    return reply.header('cache-control', 'no-store').send({
+      ok: true,
+      groqWhisper: isGroqWhisperConfigured(),
+    });
+  });
+
+  // ── Студия Дубляжа: авто-транскрибация речи из видео через Groq Whisper (`GROQ_API_KEY`) ──
+  server.post('/api/games/dub/transcribe', async (request, reply) => {
+    const parsed = DUB_TRANSCRIBE_BODY.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Некорректные параметры расшифровки.' });
+    }
+    try {
+      const opts: Parameters<typeof transcribeDubMediaWithGroq>[0] = {};
+      if (parsed.data.mediaId) opts.mediaId = parsed.data.mediaId;
+      if (parsed.data.videoUrl) opts.videoUrl = parsed.data.videoUrl;
+      if (parsed.data.startSec !== undefined) opts.startSec = parsed.data.startSec;
+      if (parsed.data.durationSec !== undefined) opts.durationSec = parsed.data.durationSec;
+      if (parsed.data.roleCount !== undefined) opts.roleCount = parsed.data.roleCount;
+      if (parsed.data.language) opts.language = parsed.data.language;
+      const result = await transcribeDubMediaWithGroq(opts);
+      return reply.header('cache-control', 'no-store').send({ ok: true, ...result });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Не удалось расшифровать речь.';
+      return reply.code(isGroqWhisperConfigured() ? 400 : 503).send({ error: msg, needsKey: !isGroqWhisperConfigured() });
+    }
   });
 
   // ── Студия Дубляжа: загрузка своего видеоотрывка (.mp4 / .webm до 20 МБ) ──

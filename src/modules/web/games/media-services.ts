@@ -487,7 +487,7 @@ async function assertSafeExternalUrl(rawUrl: string): Promise<URL> {
  * Скачивает `.siq`-архив по внешней HTTP(S)-ссылке с SSRF-защитой,
  * таймаутом 15с и лимитом 32 МБ, парсит его и сохраняет на полку сервера.
  */
-export async function fetchSiqFromUrl(rawUrl: string): Promise<ParsedSiqPack> {
+export async function fetchSiqFromUrl(rawUrl: string, titleOverride?: string): Promise<ParsedSiqPack> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), SIQ_FETCH_TIMEOUT_MS);
 
@@ -500,7 +500,7 @@ export async function fetchSiqFromUrl(rawUrl: string): Promise<ParsedSiqPack> {
         signal: ac.signal,
         redirect: 'manual',
         headers: {
-          'user-agent': 'GigaBot-SIGame-Importer/1.0',
+          'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
           accept: 'application/octet-stream, application/zip, */*',
         },
       });
@@ -580,18 +580,21 @@ export async function fetchSiqFromUrl(rawUrl: string): Promise<ParsedSiqPack> {
       }
     })();
     const fallbackTitle =
+      titleOverride?.trim().slice(0, 80) ||
       decodedSegment
         .replace(/\.siq$/i, '')
         .replace(/\.zip$/i, '')
         .replace(/[_+]+/g, ' ')
         .trim()
-        .slice(0, 64) || 'Пак .siq по ссылке';
+        .slice(0, 64) ||
+      'Пак .siq по ссылке';
 
     const packId = `siq-${randomBytes(4).toString('hex')}`;
     const parsed = parseSiqBuffer(buf, packId, fallbackTitle);
     const pack: ParsedSiqPack = {
       ...parsed,
-      tags: ['Загруженный .siq', 'URL'],
+      title: titleOverride?.trim() && parsed.title === 'Пак SIGame' ? titleOverride.trim().slice(0, 80) : parsed.title,
+      tags: ['Комьюнити .siq', 'Загруженный .siq'],
       category: 'siq',
       isAutoMusic: false,
     };
@@ -602,6 +605,120 @@ export async function fetchSiqFromUrl(rawUrl: string): Promise<ParsedSiqPack> {
       throw new Error('Превышено время скачивания файла .siq (15 сек).');
     }
     throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface CommunitySiqPackItem {
+  readonly id: string;
+  readonly name: string;
+  readonly author: string;
+  readonly themes: readonly string[];
+  readonly questionCount: number;
+  readonly roundCount: number;
+  readonly sizeBytes: number;
+  readonly sizeMb: number;
+  readonly imageCount: number;
+  readonly audioCount: number;
+  readonly videoCount: number;
+  readonly packDate: string;
+  readonly downloadUrl: string;
+}
+
+interface FirepacksRawResponse {
+  total?: number;
+  packages?: {
+    id?: number | string;
+    name?: string;
+    authors?: string[];
+    rounds?: { themes?: { name?: string }[] }[];
+    contentStat?: { image?: number; audio?: number; video?: number };
+    size?: number;
+    questionCount?: number;
+    roundCount?: number;
+    packDate?: string;
+    url?: string;
+  }[];
+}
+
+/**
+ * Живой поиск по 10 900+ реальным пользовательским `.siq`-пакам SIGame (FirePacks public JSON API).
+ * Возвращает паки до 32 МБ с прямыми ссылками для мгновенной загрузки в комнату в 1 клик.
+ */
+export async function searchCommunitySiqPacks(
+  query: string,
+  sort: 'popular' | 'newest' | 'small' = 'popular',
+): Promise<{ total: number; items: CommunitySiqPackItem[] }> {
+  const cleanQ = query.trim().slice(0, 80);
+  const sortParams =
+    sort === 'small'
+      ? { sort: 'size', dir: 'asc' }
+      : sort === 'newest'
+        ? { sort: 'added', dir: 'desc' }
+        : { sort: 'downloads', dir: 'desc' };
+
+  const params = new URLSearchParams({
+    ...sortParams,
+    page: '1',
+    pageSize: '28',
+    unrated: '1',
+  });
+  if (cleanQ) params.set('search', cleanQ);
+
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 6_500);
+  try {
+    const res = await fetch(`https://firepacks.net/api/packages?${params.toString()}`, {
+      signal: ac.signal,
+      headers: {
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        accept: 'application/json',
+      },
+    });
+    if (!res.ok) return { total: 0, items: [] };
+    const data = (await res.json()) as FirepacksRawResponse;
+    const rawList = Array.isArray(data.packages) ? data.packages : [];
+
+    const items: CommunitySiqPackItem[] = [];
+    for (const p of rawList) {
+      const dlUrl = typeof p.url === 'string' ? p.url.trim() : '';
+      const sizeBytes = Number(p.size ?? 0);
+      if (!dlUrl || !/^https?:\/\//i.test(dlUrl)) continue;
+      if (!Number.isFinite(sizeBytes) || sizeBytes < 2048 || sizeBytes > MAX_SIQ_FETCH_BYTES) continue;
+
+      const themes: string[] = [];
+      for (const r of p.rounds ?? []) {
+        for (const t of r.themes ?? []) {
+          const tn = typeof t.name === 'string' ? t.name.trim() : '';
+          if (tn && themes.length < 8) themes.push(tn.slice(0, 42));
+        }
+      }
+
+      items.push({
+        id: String(p.id ?? items.length),
+        name: (typeof p.name === 'string' && p.name.trim() ? p.name.trim() : 'Пользовательский пак').slice(0, 84),
+        author: (Array.isArray(p.authors) && p.authors[0] ? String(p.authors[0]).trim() : 'Сообщество').slice(0, 44),
+        themes,
+        questionCount: Math.max(1, Number(p.questionCount ?? 25) || 25),
+        roundCount: Math.max(1, Number(p.roundCount ?? 1) || 1),
+        sizeBytes,
+        sizeMb: Math.max(0.1, Math.round((sizeBytes / (1024 * 1024)) * 10) / 10),
+        imageCount: Math.max(0, Number(p.contentStat?.image ?? 0) || 0),
+        audioCount: Math.max(0, Number(p.contentStat?.audio ?? 0) || 0),
+        videoCount: Math.max(0, Number(p.contentStat?.video ?? 0) || 0),
+        packDate: typeof p.packDate === 'string' ? p.packDate.slice(0, 16) : '',
+        downloadUrl: dlUrl,
+      });
+      if (items.length >= 16) break;
+    }
+
+    return {
+      total: Number.isFinite(Number(data.total)) ? Number(data.total) : items.length,
+      items,
+    };
+  } catch {
+    return { total: 0, items: [] };
   } finally {
     clearTimeout(timer);
   }

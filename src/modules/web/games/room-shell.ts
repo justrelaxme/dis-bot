@@ -8,13 +8,14 @@ import {
   PARTY_REACTIONS,
   type PartyGameId,
 } from './hub-core.js';
+import { WORLD_CANVAS_SCRIPT } from './world-canvas.js';
 
 export const PARTY_ROOM_CSS = `
 :root {
   --bg: #070b17;
-  --panel: rgba(13, 20, 39, 0.84);
-  --panel-hi: rgba(20, 30, 56, 0.9);
-  --line: rgba(255, 255, 255, 0.12);
+  --panel: rgba(13, 20, 39, 0.86);
+  --panel-hi: rgba(20, 30, 56, 0.92);
+  --line: rgba(255, 255, 255, 0.14);
   --ink: #f4f7ff;
   --muted: #9eb2cf;
   --ac: #38bdf8;
@@ -22,6 +23,11 @@ export const PARTY_ROOM_CSS = `
   --green: #34d399;
   --red: #ff4d6d;
   --gold: #facc15;
+  --hud-bg: rgba(9, 15, 31, 0.72);
+  --hud-border: rgba(255, 255, 255, 0.16);
+  --hud-ink: #f1f6ff;
+  --drawer-bg: rgba(10, 16, 32, 0.96);
+  --stage-max: 1120px;
   --display: 'Unbounded', 'Inter', sans-serif;
   --body: 'Inter', system-ui, sans-serif;
   --mono: 'JetBrains Mono', monospace;
@@ -36,7 +42,7 @@ html, body {
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 
-/* ── Динамичный красочный фон комнаты ── */
+/* ── Полноэкранный живой мир комнаты (BG + 60 FPS Canvas + Scene) ── */
 .pr-bg {
   position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background:
@@ -46,11 +52,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
     #070b17;
   transition: background 0.6s ease;
 }
+#prWorldCanvas {
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  display: block; pointer-events: none; z-index: 1;
+}
 .pr-scene {
-  position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden;
+  position: fixed; inset: 0; pointer-events: none; z-index: 2; overflow: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  .pr-scene *, .pr-scene *::before, .pr-scene *::after { animation: none !important; }
+  .pr-scene *, .pr-scene *::before, .pr-scene *::after,
+  .pr-masthead *, .pr-masthead *::before, .pr-masthead *::after { animation: none !important; }
 }
 body.mafia-night .pr-bg {
   background:
@@ -73,11 +84,11 @@ body.mafia-day .pr-bg {
   position: fixed; bottom: 72px; font-size: 32px;
   display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
   animation: prFloatUp 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  filter: drop-shadow(0 6px 14px rgba(0,0,0,0.5));
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
 }
 .pr-float-em small {
   font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
-  background: rgba(7, 11, 23, 0.85); color: #fff; white-space: nowrap;
+  background: rgba(7, 11, 23, 0.88); color: #fff; white-space: nowrap;
 }
 @keyframes prFloatUp {
   0% { transform: translateY(0) scale(0.6); opacity: 0; }
@@ -85,71 +96,267 @@ body.mafia-day .pr-bg {
   100% { transform: translateY(-360px) scale(0.95); opacity: 0; }
 }
 
-/* ── Верхняя полоса комнаты ── */
+/* ── Парящий угловой HUD в духе Krillion (прозрачная полоса, только компактные пилюли) ── */
 .pr-top {
   position: sticky; top: 0; z-index: 35;
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  padding: 10px clamp(12px, 2.4vw, 26px);
-  background: rgba(7, 11, 23, 0.82); backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--line);
+  padding: 11px clamp(12px, 2.2vw, 24px) 6px;
+  background: transparent;
+  border: none;
+  pointer-events: none;
 }
-.pr-top-l, .pr-top-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pr-top-l, .pr-top-r {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  pointer-events: auto;
+}
 .pr-title-pill {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 6px 12px; border-radius: 12px;
-  background: color-mix(in srgb, var(--ac) 16%, rgba(255,255,255,0.05));
-  border: 1px solid color-mix(in srgb, var(--ac) 48%, transparent);
-  font-family: var(--display); font-size: 12px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ac) 20%, var(--hud-bg));
+  border: 1.5px solid color-mix(in srgb, var(--ac) 52%, var(--hud-border));
+  backdrop-filter: blur(12px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  font-family: var(--display); font-size: 11.5px; font-weight: 700; color: var(--hud-ink);
+  letter-spacing: 0.01em;
 }
 .pr-code-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 11px; border-radius: 10px; cursor: pointer;
-  background: rgba(255,255,255,0.06); border: 1px solid var(--line);
-  font-family: var(--mono); font-size: 12px; font-weight: 800; color: #7dd3fc;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 11px; border-radius: 999px; cursor: pointer;
+  background: var(--hud-bg); border: 1.5px solid var(--hud-border);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+  font-family: var(--mono); font-size: 11.5px; font-weight: 800; color: #7dd3fc;
+  transition: transform 0.12s, border-color 0.15s, background 0.15s;
 }
-.pr-code-pill:hover { border-color: var(--ac); background: rgba(56,189,248,0.14); }
+.pr-code-pill:hover { transform: translateY(-1px); border-color: var(--ac); }
 .pr-chip {
+  position: relative;
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 11px; border-radius: 10px; cursor: pointer;
-  background: rgba(255,255,255,0.06); border: 1px solid var(--line);
-  font-size: 12px; font-weight: 700; color: #e2ecff;
-  transition: transform 0.1s, border-color 0.15s, background 0.15s;
+  padding: 6px 11px; border-radius: 999px; cursor: pointer;
+  background: var(--hud-bg); border: 1.5px solid var(--hud-border);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+  font-size: 12px; font-weight: 700; color: var(--hud-ink);
+  transition: transform 0.12s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
 }
 .pr-chip:hover { border-color: var(--ac); transform: translateY(-1px); }
+.pr-chip:active { transform: translateY(0); }
+.pr-sound-pill { padding: 6px 10px; min-width: 36px; justify-content: center; }
 
-/* ── Двухколоночная арена: игра слева, экипаж + чат справа ── */
+.pr-unread-dot {
+  display: none; align-items: center; justify-content: center;
+  min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 999px;
+  background: #ff2e55; color: #ffffff;
+  font-family: var(--mono); font-size: 10px; font-weight: 800; line-height: 1;
+  box-shadow: 0 0 12px rgba(255, 46, 85, 0.85);
+  animation: prUnreadPop 1.2s ease-in-out infinite alternate;
+}
+.pr-unread-dot.on { display: inline-flex; }
+.pr-chat-pill.has-unread {
+  border-color: #ff4d6d !important;
+  box-shadow: 0 0 16px rgba(255, 77, 109, 0.36);
+}
+@keyframes prUnreadPop {
+  from { transform: scale(1); }
+  to { transform: scale(1.14); }
+}
+
+/* ── Центрированная игровая сцена (3 архитектурных режима: theater / tabletop / studio_chat) ── */
 .pr-layout {
   position: relative; z-index: 5;
-  max-width: 1460px; margin: 0 auto;
-  padding: 14px clamp(12px, 2vw, 24px) 40px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 310px;
-  gap: 16px;
-  align-items: start;
+  max-width: var(--stage-max, 1120px);
+  margin: 0 auto;
+  padding: 6px clamp(12px, 2.5vw, 28px);
+  padding-bottom: 84px;
+  display: block;
+}
+body[data-layout="theater"] .pr-layout {
+  max-width: var(--stage-max, 1080px);
+}
+body[data-layout="tabletop"] .pr-layout {
+  max-width: var(--stage-max, 1240px);
+  padding-left: clamp(10px, 2vw, 24px);
+  padding-right: clamp(10px, 2vw, 24px);
+}
+body[data-layout="studio_chat"] .pr-layout {
+  max-width: 1360px;
+  padding-left: clamp(12px, 2vw, 24px);
+  padding-right: clamp(12px, 2vw, 24px);
+}
+.pr-stage {
+  min-width: 0;
+  display: flex; flex-direction: column; gap: 14px;
 }
 .pr-main {
   min-width: 0;
   display: flex; flex-direction: column; gap: 14px;
 }
-.pr-side {
-  position: sticky; top: 66px;
-  display: flex; flex-direction: column; gap: 12px;
+
+/* ── Диегетический мастхед-баннер над игровой сценой ── */
+.pr-masthead {
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 52px;
+  user-select: none;
 }
 
-/* ── Универсальные компоненты UI для всех 8 игр ── */
+/* ── Выдвижная шторка Экипажа и Чата (по умолчанию скрыта, чтобы 100% экрана принадлежало игре) ── */
+.pr-drawer-backdrop {
+  position: fixed; inset: 0; z-index: 55;
+  background: rgba(4, 8, 18, 0.48);
+  backdrop-filter: blur(4px);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+body.pr-drawer-open .pr-drawer-backdrop {
+  opacity: 1; pointer-events: auto;
+}
+.pr-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
+  width: min(358px, 92vw);
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 14px;
+  background: var(--drawer-bg);
+  border-left: 1.5px solid var(--line);
+  box-shadow: -18px 0 48px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(18px);
+  transform: translateX(112%);
+  visibility: hidden;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s;
+  overflow: hidden;
+}
+body.pr-drawer-open .pr-drawer {
+  transform: translateX(0);
+  visibility: visible;
+}
+.pr-drawer-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.pr-drawer-title {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--display); font-size: 12.5px; font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.pr-drawer-live {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: var(--mono); font-size: 10px; font-weight: 800;
+  color: var(--green);
+}
+.pr-drawer-live::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor; box-shadow: 0 0 8px currentColor;
+}
+.pr-drawer-roster-sec {
+  display: flex; flex-direction: column; gap: 7px;
+  flex-shrink: 0;
+}
+.pr-drawer-chat-sec {
+  display: flex; flex-direction: column; gap: 8px;
+  flex: 1; min-height: 0;
+}
+
+/* Особый режим studio_chat (Крокодил): на десктопе шторка становится физическим блокнотом справа 280px */
+@media (min-width: 1041px) {
+  body[data-layout="studio_chat"] .pr-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 18px;
+    align-items: start;
+  }
+  body[data-layout="studio_chat"] .pr-drawer-backdrop {
+    display: none !important;
+  }
+  body[data-layout="studio_chat"] .pr-drawer {
+    position: sticky; top: 64px; right: auto; bottom: auto; z-index: 10;
+    width: 280px; height: calc(100vh - 82px); max-height: 760px;
+    transform: none !important; visibility: visible !important;
+    border: 2.5px solid var(--line);
+    border-radius: 14px;
+    backdrop-filter: none;
+  }
+  body[data-layout="studio_chat"] .pr-drawer-close {
+    display: none !important;
+  }
+  body[data-layout="studio_chat"] .pr-floating-dock {
+    display: none !important;
+  }
+}
+
+/* ── Парящая мини-панель экипажа и быстрых реакций внизу слева ── */
+.pr-floating-dock {
+  position: fixed; left: 14px; bottom: 14px; z-index: 28;
+  display: flex; align-items: center; gap: 8px;
+  pointer-events: none;
+}
+.pr-floating-crew,
+.pr-quick-react-wrap {
+  pointer-events: auto;
+}
+.pr-floating-crew {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px 5px 7px; border-radius: 999px; cursor: pointer;
+  background: var(--hud-bg); border: 1.5px solid var(--hud-border);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  color: var(--hud-ink); font-size: 11.5px; font-weight: 700;
+  transition: transform 0.14s, border-color 0.15s;
+}
+.pr-floating-crew:hover { transform: translateY(-2px); border-color: var(--ac); }
+.pr-fc-stack { display: inline-flex; align-items: center; }
+.pr-fc-av {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  margin-left: -7px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.pr-fc-av:first-child { margin-left: 0; }
+.pr-fc-av.off { opacity: 0.45; filter: grayscale(0.6); }
+.pr-fc-more {
+  margin-left: 4px; font-family: var(--mono); font-size: 10.5px; font-weight: 800; opacity: 0.85;
+}
+.pr-quick-react-wrap { position: relative; }
+.pr-quick-react-btn {
+  width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+  display: grid; place-items: center; font-size: 16px;
+  background: var(--hud-bg); border: 1.5px solid var(--hud-border);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  color: var(--hud-ink);
+  transition: transform 0.14s, border-color 0.15s;
+}
+.pr-quick-react-btn:hover { transform: scale(1.08); border-color: var(--ac); }
+.pr-quick-react-pop {
+  position: absolute; left: 0; bottom: 44px;
+  display: none; align-items: center; gap: 4px;
+  padding: 6px; border-radius: 999px;
+  background: var(--drawer-bg); border: 1.5px solid var(--line);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(14px);
+}
+.pr-quick-react-pop.open { display: flex; }
+.pr-quick-react-pop .pr-react-btn {
+  flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%;
+}
+
+/* ── Универсальные компоненты UI для всех 25 игр ── */
 .p-card {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 18px;
-  padding: clamp(14px, 2vw, 20px);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+  padding: clamp(14px, 2vw, 22px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
   backdrop-filter: blur(14px);
 }
 .p-card-glow {
-  border-color: color-mix(in srgb, var(--ac) 52%, rgba(255,255,255,0.14));
-  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.38), 0 0 28px color-mix(in srgb, var(--ac) 16%, transparent);
+  border-color: color-mix(in srgb, var(--ac) 52%, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.4), 0 0 28px color-mix(in srgb, var(--ac) 16%, transparent);
 }
-.p-h1 { margin: 0; font-family: var(--display); font-size: clamp(18px, 2.6vw, 26px); font-weight: 800; letter-spacing: -0.02em; }
+.p-h1 { margin: 0; font-family: var(--display); font-size: clamp(18px, 2.5vw, 26px); font-weight: 800; letter-spacing: -0.02em; }
 .p-h2 { margin: 0; font-family: var(--display); font-size: 15px; font-weight: 700; }
 .p-sub { font-size: 13px; color: var(--muted); margin: 4px 0 0; line-height: 1.5; }
 .p-label {
@@ -161,32 +368,56 @@ body.mafia-day .pr-bg {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   padding: 10px 16px; border-radius: 12px; border: 1.5px solid transparent;
   font-weight: 800; font-size: 13px; cursor: pointer;
-  transition: transform 0.1s, filter 0.14s, border-color 0.14s, background 0.14s;
+  transition: transform 0.08s, filter 0.14s, border-color 0.14s, background 0.14s, box-shadow 0.08s;
 }
 .p-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
-.p-btn:active:not(:disabled) { transform: translateY(1px); }
-.p-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.p-btn:active:not(:disabled) { transform: translateY(3px); }
+.p-btn:disabled { opacity: 0.48; cursor: not-allowed; }
 .p-btn-primary {
   background: linear-gradient(135deg, var(--ac), var(--ac2));
   color: #061020;
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--ac) 32%, transparent);
+  border-color: rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 0 var(--btn-depth, rgba(0, 0, 0, 0.45)), 0 10px 22px color-mix(in srgb, var(--ac) 28%, transparent);
 }
-.p-btn-red { background: linear-gradient(135deg, #ff4d6d, #e11d48); color: #fff; }
-.p-btn-blue { background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff; }
-.p-btn-green { background: linear-gradient(135deg, #34d399, #059669); color: #052015; }
-.p-btn-gold { background: linear-gradient(135deg, #fde047, #f59e0b); color: #1f1202; }
+.p-btn-primary:active:not(:disabled) { box-shadow: 0 1px 0 var(--btn-depth, rgba(0, 0, 0, 0.45)); }
+.p-btn-red { background: linear-gradient(135deg, #ff4d6d, #e11d48); color: #fff; box-shadow: 0 4px 0 #881337; }
+.p-btn-red:active:not(:disabled) { box-shadow: 0 1px 0 #881337; }
+.p-btn-blue { background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff; box-shadow: 0 4px 0 #1e3a8a; }
+.p-btn-blue:active:not(:disabled) { box-shadow: 0 1px 0 #1e3a8a; }
+.p-btn-green { background: linear-gradient(135deg, #34d399, #059669); color: #052015; box-shadow: 0 4px 0 #064e3b; }
+.p-btn-green:active:not(:disabled) { box-shadow: 0 1px 0 #064e3b; }
+.p-btn-gold { background: linear-gradient(135deg, #fde047, #f59e0b); color: #1f1202; box-shadow: 0 4px 0 #92400e; }
+.p-btn-gold:active:not(:disabled) { box-shadow: 0 1px 0 #92400e; }
+.p-rules-drawer {
+  border-radius: 12px; border: 1.5px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  padding: 0; overflow: hidden;
+}
+.p-rules-drawer > summary {
+  list-style: none; cursor: pointer; padding: 10px 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--muted);
+  user-select: none;
+}
+.p-rules-drawer > summary::-webkit-details-marker { display: none; }
+.p-rules-drawer > summary::after { content: '⚙ Настроить ▾'; color: var(--ac); font-weight: 800; }
+.p-rules-drawer[open] > summary::after { content: 'Свернуть ▴'; }
+.p-rules-drawer-body {
+  padding: 12px 14px 14px; border-top: 1px dashed var(--line);
+  display: flex; flex-direction: column; gap: 12px;
+}
 .p-btn-ghost,
 .p-btn-sec {
-  background: rgba(255,255,255,0.06); border-color: var(--line); color: #e2ecff;
+  background: rgba(255, 255, 255, 0.06); border-color: var(--line); color: #e2ecff;
 }
 .p-btn-ghost:hover:not(:disabled),
-.p-btn-sec:hover:not(:disabled) { border-color: var(--ac); background: rgba(255,255,255,0.11); }
+.p-btn-sec:hover:not(:disabled) { border-color: var(--ac); background: rgba(255, 255, 255, 0.12); }
 .p-btn-sm { padding: 6px 11px; font-size: 11px; border-radius: 9px; }
 .p-btn-lg { padding: 13px 22px; font-size: 14px; border-radius: 14px; }
 
 .p-input {
   width: 100%; padding: 10px 13px; border-radius: 11px;
-  border: 1.5px solid rgba(255,255,255,0.16);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
   background: rgba(5, 10, 22, 0.85); color: #fff;
   font-size: 14px; font-weight: 600; outline: none;
 }
@@ -195,7 +426,7 @@ body.mafia-day .pr-bg {
 .p-seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .p-seg button {
   padding: 6px 11px; border-radius: 9px; cursor: pointer;
-  border: 1.5px solid var(--line); background: rgba(255,255,255,0.05);
+  border: 1.5px solid var(--line); background: rgba(255, 255, 255, 0.05);
   font-size: 12px; font-weight: 700; color: #c7d6ef;
 }
 .p-seg button.active {
@@ -208,7 +439,7 @@ body.mafia-day .pr-bg {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 10px; border-radius: 999px;
   font-family: var(--mono); font-size: 11px; font-weight: 700;
-  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
 }
 .p-timer {
   display: inline-flex; align-items: center; gap: 6px;
@@ -221,14 +452,32 @@ body.mafia-day .pr-bg {
 .p-timer.danger { background: rgba(255, 77, 109, 0.22); border-color: #ff4d6d; color: #fecdd3; animation: pPulse 0.45s infinite alternate; }
 @keyframes pPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
 
+/* ── Компактная элегантная полоска приглашения (без уродливого http://... URL) ── */
 .p-invite-strip {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  padding: 12px 14px; border-radius: 14px;
-  background: color-mix(in srgb, var(--ac) 12%, rgba(7,11,23,0.8));
-  border: 1.5px dashed color-mix(in srgb, var(--ac) 65%, transparent);
+  padding: 8px 14px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ac) 12%, var(--hud-bg));
+  border: 1.5px solid color-mix(in srgb, var(--ac) 42%, var(--line));
+  backdrop-filter: blur(10px);
 }
-.p-invite-strip code {
-  font-family: var(--mono); font-size: 12px; color: #bae6fd; word-break: break-all;
+.p-invite-meta {
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.p-invite-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 10px var(--green);
+  flex-shrink: 0;
+}
+.p-invite-lbl {
+  font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.78;
+}
+.p-invite-code {
+  font-family: var(--mono); font-size: 13px; font-weight: 800;
+  letter-spacing: 0.1em; color: var(--ac);
+}
+.p-invite-actions {
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
 }
 
 .p-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -237,46 +486,49 @@ body.mafia-day .pr-bg {
 .p-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .p-grid-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 
-/* ── Сайдбар: Игроки + Чат + Реакции ── */
+/* ── Экипаж + Чат + Реакции внутри шторки ── */
 .pr-roster-list {
   display: flex; flex-direction: column; gap: 6px;
-  max-height: 220px; overflow-y: auto;
+  max-height: 196px; overflow-y: auto;
 }
 .pr-roster-item {
   display: flex; align-items: center; gap: 8px;
-  padding: 7px 9px; border-radius: 10px;
-  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+  padding: 6px 9px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09);
   font-size: 12px; font-weight: 700;
 }
-.pr-roster-item.me { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 12%, transparent); }
+.pr-roster-item.me { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, transparent); }
 .pr-roster-item.off { opacity: 0.5; }
 .pr-av {
   width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
   display: grid; place-items: center; font-size: 14px;
-  border: 1.5px solid rgba(255,255,255,0.5);
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
 }
 
-.pr-chat-box { display: flex; flex-direction: column; gap: 8px; }
 .pr-chat-log {
-  height: 260px; overflow-y: auto;
+  flex: 1; min-height: 180px; overflow-y: auto;
   display: flex; flex-direction: column; gap: 6px;
   padding: 8px; border-radius: 12px;
-  background: rgba(5, 9, 20, 0.72); border: 1px solid rgba(255,255,255,0.08);
-  font-size: 12px; line-height: 1.4;
+  background: rgba(5, 9, 20, 0.72); border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 12px; line-height: 1.42;
 }
-.pr-msg { padding: 5px 8px; border-radius: 8px; background: rgba(255,255,255,0.04); overflow-wrap: anywhere; }
-.pr-msg.system { background: rgba(56, 189, 248, 0.12); border-left: 3px solid #38bdf8; color: #d8f1ff; }
+.pr-msg { padding: 5px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); overflow-wrap: anywhere; }
+.pr-msg.system { background: rgba(56, 189, 248, 0.13); border-left: 3px solid #38bdf8; color: #d8f1ff; }
 .pr-msg.guess_ok { background: rgba(52, 211, 153, 0.18); border-left: 3px solid #34d399; color: #bbf7d0; font-weight: 700; }
 .pr-msg.guess_close { background: rgba(250, 204, 21, 0.16); border-left: 3px solid #facc15; color: #fef08a; font-weight: 700; }
-.pr-chat-form { display: flex; gap: 6px; }
+.pr-chat-form { display: flex; gap: 6px; flex-shrink: 0; }
 .pr-chat-form input { padding: 8px 10px; font-size: 12px; }
 
 .pr-react-strip {
-  display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  flex-shrink: 0;
 }
 .pr-react-btn {
-  flex: 1; min-width: 30px; height: 32px; border-radius: 9px;
-  border: 1px solid var(--line); background: rgba(255,255,255,0.05);
+  display: grid; place-items: center;
+  min-width: 0; height: 32px; border-radius: 9px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05);
   font-size: 15px; cursor: pointer; transition: transform 0.1s, border-color 0.12s;
 }
 .pr-react-btn:hover { transform: scale(1.14); border-color: var(--ac); }
@@ -287,7 +539,7 @@ body.mafia-day .pr-bg {
 }
 .cn-card {
   position: relative; min-height: 78px; padding: 8px 6px;
-  border-radius: 13px; border: 2px solid rgba(255,255,255,0.16);
+  border-radius: 13px; border: 2px solid rgba(255, 255, 255, 0.16);
   background: linear-gradient(180deg, rgba(30, 41, 68, 0.92), rgba(18, 26, 46, 0.96));
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
   cursor: pointer; user-select: none;
@@ -304,7 +556,7 @@ body.mafia-day .pr-bg {
 .cn-card.revealed.col-neutral { background: linear-gradient(135deg, #9ca3af, #64748b); border-color: #e2e8f0; color: #0f172a; opacity: 0.82; }
 .cn-card.revealed.col-assassin { background: linear-gradient(135deg, #18181b, #450a0a); border-color: #f43f5e; color: #fda4af; }
 .cn-marks { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
-.cn-mark-dot { width: 16px; height: 16px; border-radius: 50%; font-size: 9px; display: grid; place-items: center; background: rgba(0,0,0,0.55); border: 1px solid #fff; }
+.cn-mark-dot { width: 16px; height: 16px; border-radius: 50%; font-size: 9px; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); border: 1px solid #fff; }
 
 /* ── Стили Бункера ── */
 .bnk-dossier {
@@ -317,7 +569,7 @@ body.mafia-day .pr-bg {
 .bnk-trait {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 6px 9px; border-radius: 9px; font-size: 12px;
-  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
 }
 .bnk-trait.revealed { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.4); }
 .bnk-trait.locked { color: #6e82a3; }
@@ -326,18 +578,18 @@ body.mafia-day .pr-bg {
 .drw-canvas-wrap {
   position: relative; width: 100%; aspect-ratio: 16 / 10;
   border-radius: 14px; overflow: hidden;
-  background: #ffffff; border: 2px solid rgba(255,255,255,0.2);
+  background: #ffffff; border: 2px solid rgba(255, 255, 255, 0.2);
   touch-action: none;
 }
 .drw-canvas-wrap canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
 .drw-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.drw-col { width: 24px; height: 24px; border-radius: 7px; border: 2px solid rgba(255,255,255,0.35); cursor: pointer; }
+.drw-col { width: 24px; height: 24px; border-radius: 7px; border: 2px solid rgba(255, 255, 255, 0.35); cursor: pointer; }
 .drw-col.active { transform: scale(1.18); border-color: #fff; box-shadow: 0 0 0 2px #38bdf8; }
 
 /* ── Стили Квиза (Kahoot-style) ── */
 .qz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .qz-opt {
-  padding: 16px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.2);
+  padding: 16px 14px; border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.2);
   font-size: 14px; font-weight: 800; color: #fff; text-align: left; cursor: pointer;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   transition: transform 0.12s, filter 0.14s, opacity 0.2s;
@@ -364,7 +616,7 @@ body.mafia-day .pr-bg {
 }
 .pr-av-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
 .pr-av-pick {
-  height: 36px; border-radius: 9px; border: 1.5px solid var(--line); background: rgba(255,255,255,0.05);
+  height: 36px; border-radius: 9px; border: 1.5px solid var(--line); background: rgba(255, 255, 255, 0.05);
   font-size: 18px; cursor: pointer;
 }
 .pr-av-pick.active { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 22%, transparent); }
@@ -380,16 +632,20 @@ body.mafia-day .pr-bg {
 .hidden { display: none !important; }
 
 @media (max-width: 980px) {
-  .pr-layout { grid-template-columns: 1fr; }
-  .pr-side { position: static; }
   .cn-board { gap: 5px; }
   .cn-card { min-height: 62px; padding: 5px 3px; }
   .p-grid-2, .qz-grid { grid-template-columns: 1fr; }
 }
+@media (max-width: 720px) {
+  .pr-chip-lbl { display: none; }
+  .pr-title-pill { display: none; }
+  .p-invite-strip { border-radius: 14px; }
+  .pr-floating-dock { left: 10px; bottom: 10px; }
+}
 `;
 
 /**
- * Общая клиентская оболочка для всех 8 мультиплеерных комнат.
+ * Общая клиентская оболочка для всех 25 мультиплеерных комнат.
  * Предоставляет `window.PARTY_API` для подключения модулей-рендереров игр.
  */
 export const PARTY_SHELL_SCRIPT = String.raw`(function () {
@@ -449,7 +705,28 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     win: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, i === 3 ? 0.32 : 0.09, 'triangle', 0.06, i * 0.08); }); },
     night: function () { tone(330, 0.25, 'sine', 0.05, 0, 196); },
     day: function () { tone(392, 0.12, 'triangle', 0.05, 0); tone(523, 0.2, 'triangle', 0.05, 0.11); },
+    cardFlip: function () { tone(920, 0.035, 'triangle', 0.038, 0, 340); tone(520, 0.04, 'sine', 0.028, 0.025, 760); },
+    chipClink: function () { tone(2400, 0.045, 'sine', 0.04, 0, 2900); tone(3120, 0.06, 'triangle', 0.035, 0.04, 2700); },
+    stampSlam: function () { tone(115, 0.11, 'sawtooth', 0.08, 0, 44); tone(260, 0.05, 'square', 0.035, 0.02, 90); },
+    buzzerHorn: function () { tone(185, 0.26, 'sawtooth', 0.075, 0, 178); tone(192, 0.26, 'sawtooth', 0.065, 0, 184); },
+    airlock: function () { tone(150, 0.22, 'sawtooth', 0.06, 0, 58); tone(780, 0.16, 'triangle', 0.03, 0.08, 220); },
+    diceRattle: function () { [420, 590, 480, 660].forEach(function (f, i) { tone(f, 0.035, 'square', 0.035, i * 0.055, f * 0.72); }); },
+    clapper: function () { tone(1280, 0.04, 'square', 0.08, 0, 160); tone(320, 0.07, 'triangle', 0.06, 0.01, 90); },
+    fanfare: function () { [523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, i === 4 ? 0.36 : 0.09, 'triangle', 0.06, i * 0.065); }); },
   };
+
+  function injectStyle(id, css) {
+    if (!id || document.getElementById(id)) return;
+    var st = document.createElement('style');
+    st.id = id;
+    st.textContent = css;
+    var themeEl = document.getElementById('prThemeStyle');
+    if (themeEl && themeEl.parentNode) {
+      themeEl.parentNode.insertBefore(st, themeEl);
+    } else {
+      document.head.appendChild(st);
+    }
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -485,7 +762,52 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
   var lastSnap = null;
   var renderers = {};
   var customListeners = {};
-  var lastChatCount = 0;
+  var lastChatCount = -1;
+  var unreadCount = 0;
+
+  // ── Выдвижная шторка Экипажа и Чата ──
+  function isDockedChat() {
+    return document.body.getAttribute('data-layout') === 'studio_chat' && window.innerWidth >= 1041;
+  }
+  function isDrawerOpen() {
+    return isDockedChat() || document.body.classList.contains('pr-drawer-open');
+  }
+  function syncUnreadBadge() {
+    var dot = document.getElementById('prUnreadDot');
+    var chatBtn = document.getElementById('prChatBtn');
+    if (dot) {
+      dot.textContent = unreadCount > 9 ? '9+' : (unreadCount > 0 ? String(unreadCount) : '');
+      dot.classList.toggle('on', unreadCount > 0);
+    }
+    if (chatBtn) chatBtn.classList.toggle('has-unread', unreadCount > 0);
+  }
+  function openDrawer(focusChat) {
+    unreadCount = 0;
+    syncUnreadBadge();
+    if (!isDockedChat()) {
+      document.body.classList.add('pr-drawer-open');
+    }
+    var cEl = document.getElementById('prChatLog');
+    if (cEl) cEl.scrollTop = cEl.scrollHeight;
+    if (focusChat) {
+      var inp = document.getElementById('prChatInput');
+      if (inp) setTimeout(function () { inp.focus(); }, 120);
+    }
+  }
+  function closeDrawer() {
+    document.body.classList.remove('pr-drawer-open');
+  }
+  function toggleDrawer(focusChat) {
+    if (isDockedChat()) {
+      if (focusChat) {
+        var inp = document.getElementById('prChatInput');
+        if (inp) inp.focus();
+      }
+      return;
+    }
+    if (document.body.classList.contains('pr-drawer-open')) closeDrawer();
+    else openDrawer(focusChat);
+  }
 
   function req(url, body) {
     return fetch(url, {
@@ -551,16 +873,25 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2200);
   }
 
+  function copyInvite() {
+    copyText(inviteUrl, 'Ссылка на комнату ' + BOOT.roomId + ' скопирована!');
+  }
+
   function inviteBarHtml() {
     return '<div class="p-invite-strip">' +
-      '<div><span class="p-label" style="margin-bottom:2px">🔗 Ссылка для друзей (без регистрации)</span><code>' + esc(inviteUrl) + '</code></div>' +
-      '<div class="p-row">' +
-        '<button type="button" class="p-btn p-btn-primary p-btn-sm" data-copy-invite="link">📋 Ссылка</button>' +
-        '<button type="button" class="p-btn p-btn-gold p-btn-sm" data-copy-invite="discord">💬 В Discord</button>' +
+      '<div class="p-invite-meta">' +
+        '<span class="p-invite-dot" aria-hidden="true"></span>' +
+        '<span class="p-invite-lbl">Код комнаты</span>' +
+        '<strong class="p-invite-code">' + esc(BOOT.roomId) + '</strong>' +
+      '</div>' +
+      '<div class="p-invite-actions">' +
+        '<button type="button" class="p-btn p-btn-primary p-btn-sm" data-copy-invite="link"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Ссылка</button>' +
+        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-copy-invite="discord">💬 В Discord</button>' +
       '</div>' +
     '</div>';
   }
   function bindInviteButtons(root) {
+    if (!root) return;
     root.querySelectorAll('[data-copy-invite]').forEach(function (btn) {
       if (btn.getAttribute('data-bound-invite')) return;
       btn.setAttribute('data-bound-invite', '1');
@@ -582,12 +913,18 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     act: act,
     toast: toast,
     sfx: SFX,
+    injectStyle: injectStyle,
     timeLeftSec: timeLeftSec,
     fmtTimer: fmtTimer,
     copyText: copyText,
+    copyInvite: copyInvite,
     inviteUrl: inviteUrl,
     inviteBarHtml: inviteBarHtml,
+    inviteStripHtml: inviteBarHtml,
     bindInviteButtons: bindInviteButtons,
+    openDrawer: openDrawer,
+    closeDrawer: closeDrawer,
+    toggleDrawer: toggleDrawer,
     me: function () { return { playerId: playerId, name: playerName, avatar: playerAvatar, color: playerColor }; },
     getSnap: function () { return lastSnap; },
     registerRenderer: function (gameId, impl) {
@@ -602,18 +939,44 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
 
   function updateHeaderProfile() {
     var pBtn = document.getElementById('prProfileBtn');
-    if (pBtn) pBtn.innerHTML = esc(playerAvatar) + ' ' + esc(playerName);
+    if (pBtn) pBtn.innerHTML = '<span>' + esc(playerAvatar) + '</span> <span class="pr-chip-lbl">' + esc(playerName) + '</span>';
     var sBtn = document.getElementById('prSoundBtn');
-    if (sBtn) sBtn.textContent = soundOn ? '🔊 Звук' : '🔇 Тихо';
+    if (sBtn) {
+      sBtn.textContent = soundOn ? '🔊' : '🔇';
+      sBtn.title = soundOn ? 'Звук включён' : 'Звук выключен';
+    }
   }
   updateHeaderProfile();
 
-  // Render right sidebar roster + chat
+  function renderFloatingCrew(players) {
+    var fcEl = document.getElementById('prFloatingCrew');
+    if (!fcEl) return;
+    if (!players || !players.length) {
+      fcEl.innerHTML = '<span style="font-size:12px">👥 0</span>';
+      return;
+    }
+    var shown = players.slice(0, 5);
+    var extra = players.length - shown.length;
+    fcEl.innerHTML =
+      '<span class="pr-fc-stack">' +
+        shown.map(function (p) {
+          return '<span class="pr-fc-av' + (p.connected ? '' : ' off') + '" style="background:' + esc(p.color) + '" title="' + esc(p.name) + '">' + esc(p.avatar) + '</span>';
+        }).join('') +
+      '</span>' +
+      '<span class="pr-fc-more">' + (extra > 0 ? ('+' + extra) : String(players.length)) + '</span>';
+  }
+
+  // Render drawer roster + chat + floating crew sync
   function renderSidebar(snap) {
+    var totalPlayers = snap.players ? snap.players.length : 0;
     var countEl = document.getElementById('prRosterCount');
-    if (countEl) countEl.textContent = String(snap.players.length);
+    if (countEl) countEl.textContent = String(totalPlayers);
+    var hudCountEl = document.getElementById('prPlayerCount');
+    if (hudCountEl) hudCountEl.textContent = String(totalPlayers);
+    renderFloatingCrew(snap.players || []);
+
     var rEl = document.getElementById('prRoster');
-    if (rEl) {
+    if (rEl && snap.players) {
       rEl.innerHTML = snap.players.map(function (p) {
         var isMe = p.playerId === playerId;
         return '<div class="pr-roster-item' + (isMe ? ' me' : '') + (p.connected ? '' : ' off') + '">' +
@@ -626,18 +989,23 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     var cEl = document.getElementById('prChatLog');
     if (cEl && snap.chat) {
       var atBottom = cEl.scrollHeight - cEl.scrollTop - cEl.clientHeight < 48;
-      cEl.innerHTML = snap.chat.length
+      var newLen = snap.chat.length;
+      if (lastChatCount >= 0 && newLen > lastChatCount && !isDrawerOpen()) {
+        unreadCount += (newLen - lastChatCount);
+        syncUnreadBadge();
+      }
+      cEl.innerHTML = newLen
         ? snap.chat.map(function (m) {
             if (m.kind !== 'chat') {
               return '<div class="pr-msg ' + esc(m.kind) + '">' + esc(m.text) + '</div>';
             }
             return '<div class="pr-msg"><b style="color:' + esc(m.color) + '">' + esc(m.avatar) + ' ' + esc(m.playerName) + ':</b> ' + esc(m.text) + '</div>';
           }).join('')
-        : '<div style="color:#64748b;text-align:center;margin-top:24px">Чат комнаты пуст — напиши привет!</div>';
-      if (atBottom || snap.chat.length !== lastChatCount) {
+        : '<div style="opacity:0.6;text-align:center;margin-top:24px">Чат комнаты пуст — напиши привет!</div>';
+      if (atBottom || newLen !== lastChatCount) {
         cEl.scrollTop = cEl.scrollHeight;
       }
-      lastChatCount = snap.chat.length;
+      lastChatCount = newLen;
     }
   }
 
@@ -654,6 +1022,8 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
   function applySnapshot(snap) {
     if (!snap) return;
     if (snap.serverNowMs) clockOffsetMs = snap.serverNowMs - Date.now();
+    var g = snap.game || {};
+    document.body.dataset.phase = String(g.phase || g.street || 'lobby');
     lastSnap = snap;
     renderSidebar(snap);
     renderMain(snap);
@@ -674,23 +1044,55 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     if (impl && impl.onTick) impl.onTick(document.getElementById('prGameRoot'), lastSnap);
   }, 500);
 
-  // Header controls
-  document.getElementById('prCodeBtn').addEventListener('click', function () {
-    SFX.click();
-    copyText(inviteUrl, 'Ссылка на комнату ' + BOOT.roomId + ' скопирована!');
-  });
-  document.getElementById('prSoundBtn').addEventListener('click', function () {
+  // Header & Drawer controls
+  var codeBtn = document.getElementById('prCodeBtn');
+  if (codeBtn) codeBtn.addEventListener('click', function () { SFX.click(); copyInvite(); });
+  var copyBtn = document.getElementById('prCopyBtn');
+  if (copyBtn) copyBtn.addEventListener('click', function () { SFX.click(); copyInvite(); });
+
+  var crewBtn = document.getElementById('prCrewBtn');
+  if (crewBtn) crewBtn.addEventListener('click', function () { SFX.click(); toggleDrawer(false); });
+  var chatBtn = document.getElementById('prChatBtn');
+  if (chatBtn) chatBtn.addEventListener('click', function () { SFX.click(); toggleDrawer(true); });
+  var floatingCrewBtn = document.getElementById('prFloatingCrew');
+  if (floatingCrewBtn) floatingCrewBtn.addEventListener('click', function () { SFX.click(); toggleDrawer(false); });
+  var drawerClose = document.getElementById('prDrawerClose');
+  if (drawerClose) drawerClose.addEventListener('click', function () { SFX.click(); closeDrawer(); });
+  var drawerBackdrop = document.getElementById('prDrawerBackdrop');
+  if (drawerBackdrop) drawerBackdrop.addEventListener('click', function () { closeDrawer(); });
+
+  var soundBtn = document.getElementById('prSoundBtn');
+  if (soundBtn) soundBtn.addEventListener('click', function () {
     soundOn = !soundOn;
     localStorage.setItem(LS_SND, soundOn ? '1' : '0');
     updateHeaderProfile();
     if (soundOn) SFX.click();
   });
 
+  // Floating quick reactions popover
+  var qReactBtn = document.getElementById('prQuickReactBtn');
+  var qReactPop = document.getElementById('prQuickReactPop');
+  if (qReactBtn && qReactPop) {
+    qReactBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      SFX.click();
+      qReactPop.classList.toggle('open');
+    });
+    document.addEventListener('click', function (e) {
+      if (!qReactPop.classList.contains('open')) return;
+      if (!qReactPop.contains(e.target) && e.target !== qReactBtn) {
+        qReactPop.classList.remove('open');
+      }
+    });
+  }
+
   // Profile modal
   var pModal = document.getElementById('prProfileModal');
   function openProfileModal() {
+    if (!pModal) return;
     pModal.classList.add('open');
-    document.getElementById('prNickInp').value = playerName;
+    var nickInp = document.getElementById('prNickInp');
+    if (nickInp) nickInp.value = playerName;
     pModal.querySelectorAll('[data-av]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-av') === playerAvatar);
     });
@@ -698,37 +1100,60 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
       b.classList.toggle('active', b.getAttribute('data-col') === playerColor);
     });
   }
-  document.getElementById('prProfileBtn').addEventListener('click', function () { SFX.click(); openProfileModal(); });
-  document.getElementById('prProfileClose').addEventListener('click', function () { pModal.classList.remove('open'); });
-  pModal.addEventListener('click', function (e) { if (e.target === pModal) pModal.classList.remove('open'); });
-  pModal.querySelectorAll('[data-av]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      SFX.click();
-      playerAvatar = b.getAttribute('data-av');
-      pModal.querySelectorAll('[data-av]').forEach(function (x) { x.classList.toggle('active', x === b); });
+  var profBtn = document.getElementById('prProfileBtn');
+  if (profBtn) profBtn.addEventListener('click', function () { SFX.click(); openProfileModal(); });
+  var profClose = document.getElementById('prProfileClose');
+  if (profClose && pModal) profClose.addEventListener('click', function () { pModal.classList.remove('open'); });
+  if (pModal) {
+    pModal.addEventListener('click', function (e) { if (e.target === pModal) pModal.classList.remove('open'); });
+    pModal.querySelectorAll('[data-av]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        SFX.click();
+        playerAvatar = b.getAttribute('data-av');
+        pModal.querySelectorAll('[data-av]').forEach(function (x) { x.classList.toggle('active', x === b); });
+      });
     });
-  });
-  pModal.querySelectorAll('[data-col]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      SFX.click();
-      playerColor = b.getAttribute('data-col');
-      pModal.querySelectorAll('[data-col]').forEach(function (x) { x.classList.toggle('active', x === b); });
+    pModal.querySelectorAll('[data-col]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        SFX.click();
+        playerColor = b.getAttribute('data-col');
+        pModal.querySelectorAll('[data-col]').forEach(function (x) { x.classList.toggle('active', x === b); });
+      });
     });
-  });
-  document.getElementById('prProfileSave').addEventListener('click', function () {
-    var val = (document.getElementById('prNickInp').value || '').trim().slice(0, 22);
+  }
+  var profSave = document.getElementById('prProfileSave');
+  if (profSave) profSave.addEventListener('click', function () {
+    var nickInp = document.getElementById('prNickInp');
+    var val = (nickInp && nickInp.value || '').trim().slice(0, 22);
     if (val) playerName = val;
     localStorage.setItem(LS_NAME, playerName);
     localStorage.setItem(LS_AV, playerAvatar);
     localStorage.setItem(LS_COL, playerColor);
     updateHeaderProfile();
-    pModal.classList.remove('open');
+    if (pModal) pModal.classList.remove('open');
     SFX.pop();
     joinRoom();
   });
 
+  // Escape closes overlays cleanly
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (pModal && pModal.classList.contains('open')) {
+      pModal.classList.remove('open');
+      return;
+    }
+    if (qReactPop && qReactPop.classList.contains('open')) {
+      qReactPop.classList.remove('open');
+      return;
+    }
+    if (document.body.classList.contains('pr-drawer-open')) {
+      closeDrawer();
+    }
+  });
+
   // Chat submit
-  document.getElementById('prChatForm').addEventListener('submit', function (e) {
+  var chatForm = document.getElementById('prChatForm');
+  if (chatForm) chatForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var inp = document.getElementById('prChatInput');
     var txt = (inp && inp.value || '').trim();
@@ -737,11 +1162,12 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     req(apiBase + '/chat', { playerId: playerId, text: txt }).catch(function (err) { toast(err.message); });
   });
 
-  // Reactions
+  // Reactions (both drawer strip & quick floating popover)
   document.querySelectorAll('[data-pr-react]').forEach(function (b) {
     b.addEventListener('click', function () {
       var em = b.getAttribute('data-pr-react');
       if (!em) return;
+      if (qReactPop) qReactPop.classList.remove('open');
       req(apiBase + '/react', { playerId: playerId, emoji: em }).catch(function () {});
     });
   });
@@ -806,6 +1232,8 @@ export function renderPartyRoomPage(options: {
   const reactBtns = PARTY_REACTIONS.map(
     (em) => `<button type="button" class="pr-react-btn" data-pr-react="${em}">${em}</button>`,
   ).join('');
+  const drawerHeading = options.gameId === 'draw' ? '📝 Блокнот угадывания' : '👥 Экипаж и Чат';
+  const chatPlaceholder = options.gameId === 'draw' ? 'Пиши догадку...' : 'Написать в чат...';
 
   return `<!doctype html>
 <html lang="ru">
@@ -820,50 +1248,71 @@ export function renderPartyRoomPage(options: {
 ${ogUrl ? `<meta property="og:url" content="${escape(ogUrl)}">` : ''}
 <meta name="theme-color" content="${theme.themeColor}">
 ${theme.fontLink}
-<style>${PARTY_ROOM_CSS}
-${theme.css}</style>
+<style id="prBaseStyle">${PARTY_ROOM_CSS}</style>
+<style id="prThemeStyle">${theme.css}</style>
 </head>
-<body data-game="${meta.id}" data-scheme="${theme.colorScheme}" style="--ac:${meta.accent};--ac2:${meta.accent2}">
+<body data-game="${meta.id}" data-scheme="${theme.colorScheme}" data-layout="${theme.layout}" style="--ac:${meta.accent};--ac2:${meta.accent2}">
 <div class="pr-bg" aria-hidden="true"></div>
+<canvas id="prWorldCanvas" aria-hidden="true"></canvas>
 <div class="pr-scene" aria-hidden="true">${theme.sceneHtml}</div>
 <div class="pr-fx-layer" id="prFxLayer" aria-hidden="true"></div>
 
 <header class="pr-top">
   <div class="pr-top-l">
-    <a class="pr-chip" href="/games">← Все игры</a>
+    <a class="pr-chip pr-back-pill" href="/games">← <span class="pr-chip-lbl">Игры</span></a>
     <span class="pr-title-pill">${meta.emoji} ${escape(meta.title)}</span>
-    <button type="button" class="pr-code-pill" id="prCodeBtn" title="Нажми чтобы скопировать ссылку для друзей">🔗 ${escape(options.roomId)}</button>
+    <button type="button" class="pr-code-pill" id="prCodeBtn" title="Нажми чтобы скопировать ссылку комнаты">#${escape(options.roomId)}</button>
   </div>
   <div class="pr-top-r">
-    <button type="button" class="pr-chip" id="prProfileBtn">Игрок</button>
-    <button type="button" class="pr-chip" id="prSoundBtn">🔊 Звук</button>
+    <button type="button" class="pr-chip pr-crew-pill" id="prCrewBtn" title="Открыть экипаж и чат">👥 <span id="prPlayerCount">0</span></button>
+    <button type="button" class="pr-chip pr-chat-pill" id="prChatBtn" title="Открыть чат комнаты">💬 <span class="pr-chip-lbl">Чат</span><span class="pr-unread-dot" id="prUnreadDot" aria-hidden="true"></span></button>
+    <button type="button" class="pr-chip pr-invite-pill" id="prCopyBtn" title="Скопировать ссылку-приглашение"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> <span class="pr-chip-lbl">Позвать</span></button>
+    <button type="button" class="pr-chip pr-profile-pill" id="prProfileBtn" title="Профиль игрока">Игрок</button>
+    <button type="button" class="pr-chip pr-sound-pill" id="prSoundBtn" title="Звук" aria-label="Звук">🔊</button>
   </div>
 </header>
 
 <div class="pr-layout">
-  <main class="pr-main" id="prGameRoot">
-    <div class="p-card" style="text-align:center;padding:42px 20px">Подключение к комнате ${escape(options.roomId)}...</div>
-  </main>
+  <div class="pr-stage">
+    <header class="pr-masthead" aria-label="${escape(meta.title)}">${theme.mastheadHtml}</header>
+    <main class="pr-main" id="prGameRoot">
+      <div class="p-card" style="text-align:center;padding:42px 20px">Подключение к комнате ${escape(options.roomId)}...</div>
+    </main>
+  </div>
 
-  <aside class="pr-side">
-    <section class="p-card" style="padding:14px">
-      <div class="p-between" style="margin-bottom:8px">
-        <span class="p-label" style="margin:0">👥 Экипаж (<span id="prRosterCount">0</span>)</span>
-        <span style="font-size:10px;color:#64748b">LIVE</span>
+  <div class="pr-drawer-backdrop" id="prDrawerBackdrop" aria-hidden="true"></div>
+  <aside class="pr-drawer" id="prDrawer" aria-label="Экипаж и чат комнаты">
+    <div class="pr-drawer-head">
+      <span class="pr-drawer-title">${drawerHeading}</span>
+      <div class="p-row" style="gap:8px">
+        <span class="pr-drawer-live">LIVE</span>
+        <button type="button" class="p-btn p-btn-ghost p-btn-sm pr-drawer-close" id="prDrawerClose" aria-label="Закрыть панель">✕</button>
       </div>
+    </div>
+
+    <section class="pr-drawer-roster-sec">
+      <span class="p-label" style="margin:0">👥 Экипаж (<span id="prRosterCount">0</span>)</span>
       <div class="pr-roster-list" id="prRoster"></div>
     </section>
 
-    <section class="p-card pr-chat-box" style="padding:14px">
+    <section class="pr-drawer-chat-sec">
       <span class="p-label" style="margin:0">💬 Чат комнаты</span>
       <div class="pr-chat-log" id="prChatLog"></div>
       <form class="pr-chat-form" id="prChatForm">
-        <input class="p-input" id="prChatInput" placeholder="Написать в чат..." maxlength="180" autocomplete="off">
+        <input class="p-input" id="prChatInput" placeholder="${chatPlaceholder}" maxlength="180" autocomplete="off">
         <button type="submit" class="p-btn p-btn-primary p-btn-sm">→</button>
       </form>
-      <div class="pr-react-strip">${reactBtns}</div>
+      <div class="pr-react-strip" id="prReacts">${reactBtns}</div>
     </section>
   </aside>
+</div>
+
+<div class="pr-floating-dock" aria-label="Игроки и быстрые реакции">
+  <button type="button" class="pr-floating-crew" id="prFloatingCrew" title="Показать игроков и чат">👥 0</button>
+  <div class="pr-quick-react-wrap">
+    <div class="pr-quick-react-pop" id="prQuickReactPop">${reactBtns}</div>
+    <button type="button" class="pr-quick-react-btn" id="prQuickReactBtn" title="Отправить реакцию" aria-label="Реакции">✨</button>
+  </div>
 </div>
 
 <div class="pr-modal-bg" id="prProfileModal" role="dialog" aria-modal="true">
@@ -889,6 +1338,7 @@ ${theme.css}</style>
 
 <script id="partyBoot" type="application/json">${bootPayload}</script>
 <script>${PARTY_SHELL_SCRIPT}</script>
+<script>${WORLD_CANVAS_SCRIPT}</script>
 <script>${options.gameClientScript}</script>
 </body>
 </html>`;

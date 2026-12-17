@@ -11,150 +11,248 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
   var API = window.PARTY_API;
   if (!API) return;
 
-  if (!document.getElementById('sigExtraCss')) {
-    var st = document.createElement('style');
-    st.id = 'sigExtraCss';
-    st.textContent =
-      '.sig-pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}' +
-      '.sig-pack-card{position:relative;display:flex;flex-direction:column;gap:5px;padding:12px 14px;border-radius:14px;' +
-      'border:1.5px solid rgba(255,255,255,0.14);background:linear-gradient(160deg,rgba(15,32,78,0.86),rgba(9,16,38,0.92));' +
-      'text-align:left;cursor:pointer;transition:transform 0.12s,border-color 0.16s,box-shadow 0.16s}' +
-      '.sig-pack-card:hover:not(:disabled){transform:translateY(-2px);border-color:#60a5fa;box-shadow:0 10px 24px rgba(0,0,0,0.36)}' +
-      '.sig-pack-card.active{border-color:#facc15;background:linear-gradient(155deg,rgba(30,58,138,0.92),rgba(23,37,84,0.96));' +
-      'box-shadow:0 0 0 2px rgba(250,204,21,0.35),0 12px 28px rgba(250,204,21,0.16)}' +
-      '.sig-pack-card:disabled{cursor:default;opacity:0.86}' +
-      '.sig-pack-title{font-family:var(--display);font-size:13px;font-weight:700;color:#fff;line-height:1.3}' +
-      '.sig-pack-meta{font-size:11px;color:#9eb2cf;display:flex;align-items:center;gap:6px;flex-wrap:wrap}' +
-      '.sig-pack-tag{font-family:var(--mono);font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;' +
-      'background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.42);color:#bae6fd}' +
-      '.sig-pack-tag.siq{background:rgba(250,204,21,0.18);border-color:rgba(250,204,21,0.55);color:#fef08a}' +
-      '.sig-pack-tag.music{background:rgba(236,72,153,0.2);border-color:rgba(244,114,182,0.62);color:#fbcfe8}' +
-      '.sig-pack-pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}' +
-      '.sig-pack-pill{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,0.07);color:#cbd5e1}' +
-      '.sig-toolbar{display:flex;flex-direction:column;gap:9px;margin-bottom:10px}' +
-      '.sig-search-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
-      '.sig-search-box{position:relative;flex:1;min-width:220px}' +
-      '.sig-search-box input{width:100%;padding-left:34px;padding-right:32px}' +
-      '.sig-search-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:14px;opacity:0.75;pointer-events:none}' +
-      '.sig-search-clr{position:absolute;right:7px;top:50%;transform:translateY(-50%);border:0;background:rgba(255,255,255,0.1);' +
-      'color:#e2e8f0;width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:11px;display:grid;place-items:center}' +
-      '.sig-search-clr:hover{background:rgba(255,255,255,0.22)}' +
-      '.sig-chips{display:flex;gap:6px;flex-wrap:wrap}' +
-      '.sig-chip{padding:6px 12px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.15);background:rgba(12,24,58,0.82);' +
-      'color:#cbd5e1;font-size:12px;font-weight:700;cursor:pointer;transition:transform 0.1s,border-color 0.14s,background 0.14s,color 0.14s}' +
-      '.sig-chip:hover{border-color:#60a5fa;color:#fff;transform:translateY(-1px)}' +
-      '.sig-chip.active{border-color:#facc15;background:linear-gradient(135deg,rgba(250,204,21,0.24),rgba(56,189,248,0.18));color:#fef08a;box-shadow:0 0 14px rgba(250,204,21,0.2)}' +
-      '.sig-url-bar{display:flex;flex-direction:column;gap:8px;padding:13px 15px;border-radius:15px;' +
-      'background:linear-gradient(135deg,rgba(12,28,70,0.88),rgba(8,16,40,0.94));border:1.5px solid rgba(56,189,248,0.38)}' +
-      '.sig-url-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
-      '.sig-url-form input{flex:1;min-width:220px}' +
-      '.sig-music-gen{position:relative;display:flex;flex-direction:column;gap:10px;padding:15px 16px;border-radius:16px;' +
-      'border:1.5px solid rgba(244,114,182,0.58);' +
-      'background:radial-gradient(circle at 8% 0%,rgba(236,72,153,0.22),transparent 54%),radial-gradient(circle at 92% 100%,rgba(56,189,248,0.2),transparent 52%),linear-gradient(135deg,rgba(49,17,84,0.88),rgba(13,20,52,0.95));' +
-      'box-shadow:0 0 28px rgba(236,72,153,0.18),inset 0 1px 0 rgba(255,255,255,0.12)}' +
-      '.sig-music-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
-      '.sig-music-form input{flex:1;min-width:220px}' +
-      '.sig-spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:sigSpin 0.7s linear infinite;vertical-align:-2px;margin-right:6px}' +
-      '@keyframes sigSpin{to{transform:rotate(360deg)}}' +
-      '.sig-studio-banner{position:relative;overflow:hidden;padding:14px 18px;border-radius:16px;' +
-      'border:1.5px solid rgba(250,204,21,0.56);' +
-      'background:radial-gradient(circle at 18% 0%,rgba(56,189,248,0.3),transparent 52%),radial-gradient(circle at 86% 100%,rgba(250,204,21,0.24),transparent 52%),linear-gradient(135deg,#0b1c52 0%,#071133 65%,#0d1b4a 100%);' +
-      'box-shadow:0 12px 30px rgba(0,0,0,0.44),inset 0 1px 0 rgba(255,255,255,0.14);display:flex;flex-direction:column;gap:10px}' +
-      '.sig-live-badge{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;' +
-      'background:rgba(239,68,68,0.2);border:1px solid rgba(248,113,113,0.68);color:#fecaca;' +
-      'font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase}' +
-      '.sig-live-dot{width:7px;height:7px;border-radius:50%;background:#ef4444;box-shadow:0 0 10px #ef4444;animation:sigLivePulse 1.05s ease-in-out infinite alternate}' +
-      '@keyframes sigLivePulse{from{opacity:0.42;transform:scale(0.85)}to{opacity:1;transform:scale(1.18)}}' +
-      '.sig-studio-title{margin:0;font-family:var(--display);font-size:clamp(18px,2.4vw,25px);font-weight:800;letter-spacing:0.01em;color:#fff;text-shadow:0 2px 14px rgba(56,189,248,0.42)}' +
-      '.sig-dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;' +
-      'padding:18px 14px;border-radius:16px;text-align:center;cursor:pointer;' +
-      'border:2px dashed rgba(250,204,21,0.52);background:linear-gradient(135deg,rgba(29,78,216,0.14),rgba(250,204,21,0.08));' +
-      'transition:border-color 0.16s,background 0.16s,transform 0.14s}' +
-      '.sig-dropzone:hover,.sig-dropzone.drag-over{border-color:#fde047;background:linear-gradient(135deg,rgba(37,99,235,0.28),rgba(250,204,21,0.18));transform:translateY(-1px)}' +
-      '.sig-dropzone.uploading{pointer-events:none;opacity:0.78}' +
-      '.sig-dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}' +
-      '.sig-score-strip{display:flex;gap:8px;flex-wrap:wrap}' +
-      '.sig-score-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border-radius:12px;' +
-      'background:rgba(10,20,48,0.86);border:1.5px solid rgba(255,255,255,0.12);font-size:12px;font-weight:700}' +
-      '.sig-score-pill.chooser{border-color:#facc15;background:rgba(250,204,21,0.14);box-shadow:0 0 16px rgba(250,204,21,0.2)}' +
-      '.sig-score-pill.buzzed{border-color:#38bdf8;background:rgba(56,189,248,0.2);box-shadow:0 0 18px rgba(56,189,248,0.32)}' +
-      '.sig-score-pill.me{box-shadow:inset 0 0 0 1px rgba(255,255,255,0.3)}' +
-      '.sig-score-val{font-family:var(--mono);font-size:13px;font-weight:800;color:#fde047}' +
-      '.sig-score-val.neg{color:#fb7185}' +
-      '.sig-board-wrap{overflow-x:auto;border-radius:18px;padding:10px;' +
-      'background:linear-gradient(180deg,#081748 0%,#050d2e 100%);' +
-      'border:2px solid rgba(250,204,21,0.55);box-shadow:0 18px 42px rgba(0,0,0,0.52),inset 0 0 36px rgba(37,99,235,0.28)}' +
-      '.sig-board{display:flex;flex-direction:column;gap:8px;min-width:560px}' +
-      '.sig-row{display:grid;gap:8px;align-items:stretch}' +
-      '.sig-theme{display:flex;align-items:center;padding:10px 13px;border-radius:12px;' +
-      'background:linear-gradient(135deg,#132c75 0%,#0c1d52 100%);border:1.5px solid rgba(96,165,250,0.45);' +
-      'font-family:var(--display);font-size:clamp(11px,1.25vw,13px);font-weight:700;color:#eef6ff;line-height:1.25;' +
-      'text-shadow:0 2px 8px rgba(0,0,0,0.55)}' +
-      '.sig-cell{min-height:58px;border-radius:12px;border:2px solid rgba(250,204,21,0.62);' +
-      'background:linear-gradient(165deg,#1d4ed8 0%,#1e3a8a 58%,#172554 100%);' +
-      'font-family:var(--display);font-size:clamp(15px,2vw,22px);font-weight:800;color:#fde047;' +
-      'text-shadow:0 2px 10px rgba(0,0,0,0.65);cursor:pointer;display:grid;place-items:center;' +
-      'transition:transform 0.13s,box-shadow 0.16s,border-color 0.16s,filter 0.14s}' +
-      '.sig-cell:hover:not(:disabled){transform:translateY(-2px) scale(1.03);border-color:#fef08a;filter:brightness(1.14);' +
-      'box-shadow:0 0 22px rgba(250,204,21,0.45),0 8px 18px rgba(0,0,0,0.45)}' +
-      '.sig-cell:disabled:not(.used){cursor:default;opacity:0.88}' +
-      '.sig-cell.used{background:rgba(7,15,42,0.48);border-color:rgba(255,255,255,0.07);color:transparent;cursor:default;pointer-events:none;opacity:0.3}' +
-      '.sig-special-card{padding:clamp(20px,3vw,30px);border-radius:20px;text-align:center;' +
-      'display:flex;flex-direction:column;align-items:center;gap:14px}' +
-      '.sig-special-card.cat{background:linear-gradient(145deg,rgba(168,85,247,0.24),rgba(234,179,8,0.14),rgba(10,18,44,0.95));' +
-      'border:2px solid rgba(250,204,21,0.7);box-shadow:0 0 36px rgba(168,85,247,0.24)}' +
-      '.sig-special-card.stake{background:linear-gradient(145deg,rgba(250,204,21,0.24),rgba(249,115,22,0.14),rgba(10,18,44,0.95));' +
-      'border:2px solid rgba(250,204,21,0.78);box-shadow:0 0 36px rgba(250,204,21,0.24)}' +
-      '.sig-cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;width:100%;max-width:680px}' +
-      '.sig-cat-btn{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;cursor:pointer;' +
-      'border:1.5px solid rgba(250,204,21,0.42);background:rgba(15,23,54,0.88);color:#fff;font-weight:800;text-align:left;' +
-      'transition:transform 0.12s,border-color 0.14s,background 0.14s}' +
-      '.sig-cat-btn:hover{transform:translateY(-2px);border-color:#fde047;background:rgba(30,58,138,0.88)}' +
-      '.sig-q-stage{padding:clamp(20px,3vw,32px);border-radius:20px;text-align:center;' +
-      'background:linear-gradient(160deg,#0f2768 0%,#08143b 65%,#060d28 100%);' +
-      'border:2px solid rgba(250,204,21,0.58);box-shadow:0 16px 40px rgba(0,0,0,0.48),inset 0 0 42px rgba(37,99,235,0.22);' +
-      'display:flex;flex-direction:column;align-items:center;gap:16px}' +
-      '.sig-q-text{margin:0;font-family:var(--display);font-size:clamp(17px,2.5vw,26px);font-weight:700;line-height:1.4;color:#fff;max-width:780px}' +
-      '.sig-price-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;' +
-      'background:linear-gradient(135deg,#fde047,#f59e0b);color:#1f1202;font-family:var(--display);font-size:13px;font-weight:800;' +
-      'box-shadow:0 0 20px rgba(250,204,21,0.4)}' +
-      '.sig-progress{width:100%;height:7px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden}' +
-      '.sig-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#facc15);transition:width 0.45s linear}' +
-      '.sig-media-box{width:100%;max-width:640px;display:flex;flex-direction:column;align-items:center;gap:10px}' +
-      '.sig-media-img{max-width:100%;max-height:360px;border-radius:14px;border:2px solid rgba(255,255,255,0.2);object-fit:contain;background:#030712;box-shadow:0 12px 30px rgba(0,0,0,0.5)}' +
-      '.sig-media-video{width:100%;max-height:360px;border-radius:14px;border:2px solid rgba(255,255,255,0.2);background:#000}' +
-      '.sig-media-audio{width:100%;max-width:480px}' +
-      '.sig-vol-bar{display:flex;align-items:center;gap:10px;padding:7px 13px;border-radius:12px;background:rgba(4,9,24,0.76);border:1px solid rgba(255,255,255,0.14);font-size:12px;font-weight:700}' +
-      '.sig-vol-bar input[type=range]{width:120px;accent-color:#facc15;cursor:pointer}' +
-      '.sig-buzz-btn{width:min(440px,100%);padding:20px 26px;border-radius:18px;border:3px solid #fef08a;cursor:pointer;' +
-      'background:linear-gradient(135deg,#ef4444 0%,#dc2626 52%,#f59e0b 100%);color:#fff;' +
-      'font-family:var(--display);font-size:clamp(16px,2.3vw,22px);font-weight:800;letter-spacing:0.02em;' +
-      'box-shadow:0 0 34px rgba(239,68,68,0.55),0 10px 26px rgba(0,0,0,0.5);' +
-      'animation:sigBuzzGlow 1.2s ease-in-out infinite alternate;transition:transform 0.08s,filter 0.12s}' +
-      '.sig-buzz-btn:hover:not(:disabled){transform:scale(1.03);filter:brightness(1.1)}' +
-      '.sig-buzz-btn:active:not(:disabled){transform:scale(0.97)}' +
-      '.sig-buzz-btn:disabled{opacity:0.45;cursor:not-allowed;animation:none}' +
-      '@keyframes sigBuzzGlow{from{box-shadow:0 0 22px rgba(239,68,68,0.48),0 10px 24px rgba(0,0,0,0.45)}to{box-shadow:0 0 44px rgba(250,204,21,0.75),0 12px 30px rgba(0,0,0,0.5)}}' +
-      '.sig-ans-box{width:min(560px,100%);display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:16px;' +
-      'background:rgba(56,189,248,0.14);border:2px solid #38bdf8;box-shadow:0 0 26px rgba(56,189,248,0.22)}' +
-      '.sig-ans-form{display:flex;gap:8px;flex-wrap:wrap}' +
-      '.sig-ans-form input{flex:1;min-width:200px;font-size:16px;padding:12px 14px}' +
-      '.sig-reveal-ans{padding:16px 20px;border-radius:16px;width:100%;max-width:680px;text-align:center;' +
-      'background:linear-gradient(135deg,rgba(52,211,153,0.2),rgba(16,185,129,0.08));border:2px solid rgba(52,211,153,0.65)}' +
-      '.sig-attempt-row{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;font-size:13px;font-weight:700;' +
-      'background:rgba(255,255,255,0.05);border:1.5px solid rgba(255,255,255,0.12)}' +
-      '.sig-attempt-row.ok{border-color:#34d399;background:rgba(52,211,153,0.14)}' +
-      '.sig-attempt-row.bad{border-color:#fb7185;background:rgba(251,113,133,0.14)}' +
-      '.sig-appeal-box{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 16px;' +
-      'border-radius:14px;background:rgba(250,204,21,0.12);border:1.5px solid rgba(250,204,21,0.55)}' +
-      '.sig-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0}' +
-      '.sig-pod{border-radius:16px;padding:14px 10px;text-align:center;border:1.5px solid var(--line);background:rgba(255,255,255,0.05)}' +
-      '.sig-pod.r1{border-color:#facc15;background:linear-gradient(180deg,rgba(250,204,21,0.25),rgba(15,23,42,0.92));padding-top:24px}' +
-      '.sig-pod.r2{border-color:#cbd5e1;background:linear-gradient(180deg,rgba(203,213,225,0.16),rgba(15,23,42,0.92))}' +
-      '.sig-pod.r3{border-color:#fb923c;background:linear-gradient(180deg,rgba(251,146,60,0.16),rgba(15,23,42,0.92))}' +
-      '@media(max-width:680px){.sig-podium{grid-template-columns:1fr}.sig-board{min-width:460px}}';
-    document.head.appendChild(st);
-  }
+  API.injectStyle('sigExtraCss',
+    '.sig-episode-hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;' +
+    'padding:18px 20px;border-radius:18px;border:2px solid rgba(250,204,21,0.68);' +
+    'background:radial-gradient(circle at 12% 0%,rgba(56,189,248,0.28),transparent 48%),radial-gradient(circle at 88% 100%,rgba(250,204,21,0.22),transparent 52%),linear-gradient(145deg,#0d2670 0%,#06133d 62%,#091a4f 100%);' +
+    'box-shadow:0 16px 38px rgba(0,0,0,0.52),inset 0 1px 0 rgba(255,255,255,0.22),0 0 32px rgba(250,204,21,0.14)}' +
+    '.sig-episode-hero::after{content:"";position:absolute;top:0;bottom:0;width:45%;left:-55%;pointer-events:none;' +
+    'background:linear-gradient(105deg,transparent 0%,rgba(254,240,138,0.12) 48%,transparent 100%);animation:sigSheen 5.5s ease-in-out infinite}' +
+    '@keyframes sigSheen{0%,55%{left:-55%}100%{left:125%}}' +
+    '.sig-episode-left{position:relative;z-index:1;display:flex;align-items:center;gap:14px;flex:1;min-width:240px}' +
+    '.sig-episode-crest{width:54px;height:54px;border-radius:14px;flex-shrink:0;display:grid;place-items:center;' +
+    'background:linear-gradient(155deg,#1d4ed8,#0b1c54);border:2px solid rgba(250,204,21,0.72);' +
+    'box-shadow:0 6px 18px rgba(0,0,0,0.42),inset 0 1px 0 rgba(255,255,255,0.28)}' +
+    '.sig-episode-info{display:flex;flex-direction:column;gap:4px;min-width:0}' +
+    '.sig-episode-kicker{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#fde047}' +
+    '.sig-episode-title{margin:0;font-family:var(--display);font-size:clamp(18px,2.5vw,26px);font-weight:800;color:#fff;line-height:1.18;text-shadow:0 2px 16px rgba(56,189,248,0.42)}' +
+    '.sig-episode-meta{font-size:12px;color:#bfdbfe;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600}' +
+    '.sig-episode-cta{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-end;gap:6px}' +
+    '.sig-air-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:15px 28px;border-radius:15px;cursor:pointer;' +
+    'border:2px solid #fef08a;background:linear-gradient(180deg,#fef08a 0%,#facc15 48%,#d97706 100%);color:#1b1002;' +
+    'font-family:var(--display);font-size:clamp(15px,1.9vw,19px);font-weight:900;letter-spacing:0.06em;text-transform:uppercase;' +
+    'box-shadow:0 6px 0 #92400e,0 12px 30px rgba(250,204,21,0.42),inset 0 2px 0 rgba(255,255,255,0.65);' +
+    'transition:transform 0.08s,box-shadow 0.08s,filter 0.14s}' +
+    '.sig-air-btn:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-2px);box-shadow:0 8px 0 #92400e,0 16px 36px rgba(250,204,21,0.52),inset 0 2px 0 rgba(255,255,255,0.7)}' +
+    '.sig-air-btn:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 #92400e,0 4px 14px rgba(250,204,21,0.34)}' +
+    '.sig-catalog-wrap{display:flex;flex-direction:column;gap:10px}' +
+    '.sig-pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(204px,1fr));gap:9px;padding:2px}' +
+    '.sig-pack-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:9px 11px;border-radius:12px;' +
+    'border:1.5px solid rgba(255,255,255,0.14);background:linear-gradient(160deg,rgba(15,32,78,0.88),rgba(8,15,38,0.94));' +
+    'text-align:left;cursor:pointer;transition:transform 0.12s,border-color 0.16s,box-shadow 0.16s}' +
+    '.sig-pack-card:hover:not(:disabled){transform:translateY(-2px);border-color:#60a5fa;box-shadow:0 8px 20px rgba(0,0,0,0.36)}' +
+    '.sig-pack-card.active{border-color:#facc15;background:linear-gradient(155deg,rgba(30,58,138,0.95),rgba(19,34,82,0.98));' +
+    'box-shadow:0 0 0 2px rgba(250,204,21,0.36),0 10px 24px rgba(250,204,21,0.18)}' +
+    '.sig-pack-card:disabled{cursor:default;opacity:0.86}' +
+    '.sig-pack-title{font-family:var(--display);font-size:12.5px;font-weight:700;color:#fff;line-height:1.25}' +
+    '.sig-pack-meta{font-size:10.5px;color:#9eb2cf;display:flex;align-items:center;gap:5px;flex-wrap:wrap}' +
+    '.sig-pack-tag{font-family:var(--mono);font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:999px;' +
+    'background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.42);color:#bae6fd}' +
+    '.sig-pack-tag.siq{background:rgba(250,204,21,0.18);border-color:rgba(250,204,21,0.55);color:#fef08a}' +
+    '.sig-pack-tag.music{background:rgba(236,72,153,0.2);border-color:rgba(244,114,182,0.62);color:#fbcfe8}' +
+    '.sig-pack-pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:1px}' +
+    '.sig-pack-pill{font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:999px;background:rgba(255,255,255,0.07);color:#cbd5e1}' +
+    '.sig-toolbar{display:flex;flex-direction:column;gap:7px}' +
+    '.sig-search-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
+    '.sig-search-box{position:relative;flex:1;min-width:210px}' +
+    '.sig-search-box input{width:100%;padding:8px 32px 8px 32px;font-size:13px}' +
+    '.sig-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;opacity:0.75;pointer-events:none}' +
+    '.sig-search-clr{position:absolute;right:7px;top:50%;transform:translateY(-50%);border:0;background:rgba(255,255,255,0.1);' +
+    'color:#e2e8f0;width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:11px;display:grid;place-items:center}' +
+    '.sig-search-clr:hover{background:rgba(255,255,255,0.22)}' +
+    '.sig-chips{display:flex;gap:5px;flex-wrap:wrap}' +
+    '.sig-chip{padding:5px 10px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.15);background:rgba(12,24,58,0.82);' +
+    'color:#cbd5e1;font-size:11.5px;font-weight:700;cursor:pointer;transition:transform 0.1s,border-color 0.14s,background 0.14s,color 0.14s}' +
+    '.sig-chip:hover{border-color:#60a5fa;color:#fff;transform:translateY(-1px)}' +
+    '.sig-chip.active{border-color:#facc15;background:linear-gradient(135deg,rgba(250,204,21,0.24),rgba(56,189,248,0.18));color:#fef08a;box-shadow:0 0 12px rgba(250,204,21,0.2)}' +
+    '.sig-pack-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px;border-radius:14px;' +
+    'background:rgba(4,10,28,0.78);border:1.5px solid rgba(96,165,250,0.28)}' +
+    '.sig-pack-tab{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 12px;border-radius:10px;' +
+    'border:1.5px solid transparent;background:transparent;color:#9eb2cf;font-family:var(--display);font-size:12.5px;font-weight:800;' +
+    'cursor:pointer;text-align:center;line-height:1.25;transition:background 0.14s,border-color 0.14s,color 0.14s,box-shadow 0.14s,transform 0.1s}' +
+    '.sig-pack-tab:hover:not(.active){background:rgba(56,189,248,0.1);color:#e2e8f0;border-color:rgba(96,165,250,0.34)}' +
+    '.sig-pack-tab.active{background:linear-gradient(135deg,rgba(30,58,138,0.96),rgba(17,36,88,0.98));border-color:#facc15;color:#fef08a;' +
+    'box-shadow:0 0 0 1px rgba(250,204,21,0.32),0 6px 18px rgba(250,204,21,0.16)}' +
+    '.sig-comm-pane{display:flex;flex-direction:column;gap:10px}' +
+    '.sig-comm-subbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}' +
+    '.sig-comm-stat{font-size:11px;color:#93c5fd;font-weight:700}' +
+    '.sig-comm-qchip{background:rgba(30,58,138,0.45);border-color:rgba(96,165,250,0.28);color:#dbeafe;font-size:11px;padding:4px 9px}' +
+    '.sig-comm-qchip:hover{border-color:#38bdf8;background:rgba(37,99,235,0.42);color:#fff}' +
+    '.sig-comm-qchip.active{border-color:#38bdf8;background:rgba(56,189,248,0.24);color:#e0f2fe;box-shadow:0 0 10px rgba(56,189,248,0.22)}' +
+    '.sig-comm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:10px;padding:2px}' +
+    '.sig-comm-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:11px 12px;border-radius:13px;' +
+    'border:1.5px solid rgba(96,165,250,0.24);background:linear-gradient(160deg,rgba(15,32,78,0.9),rgba(7,14,36,0.96));' +
+    'transition:transform 0.12s,border-color 0.16s,box-shadow 0.16s}' +
+    '.sig-comm-card:hover{transform:translateY(-2px);border-color:rgba(96,165,250,0.68);box-shadow:0 10px 24px rgba(0,0,0,0.4)}' +
+    '.sig-comm-card.selected{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,0.32),0 10px 24px rgba(250,204,21,0.16)}' +
+    '.sig-comm-head{display:flex;flex-direction:column;gap:4px}' +
+    '.sig-comm-title{font-family:var(--display);font-size:13px;font-weight:800;color:#fff;line-height:1.25;word-break:break-word}' +
+    '.sig-comm-author{font-size:11px;color:#93c5fd;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.sig-comm-metrics{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10.5px;color:#cbd5e1;font-family:var(--mono)}' +
+    '.sig-comm-badge{padding:2px 6px;border-radius:999px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);color:#e2e8f0;font-weight:700}' +
+    '.sig-comm-badge.size{background:rgba(56,189,248,0.13);border-color:rgba(56,189,248,0.35);color:#bae6fd}' +
+    '.sig-comm-media{font-size:11px;color:#9eb2cf;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-family:var(--mono)}' +
+    '.sig-comm-themes{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}' +
+    '.sig-comm-theme{font-size:10px;font-weight:600;padding:2px 6px;border-radius:7px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);color:#cbd5e1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.sig-comm-act{width:100%;justify-content:center;margin-top:2px}' +
+    '.sig-comm-state{grid-column:1/-1;padding:24px 16px;border-radius:14px;text-align:center;border:1.5px dashed rgba(96,165,250,0.3);' +
+    'background:rgba(8,16,38,0.68);display:flex;flex-direction:column;align-items:center;gap:8px;color:#cbd5e1;font-size:13px}' +
+    '.sig-import-drawer>summary{color:#fef08a !important;font-family:var(--display);font-size:12px;font-weight:800;letter-spacing:0.01em}' +
+    '.sig-import-drawer>summary::after{content:"Открыть ▾" !important}' +
+    '.sig-import-drawer[open]>summary::after{content:"Свернуть ▴" !important}' +
+    '.sig-url-bar{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;' +
+    'background:linear-gradient(135deg,rgba(12,28,70,0.88),rgba(8,16,40,0.94));border:1.5px solid rgba(56,189,248,0.38)}' +
+    '.sig-url-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
+    '.sig-url-form input{flex:1;min-width:210px}' +
+    '.sig-music-gen{position:relative;display:flex;flex-direction:column;gap:9px;padding:13px 15px;border-radius:14px;' +
+    'border:1.5px solid rgba(244,114,182,0.58);' +
+    'background:radial-gradient(circle at 8% 0%,rgba(236,72,153,0.22),transparent 54%),radial-gradient(circle at 92% 100%,rgba(56,189,248,0.2),transparent 52%),linear-gradient(135deg,rgba(49,17,84,0.88),rgba(13,20,52,0.95));' +
+    'box-shadow:0 0 24px rgba(236,72,153,0.16),inset 0 1px 0 rgba(255,255,255,0.12)}' +
+    '.sig-music-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
+    '.sig-music-form input{flex:1;min-width:210px}' +
+    '.sig-spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:sigSpin 0.7s linear infinite;vertical-align:-2px;margin-right:6px}' +
+    '@keyframes sigSpin{to{transform:rotate(360deg)}}' +
+    '.sig-studio-banner{position:relative;overflow:hidden;padding:12px 16px;border-radius:14px;' +
+    'border:1.5px solid rgba(250,204,21,0.52);' +
+    'background:radial-gradient(circle at 18% 0%,rgba(56,189,248,0.26),transparent 52%),radial-gradient(circle at 86% 100%,rgba(250,204,21,0.2),transparent 52%),linear-gradient(135deg,#0b1c52 0%,#071133 65%,#0d1b4a 100%);' +
+    'box-shadow:0 10px 26px rgba(0,0,0,0.42),inset 0 1px 0 rgba(255,255,255,0.14);display:flex;flex-direction:column;gap:8px}' +
+    '.sig-live-badge{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;' +
+    'background:rgba(239,68,68,0.2);border:1px solid rgba(248,113,113,0.68);color:#fecaca;' +
+    'font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase}' +
+    '.sig-live-dot{width:7px;height:7px;border-radius:50%;background:#ef4444;box-shadow:0 0 10px #ef4444;animation:sigLivePulse 1.05s ease-in-out infinite alternate}' +
+    '@keyframes sigLivePulse{from{opacity:0.42;transform:scale(0.85)}to{opacity:1;transform:scale(1.18)}}' +
+    '.sig-studio-title{margin:0;font-family:var(--display);font-size:clamp(17px,2.2vw,23px);font-weight:800;letter-spacing:0.01em;color:#fff;text-shadow:0 2px 14px rgba(56,189,248,0.42)}' +
+    '.sig-dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;' +
+    'padding:14px 12px;border-radius:14px;text-align:center;cursor:pointer;' +
+    'border:2px dashed rgba(250,204,21,0.52);background:linear-gradient(135deg,rgba(29,78,216,0.14),rgba(250,204,21,0.08));' +
+    'transition:border-color 0.16s,background 0.16s,transform 0.14s}' +
+    '.sig-dropzone:hover,.sig-dropzone.drag-over{border-color:#fde047;background:linear-gradient(135deg,rgba(37,99,235,0.28),rgba(250,204,21,0.18));transform:translateY(-1px)}' +
+    '.sig-dropzone.uploading{pointer-events:none;opacity:0.78}' +
+    '.sig-dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}' +
+
+    /* ── TV Studio Player Lecterns (Jeopardy Stands + Status Lamp + LED Score) ── */
+    '.sig-score-strip{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}' +
+    '.sig-lectern{position:relative;flex:1 1 138px;min-width:128px;max-width:215px;display:flex;flex-direction:column;gap:6px;' +
+    'padding:11px 10px 9px;border-radius:13px 13px 9px 9px;overflow:hidden;' +
+    'background:linear-gradient(180deg,#12296e 0%,#081642 60%,#040c29 100%);' +
+    'border:1.5px solid rgba(148,163,184,0.34);' +
+    'box-shadow:0 8px 20px rgba(0,0,0,0.46),inset 0 1px 0 rgba(255,255,255,0.18),inset 0 -3px 0 rgba(0,0,0,0.55);' +
+    'transition:transform 0.16s,border-color 0.18s,box-shadow 0.18s}' +
+    '.sig-lectern-lamp{position:absolute;top:0;left:12px;right:12px;height:4px;border-radius:0 0 4px 4px;' +
+    'background:rgba(96,165,250,0.32);transition:background 0.18s,box-shadow 0.18s}' +
+    '.sig-lectern.chooser{border-color:#facc15;box-shadow:0 0 22px rgba(250,204,21,0.28),0 8px 22px rgba(0,0,0,0.5),inset 0 1px 0 rgba(254,240,138,0.4)}' +
+    '.sig-lectern.chooser .sig-lectern-lamp{background:linear-gradient(90deg,#f59e0b,#fef08a,#f59e0b);box-shadow:0 0 16px rgba(250,204,21,0.95),0 3px 12px rgba(250,204,21,0.6)}' +
+    '.sig-lectern.buzzed{border-color:#22d3ee;transform:translateY(-3px);box-shadow:0 0 28px rgba(34,211,238,0.44),0 10px 24px rgba(0,0,0,0.55)}' +
+    '.sig-lectern.buzzed .sig-lectern-lamp{background:linear-gradient(90deg,#06b6d4,#a5f3fc,#06b6d4);box-shadow:0 0 18px #22d3ee,0 4px 16px rgba(34,211,238,0.85);animation:sigLampPulse 0.55s ease-in-out infinite alternate}' +
+    '@keyframes sigLampPulse{from{opacity:0.65;filter:brightness(0.9)}to{opacity:1;filter:brightness(1.35)}}' +
+    '.sig-lectern.me{box-shadow:inset 0 0 0 1px rgba(255,255,255,0.42),0 8px 20px rgba(0,0,0,0.48)}' +
+    '.sig-lectern.chooser.me{box-shadow:inset 0 0 0 1px rgba(254,240,138,0.65),0 0 24px rgba(250,204,21,0.32),0 8px 22px rgba(0,0,0,0.5)}' +
+    '.sig-lectern.buzzed.me{box-shadow:inset 0 0 0 1px rgba(165,243,252,0.75),0 0 28px rgba(34,211,238,0.46),0 10px 24px rgba(0,0,0,0.55)}' +
+    '.sig-lectern-led{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:5px 8px;border-radius:7px;' +
+    'background:linear-gradient(180deg,#020718 0%,#051030 100%);border:1px solid rgba(56,189,248,0.32);' +
+    'box-shadow:inset 0 2px 8px rgba(0,0,0,0.85)}' +
+    '.sig-score-val{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:18px;font-weight:800;letter-spacing:0.04em;color:#fde047;text-shadow:0 0 10px rgba(250,204,21,0.52);line-height:1.1}' +
+    '.sig-score-val.neg{color:#fb7185;text-shadow:0 0 10px rgba(251,113,133,0.55)}' +
+    '.sig-lectern-delta{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:10.5px;font-weight:800}' +
+    '.sig-lectern-plate{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:800;color:#e8f1ff;min-width:0}' +
+    '.sig-lectern-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+
+    /* ── 3D TV Studio Game Board ── */
+    '.sig-board-wrap{overflow-x:auto;border-radius:16px;padding:10px;' +
+    'background:linear-gradient(180deg,#081748 0%,#040b29 100%);' +
+    'border:2px solid rgba(250,204,21,0.58);box-shadow:0 18px 44px rgba(0,0,0,0.56),inset 0 0 38px rgba(37,99,235,0.28)}' +
+    '.sig-board{display:flex;flex-direction:column;gap:8px;min-width:560px}' +
+    '.sig-row{display:grid;gap:8px;align-items:stretch}' +
+    '.sig-theme{display:flex;align-items:center;padding:10px 13px;border-radius:11px;' +
+    'background:linear-gradient(135deg,#132c75 0%,#0b1a4d 100%);border:1.5px solid rgba(96,165,250,0.45);' +
+    'font-family:var(--display);font-size:clamp(11px,1.25vw,13px);font-weight:700;color:#eef6ff;line-height:1.25;' +
+    'text-shadow:0 2px 8px rgba(0,0,0,0.55);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14)}' +
+    '.sig-cell{min-height:58px;border-radius:11px;border:2px solid rgba(250,204,21,0.62);' +
+    'background:linear-gradient(165deg,#2563eb 0%,#1e3a8a 56%,#132154 100%);' +
+    'font-family:var(--display);font-variant-numeric:tabular-nums;font-size:clamp(15px,2vw,22px);font-weight:800;color:#fde047;' +
+    'text-shadow:0 2px 10px rgba(0,0,0,0.7);cursor:pointer;display:grid;place-items:center;' +
+    'box-shadow:inset 0 1px 0 rgba(255,255,255,0.28),0 4px 0 #09153f;' +
+    'transition:transform 0.12s,box-shadow 0.14s,border-color 0.14s,filter 0.14s}' +
+    '.sig-cell:hover:not(:disabled){transform:translateY(-2px) scale(1.03);border-color:#fef08a;filter:brightness(1.16);' +
+    'box-shadow:inset 0 1px 0 rgba(255,255,255,0.4),0 6px 0 #09153f,0 0 24px rgba(250,204,21,0.48)}' +
+    '.sig-cell:active:not(:disabled),.sig-cell.picking{transform:translateY(2px) scale(0.98);border-color:#fff;filter:brightness(1.3);' +
+    'box-shadow:0 1px 0 #09153f,0 0 32px rgba(254,240,138,0.85)}' +
+    '.sig-cell:disabled:not(.used){cursor:default;opacity:0.88}' +
+    '.sig-cell.used{background:rgba(7,15,42,0.48);border-color:rgba(255,255,255,0.07);color:transparent;cursor:default;pointer-events:none;opacity:0.28;box-shadow:none}' +
+
+    '.sig-special-card{padding:clamp(20px,3vw,30px);border-radius:20px;text-align:center;' +
+    'display:flex;flex-direction:column;align-items:center;gap:14px}' +
+    '.sig-special-card.cat{background:linear-gradient(145deg,rgba(168,85,247,0.24),rgba(234,179,8,0.14),rgba(10,18,44,0.95));' +
+    'border:2px solid rgba(250,204,21,0.7);box-shadow:0 0 36px rgba(168,85,247,0.24)}' +
+    '.sig-special-card.stake{background:linear-gradient(145deg,rgba(250,204,21,0.24),rgba(249,115,22,0.14),rgba(10,18,44,0.95));' +
+    'border:2px solid rgba(250,204,21,0.78);box-shadow:0 0 36px rgba(250,204,21,0.24)}' +
+    '.sig-cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;width:100%;max-width:680px}' +
+    '.sig-cat-btn{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;cursor:pointer;' +
+    'border:1.5px solid rgba(250,204,21,0.42);background:rgba(15,23,54,0.88);color:#fff;font-weight:800;text-align:left;' +
+    'transition:transform 0.12s,border-color 0.14s,background 0.14s}' +
+    '.sig-cat-btn:hover{transform:translateY(-2px);border-color:#fde047;background:rgba(30,58,138,0.88)}' +
+    '.sig-q-stage{position:relative;padding:clamp(20px,3vw,32px);border-radius:20px;text-align:center;' +
+    'background:linear-gradient(160deg,#0f2768 0%,#08143b 65%,#060d28 100%);' +
+    'border:2px solid rgba(250,204,21,0.58);box-shadow:0 16px 40px rgba(0,0,0,0.48),inset 0 0 42px rgba(37,99,235,0.22);' +
+    'display:flex;flex-direction:column;align-items:center;gap:16px;transition:box-shadow 0.2s,border-color 0.2s}' +
+    '.sig-q-stage.buzz-flash{border-color:#22d3ee;box-shadow:0 0 56px rgba(34,211,238,0.55),inset 0 0 60px rgba(250,204,21,0.28)}' +
+    '.sig-q-text{margin:0;font-family:var(--display);font-size:clamp(17px,2.5vw,26px);font-weight:700;line-height:1.4;color:#fff;max-width:780px}' +
+    '.sig-price-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;' +
+    'background:linear-gradient(135deg,#fde047,#f59e0b);color:#1f1202;font-family:var(--display);font-variant-numeric:tabular-nums;font-size:13px;font-weight:800;' +
+    'box-shadow:0 0 20px rgba(250,204,21,0.4)}' +
+    '.sig-progress{width:100%;height:7px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden}' +
+    '.sig-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#facc15);transition:width 0.45s linear}' +
+    '.sig-media-box{width:100%;max-width:640px;display:flex;flex-direction:column;align-items:center;gap:10px}' +
+    '.sig-media-img{max-width:100%;max-height:360px;border-radius:14px;border:2px solid rgba(255,255,255,0.2);object-fit:contain;background:#030712;box-shadow:0 12px 30px rgba(0,0,0,0.5)}' +
+    '.sig-media-video{width:100%;max-height:360px;border-radius:14px;border:2px solid rgba(255,255,255,0.2);background:#000}' +
+    '.sig-media-audio{width:100%;max-width:480px}' +
+    '.sig-vol-bar{display:flex;align-items:center;gap:10px;padding:7px 13px;border-radius:12px;background:rgba(4,9,24,0.76);border:1px solid rgba(255,255,255,0.14);font-size:12px;font-weight:700}' +
+    '.sig-vol-bar input[type=range]{width:120px;accent-color:#facc15;cursor:pointer}' +
+
+    /* ── Physical 3D Red Dome Studio Buzzer (148x148px + Brushed Chrome Ring) ── */
+    '.sig-buzzer-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;padding:6px 0}' +
+    '.sig-buzzer-ring{position:relative;display:grid;place-items:center;padding:12px;border-radius:50%;' +
+    'background:conic-gradient(from 32deg,#e2e8f0 0deg,#475569 55deg,#f8fafc 118deg,#64748b 185deg,#cbd5e1 248deg,#334155 312deg,#e2e8f0 360deg);' +
+    'border:2px solid #94a3b8;box-shadow:0 16px 36px rgba(0,0,0,0.68),0 0 42px rgba(239,68,68,0.24),inset 0 2px 3px rgba(255,255,255,0.78),inset 0 -3px 6px rgba(15,23,42,0.72)}' +
+    '.sig-buzzer-ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:radial-gradient(circle,#1e293b,#090d16);box-shadow:inset 0 4px 10px rgba(0,0,0,0.9)}' +
+    '.sig-buzz-btn{position:relative;z-index:2;width:148px;height:148px;border-radius:50%;border:2px solid rgba(254,202,202,0.55);cursor:pointer;' +
+    'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;user-select:none;' +
+    'background:radial-gradient(circle at 34% 26%,#ff9e9e 0%,#ef4444 26%,#dc2626 58%,#991b1b 88%,#7f1d1d 100%);color:#fff;' +
+    'font-family:var(--display);font-size:15px;font-weight:900;letter-spacing:0.05em;text-shadow:0 2px 6px rgba(69,10,10,0.9);' +
+    'box-shadow:0 10px 0 #7f1d1d,0 18px 34px rgba(220,38,38,0.55),inset 0 -8px 16px rgba(69,10,10,0.65),inset 0 3px 6px rgba(255,255,255,0.4);' +
+    'animation:sigBuzzGlow 1.25s ease-in-out infinite alternate;transition:transform 0.06s cubic-bezier(0.22,1,0.36,1),box-shadow 0.06s,filter 0.12s}' +
+    '.sig-buzz-btn::before{content:"";position:absolute;top:14px;left:26px;width:54px;height:28px;border-radius:50%;pointer-events:none;' +
+    'background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,0.72) 0%,rgba(255,255,255,0.18) 58%,transparent 100%);transform:rotate(-20deg)}' +
+    '.sig-buzz-btn:hover:not(:disabled){filter:brightness(1.1);transform:translateY(-2px);' +
+    'box-shadow:0 12px 0 #7f1d1d,0 22px 42px rgba(239,68,68,0.68),inset 0 -8px 16px rgba(69,10,10,0.65),inset 0 3px 8px rgba(255,255,255,0.48)}' +
+    '.sig-buzz-btn:active:not(:disabled),.sig-buzz-btn.pressed{transform:translateY(7px) !important;animation:none;' +
+    'box-shadow:0 3px 0 #7f1d1d,0 6px 16px rgba(220,38,38,0.5),inset 0 -3px 8px rgba(69,10,10,0.75),inset 0 2px 4px rgba(255,255,255,0.3) !important}' +
+    '.sig-buzz-btn:disabled{opacity:0.45;cursor:not-allowed;animation:none}' +
+    '.sig-buzz-bolt{font-size:28px;line-height:1;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.5))}' +
+    '.sig-buzz-kbd{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;' +
+    'background:rgba(4,9,24,0.72);border:1px solid rgba(250,204,21,0.35);font-family:var(--mono);font-size:11px;font-weight:700;color:#cbd5e1}' +
+    '.sig-buzz-kbd kbd{padding:1px 7px;border-radius:5px;background:rgba(250,204,21,0.18);border:1px solid rgba(250,204,21,0.55);color:#fef08a;font-weight:800}' +
+    '@keyframes sigBuzzGlow{from{box-shadow:0 10px 0 #7f1d1d,0 14px 28px rgba(239,68,68,0.45),inset 0 -8px 16px rgba(69,10,10,0.65),inset 0 3px 6px rgba(255,255,255,0.4)}to{box-shadow:0 10px 0 #7f1d1d,0 20px 44px rgba(250,204,21,0.62),inset 0 -8px 16px rgba(69,10,10,0.65),inset 0 3px 8px rgba(255,255,255,0.5)}}' +
+
+    '.sig-ans-box{width:min(560px,100%);display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:16px;' +
+    'background:rgba(56,189,248,0.14);border:2px solid #38bdf8;box-shadow:0 0 26px rgba(56,189,248,0.22)}' +
+    '.sig-ans-form{display:flex;gap:8px;flex-wrap:wrap}' +
+    '.sig-ans-form input{flex:1;min-width:200px;font-size:16px;padding:12px 14px}' +
+    '.sig-reveal-ans{padding:16px 20px;border-radius:16px;width:100%;max-width:680px;text-align:center;' +
+    'background:linear-gradient(135deg,rgba(52,211,153,0.2),rgba(16,185,129,0.08));border:2px solid rgba(52,211,153,0.65)}' +
+    '.sig-attempt-row{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;font-size:13px;font-weight:700;' +
+    'background:rgba(255,255,255,0.05);border:1.5px solid rgba(255,255,255,0.12)}' +
+    '.sig-attempt-row.ok{border-color:#34d399;background:rgba(52,211,153,0.14)}' +
+    '.sig-attempt-row.bad{border-color:#fb7185;background:rgba(251,113,133,0.14)}' +
+    '.sig-appeal-box{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 16px;' +
+    'border-radius:14px;background:rgba(250,204,21,0.12);border:1.5px solid rgba(250,204,21,0.55)}' +
+    '.sig-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0}' +
+    '.sig-pod{border-radius:16px;padding:14px 10px;text-align:center;border:1.5px solid var(--line);background:rgba(255,255,255,0.05)}' +
+    '.sig-pod.r1{border-color:#facc15;background:linear-gradient(180deg,rgba(250,204,21,0.25),rgba(15,23,42,0.92));padding-top:24px}' +
+    '.sig-pod.r2{border-color:#cbd5e1;background:linear-gradient(180deg,rgba(203,213,225,0.16),rgba(15,23,42,0.92))}' +
+    '.sig-pod.r3{border-color:#fb923c;background:linear-gradient(180deg,rgba(251,146,60,0.16),rgba(15,23,42,0.92))}' +
+    '@media(max-width:680px){.sig-podium{grid-template-columns:1fr}.sig-board{min-width:460px}.sig-episode-cta{width:100%;align-items:stretch}.sig-air-btn{width:100%}.sig-pack-tabs{grid-template-columns:1fr}}'
+  );
 
   var LS_VOL = 'giga_sig_vol_v1';
   var savedVol = Number(localStorage.getItem(LS_VOL));
@@ -175,6 +273,19 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
   var buzzInFlight = false;
   var lastAutoplayedQId = '';
   var stakeDraft = 100;
+  var importDrawerOpen = false;
+  var rulesDrawerOpen = false;
+  var packTab = 'local';
+  var commQuery = '';
+  var commSort = 'popular';
+  var commLoading = false;
+  var commError = '';
+  var commTotal = 0;
+  var commItems = [];
+  var commImportingId = '';
+  var commLoadedOnce = false;
+  var commReqSeq = 0;
+  var commImportedMap = {};
 
   var PACK_FILTERS = [
     { id: 'all', label: 'Все' },
@@ -184,6 +295,14 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     { id: 'memes', label: 'Мемы/IT' },
     { id: 'siq', label: 'Загруженные .siq' },
   ];
+
+  var COMM_SORTS = [
+    { id: 'popular', label: '🔥 Популярные' },
+    { id: 'newest', label: '🆕 Новые' },
+    { id: 'small', label: '⚡ Лёгкие' },
+  ];
+
+  var COMM_QUICK_CHIPS = ['Аниме', 'Дота', 'Мемы', 'Фильмы', 'Музыка', 'Игры', 'Геншин', 'CS2'];
 
   function packMatchesFilter(pk, filterId, query) {
     var tagsStr = (pk.tags && pk.tags.length) ? pk.tags.join(' ') : '';
@@ -285,6 +404,283 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
+  function fmtRuNum(n) {
+    var num = Math.max(0, Math.round(Number(n) || 0));
+    return String(num).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  function packExistsInList(packs, packId) {
+    if (!packId || !packs) return false;
+    for (var i = 0; i < packs.length; i++) {
+      if (packs[i].id === packId) return true;
+    }
+    return false;
+  }
+
+  function getLiveLobbyCtx() {
+    var s = API.getSnap();
+    var gg = s && s.game;
+    return {
+      packs: (gg && gg.availablePacks) || [],
+      sel: (gg && ((gg.config && gg.config.packId) || gg.packId)) || '',
+      host: Boolean(s && s.hostId === API.me().playerId),
+    };
+  }
+
+  function commMetaHtml() {
+    if (commLoading) return 'Ищем паки в каталоге FirePacks...';
+    if (commError) return '<span style="color:#fda4af">Не удалось загрузить каталог</span>';
+    if (!commLoadedOnce) return '10 900+ паков сообщества FirePacks';
+    var qTrim = (commQuery || '').trim();
+    if (commItems.length > 0) {
+      var tot = fmtRuNum(commTotal || commItems.length);
+      return qTrim
+        ? ('Показано ' + commItems.length + ' из ' + tot + ' по запросу «' + API.esc(qTrim) + '»')
+        : ('Показано ' + commItems.length + ' из ' + tot + ' паков сообщества');
+    }
+    return qTrim
+      ? ('Ничего не найдено по запросу «' + API.esc(qTrim) + '»')
+      : 'Каталог временно пуст';
+  }
+
+  function renderCommCardsHtml(packs, selectedPackId, isHost) {
+    if (commLoading || !commLoadedOnce) {
+      return '<div class="sig-comm-state">' +
+        '<span class="sig-spin" style="width:20px;height:20px;border-width:2.5px;margin:0"></span>' +
+        '<div style="font-weight:700;color:#e2e8f0">Загружаем каталог сообщества FirePacks...</div>' +
+      '</div>';
+    }
+    if (commError) {
+      return '<div class="sig-comm-state" style="border-color:rgba(251,113,133,0.45)">' +
+        '<div style="color:#fecdd3;font-weight:700">' + API.esc(commError) + '</div>' +
+        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigCommRetryBtn">🔄 Повторить поиск</button>' +
+      '</div>';
+    }
+    if (!commItems.length) {
+      return '<div class="sig-comm-state">' +
+        '<div>По запросу ничего не найдено (отображаются паки до 32 МБ)</div>' +
+        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigCommResetBtn">🔥 Показать популярные паки</button>' +
+      '</div>';
+    }
+
+    var anyImporting = Boolean(commImportingId);
+    return commItems.map(function (item) {
+      var isImporting = commImportingId === item.id;
+      var mappedPackId = commImportedMap[item.id];
+      var hasImported = Boolean(mappedPackId && packExistsInList(packs, mappedPackId));
+      var isSelected = Boolean(hasImported && selectedPackId === mappedPackId);
+      var themes = Array.isArray(item.themes) ? item.themes : [];
+      var shownThemes = themes.slice(0, 5);
+      var extraThemes = themes.length > 5 ? (themes.length - 5) : 0;
+
+      var themesHtml = shownThemes.length
+        ? '<div class="sig-comm-themes">' +
+            shownThemes.map(function (t) {
+              return '<span class="sig-comm-theme">' + API.esc(t) + '</span>';
+            }).join('') +
+            (extraThemes > 0 ? '<span class="sig-comm-theme" style="color:#93c5fd">+' + extraThemes + '</span>' : '') +
+          '</div>'
+        : '';
+
+      var btnCls = isSelected ? 'p-btn p-btn-ghost p-btn-sm sig-comm-act' : 'p-btn p-btn-gold p-btn-sm sig-comm-act';
+      var btnHtml;
+      var btnDisabled = !isHost || anyImporting || isSelected;
+      if (isImporting) {
+        btnHtml = '<span class="sig-spin"></span>Скачиваем .siq...';
+      } else if (isSelected) {
+        btnHtml = '✓ Выбран в комнате';
+      } else if (hasImported) {
+        btnHtml = '✓ Выбрать загруженный';
+      } else {
+        btnHtml = '⚡ Загрузить и выбрать';
+      }
+
+      return '<div class="sig-comm-card' + (isSelected ? ' selected' : '') + '">' +
+        '<div class="sig-comm-head">' +
+          '<div class="sig-comm-title">' + API.esc(item.name || 'Пользовательский пак') + '</div>' +
+          '<div class="sig-comm-author">👤 ' + API.esc(item.author || 'Сообщество') + '</div>' +
+          '<div class="sig-comm-metrics">' +
+            '<span class="sig-comm-badge">' + (item.questionCount || 0) + ' вопросов</span>' +
+            '<span class="sig-comm-badge size">' + (item.sizeMb || 0.1) + ' МБ</span>' +
+          '</div>' +
+          '<div class="sig-comm-media">' +
+            '<span>🖼 ' + (item.imageCount || 0) + ' · 🎵 ' + (item.audioCount || 0) + ' · 🎬 ' + (item.videoCount || 0) + '</span>' +
+          '</div>' +
+          themesHtml +
+        '</div>' +
+        '<button type="button" class="' + btnCls + '" data-sig-comm-import="' + API.esc(item.id) + '"' +
+          (btnDisabled ? ' disabled' : '') +
+          (!isHost ? ' title="Загружать и выбирать паки может только хост"' : '') + '>' +
+          btnHtml +
+        '</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function findCommunityItem(itemId) {
+    for (var i = 0; i < commItems.length; i++) {
+      if (commItems[i].id === itemId) return commItems[i];
+    }
+    return null;
+  }
+
+  function refreshCommPanel(root) {
+    if (!root) return;
+    var ctx = getLiveLobbyCtx();
+    var metaEl = root.querySelector('#sigCommMeta');
+    if (metaEl) metaEl.innerHTML = commMetaHtml();
+
+    var searchBtn = root.querySelector('#sigCommSearchBtn');
+    if (searchBtn) {
+      searchBtn.disabled = commLoading;
+      searchBtn.innerHTML = commLoading ? '<span class="sig-spin"></span>Ищем...' : '🔍 Найти';
+    }
+
+    root.querySelectorAll('[data-sig-comm-sort]').forEach(function (ch) {
+      ch.classList.toggle('active', ch.getAttribute('data-sig-comm-sort') === commSort);
+    });
+
+    var qLower = (commQuery || '').trim().toLowerCase();
+    root.querySelectorAll('[data-sig-comm-tag]').forEach(function (ch) {
+      var tg = (ch.getAttribute('data-sig-comm-tag') || '').toLowerCase();
+      ch.classList.toggle('active', Boolean(qLower) && tg === qLower);
+    });
+
+    var grid = root.querySelector('#sigCommGrid');
+    if (!grid) return;
+    grid.innerHTML = renderCommCardsHtml(ctx.packs, ctx.sel, ctx.host);
+
+    var retryBtn = grid.querySelector('#sigCommRetryBtn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', function () {
+        API.sfx.click();
+        fetchCommunityPacks(root, commQuery, commSort);
+      });
+    }
+    var resetBtn = grid.querySelector('#sigCommResetBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        API.sfx.click();
+        commQuery = '';
+        commSort = 'popular';
+        var inp = root.querySelector('#sigCommSearch');
+        if (inp) inp.value = '';
+        var clr = root.querySelector('#sigCommClearBtn');
+        if (clr) clr.classList.add('hidden');
+        fetchCommunityPacks(root, '', 'popular');
+      });
+    }
+
+    if (ctx.host) {
+      grid.querySelectorAll('[data-sig-comm-import]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var itemId = btn.getAttribute('data-sig-comm-import');
+          var item = findCommunityItem(itemId);
+          if (!item) return;
+          var liveCtx = getLiveLobbyCtx();
+          var existingId = commImportedMap[item.id];
+          if (existingId && packExistsInList(liveCtx.packs, existingId)) {
+            API.sfx.click();
+            API.act('select_pack', { packId: existingId });
+            return;
+          }
+          handleImportCommunityPack(root, item);
+        });
+      });
+    }
+  }
+
+  function fetchCommunityPacks(root, query, sort) {
+    var cleanQ = (query || '').trim().slice(0, 80);
+    var cleanSort = (sort === 'newest' || sort === 'small') ? sort : 'popular';
+    commQuery = cleanQ;
+    commSort = cleanSort;
+    commLoadedOnce = true;
+    commLoading = true;
+    commError = '';
+    var reqId = ++commReqSeq;
+
+    refreshCommPanel(root);
+
+    var qs = 'q=' + encodeURIComponent(cleanQ) + '&sort=' + encodeURIComponent(cleanSort);
+    fetch('/api/games/sigame/search-community?' + qs, {
+      headers: { accept: 'application/json' },
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (!res.ok || (data && data.ok === false)) {
+            throw new Error((data && data.error) || ('Ошибка каталога (' + res.status + ')'));
+          }
+          return data;
+        });
+      })
+      .then(function (data) {
+        if (reqId !== commReqSeq) return;
+        commLoading = false;
+        commError = '';
+        commTotal = Number(data && data.total) || 0;
+        commItems = Array.isArray(data && data.items) ? data.items : [];
+        refreshCommPanel(root);
+      })
+      .catch(function (err) {
+        if (reqId !== commReqSeq) return;
+        commLoading = false;
+        commError = (err && err.message) || 'Не удалось загрузить каталог сообщества.';
+        refreshCommPanel(root);
+      });
+  }
+
+  function handleImportCommunityPack(root, item) {
+    if (!item || !item.downloadUrl || commImportingId) return;
+    commImportingId = item.id;
+    API.sfx.click();
+    refreshCommPanel(root);
+
+    fetch('/api/games/sigame/import-url', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        url: item.downloadUrl,
+        title: (item.name || 'Пак сообщества').slice(0, 100),
+      }),
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (!res.ok) throw new Error((data && data.error) || ('Ошибка импорта (' + res.status + ')'));
+          return data;
+        });
+      })
+      .then(function (data) {
+        var pack = (data && data.pack) || data;
+        if (!pack || !pack.id) throw new Error('Сервер не вернул импортированный пак.');
+        commImportedMap[item.id] = pack.id;
+        return API.act('select_pack', { packId: pack.id }).then(function () {
+          return pack;
+        });
+      })
+      .then(function (pack) {
+        commImportingId = '';
+        API.sfx.pop();
+        API.toast('🌐 Пак «' + (pack.title || item.name) + '» загружен и выбран!');
+        var epTitleEl = root && root.querySelector('#sigEpisodeTitle');
+        if (epTitleEl) epTitleEl.textContent = pack.title || item.name;
+        var epTagEl = root && root.querySelector('#sigEpisodeTag');
+        if (epTagEl) {
+          epTagEl.className = 'sig-pack-tag siq';
+          epTagEl.textContent = '📂 .SIQ ПАК';
+        }
+        var epMetaEl = root && root.querySelector('#sigEpisodeMeta');
+        if (epMetaEl) epMetaEl.textContent = formatPackEpisodeStats(pack);
+        refreshCommPanel(root);
+      })
+      .catch(function (err) {
+        commImportingId = '';
+        API.sfx.buzz();
+        API.toast((err && err.message) || 'Не удалось скачать .siq из каталога сообщества.');
+        refreshCommPanel(root);
+      });
+  }
+
   function findPlayer(snap, pid) {
     if (!pid || !snap || !snap.players) return null;
     for (var i = 0; i < snap.players.length; i++) {
@@ -325,18 +721,23 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         var isChooser = g.chooserId === p.playerId;
         var isBuzzed = g.buzzedPlayerId === p.playerId;
         var isMe = p.playerId === meId;
-        var cls = 'sig-score-pill' + (isBuzzed ? ' buzzed' : isChooser ? ' chooser' : '') + (isMe ? ' me' : '');
+        var cls = 'sig-lectern' + (isBuzzed ? ' buzzed' : isChooser ? ' chooser' : '') + (isMe ? ' me' : '');
         var valCls = 'sig-score-val' + (p.score < 0 ? ' neg' : '');
         var deltaHtml = p.delta
-          ? '<span style="font-family:var(--mono);font-size:11px;color:' + (p.delta > 0 ? '#34d399' : '#fb7185') + '">' +
+          ? '<span class="sig-lectern-delta" style="color:' + (p.delta > 0 ? '#34d399' : '#fb7185') + '">' +
               (p.delta > 0 ? '+' : '') + p.delta +
             '</span>'
           : '';
         return '<div class="' + cls + '">' +
-          '<span class="pr-av" style="width:22px;height:22px;font-size:12px;background:' + API.esc(p.color) + '">' + API.esc(p.avatar) + '</span>' +
-          '<span>' + (isBuzzed ? '🎤 ' : isChooser ? '🎯 ' : '') + API.esc(p.name) + '</span>' +
-          '<span class="' + valCls + '">' + p.score + '</span>' +
-          deltaHtml +
+          '<span class="sig-lectern-lamp" aria-hidden="true"></span>' +
+          '<div class="sig-lectern-led">' +
+            '<span class="' + valCls + '">' + p.score + '</span>' +
+            deltaHtml +
+          '</div>' +
+          '<div class="sig-lectern-plate">' +
+            '<span class="pr-av" style="width:20px;height:20px;font-size:11px;background:' + API.esc(p.color) + '">' + API.esc(p.avatar) + '</span>' +
+            '<span class="sig-lectern-name">' + (isBuzzed ? '🎤 ' : isChooser ? '🎯 ' : '') + API.esc(p.name) + '</span>' +
+          '</div>' +
         '</div>';
       }).join('') +
     '</div>';
@@ -598,11 +999,18 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     var g = snap.game;
     if (g.phase !== 'question' || !g.canBuzz || buzzInFlight) return;
     buzzInFlight = true;
-    API.sfx.pop();
+    var dome = document.getElementById('sigBuzzBtn');
+    if (dome) dome.classList.add('pressed');
+    var stageEl = document.querySelector('.sig-q-stage');
+    if (stageEl) stageEl.classList.add('buzz-flash');
+    if (API.sfx.buzzerHorn) API.sfx.buzzerHorn();
+    else API.sfx.pop();
     API.act('buzz', {}).then(function () {
       buzzInFlight = false;
     }, function () {
       buzzInFlight = false;
+      if (dome && dome.isConnected) dome.classList.remove('pressed');
+      if (stageEl && stageEl.isConnected) stageEl.classList.remove('buzz-flash');
     });
   }
 
@@ -621,10 +1029,35 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     triggerBuzz();
   });
 
+  function findActivePack(packs, selectedId) {
+    var list = packs || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === selectedId) return list[i];
+    }
+    return list[0] || null;
+  }
+
+  function formatPackEpisodeStats(pack) {
+    if (!pack) return 'Готов к запуску в эфир';
+    var parts = [pack.rounds + ' раунд.', pack.questionCount + ' вопр.'];
+    if (pack.author) parts.push('Автор: ' + pack.author);
+    return parts.join(' · ');
+  }
+
+  function formatPackEpisodeTagsHtml(pack) {
+    if (!pack || !pack.tags || !pack.tags.length) return '';
+    return '<span class="sig-pack-pills" style="margin-top:0">' +
+      pack.tags.slice(0, 3).map(function (tg) {
+        return '<span class="sig-pack-pill">#' + API.esc(tg) + '</span>';
+      }).join('') +
+    '</span>';
+  }
+
   function renderLobby(root, snap, g, isHost) {
     var packs = g.availablePacks || [];
     var cfg = g.config || {};
     var selectedId = cfg.packId || g.packId;
+    var activePack = findActivePack(packs, selectedId);
     lastLobbyPacksSig = selectedId + '|' + packs.map(function (x) { return x.id + ':' + x.questionCount; }).join(',');
 
     var filteredCount = packs.filter(function (pk) {
@@ -632,108 +1065,207 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     }).length;
     var countText = filteredCount === packs.length ? String(packs.length) : (filteredCount + ' из ' + packs.length);
 
+    var epTitle = (activePack && activePack.title) || g.packTitle || 'Выберите пак';
+    var epSrc = activePack ? (activePack.source || (activePack.builtin ? 'builtin' : 'siq')) : 'builtin';
+    var epTagCls = epSrc === 'music' ? 'sig-pack-tag music' : (epSrc === 'siq' ? 'sig-pack-tag siq' : 'sig-pack-tag');
+    var epTagTxt = epSrc === 'music' ? '🎵 LIVE AUDIO' : (epSrc === 'siq' ? '📂 .SIQ ПАК' : '📺 ЭФИРНЫЙ ПАК');
+    var epStats = formatPackEpisodeStats(activePack);
+    var epTagsHtml = formatPackEpisodeTagsHtml(activePack);
+    var rulesSummary = '⚙️ Правила эфира · Штрафы: ' + (cfg.penalties ? 'Вкл' : 'Выкл') + ' · Баззер ' + (cfg.buzzSeconds || 20) + 'с · Ответ ' + (cfg.answerSeconds || 15) + 'с';
+    var openImport = importDrawerOpen || uploadingSiq || importingUrl || generatingMusicPack;
+
+    var studioSvg =
+      '<svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true">' +
+        '<rect x="4" y="8" width="28" height="20" rx="4" fill="#071440" stroke="#facc15" stroke-width="2.2"/>' +
+        '<line x1="12" y1="8" x2="12" y2="28" stroke="#38bdf8" stroke-width="1.4" opacity="0.65"/>' +
+        '<line x1="24" y1="8" x2="24" y2="28" stroke="#38bdf8" stroke-width="1.4" opacity="0.65"/>' +
+        '<line x1="4" y1="18" x2="32" y2="18" stroke="#38bdf8" stroke-width="1.4" opacity="0.65"/>' +
+        '<polygon points="18,11 20,16 25,16 21,19 22.5,24 18,21 13.5,24 15,19 11,16 16,16" fill="#fde047"/>' +
+      '</svg>';
+
     root.innerHTML =
       API.inviteBarHtml() +
-      '<div class="p-card p-card-glow" style="display:flex;flex-direction:column;gap:16px">' +
-        '<div>' +
-          '<h1 class="p-h1">🎯 Своя Игра · Табло и Баззер</h1>' +
-          '<p class="p-sub">10 встроенных паков (250+ вопросов), авто-генератор музыкальных паков с живыми 30с треками и загрузка любых настоящих .siq-паков файлом или по ссылке!</p>' +
-        '</div>' +
-
-        '<div>' +
-          '<span class="p-label">📦 Выбор пака вопросов (<span id="sigPackCount">' + countText + '</span>)</span>' +
-          '<div class="sig-toolbar">' +
-            '<div class="sig-search-row">' +
-              '<div class="sig-search-box">' +
-                '<span class="sig-search-ico">🔍</span>' +
-                '<input class="p-input" id="sigPackSearch" type="text" maxlength="64" placeholder="Поиск паков по названию, теме или тегу (Аниме, CS2, Рок, Мемы...)" value="' + API.esc(packSearch) + '" autocomplete="off">' +
-                '<button type="button" class="sig-search-clr' + (packSearch ? '' : ' hidden') + '" id="sigSearchClearBtn" aria-label="Очистить поиск">✕</button>' +
-              '</div>' +
+      '<div class="sig-episode-hero">' +
+        '<div class="sig-episode-left">' +
+          '<div class="sig-episode-crest">' + studioSvg + '</div>' +
+          '<div class="sig-episode-info">' +
+            '<div class="sig-episode-kicker">' +
+              '<span class="sig-live-badge"><span class="sig-live-dot"></span>ЭПИЗОД ВЕЧЕРА</span>' +
+              '<span class="' + epTagCls + '" id="sigEpisodeTag">' + epTagTxt + '</span>' +
             '</div>' +
-            '<div class="sig-chips" id="sigFilterChips">' +
-              PACK_FILTERS.map(function (fl) {
-                var act = packFilter === fl.id ? ' active' : '';
-                return '<button type="button" class="sig-chip' + act + '" data-sig-filter="' + fl.id + '">' + fl.label + '</button>';
-              }).join('') +
+            '<h1 class="sig-episode-title" id="sigEpisodeTitle">' + API.esc(epTitle) + '</h1>' +
+            '<div class="sig-episode-meta">' +
+              '<span id="sigEpisodeMeta">' + API.esc(epStats) + '</span>' +
+              '<span>·</span>' +
+              '<span id="sigLobbyFooterMeta">Игроков: <b>' + snap.players.length + '</b></span>' +
+              '<span id="sigEpisodeTags">' + epTagsHtml + '</span>' +
             '</div>' +
           '</div>' +
-          '<div class="sig-pack-grid" id="sigPackGrid">' +
-            renderPackCardsHtml(packs, selectedId, isHost) +
+        '</div>' +
+        '<div class="sig-episode-cta">' +
+          (isHost
+            ? '<button type="button" class="sig-air-btn" id="sigStartBtn">▶ В ЭФИР</button>'
+            : '<span class="p-badge" style="border-color:#facc15;color:#fef08a;padding:9px 14px;font-size:12px">👑 Ждём команду «В ЭФИР»</span>') +
+        '</div>' +
+      '</div>' +
+
+      '<div class="p-card p-card-glow" style="display:flex;flex-direction:column;gap:14px">' +
+        '<div class="sig-catalog-wrap">' +
+          '<div class="sig-pack-tabs" role="tablist" aria-label="Каталоги паков">' +
+            '<button type="button" role="tab" class="sig-pack-tab' + (packTab === 'local' ? ' active' : '') + '" data-sig-tab="local" aria-selected="' + (packTab === 'local' ? 'true' : 'false') + '">📚 Наши паки (10+)</button>' +
+            '<button type="button" role="tab" class="sig-pack-tab' + (packTab === 'community' ? ' active' : '') + '" data-sig-tab="community" aria-selected="' + (packTab === 'community' ? 'true' : 'false') + '">🌐 Каталог сообщества (10 900+ паков)</button>' +
+          '</div>' +
+
+          '<div class="sig-catalog-wrap' + (packTab === 'local' ? '' : ' hidden') + '" id="sigLocalPane">' +
+            '<div class="p-between" style="gap:8px">' +
+              '<span class="p-label" style="margin:0">📦 Каталог паков (<span id="sigPackCount">' + countText + '</span>)</span>' +
+              '<span style="font-size:11px;color:#9eb2cf">' + (isHost ? 'Выбери пак кликом' : 'Обзор паков комнаты') + '</span>' +
+            '</div>' +
+            '<div class="sig-toolbar">' +
+              '<div class="sig-search-row">' +
+                '<div class="sig-search-box">' +
+                  '<span class="sig-search-ico">🔍</span>' +
+                  '<input class="p-input" id="sigPackSearch" type="text" maxlength="64" placeholder="Поиск паков по названию, теме или тегу (Аниме, CS2, Рок, Мемы...)" value="' + API.esc(packSearch) + '" autocomplete="off">' +
+                  '<button type="button" class="sig-search-clr' + (packSearch ? '' : ' hidden') + '" id="sigSearchClearBtn" aria-label="Очистить поиск">✕</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="sig-chips" id="sigFilterChips">' +
+                PACK_FILTERS.map(function (fl) {
+                  var act = packFilter === fl.id ? ' active' : '';
+                  return '<button type="button" class="sig-chip' + act + '" data-sig-filter="' + fl.id + '">' + fl.label + '</button>';
+                }).join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="sig-pack-grid" id="sigPackGrid">' +
+              renderPackCardsHtml(packs, selectedId, isHost) +
+            '</div>' +
+          '</div>' +
+
+          '<div class="sig-comm-pane' + (packTab === 'community' ? '' : ' hidden') + '" id="sigCommPane">' +
+            '<div class="p-between" style="gap:8px;flex-wrap:wrap">' +
+              '<span class="p-label" style="margin:0;color:#bae6fd">🌐 Живой каталог FirePacks</span>' +
+              '<span class="sig-comm-stat" id="sigCommMeta">' + commMetaHtml() + '</span>' +
+            '</div>' +
+            '<div class="sig-toolbar">' +
+              '<form class="sig-search-row" id="sigCommSearchForm">' +
+                '<div class="sig-search-box">' +
+                  '<span class="sig-search-ico">🔍</span>' +
+                  '<input class="p-input" id="sigCommSearch" type="text" maxlength="80" placeholder="Поиск среди 10 900+ .siq паков (Аниме, Дота, Мемы, Фильмы...)" value="' + API.esc(commQuery) + '" autocomplete="off">' +
+                  '<button type="button" class="sig-search-clr' + (commQuery ? '' : ' hidden') + '" id="sigCommClearBtn" aria-label="Очистить поиск">✕</button>' +
+                '</div>' +
+                '<button type="submit" class="p-btn p-btn-gold" id="sigCommSearchBtn"' + (commLoading ? ' disabled' : '') + '>' +
+                  (commLoading ? '<span class="sig-spin"></span>Ищем...' : '🔍 Найти') +
+                '</button>' +
+              '</form>' +
+              '<div class="sig-comm-subbar">' +
+                '<div class="sig-chips" id="sigCommSortChips">' +
+                  COMM_SORTS.map(function (st) {
+                    var act = commSort === st.id ? ' active' : '';
+                    return '<button type="button" class="sig-chip' + act + '" data-sig-comm-sort="' + st.id + '">' + st.label + '</button>';
+                  }).join('') +
+                '</div>' +
+                (!isHost ? '<span style="font-size:11px;color:#9eb2cf">Загружать паки может только хост</span>' : '') +
+              '</div>' +
+              '<div class="sig-chips" id="sigCommQuickChips">' +
+                COMM_QUICK_CHIPS.map(function (tag) {
+                  var act = (commQuery || '').trim().toLowerCase() === tag.toLowerCase() ? ' active' : '';
+                  return '<button type="button" class="sig-chip sig-comm-qchip' + act + '" data-sig-comm-tag="' + API.esc(tag) + '">' + API.esc(tag) + '</button>';
+                }).join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="sig-comm-grid" id="sigCommGrid">' +
+              renderCommCardsHtml(packs, selectedId, isHost) +
+            '</div>' +
           '</div>' +
         '</div>' +
 
         (isHost
-          ? '<div style="display:flex;flex-direction:column;gap:10px">' +
-              '<div class="sig-dropzone' + (uploadingSiq ? ' uploading' : '') + '" id="sigDropZone">' +
-                '<input type="file" id="sigSiqInput" accept=".siq,.zip">' +
-                '<div style="font-size:26px">📂</div>' +
-                '<div style="font-family:var(--display);font-size:13px;font-weight:700;color:#fef08a" id="sigUploadStatus">' +
-                  API.esc(uploadStatusText || 'Перетащи сюда свой .siq пак или нажми для выбора файла') +
-                '</div>' +
-                '<div style="font-size:11px;color:#9eb2cf">Поддерживаются SIGame .siq / .zip до 30 МБ (текст, картинки, MP3, MP4)</div>' +
-              '</div>' +
-
-              '<div class="sig-url-bar">' +
-                '<span class="p-label" style="margin:0;color:#bae6fd">🔗 Загрузить .siq по ссылке (URL)</span>' +
-                '<form class="sig-url-form" id="sigUrlForm">' +
-                  '<input class="p-input" id="sigUrlInput" type="url" maxlength="512" placeholder="https://example.com/pack.siq — прямая ссылка на .siq архив" value="' + API.esc(siqUrlDraft) + '" autocomplete="off">' +
-                  '<button type="submit" class="p-btn p-btn-primary" id="sigImportUrlBtn"' + (importingUrl ? ' disabled' : '') + '>' +
-                    (importingUrl ? '<span class="sig-spin"></span>Скачиваем...' : '🔗 Импортировать') +
-                  '</button>' +
-                '</form>' +
-              '</div>' +
-
-              '<div class="sig-music-gen">' +
-                '<div class="p-between" style="gap:8px;flex-wrap:wrap">' +
-                  '<div>' +
-                    '<div style="font-family:var(--display);font-size:14px;font-weight:800;color:#fff">🎵 Сгенерировать музыкальный SIGame-пак (25 живых треков)</div>' +
-                    '<div style="font-size:11px;color:#e9d5ff;margin-top:2px">5 тем × 5 вопросов (100–500) с настоящими 30-секундными аудио-превью iTunes!</div>' +
+          ? '<details class="p-rules-drawer sig-import-drawer" id="sigImportDrawer"' + (openImport ? ' open' : '') + '>' +
+              '<summary>📂 Загрузить .siq (файл / URL) или 🎵 Сгенерировать 25 муз-треков</summary>' +
+              '<div class="p-rules-drawer-body">' +
+                '<div class="sig-dropzone' + (uploadingSiq ? ' uploading' : '') + '" id="sigDropZone">' +
+                  '<input type="file" id="sigSiqInput" accept=".siq,.zip">' +
+                  '<div style="font-size:24px">📂</div>' +
+                  '<div style="font-family:var(--display);font-size:13px;font-weight:700;color:#fef08a" id="sigUploadStatus">' +
+                    API.esc(uploadStatusText || 'Перетащи сюда свой .siq пак или нажми для выбора файла') +
                   '</div>' +
-                  '<span class="sig-pack-tag music">LIVE AUDIO</span>' +
+                  '<div style="font-size:11px;color:#9eb2cf">Поддерживаются SIGame .siq / .zip до 30 МБ (текст, картинки, MP3, MP4)</div>' +
                 '</div>' +
-                '<form class="sig-music-form" id="sigMusicGenForm">' +
-                  '<input class="p-input" id="sigMusicQueryInput" maxlength="80" placeholder="Пусто = Микс 5 жанров, или впиши артиста: Король и Шут / Аниме / Рок" value="' + API.esc(musicQueryDraft) + '" autocomplete="off">' +
-                  '<button type="submit" class="p-btn p-btn-gold" id="sigGenMusicBtn"' + (generatingMusicPack ? ' disabled' : '') + '>' +
-                    (generatingMusicPack ? '<span class="sig-spin"></span>Подбираем 25 треков...' : '✨ Сгенерировать пак (25 треков)') +
-                  '</button>' +
-                '</form>' +
+
+                '<div class="sig-url-bar">' +
+                  '<span class="p-label" style="margin:0;color:#bae6fd">🔗 Загрузить .siq по ссылке (URL)</span>' +
+                  '<form class="sig-url-form" id="sigUrlForm">' +
+                    '<input class="p-input" id="sigUrlInput" type="url" maxlength="512" placeholder="https://example.com/pack.siq — прямая ссылка на .siq архив" value="' + API.esc(siqUrlDraft) + '" autocomplete="off">' +
+                    '<button type="submit" class="p-btn p-btn-primary" id="sigImportUrlBtn"' + (importingUrl ? ' disabled' : '') + '>' +
+                      (importingUrl ? '<span class="sig-spin"></span>Скачиваем...' : '🔗 Импортировать') +
+                    '</button>' +
+                  '</form>' +
+                '</div>' +
+
+                '<div class="sig-music-gen">' +
+                  '<div class="p-between" style="gap:8px;flex-wrap:wrap">' +
+                    '<div>' +
+                      '<div style="font-family:var(--display);font-size:13.5px;font-weight:800;color:#fff">🎵 Авто-музыкальный пак (25 живых треков)</div>' +
+                      '<div style="font-size:11px;color:#e9d5ff;margin-top:2px">5 тем × 5 вопросов (100–500) с настоящими 30-секундными аудио-превью iTunes!</div>' +
+                    '</div>' +
+                    '<span class="sig-pack-tag music">LIVE AUDIO</span>' +
+                  '</div>' +
+                  '<form class="sig-music-form" id="sigMusicGenForm">' +
+                    '<input class="p-input" id="sigMusicQueryInput" maxlength="80" placeholder="Пусто = Микс 5 жанров, или впиши артиста: Король и Шут / Аниме / Рок" value="' + API.esc(musicQueryDraft) + '" autocomplete="off">' +
+                    '<button type="submit" class="p-btn p-btn-gold" id="sigGenMusicBtn"' + (generatingMusicPack ? ' disabled' : '') + '>' +
+                      (generatingMusicPack ? '<span class="sig-spin"></span>Подбираем 25 треков...' : '✨ Сгенерировать пак (25 треков)') +
+                    '</button>' +
+                  '</form>' +
+                '</div>' +
               '</div>' +
-            '</div>'
-          : '<div class="p-badge" style="justify-content:center;padding:9px 12px">📂 Хост комнаты может выбрать любой из 10 паков, сгенерировать музыкальный пак или загрузить .siq</div>') +
+            '</details>'
+          : '<div class="p-badge" style="justify-content:center;padding:8px 12px">📂 Хост комнаты может выбрать пак, сгенерировать 25 муз-треков или загрузить .siq</div>') +
 
-        '<div class="p-grid-3">' +
-          '<div>' +
-            '<span class="p-label">Штрафы за ошибку</span>' +
-            '<div class="p-seg">' +
-              '<button type="button" class="' + (cfg.penalties ? 'active' : '') + '" data-sig-pen="1"' + (isHost ? '' : ' disabled') + '>Вкл</button>' +
-              '<button type="button" class="' + (!cfg.penalties ? 'active' : '') + '" data-sig-pen="0"' + (isHost ? '' : ' disabled') + '>Выкл</button>' +
+        '<details class="p-rules-drawer" id="sigRulesDrawer"' + (rulesDrawerOpen ? ' open' : '') + '>' +
+          '<summary>' + API.esc(rulesSummary) + '</summary>' +
+          '<div class="p-rules-drawer-body">' +
+            '<div class="p-grid-3">' +
+              '<div>' +
+                '<span class="p-label">Штрафы за ошибку</span>' +
+                '<div class="p-seg">' +
+                  '<button type="button" class="' + (cfg.penalties ? 'active' : '') + '" data-sig-pen="1"' + (isHost ? '' : ' disabled') + '>Вкл</button>' +
+                  '<button type="button" class="' + (!cfg.penalties ? 'active' : '') + '" data-sig-pen="0"' + (isHost ? '' : ' disabled') + '>Выкл</button>' +
+                '</div>' +
+              '</div>' +
+              '<div>' +
+                '<span class="p-label">Таймер баззера</span>' +
+                '<div class="p-seg">' +
+                  [15, 20, 25].map(function (s) {
+                    return '<button type="button" class="' + (cfg.buzzSeconds === s ? 'active' : '') + '" data-sig-buzz="' + s + '"' + (isHost ? '' : ' disabled') + '>' + s + 'с</button>';
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+              '<div>' +
+                '<span class="p-label">Время на ответ</span>' +
+                '<div class="p-seg">' +
+                  [15, 20].map(function (s) {
+                    return '<button type="button" class="' + (cfg.answerSeconds === s ? 'active' : '') + '" data-sig-ans="' + s + '"' + (isHost ? '' : ' disabled') + '>' + s + 'с</button>';
+                  }).join('') +
+                '</div>' +
+              '</div>' +
             '</div>' +
           '</div>' +
-          '<div>' +
-            '<span class="p-label">Таймер баззера</span>' +
-            '<div class="p-seg">' +
-              [15, 20, 25].map(function (s) {
-                return '<button type="button" class="' + (cfg.buzzSeconds === s ? 'active' : '') + '" data-sig-buzz="' + s + '"' + (isHost ? '' : ' disabled') + '>' + s + 'с</button>';
-              }).join('') +
-            '</div>' +
-          '</div>' +
-          '<div>' +
-            '<span class="p-label">Время на ответ</span>' +
-            '<div class="p-seg">' +
-              [15, 20].map(function (s) {
-                return '<button type="button" class="' + (cfg.answerSeconds === s ? 'active' : '') + '" data-sig-ans="' + s + '"' + (isHost ? '' : ' disabled') + '>' + s + 'с</button>';
-              }).join('') +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="p-between" style="padding-top:8px;border-top:1px solid var(--line)">' +
-          '<span class="p-sub" style="margin:0" id="sigLobbyFooterMeta">Игроков: <b>' + snap.players.length + '</b> · Пак: <b style="color:#fde047">' + API.esc(g.packTitle || '—') + '</b></span>' +
-          (isHost
-            ? '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="sigStartBtn">🎯 Начать Свою Игру!</button>'
-            : '<span class="p-badge">👑 Ждём старт от хоста</span>') +
-        '</div>' +
+        '</details>' +
       '</div>';
+
+    // Preserve drawer toggle states across re-renders
+    var impDr = root.querySelector('#sigImportDrawer');
+    if (impDr) {
+      impDr.addEventListener('toggle', function () {
+        importDrawerOpen = impDr.open;
+      });
+    }
+    var rulDr = root.querySelector('#sigRulesDrawer');
+    if (rulDr) {
+      rulDr.addEventListener('toggle', function () {
+        rulesDrawerOpen = rulDr.open;
+      });
+    }
 
     // Search & filter chips (available to everyone so non-hosts can browse packs too)
     var searchInp = root.querySelector('#sigPackSearch');
@@ -781,6 +1313,88 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     // Bind initial pack cards & empty-state reset button
     refreshPackGrid(root, packs, selectedId, isHost);
 
+    // 2-tab switcher (Наши паки / Каталог сообщества 10 900+ паков)
+    var localPane = root.querySelector('#sigLocalPane');
+    var commPane = root.querySelector('#sigCommPane');
+    root.querySelectorAll('[data-sig-tab]').forEach(function (tabBtn) {
+      tabBtn.addEventListener('click', function () {
+        var nextTab = tabBtn.getAttribute('data-sig-tab') === 'community' ? 'community' : 'local';
+        if (nextTab === packTab) return;
+        API.sfx.click();
+        packTab = nextTab;
+        root.querySelectorAll('[data-sig-tab]').forEach(function (tb) {
+          var isAct = tb.getAttribute('data-sig-tab') === packTab;
+          tb.classList.toggle('active', isAct);
+          tb.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        });
+        if (localPane) localPane.classList.toggle('hidden', packTab !== 'local');
+        if (commPane) commPane.classList.toggle('hidden', packTab !== 'community');
+        if (packTab === 'community') {
+          if (!commLoadedOnce && !commLoading) {
+            fetchCommunityPacks(root, commQuery, commSort);
+          } else {
+            refreshCommPanel(root);
+          }
+        }
+      });
+    });
+
+    // Community catalog search, sort chips, and quick Russian search chips
+    var commForm = root.querySelector('#sigCommSearchForm');
+    var commInp = root.querySelector('#sigCommSearch');
+    var commClrBtn = root.querySelector('#sigCommClearBtn');
+    if (commInp) {
+      commInp.addEventListener('input', function () {
+        commQuery = commInp.value || '';
+        if (commClrBtn) commClrBtn.classList.toggle('hidden', !commQuery);
+      });
+    }
+    if (commForm) {
+      commForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        API.sfx.click();
+        var liveQ = commInp ? (commInp.value || '') : commQuery;
+        fetchCommunityPacks(root, liveQ, commSort);
+      });
+    }
+    if (commClrBtn && commInp) {
+      commClrBtn.addEventListener('click', function () {
+        API.sfx.click();
+        commQuery = '';
+        commInp.value = '';
+        commClrBtn.classList.add('hidden');
+        fetchCommunityPacks(root, '', commSort);
+        try { commInp.focus(); } catch (err) {}
+      });
+    }
+    root.querySelectorAll('[data-sig-comm-sort]').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        API.sfx.click();
+        var nextSort = chip.getAttribute('data-sig-comm-sort') || 'popular';
+        var liveQ = commInp ? (commInp.value || '') : commQuery;
+        fetchCommunityPacks(root, liveQ, nextSort);
+      });
+    });
+    root.querySelectorAll('[data-sig-comm-tag]').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        API.sfx.click();
+        var tag = chip.getAttribute('data-sig-comm-tag') || '';
+        var sameActive = Boolean(tag) && !commError && commItems.length > 0 &&
+          (commQuery || '').trim().toLowerCase() === tag.toLowerCase();
+        var nextQ = sameActive ? '' : tag;
+        commQuery = nextQ;
+        if (commInp) commInp.value = nextQ;
+        if (commClrBtn) commClrBtn.classList.toggle('hidden', !nextQ);
+        fetchCommunityPacks(root, nextQ, commSort);
+      });
+    });
+
+    if (packTab === 'community' && !commLoadedOnce && !commLoading) {
+      fetchCommunityPacks(root, commQuery, commSort);
+    } else {
+      refreshCommPanel(root);
+    }
+
     if (isHost) {
       root.querySelectorAll('[data-sig-pen]').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -803,7 +1417,8 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
       var startBtn = root.querySelector('#sigStartBtn');
       if (startBtn) {
         startBtn.addEventListener('click', function () {
-          API.sfx.pop();
+          if (API.sfx.fanfare) API.sfx.fanfare();
+          else API.sfx.pop();
           API.act('start', {});
         });
       }
@@ -885,7 +1500,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="sig-studio-banner">' +
           '<div class="p-between" style="gap:10px;flex-wrap:wrap">' +
             '<div class="p-row" style="gap:8px;flex-wrap:wrap">' +
-              '<span class="sig-live-badge"><span class="sig-live-dot"></span>● В ЭФИРЕ · СВОЯ ИГРА</span>' +
+              '<span class="sig-live-badge"><span class="sig-live-dot"></span>В ЭФИРЕ · СВОЯ ИГРА</span>' +
               '<span class="p-badge" style="border-color:#facc15;color:#fef08a">Раунд ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
               '<span class="p-badge">Осталось: ' + g.remainingQuestions + '</span>' +
             '</div>' +
@@ -931,6 +1546,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     if (canPick) {
       root.querySelectorAll('[data-sig-t]').forEach(function (btn) {
         btn.addEventListener('click', function () {
+          btn.classList.add('picking');
           API.sfx.pop();
           API.act('pick_cell', {
             themeIdx: Number(btn.getAttribute('data-sig-t')),
@@ -1099,8 +1715,15 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     if (!isAnswering) {
       if (g.canBuzz) {
         actionBlock =
-          '<button type="button" class="sig-buzz-btn" id="sigBuzzBtn">⚡ ОТВЕТИТЬ (ПРОБЕЛ)</button>' +
-          '<div style="font-size:12px;color:#9eb2cf">Жми кнопку или клавишу <b>Пробел</b> быстрее всех!</div>';
+          '<div class="sig-buzzer-wrap">' +
+            '<div class="sig-buzzer-ring">' +
+              '<button type="button" class="sig-buzz-btn" id="sigBuzzBtn">' +
+                '<span class="sig-buzz-bolt" aria-hidden="true">⚡</span>' +
+                '<span>ОТВЕТИТЬ</span>' +
+              '</button>' +
+            '</div>' +
+            '<div class="sig-buzz-kbd">Жми кнопку или <kbd>ПРОБЕЛ</kbd> быстрее всех!</div>' +
+          '</div>';
       } else if (alreadyTried) {
         actionBlock = '<span class="p-badge" style="border-color:#fb7185;color:#fecdd3;padding:8px 14px;font-size:13px">❌ Ты уже пробовал ответить на этот вопрос — ждём остальных</span>';
       } else {
@@ -1371,25 +1994,46 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
       else if (g.phase === 'question') API.sfx.pop();
       else if (g.phase === 'answering') API.sfx.click();
       else if (g.phase === 'reveal') API.sfx.reveal();
-      else if (g.phase === 'finished') API.sfx.win();
+      else if (g.phase === 'finished') {
+        if (API.sfx.fanfare) API.sfx.fanfare();
+        else API.sfx.win();
+      }
       buzzInFlight = false;
       lastPhase = g.phase;
     }
 
-    // Keep lobby search / URL / music-pack query inputs focused during SSE updates
+    // Keep lobby search / community search / URL / music-pack query inputs focused during SSE updates
     if (g.phase === 'lobby' && document.activeElement) {
       var aeId = document.activeElement.id;
-      if (aeId === 'sigPackSearch' || aeId === 'sigUrlInput' || aeId === 'sigMusicQueryInput') {
-        var metaEl = root.querySelector('#sigLobbyFooterMeta');
-        if (metaEl) {
-          metaEl.innerHTML = 'Игроков: <b>' + snap.players.length + '</b> · Пак: <b style="color:#fde047">' + API.esc(g.packTitle || '—') + '</b>';
-        }
+      if (aeId === 'sigPackSearch' || aeId === 'sigCommSearch' || aeId === 'sigUrlInput' || aeId === 'sigMusicQueryInput') {
         var curPacks = g.availablePacks || [];
         var curSel = (g.config && g.config.packId) || g.packId;
+        var curActive = findActivePack(curPacks, curSel);
+        var curSrc = curActive ? (curActive.source || (curActive.builtin ? 'builtin' : 'siq')) : 'builtin';
+        var epTagEl = root.querySelector('#sigEpisodeTag');
+        if (epTagEl) {
+          epTagEl.className = curSrc === 'music' ? 'sig-pack-tag music' : (curSrc === 'siq' ? 'sig-pack-tag siq' : 'sig-pack-tag');
+          epTagEl.textContent = curSrc === 'music' ? '🎵 LIVE AUDIO' : (curSrc === 'siq' ? '📂 .SIQ ПАК' : '📺 ЭФИРНЫЙ ПАК');
+        }
+        var epTitleEl = root.querySelector('#sigEpisodeTitle');
+        if (epTitleEl) epTitleEl.textContent = (curActive && curActive.title) || g.packTitle || 'Выберите пак';
+        var epMetaEl = root.querySelector('#sigEpisodeMeta');
+        if (epMetaEl) {
+          epMetaEl.textContent = formatPackEpisodeStats(curActive);
+        }
+        var epTagsEl = root.querySelector('#sigEpisodeTags');
+        if (epTagsEl) {
+          epTagsEl.innerHTML = formatPackEpisodeTagsHtml(curActive);
+        }
+        var metaEl = root.querySelector('#sigLobbyFooterMeta');
+        if (metaEl) {
+          metaEl.innerHTML = 'Игроков: <b>' + snap.players.length + '</b>';
+        }
         var nextLobbySig = curSel + '|' + curPacks.map(function (x) { return x.id + ':' + x.questionCount; }).join(',');
         if (nextLobbySig !== lastLobbyPacksSig) {
           lastLobbyPacksSig = nextLobbySig;
           refreshPackGrid(root, curPacks, curSel, isHost);
+          if (packTab === 'community') refreshCommPanel(root);
         }
         return;
       }
@@ -1503,98 +2147,94 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
   var API = window.PARTY_API;
   if (!API) return;
 
-  if (!document.getElementById('musExtraCss')) {
-    var st = document.createElement('style');
-    st.id = 'musExtraCss';
-    st.textContent =
-      '.mus-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}' +
-      '.mus-preset-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;' +
-      'border-radius:15px;border:2px solid rgba(255,255,255,0.16);color:#fff;cursor:pointer;text-align:left;' +
-      'transition:transform 0.13s,box-shadow 0.16s,border-color 0.16s,filter 0.14s}' +
-      '.mus-preset-card:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 12px 26px rgba(0,0,0,0.4)}' +
-      '.mus-preset-card.active{border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,0.42),0 14px 30px rgba(0,0,0,0.42)}' +
-      '.mus-preset-card:disabled{cursor:default;opacity:0.86}' +
-      '.mus-preset-card.p0{background:linear-gradient(135deg,#ec4899,#8b5cf6)}' +
-      '.mus-preset-card.p1{background:linear-gradient(135deg,#ef4444,#b45309)}' +
-      '.mus-preset-card.p2{background:linear-gradient(135deg,#2563eb,#0e7490)}' +
-      '.mus-preset-card.p3{background:linear-gradient(135deg,#7c3aed,#db2777)}' +
-      '.mus-preset-card.p4{background:linear-gradient(135deg,#f43f5e,#f59e0b)}' +
-      '.mus-preset-card.p5{background:linear-gradient(135deg,#10b981,#0284c7)}' +
-      '.mus-stage-card{display:flex;flex-direction:column;align-items:center;gap:16px;padding:clamp(16px,2.6vw,26px);' +
-      'border-radius:20px;background:radial-gradient(circle at 50% 0%,rgba(168,85,247,0.22),rgba(10,16,38,0.92) 68%);' +
-      'border:1.5px solid rgba(168,85,247,0.45)}' +
-      '.mus-turntable{position:relative;width:244px;height:244px;display:grid;place-items:center;flex-shrink:0}' +
-      '.mus-turntable-glow{position:absolute;inset:-8px;border-radius:50%;pointer-events:none;' +
-      'background:radial-gradient(circle,rgba(236,72,153,0.38) 0%,rgba(168,85,247,0.24) 46%,rgba(56,189,248,0.14) 68%,transparent 76%);' +
-      'filter:blur(8px);transition:opacity 0.35s ease,transform 0.35s ease}' +
-      '.mus-turntable-glow.idle{opacity:0.35;transform:scale(0.92)}' +
-      '.mus-vinyl-disc{position:relative;z-index:1;width:222px;height:222px;border-radius:50%;display:grid;place-items:center;' +
-      'background:repeating-radial-gradient(circle at 50% 50%,#111827 0px,#111827 2px,#050814 3px,#0a1020 5px);' +
-      'border:2.5px solid rgba(244,114,182,0.62);' +
-      'box-shadow:0 18px 42px rgba(0,0,0,0.68),0 0 28px rgba(168,85,247,0.34),inset 0 0 24px rgba(56,189,248,0.2);' +
-      'animation:musSpin 6.5s linear infinite;will-change:transform}' +
-      '.mus-vinyl-disc::before{content:"";position:absolute;inset:2px;border-radius:50%;pointer-events:none;' +
-      'background:conic-gradient(from 25deg,rgba(255,255,255,0.16) 0deg,transparent 42deg,transparent 145deg,rgba(56,189,248,0.14) 185deg,transparent 230deg,rgba(236,72,153,0.14) 315deg,rgba(255,255,255,0.16) 360deg)}' +
-      '.mus-vinyl-disc.paused{animation-play-state:paused}' +
-      '.mus-vinyl-label{position:relative;z-index:2;width:124px;height:124px;border-radius:50%;overflow:hidden;' +
-      'border:3px solid rgba(250,204,21,0.74);box-shadow:0 0 0 4px rgba(4,9,24,0.92),0 0 22px rgba(236,72,153,0.44);background:#0c142a}' +
-      '.mus-vinyl-spindle{position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;' +
-      'background:radial-gradient(circle at 35% 35%,#f8fafc,#94a3b8 56%,#1e293b 100%);border:2px solid #020617;z-index:5;' +
-      'box-shadow:0 0 8px rgba(0,0,0,0.85);pointer-events:none}' +
-      '.mus-tonearm{position:absolute;top:14px;right:8px;width:54px;height:126px;z-index:4;pointer-events:none;' +
-      'transform-origin:38px 16px;transform:rotate(-8deg);transition:transform 0.55s cubic-bezier(0.22,1,0.36,1)}' +
-      '.mus-tonearm.engaged{transform:rotate(19deg)}' +
-      '.mus-tonearm-pivot{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;' +
-      'background:radial-gradient(circle at 35% 35%,#e2e8f0,#64748b 62%,#0f172a 100%);border:2px solid rgba(250,204,21,0.65);box-shadow:0 4px 12px rgba(0,0,0,0.6)}' +
-      '.mus-tonearm-rod{position:absolute;top:20px;right:14px;width:4px;height:90px;border-radius:999px;' +
-      'background:linear-gradient(180deg,#e2e8f0,#94a3b8,#cbd5e1);transform:rotate(12deg);transform-origin:top center;box-shadow:0 2px 6px rgba(0,0,0,0.5)}' +
-      '.mus-tonearm-head{position:absolute;bottom:6px;left:6px;width:14px;height:22px;border-radius:4px;' +
-      'background:linear-gradient(135deg,#f43f5e,#f59e0b);border:1px solid rgba(255,255,255,0.45);transform:rotate(24deg);box-shadow:0 0 12px rgba(244,63,94,0.65)}' +
-      '.mus-cover-img{width:100%;height:100%;object-fit:cover;display:block;transition:filter 0.65s ease,transform 0.65s ease}' +
-      '.mus-cover-img.blurred{filter:blur(16px);transform:scale(1.18)}' +
-      '.mus-cover-img.unblurred{filter:blur(0px);transform:scale(1);animation:musUnblur 0.65s ease both}' +
-      '@keyframes musUnblur{from{filter:blur(16px);transform:scale(1.18)}to{filter:blur(0px);transform:scale(1)}}' +
-      '.mus-vinyl-fallback{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;' +
-      'background:radial-gradient(circle,#3b0764 10%,#1e1b4b 54%,#020617 100%);color:#e2ecff;font-size:40px}' +
-      '@keyframes musSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}' +
-      '.mus-cover-badge{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-size:34px;font-weight:800;' +
-      'color:rgba(255,255,255,0.92);text-shadow:0 4px 18px rgba(0,0,0,0.85);pointer-events:none;z-index:3}' +
-      '.mus-eq{display:flex;align-items:flex-end;justify-content:center;gap:5px;height:58px;padding:9px 15px;border-radius:14px;' +
-      'background:rgba(4,9,24,0.8);border:1px solid rgba(168,85,247,0.36);box-shadow:inset 0 0 22px rgba(0,0,0,0.58),0 0 20px rgba(236,72,153,0.16)}' +
-      '.mus-eq-bar{position:relative;width:8px;height:14px;border-radius:4px 4px 2px 2px;overflow:hidden;will-change:height}' +
-      '.mus-eq-bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 4px,rgba(4,9,24,0.72) 4px 6px);pointer-events:none}' +
-      '.mus-eq-bar.v0{animation:musVuA 0.62s ease-in-out infinite alternate}' +
-      '.mus-eq-bar.v1{animation:musVuB 0.74s ease-in-out infinite alternate}' +
-      '.mus-eq-bar.v2{animation:musVuC 0.56s ease-in-out infinite alternate}' +
-      '.mus-eq.paused .mus-eq-bar{animation-play-state:paused;height:7px !important;opacity:0.35;box-shadow:none !important}' +
-      '@keyframes musVuA{0%{height:8px}35%{height:36px}68%{height:18px}100%{height:44px}}' +
-      '@keyframes musVuB{0%{height:12px}40%{height:42px}72%{height:14px}100%{height:34px}}' +
-      '@keyframes musVuC{0%{height:9px}30%{height:26px}65%{height:43px}100%{height:16px}}' +
-      '.mus-player-bar{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' +
-      'padding:10px 14px;border-radius:14px;background:rgba(5,10,24,0.82);border:1px solid rgba(255,255,255,0.14)}' +
-      '.mus-vol-wrap{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}' +
-      '.mus-vol-wrap input[type=range]{width:115px;accent-color:#ec4899;cursor:pointer}' +
-      '.mus-progress{width:100%;height:7px;border-radius:999px;background:rgba(255,255,255,0.09);overflow:hidden}' +
-      '.mus-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#ec4899,#a855f7,#38bdf8);transition:width 0.45s linear}' +
-      '.mus-final-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;' +
-      'background:linear-gradient(135deg,#fde047,#f97316);color:#1f1202;font-family:var(--mono);font-size:11px;font-weight:800;' +
-      'box-shadow:0 0 18px rgba(250,204,21,0.55);animation:pPulse 0.6s infinite alternate}' +
-      '.mus-type-form{display:flex;gap:8px;width:100%;max-width:560px;flex-wrap:wrap}' +
-      '.mus-type-form input{flex:1;min-width:210px;font-size:15px;padding:12px 14px}' +
-      '.mus-reveal-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center;width:100%}' +
-      '.mus-reveal-meta{display:flex;flex-direction:column;gap:6px;max-width:460px;text-align:left}' +
-      '.mus-shape{width:30px;height:30px;border-radius:9px;background:rgba(0,0,0,0.28);display:grid;place-items:center;font-size:15px;flex-shrink:0}' +
-      '.mus-count-pill{padding:3px 9px;border-radius:999px;background:rgba(0,0,0,0.34);font-family:var(--mono);font-size:12px;font-weight:800;flex-shrink:0}' +
-      '.mus-streak{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(251,146,60,0.22);border:1px solid #fb923c;color:#fed7aa;font-family:var(--mono);font-size:11px;font-weight:800}' +
-      '.mus-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0}' +
-      '.mus-pod{border-radius:16px;padding:14px 10px;text-align:center;border:1.5px solid var(--line);background:rgba(255,255,255,0.05)}' +
-      '.mus-pod.r1{border-color:#facc15;background:linear-gradient(180deg,rgba(250,204,21,0.24),rgba(15,23,42,0.92));padding-top:24px}' +
-      '.mus-pod.r2{border-color:#cbd5e1;background:linear-gradient(180deg,rgba(203,213,225,0.16),rgba(15,23,42,0.92))}' +
-      '.mus-pod.r3{border-color:#fb923c;background:linear-gradient(180deg,rgba(251,146,60,0.16),rgba(15,23,42,0.92))}' +
-      '@media(max-width:720px){.mus-preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mus-podium{grid-template-columns:1fr}.mus-reveal-meta{text-align:center;align-items:center}}' +
-      '@media(max-width:460px){.mus-preset-grid{grid-template-columns:1fr}}';
-    document.head.appendChild(st);
-  }
+  API.injectStyle('musExtraCss',
+    '.mus-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}' +
+    '.mus-preset-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;' +
+    'border-radius:15px;border:2px solid rgba(255,255,255,0.16);color:#fff;cursor:pointer;text-align:left;' +
+    'transition:transform 0.13s,box-shadow 0.16s,border-color 0.16s,filter 0.14s}' +
+    '.mus-preset-card:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 12px 26px rgba(0,0,0,0.4)}' +
+    '.mus-preset-card.active{border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,0.42),0 14px 30px rgba(0,0,0,0.42)}' +
+    '.mus-preset-card:disabled{cursor:default;opacity:0.86}' +
+    '.mus-preset-card.p0{background:linear-gradient(135deg,#ec4899,#8b5cf6)}' +
+    '.mus-preset-card.p1{background:linear-gradient(135deg,#ef4444,#b45309)}' +
+    '.mus-preset-card.p2{background:linear-gradient(135deg,#2563eb,#0e7490)}' +
+    '.mus-preset-card.p3{background:linear-gradient(135deg,#7c3aed,#db2777)}' +
+    '.mus-preset-card.p4{background:linear-gradient(135deg,#f43f5e,#f59e0b)}' +
+    '.mus-preset-card.p5{background:linear-gradient(135deg,#10b981,#0284c7)}' +
+    '.mus-stage-card{display:flex;flex-direction:column;align-items:center;gap:16px;padding:clamp(16px,2.6vw,26px);' +
+    'border-radius:20px;background:radial-gradient(circle at 50% 0%,rgba(168,85,247,0.22),rgba(10,16,38,0.92) 68%);' +
+    'border:1.5px solid rgba(168,85,247,0.45)}' +
+    '.mus-turntable{position:relative;width:244px;height:244px;display:grid;place-items:center;flex-shrink:0}' +
+    '.mus-turntable-glow{position:absolute;inset:-8px;border-radius:50%;pointer-events:none;' +
+    'background:radial-gradient(circle,rgba(236,72,153,0.38) 0%,rgba(168,85,247,0.24) 46%,rgba(56,189,248,0.14) 68%,transparent 76%);' +
+    'filter:blur(8px);transition:opacity 0.35s ease,transform 0.35s ease}' +
+    '.mus-turntable-glow.idle{opacity:0.35;transform:scale(0.92)}' +
+    '.mus-vinyl-disc{position:relative;z-index:1;width:222px;height:222px;border-radius:50%;display:grid;place-items:center;' +
+    'background:repeating-radial-gradient(circle at 50% 50%,#111827 0px,#111827 2px,#050814 3px,#0a1020 5px);' +
+    'border:2.5px solid rgba(244,114,182,0.62);' +
+    'box-shadow:0 18px 42px rgba(0,0,0,0.68),0 0 28px rgba(168,85,247,0.34),inset 0 0 24px rgba(56,189,248,0.2);' +
+    'animation:musSpin 6.5s linear infinite;will-change:transform}' +
+    '.mus-vinyl-disc::before{content:"";position:absolute;inset:2px;border-radius:50%;pointer-events:none;' +
+    'background:conic-gradient(from 25deg,rgba(255,255,255,0.16) 0deg,transparent 42deg,transparent 145deg,rgba(56,189,248,0.14) 185deg,transparent 230deg,rgba(236,72,153,0.14) 315deg,rgba(255,255,255,0.16) 360deg)}' +
+    '.mus-vinyl-disc.paused{animation-play-state:paused}' +
+    '.mus-vinyl-label{position:relative;z-index:2;width:124px;height:124px;border-radius:50%;overflow:hidden;' +
+    'border:3px solid rgba(250,204,21,0.74);box-shadow:0 0 0 4px rgba(4,9,24,0.92),0 0 22px rgba(236,72,153,0.44);background:#0c142a}' +
+    '.mus-vinyl-spindle{position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;' +
+    'background:radial-gradient(circle at 35% 35%,#f8fafc,#94a3b8 56%,#1e293b 100%);border:2px solid #020617;z-index:5;' +
+    'box-shadow:0 0 8px rgba(0,0,0,0.85);pointer-events:none}' +
+    '.mus-tonearm{position:absolute;top:14px;right:8px;width:54px;height:126px;z-index:4;pointer-events:none;' +
+    'transform-origin:38px 16px;transform:rotate(-8deg);transition:transform 0.55s cubic-bezier(0.22,1,0.36,1)}' +
+    '.mus-tonearm.engaged{transform:rotate(19deg)}' +
+    '.mus-tonearm-pivot{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;' +
+    'background:radial-gradient(circle at 35% 35%,#e2e8f0,#64748b 62%,#0f172a 100%);border:2px solid rgba(250,204,21,0.65);box-shadow:0 4px 12px rgba(0,0,0,0.6)}' +
+    '.mus-tonearm-rod{position:absolute;top:20px;right:14px;width:4px;height:90px;border-radius:999px;' +
+    'background:linear-gradient(180deg,#e2e8f0,#94a3b8,#cbd5e1);transform:rotate(12deg);transform-origin:top center;box-shadow:0 2px 6px rgba(0,0,0,0.5)}' +
+    '.mus-tonearm-head{position:absolute;bottom:6px;left:6px;width:14px;height:22px;border-radius:4px;' +
+    'background:linear-gradient(135deg,#f43f5e,#f59e0b);border:1px solid rgba(255,255,255,0.45);transform:rotate(24deg);box-shadow:0 0 12px rgba(244,63,94,0.65)}' +
+    '.mus-cover-img{width:100%;height:100%;object-fit:cover;display:block;transition:filter 0.65s ease,transform 0.65s ease}' +
+    '.mus-cover-img.blurred{filter:blur(16px);transform:scale(1.18)}' +
+    '.mus-cover-img.unblurred{filter:blur(0px);transform:scale(1);animation:musUnblur 0.65s ease both}' +
+    '@keyframes musUnblur{from{filter:blur(16px);transform:scale(1.18)}to{filter:blur(0px);transform:scale(1)}}' +
+    '.mus-vinyl-fallback{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;' +
+    'background:radial-gradient(circle,#3b0764 10%,#1e1b4b 54%,#020617 100%);color:#e2ecff;font-size:40px}' +
+    '@keyframes musSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}' +
+    '.mus-cover-badge{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-size:34px;font-weight:800;' +
+    'color:rgba(255,255,255,0.92);text-shadow:0 4px 18px rgba(0,0,0,0.85);pointer-events:none;z-index:3}' +
+    '.mus-eq{display:flex;align-items:flex-end;justify-content:center;gap:5px;height:58px;padding:9px 15px;border-radius:14px;' +
+    'background:rgba(4,9,24,0.8);border:1px solid rgba(168,85,247,0.36);box-shadow:inset 0 0 22px rgba(0,0,0,0.58),0 0 20px rgba(236,72,153,0.16)}' +
+    '.mus-eq-bar{position:relative;width:8px;height:14px;border-radius:4px 4px 2px 2px;overflow:hidden;will-change:height}' +
+    '.mus-eq-bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 4px,rgba(4,9,24,0.72) 4px 6px);pointer-events:none}' +
+    '.mus-eq-bar.v0{animation:musVuA 0.62s ease-in-out infinite alternate}' +
+    '.mus-eq-bar.v1{animation:musVuB 0.74s ease-in-out infinite alternate}' +
+    '.mus-eq-bar.v2{animation:musVuC 0.56s ease-in-out infinite alternate}' +
+    '.mus-eq.paused .mus-eq-bar{animation-play-state:paused;height:7px !important;opacity:0.35;box-shadow:none !important}' +
+    '@keyframes musVuA{0%{height:8px}35%{height:36px}68%{height:18px}100%{height:44px}}' +
+    '@keyframes musVuB{0%{height:12px}40%{height:42px}72%{height:14px}100%{height:34px}}' +
+    '@keyframes musVuC{0%{height:9px}30%{height:26px}65%{height:43px}100%{height:16px}}' +
+    '.mus-player-bar{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' +
+    'padding:10px 14px;border-radius:14px;background:rgba(5,10,24,0.82);border:1px solid rgba(255,255,255,0.14)}' +
+    '.mus-vol-wrap{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}' +
+    '.mus-vol-wrap input[type=range]{width:115px;accent-color:#ec4899;cursor:pointer}' +
+    '.mus-progress{width:100%;height:7px;border-radius:999px;background:rgba(255,255,255,0.09);overflow:hidden}' +
+    '.mus-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#ec4899,#a855f7,#38bdf8);transition:width 0.45s linear}' +
+    '.mus-final-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;' +
+    'background:linear-gradient(135deg,#fde047,#f97316);color:#1f1202;font-family:var(--mono);font-size:11px;font-weight:800;' +
+    'box-shadow:0 0 18px rgba(250,204,21,0.55);animation:pPulse 0.6s infinite alternate}' +
+    '.mus-type-form{display:flex;gap:8px;width:100%;max-width:560px;flex-wrap:wrap}' +
+    '.mus-type-form input{flex:1;min-width:210px;font-size:15px;padding:12px 14px}' +
+    '.mus-reveal-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center;width:100%}' +
+    '.mus-reveal-meta{display:flex;flex-direction:column;gap:6px;max-width:460px;text-align:left}' +
+    '.mus-shape{width:30px;height:30px;border-radius:9px;background:rgba(0,0,0,0.28);display:grid;place-items:center;font-size:15px;flex-shrink:0}' +
+    '.mus-count-pill{padding:3px 9px;border-radius:999px;background:rgba(0,0,0,0.34);font-family:var(--mono);font-size:12px;font-weight:800;flex-shrink:0}' +
+    '.mus-streak{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(251,146,60,0.22);border:1px solid #fb923c;color:#fed7aa;font-family:var(--mono);font-size:11px;font-weight:800}' +
+    '.mus-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0}' +
+    '.mus-pod{border-radius:16px;padding:14px 10px;text-align:center;border:1.5px solid var(--line);background:rgba(255,255,255,0.05)}' +
+    '.mus-pod.r1{border-color:#facc15;background:linear-gradient(180deg,rgba(250,204,21,0.24),rgba(15,23,42,0.92));padding-top:24px}' +
+    '.mus-pod.r2{border-color:#cbd5e1;background:linear-gradient(180deg,rgba(203,213,225,0.16),rgba(15,23,42,0.92))}' +
+    '.mus-pod.r3{border-color:#fb923c;background:linear-gradient(180deg,rgba(251,146,60,0.16),rgba(15,23,42,0.92))}' +
+    '@media(max-width:720px){.mus-preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mus-podium{grid-template-columns:1fr}.mus-reveal-meta{text-align:center;align-items:center}}' +
+    '@media(max-width:460px){.mus-preset-grid{grid-template-columns:1fr}}'
+  );
 
   var SHAPES = ['▲', '◆', '●', '■'];
   var LS_VOL = 'giga_music_vol_v1';
@@ -2461,7 +3101,10 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
 
       if (g.phase !== lastPhase) {
         if (g.phase === 'reveal') API.sfx.reveal();
-        else if (g.phase === 'finished') API.sfx.win();
+        else if (g.phase === 'finished') {
+        if (API.sfx.fanfare) API.sfx.fanfare();
+        else API.sfx.win();
+      }
         if (g.phase !== 'lobby') {
           isPreparing = false;
           localCustomQuery = null;

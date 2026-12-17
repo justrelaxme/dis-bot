@@ -10,35 +10,52 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
   if (!API) return;
 
   function ensureStyle() {
-    if (document.getElementById('pokerClientStyle')) return;
-    var st = document.createElement('style');
-    st.id = 'pokerClientStyle';
-    st.textContent = [
+    API.injectStyle('pokerClientStyle', [
       '.pkr-wrap{display:flex;flex-direction:column;gap:14px;}',
 
+      /* ── VIP Лобби Монте-Карло ── */
+      '.pkr-lobby-hero{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:24px 18px 20px;border-radius:26px;background:radial-gradient(ellipse at 50% 30%,#146b43 0%,#083b24 62%,#041c11 100%);border:2.5px solid #e6c886;box-shadow:0 22px 54px rgba(0,0,0,0.58),inset 0 0 0 5px rgba(19,13,10,0.65),inset 0 0 54px rgba(0,0,0,0.52);}',
+      '.pkr-lobby-crest{display:inline-flex;flex-direction:column;align-items:center;gap:4px;}',
+      '.pkr-lobby-svg{width:min(320px,92%);height:auto;filter:drop-shadow(0 6px 16px rgba(0,0,0,0.55));}',
+      '.pkr-lobby-sub{margin:0;font-size:13px;color:#d9eadf;max-width:480px;}',
+      '.pkr-lobby-ring{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%;max-width:680px;padding:6px 0;}',
+      '.pkr-lobby-seat{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:999px;background:linear-gradient(160deg,#1f140f,#130d0a);border:1.5px solid rgba(230,200,134,0.58);box-shadow:0 6px 16px rgba(0,0,0,0.42);font-size:12px;font-weight:800;color:#faf5e8;}',
+      '.pkr-lobby-seat.me{border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,0.28),0 8px 18px rgba(0,0,0,0.48);}',
+      '.pkr-lobby-seat.empty{background:rgba(4,22,14,0.46);border:1.5px dashed rgba(230,200,134,0.3);color:rgba(230,200,134,0.55);font-weight:700;padding:8px 14px;}',
+
+      /* ── Глиняные покерные фишки (CSS-полоски) ── */
+      '.pkr-chip-dot{display:inline-block;width:15px;height:15px;border-radius:50%;flex-shrink:0;vertical-align:middle;border:2px dashed rgba(255,255,255,0.88);box-shadow:inset 0 0 0 2.5px rgba(0,0,0,0.26),0 2px 4px rgba(0,0,0,0.45);}',
+      '.pkr-chip-dot.gold{background:radial-gradient(circle,#fef08a 0 36%,#d97706 38% 100%);}',
+      '.pkr-chip-dot.red{background:radial-gradient(circle,#fecaca 0 36%,#dc2626 38% 100%);}',
+      '.pkr-chip-dot.green{background:radial-gradient(circle,#a7f3d0 0 36%,#059669 38% 100%);}',
+      '.pkr-chip-dot.ebony{background:radial-gradient(circle,#e6c886 0 34%,#1c1917 36% 100%);}',
+      '.pkr-chip-stack{display:inline-flex;align-items:center;margin-right:2px;}',
+      '.pkr-chip-stack .pkr-chip-dot{margin-left:-6px;}',
+      '.pkr-chip-stack .pkr-chip-dot:first-child{margin-left:0;}',
+
       /* ── VIP Изумрудный овальный покерный стол ── */
-      '.pkr-table-shell{position:relative;border-radius:36px;padding:12px;background:linear-gradient(155deg,#432818 0%,#241209 55%,#130905 100%);border:2px solid rgba(250,204,21,0.48);box-shadow:0 22px 54px rgba(0,0,0,0.62),inset 0 2px 4px rgba(255,232,163,0.22);}',
-      '.pkr-oval-felt{position:relative;border-radius:28px;padding:16px 14px 18px;background:radial-gradient(ellipse at 50% 44%,#177a4d 0%,#0c4d2f 56%,#052617 100%);border:2px solid rgba(250,204,21,0.34);box-shadow:inset 0 0 70px rgba(0,0,0,0.58),inset 0 0 0 1px rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:14px;overflow:hidden;}',
-      '.pkr-oval-felt::before{content:"";position:absolute;inset:12px;border-radius:999px;border:1.5px dashed rgba(250,204,21,0.22);pointer-events:none;}',
+      '.pkr-table-shell{position:relative;border-radius:36px;padding:12px;background:linear-gradient(155deg,#432818 0%,#241209 55%,#130905 100%);border:2px solid rgba(230,200,134,0.58);box-shadow:0 22px 54px rgba(0,0,0,0.62),inset 0 2px 4px rgba(255,232,163,0.24);}',
+      '.pkr-oval-felt{position:relative;border-radius:28px;padding:16px 14px 18px;background:radial-gradient(ellipse at 50% 44%,#177a4d 0%,#0c4d2f 56%,#052617 100%);border:2px solid rgba(230,200,134,0.4);box-shadow:inset 0 0 70px rgba(0,0,0,0.58),inset 0 0 0 1px rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:14px;overflow:hidden;}',
+      '.pkr-oval-felt::before{content:"";position:absolute;inset:12px;border-radius:999px;border:1.5px dashed rgba(230,200,134,0.24);pointer-events:none;}',
 
       '.pkr-felt-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}',
-      '.pkr-street-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-family:var(--display);font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;background:rgba(4,19,12,0.74);border:1.5px solid rgba(250,204,21,0.5);color:#fef08a;}',
-      '.pkr-blinds-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-family:var(--mono);font-size:11px;font-weight:700;background:rgba(4,19,12,0.62);border:1px solid rgba(255,255,255,0.16);color:#d1fae5;}',
+      '.pkr-street-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-family:var(--display);font-size:11px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;background:#130d0a;border:1.5px solid #e6c886;color:#f6e4bc;}',
+      '.pkr-blinds-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-family:var(--mono);font-size:11px;font-weight:700;background:rgba(19,13,10,0.72);border:1px solid rgba(230,200,134,0.34);color:#e7dfc8;}',
 
-      /* ── Места игроков вокруг стола ── */
+      /* ── Места игроков вокруг стола (эбеновое дерево + шампань-золото) ── */
       '.pkr-opp-ring{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;}',
-      '.pkr-seat{position:relative;flex:0 1 178px;min-width:146px;max-width:210px;padding:9px 10px;border-radius:16px;background:rgba(7,15,26,0.86);border:1.5px solid rgba(255,255,255,0.16);display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 20px rgba(0,0,0,0.42);transition:transform 0.16s,border-color 0.2s,box-shadow 0.2s,opacity 0.2s;}',
-      '.pkr-seat.me{border-color:rgba(56,189,248,0.62);background:rgba(12,26,46,0.9);}',
-      '.pkr-seat.turn{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,0.42),0 0 26px rgba(250,204,21,0.34);transform:translateY(-2px);animation:pkrTurnGlow 1.2s ease-in-out infinite alternate;}',
-      '.pkr-seat.allin{border-color:#fb923c;box-shadow:0 0 0 2px rgba(249,115,22,0.45),0 0 22px rgba(249,115,22,0.32);}',
-      '.pkr-seat.winner{border-color:#34d399;box-shadow:0 0 0 2.5px rgba(52,211,153,0.65),0 0 28px rgba(16,185,129,0.45);}',
+      '.pkr-seat{position:relative;flex:0 1 182px;min-width:148px;max-width:212px;padding:9px 10px;border-radius:16px;background:linear-gradient(160deg,#1d140f 0%,#130d0a 100%);border:1.5px solid rgba(230,200,134,0.46);display:flex;flex-direction:column;gap:6px;box-shadow:0 10px 22px rgba(0,0,0,0.5),inset 0 1px 0 rgba(246,228,188,0.16);transition:transform 0.16s,border-color 0.2s,box-shadow 0.2s,opacity 0.2s;color:#faf5e8;}',
+      '.pkr-seat.me{border-color:#e6c886;background:linear-gradient(160deg,#291b14 0%,#160e0a 100%);}',
+      '.pkr-seat.turn{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,0.45),0 0 26px rgba(250,204,21,0.36);transform:translateY(-2px);animation:pkrTurnGlow 1.2s ease-in-out infinite alternate;}',
+      '.pkr-seat.allin{border-color:#fb923c;box-shadow:0 0 0 2px rgba(249,115,22,0.48),0 0 22px rgba(249,115,22,0.34);}',
+      '.pkr-seat.winner{border-color:#34d399;box-shadow:0 0 0 2.5px rgba(52,211,153,0.68),0 0 28px rgba(16,185,129,0.48);}',
       '.pkr-seat.folded{opacity:0.48;filter:grayscale(0.55);}',
-      '@keyframes pkrTurnGlow{from{box-shadow:0 0 0 2px rgba(250,204,21,0.32),0 0 14px rgba(250,204,21,0.22);}to{box-shadow:0 0 0 3px rgba(250,204,21,0.68),0 0 28px rgba(250,204,21,0.46);}}',
+      '@keyframes pkrTurnGlow{from{box-shadow:0 0 0 2px rgba(230,200,134,0.38),0 0 14px rgba(250,204,21,0.22);}to{box-shadow:0 0 0 3px rgba(250,204,21,0.72),0 0 28px rgba(250,204,21,0.48);}}',
 
       '.pkr-seat-head{display:flex;align-items:center;gap:7px;min-width:0;}',
-      '.pkr-seat-name{font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;}',
+      '.pkr-seat-name{font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;color:#faf5e8;}',
       '.pkr-chips-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}',
-      '.pkr-stack{font-family:var(--mono);font-size:12px;font-weight:800;color:#fde047;display:inline-flex;align-items:center;gap:3px;}',
+      '.pkr-stack{font-family:var(--mono);font-size:12px;font-weight:800;color:#f3dca4;display:inline-flex;align-items:center;gap:5px;}',
       '.pkr-pos-badges{display:inline-flex;gap:3px;align-items:center;}',
       '.pkr-pos-chip{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;font-family:var(--mono);font-size:10px;font-weight:900;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,0.45);}',
       '.pkr-pos-chip.d{background:linear-gradient(135deg,#fef08a,#eab308);color:#1c1102;border:1.5px solid #fff;}',
@@ -47,28 +64,29 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
 
       '.pkr-seat-cards{display:flex;align-items:center;justify-content:center;gap:5px;min-height:56px;}',
       '.pkr-seat-foot{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;}',
-      '.pkr-bet-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-family:var(--mono);font-size:10px;font-weight:800;background:rgba(250,204,21,0.18);border:1px solid rgba(250,204,21,0.58);color:#fef08a;}',
-      '.pkr-act-tag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,0.09);color:#cbd5e1;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;}',
+      '.pkr-bet-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 5px;border-radius:999px;font-family:var(--mono);font-size:10px;font-weight:800;background:rgba(230,200,134,0.18);border:1px solid #e6c886;color:#fef08a;}',
+      '.pkr-act-tag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(230,200,134,0.1);border:1px solid rgba(230,200,134,0.22);color:#e7dfc8;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;}',
       '.pkr-act-tag.win{background:rgba(52,211,153,0.24);border:1px solid rgba(52,211,153,0.68);color:#bbf7d0;}',
       '.pkr-act-tag.allin{background:rgba(249,115,22,0.28);border:1px solid rgba(251,146,60,0.72);color:#ffedd5;}',
 
       /* ── Центр стола: банк и 5 общих карт ── */
       '.pkr-board-center{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px 6px;}',
       '.pkr-pot-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;}',
-      '.pkr-pot-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 18px;border-radius:999px;background:linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.92));border:2px solid rgba(250,204,21,0.76);box-shadow:0 8px 24px rgba(0,0,0,0.45),0 0 22px rgba(250,204,21,0.26);font-family:var(--display);font-size:14px;font-weight:800;color:#fef08a;}',
+      '.pkr-pot-pill{display:inline-flex;align-items:center;gap:9px;padding:7px 18px 7px 13px;border-radius:999px;background:linear-gradient(135deg,#241610,#130d0a);border:2px solid #e6c886;box-shadow:0 8px 24px rgba(0,0,0,0.52),0 0 22px rgba(230,200,134,0.28);font-family:var(--display);font-size:14px;font-weight:800;color:#f6e4bc;}',
       '.pkr-sidepots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;}',
-      '.pkr-sidepot-chip{font-family:var(--mono);font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(4,19,12,0.7);border:1px solid rgba(250,204,21,0.38);color:#fde68a;}',
+      '.pkr-sidepot-chip{font-family:var(--mono);font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(19,13,10,0.78);border:1px solid rgba(230,200,134,0.46);color:#f3dca4;}',
 
       '.pkr-comm-row{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;}',
-      '.pkr-slot{width:76px;height:108px;border-radius:12px;border:2px solid rgba(250,204,21,0.34);background:rgba(3,20,12,0.42);box-shadow:inset 0 0 18px rgba(0,0,0,0.46);display:flex;align-items:center;justify-content:center;position:relative;}',
-      '.pkr-slot-empty-mark{font-size:20px;opacity:0.2;color:#fef08a;user-select:none;}',
+      '.pkr-slot{width:76px;height:108px;border-radius:12px;border:2px solid rgba(230,200,134,0.38);background:rgba(3,20,12,0.42);box-shadow:inset 0 0 18px rgba(0,0,0,0.46);display:flex;align-items:center;justify-content:center;position:relative;}',
+      '.pkr-slot-empty-mark{font-size:20px;opacity:0.22;color:#e6c886;user-select:none;}',
 
       /* ── Глянцевые игральные карты ── */
-      '.pkr-card{position:relative;width:74px;height:106px;border-radius:11px;border:1.5px solid #cbd5e1;background:linear-gradient(165deg,#ffffff 0%,#f8fafc 62%,#e2e8f0 100%);color:#0f172a;box-shadow:0 8px 18px rgba(0,0,0,0.48),inset 0 1px 0 #ffffff;display:flex;align-items:center;justify-content:center;user-select:none;overflow:hidden;animation:pkrDealPop 0.22s cubic-bezier(0.22,1,0.36,1);}',
+      '.pkr-card{position:relative;width:74px;height:106px;border-radius:11px;border:1.5px solid #cbd5e1;background:linear-gradient(165deg,#ffffff 0%,#f8fafc 62%,#e2e8f0 100%);color:#0f172a;box-shadow:0 8px 18px rgba(0,0,0,0.48),inset 0 1px 0 #ffffff;display:flex;align-items:center;justify-content:center;user-select:none;overflow:hidden;animation:pkrDealPop 0.22s cubic-bezier(0.22,1,0.36,1);transition:transform 0.18s cubic-bezier(0.22,1,0.36,1),box-shadow 0.18s;}',
       '@keyframes pkrDealPop{from{transform:scale(0.84) translateY(-8px);opacity:0.4;}to{transform:scale(1) translateY(0);opacity:1;}}',
       '.pkr-card::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.45) 0%,transparent 48%,rgba(15,23,42,0.06) 100%);pointer-events:none;}',
       '.pkr-card.red{color:#dc2626;}',
-      '.pkr-card.hi{border:2.5px solid #facc15;box-shadow:0 0 0 2px rgba(250,204,21,0.45),0 10px 24px rgba(250,204,21,0.36);}',
+      '.pkr-card.hi{border:2.5px solid #e6c886;box-shadow:0 0 0 2px rgba(230,200,134,0.55),0 10px 26px rgba(250,204,21,0.42);animation:pkrComboGlow 1.35s ease-in-out infinite alternate;}',
+      '@keyframes pkrComboGlow{from{box-shadow:0 0 0 2px rgba(230,200,134,0.45),0 8px 20px rgba(250,204,21,0.28);}to{box-shadow:0 0 0 3px #fde047,0 12px 30px rgba(250,204,21,0.56);}}',
       '.pkr-card.lg{width:88px;height:126px;border-radius:13px;}',
       '.pkr-card.sm{width:40px;height:56px;border-radius:7px;border-width:1px;}',
       '.pkr-card-tl,.pkr-card-br{position:absolute;display:flex;flex-direction:column;align-items:center;line-height:0.95;font-weight:900;}',
@@ -87,32 +105,34 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
       '.pkr-card.sm .pkr-card-mid{font-size:18px;margin-top:8px;}',
 
       /* ── Рубашка карты ── */
-      '.pkr-back{width:40px;height:56px;border-radius:7px;border:2px solid #f8fafc;background:repeating-linear-gradient(45deg,#7f1d1d 0,#7f1d1d 4px,#991b1b 4px,#991b1b 8px);box-shadow:0 5px 12px rgba(0,0,0,0.48),inset 0 0 0 2px rgba(250,204,21,0.52);display:grid;place-items:center;position:relative;overflow:hidden;}',
-      '.pkr-back::after{content:"♦";font-size:14px;color:rgba(250,204,21,0.72);}',
+      '.pkr-back{width:40px;height:56px;border-radius:7px;border:2px solid #f8fafc;background:repeating-linear-gradient(45deg,#7f1d1d 0,#7f1d1d 4px,#991b1b 4px,#991b1b 8px);box-shadow:0 5px 12px rgba(0,0,0,0.48),inset 0 0 0 2px rgba(230,200,134,0.58);display:grid;place-items:center;position:relative;overflow:hidden;}',
+      '.pkr-back::after{content:"♦";font-size:14px;color:rgba(230,200,134,0.8);}',
 
-      '.pkr-ticker{position:relative;z-index:2;width:100%;max-width:680px;margin:0 auto;padding:8px 14px;border-radius:12px;background:rgba(4,16,10,0.72);border:1px solid rgba(255,255,255,0.14);font-size:12px;font-weight:700;color:#d1fae5;text-align:center;}',
-      '.pkr-showdown-banner{position:relative;z-index:2;width:100%;max-width:680px;margin:0 auto;padding:12px 16px;border-radius:15px;background:linear-gradient(135deg,rgba(16,185,129,0.28),rgba(250,204,21,0.22));border:2px solid rgba(250,204,21,0.75);box-shadow:0 10px 28px rgba(0,0,0,0.4);text-align:center;display:flex;flex-direction:column;gap:5px;}',
+      '.pkr-ticker{position:relative;z-index:2;width:100%;max-width:680px;margin:0 auto;padding:8px 14px;border-radius:12px;background:rgba(19,13,10,0.78);border:1px solid rgba(230,200,134,0.34);font-size:12px;font-weight:700;color:#f3ead6;text-align:center;}',
+      '.pkr-showdown-banner{position:relative;z-index:2;width:100%;max-width:680px;margin:0 auto;padding:12px 16px;border-radius:15px;background:linear-gradient(135deg,rgba(19,13,10,0.9),rgba(16,85,52,0.88));border:2px solid #e6c886;box-shadow:0 10px 28px rgba(0,0,0,0.48);text-align:center;display:flex;flex-direction:column;gap:5px;}',
 
       /* ── Панель героя и ставок ── */
       '.pkr-hero-panel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;}',
       '.pkr-hero-cards-box{display:flex;flex-direction:column;align-items:center;gap:8px;}',
-      '.pkr-hero-cards{display:flex;align-items:center;gap:10px;}',
-      '.pkr-hand-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:800;background:linear-gradient(135deg,rgba(16,185,129,0.24),rgba(250,204,21,0.2));border:1.5px solid rgba(52,211,153,0.62);color:#ecfdf5;white-space:nowrap;}',
+      '.pkr-hero-cards{display:flex;align-items:center;padding:6px 4px 2px;}',
+      '.pkr-hero-cards .pkr-card.lg:first-child{transform:rotate(-5deg);}',
+      '.pkr-hero-cards .pkr-card.lg:last-child{margin-left:-14px;transform:rotate(5deg);}',
+      '.pkr-hero-cards .pkr-card.lg:hover{transform:translateY(-12px) rotate(0deg) scale(1.06);z-index:5;}',
+      '.pkr-hand-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:800;background:linear-gradient(135deg,rgba(19,13,10,0.88),rgba(16,85,52,0.52));border:1.5px solid #e6c886;color:#f6e4bc;white-space:nowrap;}',
       '.pkr-controls-col{display:flex;flex-direction:column;gap:10px;min-width:0;}',
       '.pkr-action-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}',
-      '.pkr-raise-box{padding:10px 12px;border-radius:14px;background:rgba(5,11,24,0.72);border:1px solid rgba(250,204,21,0.34);display:flex;flex-direction:column;gap:8px;}',
+      '.pkr-raise-box{padding:10px 12px;border-radius:14px;background:rgba(19,13,10,0.82);border:1.5px solid rgba(230,200,134,0.42);display:flex;flex-direction:column;gap:8px;}',
       '.pkr-preset-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;}',
       '.pkr-slider-row{display:flex;align-items:center;gap:10px;}',
-      '.pkr-range{flex:1;accent-color:#facc15;cursor:pointer;height:6px;}',
-      '.pkr-range-val{font-family:var(--mono);font-size:14px;font-weight:800;color:#fde047;min-width:70px;text-align:right;}',
+      '.pkr-range{flex:1;accent-color:#e6c886;cursor:pointer;height:6px;}',
+      '.pkr-range-val{font-family:var(--mono);font-size:14px;font-weight:800;color:#f6e4bc;min-width:70px;text-align:right;}',
 
-      '.pkr-podium{text-align:center;padding:24px 18px;border-radius:20px;border:2px solid rgba(250,204,21,0.72);background:radial-gradient(85% 95% at 50% 0%,rgba(16,185,129,0.32),rgba(13,20,39,0.95));box-shadow:0 18px 44px rgba(0,0,0,0.45);}',
-      '.pkr-rank-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);font-size:13px;font-weight:700;}',
-      '.pkr-rank-row.first{background:rgba(250,204,21,0.16);border-color:rgba(250,204,21,0.58);}',
+      '.pkr-podium{text-align:center;padding:24px 18px;border-radius:20px;border:2px solid #e6c886;background:radial-gradient(85% 95% at 50% 0%,rgba(16,120,76,0.34),#130d0a);box-shadow:0 18px 44px rgba(0,0,0,0.5);}',
+      '.pkr-rank-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:12px;background:rgba(19,13,10,0.68);border:1px solid rgba(230,200,134,0.24);font-size:13px;font-weight:700;}',
+      '.pkr-rank-row.first{background:rgba(230,200,134,0.18);border-color:#e6c886;}',
 
       '@media (max-width:740px){.pkr-hero-panel{grid-template-columns:1fr;justify-items:center;}.pkr-controls-col{width:100%;}.pkr-slot{width:56px;height:80px;}.pkr-card{width:54px;height:78px;}.pkr-card-rk{font-size:11px;}.pkr-card-su{font-size:10px;}.pkr-card-mid{font-size:24px;}.pkr-card.lg{width:74px;height:106px;}.pkr-card.lg .pkr-card-mid{font-size:32px;}.pkr-seat{min-width:132px;flex:1 1 132px;}}'
-    ].join('');
-    document.head.appendChild(st);
+    ].join(''));
   }
 
   var SUITS = {
@@ -175,21 +195,21 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
   function handleTransitions(g, meId) {
     if (prevStreet !== null && g.street !== prevStreet) {
       if (g.street === 'flop' || g.street === 'turn' || g.street === 'river') {
-        API.sfx.reveal();
+        API.sfx.cardFlip();
       } else if (g.street === 'showdown') {
         var myWon = false;
         (g.seats || []).forEach(function (s) {
           if (s.playerId === meId && s.wonAmount > 0) myWon = true;
         });
-        if (myWon) API.sfx.win();
+        if (myWon) API.sfx.fanfare();
         else API.sfx.reveal();
       } else if (g.street === 'finished') {
-        API.sfx.win();
+        API.sfx.fanfare();
       }
     }
     if (g.lastAction && g.lastAction.ts && g.lastAction.ts !== prevActionTs && prevActionTs !== 0) {
-      if (g.lastAction.type === 'raise' || g.lastAction.type === 'all_in') API.sfx.pop();
-      else if (g.lastAction.type === 'call' || g.lastAction.type === 'check') API.sfx.click();
+      if (g.lastAction.type === 'raise' || g.lastAction.type === 'all_in' || g.lastAction.type === 'call') API.sfx.chipClink();
+      else if (g.lastAction.type === 'check') API.sfx.click();
     }
     prevStreet = g.street;
     prevHandNum = g.handNumber;
@@ -225,45 +245,56 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
       '<button type="button" class="' + (cfg.autoRebuy ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-pkr-cfg="rebuy" data-val="true">♻️ Авто-докупка</button>' +
       '<button type="button" class="' + (!cfg.autoRebuy ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-pkr-cfg="rebuy" data-val="false">🏆 На выбывание</button>';
 
-    var rosterHtml = seats.map(function (s, idx) {
+    var seatMedallions = seats.map(function (s) {
       var isMe = s.playerId === meId;
-      return '<div class="pkr-rank-row' + (isMe ? ' first' : '') + '">' +
-        '<span class="p-badge">#' + (idx + 1) + '</span>' +
+      return '<div class="pkr-lobby-seat' + (isMe ? ' me' : '') + '">' +
         '<span class="pr-av" style="background:' + API.esc(s.color) + '">' + API.esc(s.avatar) + '</span>' +
-        '<span style="flex:1">' + API.esc(s.name) + (isMe ? ' (ты)' : '') + '</span>' +
-        '<span class="pkr-stack">🪙 ' + fmtNum(cfg.startingStack) + '</span>' +
+        '<span>' + API.esc(s.name) + (isMe ? ' (ты)' : '') + '</span>' +
+        '<span class="pkr-stack"><span class="pkr-chip-dot gold" aria-hidden="true"></span>' + fmtNum(cfg.startingStack) + '</span>' +
       '</div>';
     }).join('');
+    var emptyCount = Math.max(0, Math.min(4, 6 - seats.length));
+    for (var ei = 0; ei < emptyCount; ei++) {
+      seatMedallions += '<div class="pkr-lobby-seat empty">+ Свободное место</div>';
+    }
+
+    var rulesSummary = 'Стек ' + fmtNum(cfg.startingStack) + ' · Блайнды ' + cfg.smallBlind + '/' + cfg.bigBlind + ' · ' + (cfg.autoRebuy ? 'Авто-докупка' : 'На выбывание');
 
     return '<div class="pkr-wrap">' +
-      '<div class="p-card p-card-glow">' +
-        '<div class="p-between">' +
-          '<div>' +
-            '<h1 class="p-h1">💎 Покер Техасский Холдем</h1>' +
-            '<p class="p-sub">VIP-стол на 2–8 игроков: честный 7-карточный оценщик, сайд-поты, хедз-ап блайнды и таймер 30с.</p>' +
-          '</div>' +
-          '<span class="p-badge">👥 ' + seats.length + ' / 8</span>' +
+      API.inviteBarHtml() +
+      '<section class="pkr-lobby-hero">' +
+        '<div class="pkr-lobby-crest">' +
+          '<svg class="pkr-lobby-svg" viewBox="0 0 340 68" fill="none" aria-hidden="true">' +
+            '<rect x="6" y="6" width="328" height="56" rx="28" fill="#130d0a" stroke="#e6c886" stroke-width="2.5"/>' +
+            '<rect x="12" y="12" width="316" height="44" rx="22" stroke="rgba(230,200,134,0.35)" stroke-dasharray="5 4" stroke-width="1.2"/>' +
+            '<text x="38" y="42" fill="#f87171" font-size="22" font-family="Georgia,serif">♦</text>' +
+            '<text x="170" y="34" text-anchor="middle" fill="#f6e4bc" font-size="20" font-weight="800" letter-spacing="3" font-family="Playfair Display,Georgia,serif">TEXAS HOLD’EM</text>' +
+            '<text x="170" y="49" text-anchor="middle" fill="#d4af37" font-size="9.5" font-weight="700" letter-spacing="3.5" font-family="JetBrains Mono,monospace">MONTE CARLO · VIP TABLE</text>' +
+            '<text x="302" y="42" text-anchor="end" fill="#e6c886" font-size="22" font-family="Georgia,serif">♠</text>' +
+          '</svg>' +
+          '<p class="pkr-lobby-sub">Безлимитный Холдем на 2–8 игроков · сайд-поты и живой оценщик комбо</p>' +
         '</div>' +
-        '<div style="margin-top:12px">' + API.inviteBarHtml() + '</div>' +
-      '</div>' +
 
-      '<div class="p-card">' +
-        '<div class="p-grid-3">' +
-          '<div><span class="p-label">Стартовый стек</span><div class="p-seg">' + stackOpts + '</div></div>' +
-          '<div><span class="p-label">Блайнды (SB / BB)</span><div class="p-seg">' + blindOpts + '</div></div>' +
-          '<div><span class="p-label">При обнулении стека</span><div class="p-seg">' + rebuyOpts + '</div></div>' +
-        '</div>' +
-        '<div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">' +
-          '<span class="p-label">Игроки за столом</span>' +
-          (rosterHtml || '<div class="p-sub">Ожидание игроков...</div>') +
-        '</div>' +
-        '<div class="p-row" style="margin-top:16px">' +
+        '<div class="pkr-lobby-ring">' + seatMedallions + '</div>' +
+
+        '<div class="p-row" style="justify-content:center;margin-top:4px">' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-gold p-btn-lg" data-pkr-start="1"' + (canStart ? '' : ' disabled') + '>💎 Раздать карты</button>'
-            : '<span class="p-badge">⏳ Ждём, пока хост раздаст карты...</span>') +
-          (seats.length < 2 ? '<span class="p-sub">Позови хотя бы ещё одного игрока!</span>' : '') +
+            ? '<button type="button" class="p-btn p-btn-gold p-btn-lg" data-pkr-start="1"' + (canStart ? '' : ' disabled') + '>♦ РАЗДАТЬ КАРТЫ</button>'
+            : '<span class="p-badge">⏳ Ждём, пока хост раздаст карты (' + seats.length + '/8)</span>') +
         '</div>' +
-      '</div>' +
+        (isHost && seats.length < 2 ? '<span class="p-sub" style="margin:0;color:#f3dca4">Позови хотя бы ещё одного игрока за стол!</span>' : '') +
+      '</section>' +
+
+      '<details class="p-rules-drawer">' +
+        '<summary><span>♦ ' + API.esc(rulesSummary) + '</span></summary>' +
+        '<div class="p-rules-drawer-body">' +
+          '<div class="p-grid-3">' +
+            '<div><span class="p-label">Стартовый стек</span><div class="p-seg">' + stackOpts + '</div></div>' +
+            '<div><span class="p-label">Блайнды (SB / BB)</span><div class="p-seg">' + blindOpts + '</div></div>' +
+            '<div><span class="p-label">При обнулении стека</span><div class="p-seg">' + rebuyOpts + '</div></div>' +
+          '</div>' +
+        '</div>' +
+      '</details>' +
     '</div>';
   }
 
@@ -310,8 +341,8 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="pkr-pos-badges">' + badges + '</div>' +
       '</div>' +
       '<div class="pkr-chips-row">' +
-        '<span class="pkr-stack">🪙 ' + fmtNum(s.chips) + '</span>' +
-        (s.streetBet > 0 ? '<span class="pkr-bet-pill">Ставка ' + fmtNum(s.streetBet) + '</span>' : '') +
+        '<span class="pkr-stack"><span class="pkr-chip-dot gold" aria-hidden="true"></span>' + fmtNum(s.chips) + '</span>' +
+        (s.streetBet > 0 ? '<span class="pkr-bet-pill"><span class="pkr-chip-dot red" aria-hidden="true"></span>' + fmtNum(s.streetBet) + '</span>' : '') +
       '</div>' +
       '<div class="pkr-seat-cards">' + cardsHtml + '</div>' +
       (tagHtml ? '<div class="pkr-seat-foot">' + tagHtml + '</div>' : '') +
@@ -467,7 +498,7 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
 
           '<div class="pkr-board-center">' +
             '<div class="pkr-pot-wrap">' +
-              '<div class="pkr-pot-pill">🏆 БАНК: ' + fmtNum(g.pot) + '</div>' +
+              '<div class="pkr-pot-pill"><span class="pkr-chip-stack" aria-hidden="true"><span class="pkr-chip-dot red"></span><span class="pkr-chip-dot green"></span><span class="pkr-chip-dot gold"></span></span> БАНК: ' + fmtNum(g.pot) + '</div>' +
               sidePotsHtml +
             '</div>' +
             '<div class="pkr-comm-row">' + slotsHtml + '</div>' +
@@ -495,8 +526,8 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
                     (mySeat.allIn && !mySeat.folded ? '<span class="pkr-act-tag allin">🔥 ALL-IN</span>' : '') +
                   '</div>' +
                   '<div class="p-row" style="gap:8px">' +
-                    '<span class="pkr-stack" style="font-size:15px">🪙 ' + fmtNum(mySeat.chips) + '</span>' +
-                    (mySeat.streetBet > 0 ? '<span class="pkr-bet-pill">В банке: ' + fmtNum(mySeat.streetBet) + '</span>' : '') +
+                    '<span class="pkr-stack" style="font-size:15px"><span class="pkr-chip-dot gold" aria-hidden="true"></span>' + fmtNum(mySeat.chips) + '</span>' +
+                    (mySeat.streetBet > 0 ? '<span class="pkr-bet-pill"><span class="pkr-chip-dot red" aria-hidden="true"></span>' + fmtNum(mySeat.streetBet) + '</span>' : '') +
                   '</div>' +
                 '</div>'
               : '') +
@@ -561,7 +592,7 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
     var startBtn = root.querySelector('[data-pkr-start]');
     if (startBtn) {
       startBtn.addEventListener('click', function () {
-        API.sfx.reveal();
+        API.sfx.cardFlip();
         API.act('start_game', {}).catch(function () {});
       });
     }
@@ -571,7 +602,9 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
         if (btn.disabled) return;
         var actName = btn.getAttribute('data-pkr-act');
         if (!actName) return;
-        API.sfx.click();
+        if (actName === 'call' || actName === 'all_in' || actName === 'rebuy') API.sfx.chipClink();
+        else if (actName === 'next_hand') API.sfx.cardFlip();
+        else API.sfx.click();
         API.act(actName, {}).catch(function () {});
       });
     });
@@ -604,7 +637,7 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
 
     if (submitEl) {
       submitEl.addEventListener('click', function () {
-        API.sfx.pop();
+        API.sfx.chipClink();
         if (raiseDraft >= g.maxRaiseTo) {
           API.act('all_in', {}).catch(function () {});
         } else {
@@ -648,102 +681,119 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
   if (!API) return;
 
   function ensureStyle() {
-    if (document.getElementById('monopolyClientStyle')) return;
-    var st = document.createElement('style');
-    st.id = 'monopolyClientStyle';
-    st.textContent = [
-      '.mnp-wrap{display:flex;flex-direction:column;gap:14px;}',
+    API.injectStyle('monopolyClientStyle', [
+      '.mnp-wrap{display:flex;flex-direction:column;gap:14px;color:#122117;}',
 
-      /* ── Полоса игроков-магнатов ── */
+      /* ── Классическое лобби Монополии (красный баннер + металлические жетоны) ── */
+      '.mnp-lobby-board{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;padding:24px 18px 22px;border-radius:14px;background:radial-gradient(ellipse at 50% 35%,#eff9f1 0%,#d7ecdc 100%);border:3px solid #122117;outline:2px solid #15803d;outline-offset:-8px;box-shadow:0 16px 36px rgba(18,33,23,0.18),6px 6px 0 #122117;color:#122117;}',
+      '.mnp-banner-wrap{display:inline-flex;flex-direction:column;align-items:center;gap:6px;}',
+      '.mnp-lobby-title{margin:0;font-family:var(--display);font-size:clamp(20px,2.8vw,28px);font-weight:800;letter-spacing:0.03em;color:#122117;line-height:1.18;}',
+      '.mnp-lobby-sub{margin:2px 0 0;font-size:13px;font-weight:600;color:#2c4736;max-width:500px;}',
+      '.mnp-token-tray{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;width:100%;max-width:780px;padding:4px 0;}',
+      '.mnp-metal-chip{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:8px 10px;border-radius:10px;background:#f8fcf9;border:2px solid #122117;box-shadow:3px 3px 0 #122117;color:#122117;font-size:12.5px;font-weight:800;}',
+      '.mnp-metal-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.mnp-metal-chip.me{background:#fefce8;border-color:#d62828;}',
+      '.mnp-metal-chip.empty{background:rgba(255,255,255,0.55);border:2px dashed rgba(18,33,23,0.34);box-shadow:none;color:#4b6355;font-weight:700;}',
+      '.mnp-metal-disc{width:30px;height:30px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-size:16px;background:linear-gradient(145deg,#f8fafc 0%,#cbd5e1 55%,#94a3b8 100%);border:2px solid #122117;box-shadow:inset 0 2px 2px rgba(255,255,255,0.8),0 2px 4px rgba(18,33,23,0.28);}',
+      '.mnp-bill-tag{flex-shrink:0;font-family:var(--mono);font-size:11.5px;font-weight:900;padding:2px 7px;border-radius:5px;background:#dcfce7;border:1.5px solid #15803d;color:#15803d;}',
+      '.mnp-start-cta{font-size:15px !important;padding:14px 28px !important;background:linear-gradient(180deg,#22c55e,#15803d) !important;color:#ffffff !important;border:2.5px solid #122117 !important;box-shadow:0 5px 0 #122117 !important;letter-spacing:0.05em;text-transform:uppercase;}',
+      '.mnp-start-cta:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #122117 !important;}',
+      '.mnp-start-cta:disabled{background:#2f6f46 !important;color:#ffffff !important;border-color:#122117 !important;box-shadow:0 4px 0 #122117 !important;opacity:0.82 !important;cursor:not-allowed;}',
+      '.mnp-lobby-drawer{width:100%;text-align:left;margin-top:4px;}',
+      '.mnp-rules-grid{display:grid;grid-template-columns:minmax(180px,0.9fr) minmax(275px,1.35fr) minmax(215px,1.05fr);gap:12px;align-items:start;}',
+      '.mnp-lobby-drawer .p-seg{flex-wrap:nowrap;gap:5px;}',
+      '.mnp-lobby-drawer .p-seg button{padding:5px 8px;font-size:11.5px;white-space:nowrap;}',
+
+      /* ── Полоса игроков-магнатов (светлые банковские квитанции) ── */
       '.mnp-players-bar{display:flex;flex-wrap:wrap;gap:8px;}',
-      '.mnp-pl{flex:1 1 152px;min-width:142px;padding:9px 11px;border-radius:14px;background:rgba(13,20,39,0.88);border:1.5px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:5px;transition:transform 0.16s,border-color 0.2s,box-shadow 0.2s;}',
-      '.mnp-pl.me{border-color:rgba(56,189,248,0.48);}',
-      '.mnp-pl.turn{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,0.36),0 0 22px rgba(250,204,21,0.24);transform:translateY(-2px);}',
-      '.mnp-pl.bankrupt{opacity:0.44;filter:grayscale(0.7);}',
+      '.mnp-pl{flex:1 1 154px;min-width:144px;padding:9px 11px;border-radius:10px;background:#f8fcf9;border:1.5px solid #122117;box-shadow:3px 3px 0 rgba(18,33,23,0.2);color:#122117;display:flex;flex-direction:column;gap:5px;transition:transform 0.16s,border-color 0.2s,box-shadow 0.2s;}',
+      '.mnp-pl.me{background:#effaf2;border-color:#15803d;box-shadow:3px 3px 0 #15803d;}',
+      '.mnp-pl.turn{background:#fffdf0;border-color:#d62828;box-shadow:0 0 0 2px rgba(214,40,40,0.28),4px 4px 0 #122117;transform:translateY(-2px);}',
+      '.mnp-pl.bankrupt{opacity:0.5;filter:grayscale(0.75);}',
       '.mnp-pl-top{display:flex;align-items:center;gap:7px;min-width:0;}',
-      '.mnp-pl-name{font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;}',
-      '.mnp-pl-cash{font-family:var(--mono);font-size:14px;font-weight:800;color:#15803d;}',
-      '.mnp-pl-sub{display:flex;align-items:center;justify-content:space-between;gap:6px;font-family:var(--mono);font-size:10px;color:#94a3b8;}',
-      '.mnp-pl-dots{display:flex;flex-wrap:wrap;gap:3px;min-height:8px;}',
-      '.mnp-pl-dot{width:10px;height:10px;border-radius:3px;border:1px solid rgba(255,255,255,0.55);}',
+      '.mnp-pl-name{font-size:12px;font-weight:800;color:#122117;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;}',
+      '.mnp-pl-cash{font-family:var(--mono);font-size:15px;font-weight:900;color:#15803d;}',
+      '.mnp-pl-sub{display:flex;align-items:center;justify-content:space-between;gap:6px;font-family:var(--mono);font-size:10.5px;font-weight:700;color:#395443;}',
+      '.mnp-pl-dots{display:flex;flex-wrap:wrap;gap:3px;min-height:10px;align-items:center;}',
+      '.mnp-pl-dot{width:11px;height:11px;border-radius:3px;border:1.5px solid #122117;}',
 
-      /* ── 7x7 Периметровая доска Монополии ── */
-      '.mnp-board-frame{padding:8px;border-radius:22px;background:linear-gradient(155deg,#0d2e1e 0%,#061810 100%);border:2px solid rgba(52,211,153,0.42);box-shadow:0 20px 50px rgba(0,0,0,0.55);}',
-      '.mnp-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));gap:4px;aspect-ratio:1 / 1;width:100%;max-width:780px;margin:0 auto;}',
+      /* ── 7x7 Аутентичная светлая картонная доска Монополии ── */
+      '.mnp-board-frame{padding:9px;border-radius:16px;background:#122117;border:3px solid #122117;box-shadow:0 18px 42px rgba(18,33,23,0.28),6px 6px 0 rgba(18,33,23,0.18);}',
+      '.mnp-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));gap:3px;padding:4px;border-radius:10px;background:#e3f3e6;aspect-ratio:1 / 1;width:100%;max-width:780px;margin:0 auto;}',
 
-      '.mnp-tile{position:relative;border-radius:10px;background:linear-gradient(180deg,rgba(20,31,54,0.95),rgba(11,18,34,0.98));border:1.5px solid rgba(255,255,255,0.16);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;cursor:pointer;user-select:none;transition:transform 0.12s,border-color 0.16s,box-shadow 0.16s;min-height:0;min-width:0;}',
-      '.mnp-tile:hover{border-color:rgba(255,255,255,0.65);z-index:3;}',
-      '.mnp-tile.selected{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,0.65),0 0 18px rgba(250,204,21,0.35);z-index:4;}',
-      '.mnp-tile.pending{border-color:#34d399;box-shadow:0 0 0 2px rgba(52,211,153,0.7),0 0 20px rgba(52,211,153,0.45);z-index:4;}',
-      '.mnp-tile.mortgaged{opacity:0.65;}',
-      '.mnp-tile.corner{background:radial-gradient(circle at 50% 35%,rgba(250,204,21,0.18),rgba(11,18,34,0.98));border-color:rgba(250,204,21,0.42);}',
-      '.mnp-tile.corner-jail{background:radial-gradient(circle at 50% 35%,rgba(239,68,68,0.22),rgba(11,18,34,0.98));border-color:rgba(248,113,113,0.45);}',
-      '.mnp-tile.corner-park{background:radial-gradient(circle at 50% 35%,rgba(34,197,94,0.22),rgba(11,18,34,0.98));border-color:rgba(52,211,153,0.48);}',
+      '.mnp-tile{position:relative;border-radius:5px;background:#fdfdf9;border:1.5px solid #122117;color:#122117;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;cursor:pointer;user-select:none;transition:transform 0.12s,border-color 0.16s,box-shadow 0.16s;min-height:0;min-width:0;}',
+      '.mnp-tile:hover{border-color:#d62828;box-shadow:0 0 0 2px rgba(214,40,40,0.32);z-index:3;}',
+      '.mnp-tile.selected{border-color:#d62828;box-shadow:0 0 0 2.5px #d62828,0 6px 16px rgba(18,33,23,0.24);z-index:4;}',
+      '.mnp-tile.pending{border-color:#15803d;box-shadow:0 0 0 2.5px #15803d,0 0 18px rgba(21,128,61,0.38);z-index:4;}',
+      '.mnp-tile.mortgaged{opacity:0.65;background:#f1f5f9;}',
+      '.mnp-tile.corner{background:linear-gradient(155deg,#fefce8 0%,#f5efd2 100%);border-color:#122117;}',
+      '.mnp-tile.corner-jail{background:linear-gradient(155deg,#fff1f2 0%,#ffe4e6 100%);border-color:#991b1b;}',
+      '.mnp-tile.corner-park{background:linear-gradient(155deg,#ecfdf5 0%,#d1fae5 100%);border-color:#15803d;}',
 
-      '.mnp-bar{height:16px;width:100%;display:flex;align-items:center;justify-content:center;gap:1px;font-size:9px;line-height:1;padding:0 2px;flex-shrink:0;border-bottom:1px solid rgba(0,0,0,0.35);}',
+      '.mnp-bar{height:16px;width:100%;display:flex;align-items:center;justify-content:center;gap:1px;font-size:9px;line-height:1;padding:0 2px;flex-shrink:0;border-bottom:1.5px solid #122117;}',
       '.mnp-tile-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2px 3px;gap:1px;min-height:0;}',
       '.mnp-tile-em{font-size:clamp(12px,1.8vw,18px);line-height:1;}',
-      '.mnp-tile-nm{font-size:clamp(7.5px,0.95vw,10.5px);font-weight:800;line-height:1.1;color:#f1f5f9;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}',
-      '.mnp-tile-pr{font-family:var(--mono);font-size:clamp(7.5px,0.9vw,10px);font-weight:700;color:#93c5fd;}',
-      '.mnp-mort-tag{position:absolute;top:18px;left:50%;transform:translateX(-50%);padding:1px 4px;border-radius:4px;background:rgba(239,68,68,0.92);color:#fff;font-family:var(--mono);font-size:8px;font-weight:900;z-index:3;}',
-      '.mnp-owner-foot{height:6px;width:100%;flex-shrink:0;}',
+      '.mnp-tile-nm{font-size:clamp(7.5px,0.95vw,10.5px);font-weight:800;line-height:1.1;color:#122117;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}',
+      '.mnp-tile-pr{font-family:var(--mono);font-size:clamp(7.5px,0.9vw,10px);font-weight:800;color:#15803d;}',
+      '.mnp-mort-tag{position:absolute;top:18px;left:50%;transform:translateX(-50%);padding:1px 4px;border-radius:3px;background:#d62828;color:#ffffff;font-family:var(--mono);font-size:8px;font-weight:900;z-index:3;border:1px solid #122117;}',
+      '.mnp-owner-foot{height:6px;width:100%;flex-shrink:0;border-top:1px solid rgba(18,33,23,0.16);}',
 
       /* ── Фишки игроков на клетках ── */
       '.mnp-tokens{position:absolute;inset:auto 2px 7px 2px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px;pointer-events:none;z-index:5;}',
-      '.mnp-tok{width:20px;height:20px;border-radius:999px;display:grid;place-items:center;font-size:11px;border:2px solid #ffffff;box-shadow:0 3px 8px rgba(0,0,0,0.68);line-height:1;}',
-      '.mnp-tok.active{animation:mnpHop 0.7s ease-in-out infinite alternate;box-shadow:0 0 0 2px #facc15,0 4px 12px rgba(250,204,21,0.75);}',
+      '.mnp-tok{width:20px;height:20px;border-radius:999px;display:grid;place-items:center;font-size:11px;border:2px solid #122117;box-shadow:0 2px 6px rgba(18,33,23,0.42);line-height:1;}',
+      '.mnp-tok.active{animation:mnpHop 0.7s ease-in-out infinite alternate;box-shadow:0 0 0 2px #d62828,0 4px 10px rgba(214,40,40,0.45);}',
       '@keyframes mnpHop{from{transform:translateY(0) scale(1);}to{transform:translateY(-4px) scale(1.14);}}',
 
-      /* ── Центральный стол 5x5 внутри доски ── */
-      '.mnp-center{grid-row:2 / 7;grid-column:2 / 7;border-radius:16px;padding:12px;background:radial-gradient(ellipse at 50% 35%,rgba(16,66,44,0.92),rgba(7,20,16,0.96));border:1.5px solid rgba(52,211,153,0.34);display:flex;flex-direction:column;justify-content:space-between;gap:8px;overflow:hidden;min-height:0;}',
+      /* ── Центральный мятно-кремовый мат 5x5 внутри доски ── */
+      '.mnp-center{grid-row:2 / 7;grid-column:2 / 7;border-radius:10px;padding:12px;background:radial-gradient(ellipse at 50% 35%,#eff9f1 0%,#d7ecdc 100%);border:2px solid #122117;box-shadow:inset 0 0 0 3px rgba(21,128,61,0.15);color:#122117;display:flex;flex-direction:column;justify-content:space-between;gap:8px;overflow:hidden;min-height:0;}',
       '.mnp-center-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}',
-      '.mnp-pot-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-family:var(--mono);font-size:11px;font-weight:800;background:rgba(34,197,94,0.2);border:1px solid rgba(52,211,153,0.62);color:#bbf7d0;}',
+      '.mnp-pot-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-family:var(--mono);font-size:11px;font-weight:800;background:#dcfce7;border:1.5px solid #15803d;color:#14532d;}',
 
       /* ── Кубики 2d6 ── */
       '.mnp-dice-stage{display:flex;align-items:center;justify-content:center;gap:12px;padding:4px 0;}',
-      '.mnp-die{width:46px;height:46px;border-radius:11px;background:linear-gradient(145deg,#ffffff 0%,#e2e8f0 100%);border:2px solid #94a3b8;box-shadow:0 6px 14px rgba(0,0,0,0.48),inset 0 2px 0 #ffffff;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;gap:2px;place-items:center;}',
-      '.mnp-die.roll{animation:mnpDiePop 0.34s cubic-bezier(0.22,1,0.36,1);}',
-      '@keyframes mnpDiePop{0%{transform:rotate(-28deg) scale(0.75);}60%{transform:rotate(12deg) scale(1.1);}100%{transform:rotate(0) scale(1);}}',
-      '.mnp-pip{width:8px;height:8px;border-radius:50%;background:#0f172a;box-shadow:inset 0 1px 1px rgba(255,255,255,0.25);}',
-      '.mnp-die-sum{font-family:var(--display);font-size:16px;font-weight:800;color:#fef08a;}',
+      '.mnp-die{width:46px;height:46px;border-radius:10px;background:linear-gradient(145deg,#ffffff 0%,#f1f5f9 100%);border:2px solid #122117;box-shadow:3px 4px 0 #122117,inset 0 2px 0 #ffffff;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;gap:2px;place-items:center;}',
+      '.mnp-die.roll{animation:mnpDiePop 0.42s cubic-bezier(0.22,1,0.36,1);}',
+      '@keyframes mnpDiePop{0%{transform:rotate(-42deg) translateY(-10px) scale(0.74);}45%{transform:rotate(18deg) translateY(2px) scale(1.12);}75%{transform:rotate(-6deg) scale(0.98);}100%{transform:rotate(0) scale(1);}}',
+      '.mnp-pip{width:8px;height:8px;border-radius:50%;background:#122117;}',
+      '.mnp-die-sum{font-family:var(--display);font-size:17px;font-weight:800;color:#122117;}',
+      '.mnp-double-tag{padding:2px 7px;border-radius:5px;background:#fef08a;border:1.5px solid #122117;color:#92400e;font-family:var(--mono);font-size:10px;font-weight:900;}',
 
       /* ── Карта Шанс / Казна ── */
-      '.mnp-card-banner{padding:8px 10px;border-radius:12px;background:linear-gradient(135deg,rgba(250,204,21,0.2),rgba(168,85,247,0.2));border:1.5px solid rgba(250,204,21,0.62);font-size:11px;line-height:1.35;text-align:center;}',
-      '.mnp-card-banner b{color:#fef08a;}',
+      '.mnp-card-banner{padding:8px 10px;border-radius:8px;background:#fef9c3;border:2px solid #122117;box-shadow:3px 3px 0 #122117;color:#122117;font-size:11.5px;line-height:1.35;text-align:center;}',
+      '.mnp-card-banner b{color:#b91c1c;}',
 
       /* ── Блок контекстных действий в центре ── */
       '.mnp-center-act{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;}',
       '.mnp-center-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;}',
-      '.mnp-auc-box{width:100%;padding:9px 10px;border-radius:12px;background:rgba(15,23,42,0.88);border:1.5px solid rgba(250,204,21,0.68);display:flex;flex-direction:column;gap:6px;align-items:center;}',
-      '.mnp-debt-box{width:100%;padding:9px 10px;border-radius:12px;background:rgba(127,29,29,0.45);border:1.5px solid #fb7185;display:flex;flex-direction:column;gap:6px;align-items:center;}',
+      '.mnp-auc-box{width:100%;padding:9px 10px;border-radius:9px;background:#fffbeb;border:2px solid #122117;box-shadow:3px 3px 0 #d97706;color:#122117;display:flex;flex-direction:column;gap:6px;align-items:center;}',
+      '.mnp-debt-box{width:100%;padding:9px 10px;border-radius:9px;background:#fef2f2;border:2px solid #991b1b;box-shadow:3px 3px 0 #991b1b;color:#7f1d1d;display:flex;flex-direction:column;gap:6px;align-items:center;}',
 
-      /* ── Лента событий внутри центра ── */
-      '.mnp-feed{display:flex;flex-direction:column;gap:3px;max-height:84px;overflow-y:auto;padding:6px 8px;border-radius:10px;background:rgba(4,12,10,0.62);border:1px solid rgba(255,255,255,0.1);font-size:10.5px;line-height:1.35;}',
-      '.mnp-ev{color:#cbd5e1;}',
-      '.mnp-ev.good{color:#86efac;}',
-      '.mnp-ev.bad{color:#fda4af;}',
-      '.mnp-ev.card{color:#fde68a;}',
-      '.mnp-ev.auction{color:#7dd3fc;}',
+      /* ── Лента событий внутри центра (читаемая светлая карточка) ── */
+      '.mnp-feed{display:flex;flex-direction:column;gap:3px;max-height:84px;overflow-y:auto;padding:7px 9px;border-radius:8px;background:#f8fcf9;border:1.5px solid #122117;font-size:11px;line-height:1.35;}',
+      '.mnp-ev{color:#1e293b;font-weight:600;}',
+      '.mnp-ev.good{color:#15803d;font-weight:800;}',
+      '.mnp-ev.bad{color:#b91c1c;font-weight:800;}',
+      '.mnp-ev.card{color:#b45309;font-weight:800;}',
+      '.mnp-ev.auction{color:#0369a1;font-weight:800;}',
 
-      /* ── Нижняя панель: Карточка улицы + Мои улицы ── */
+      /* ── Нижняя панель: Аутентичный Title Deed + Мои улицы ── */
       '.mnp-bottom-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px;align-items:start;}',
-      '.mnp-deed{border-radius:16px;overflow:hidden;background:rgba(13,20,39,0.92);border:1.5px solid rgba(255,255,255,0.16);display:flex;flex-direction:column;}',
-      '.mnp-deed-head{padding:11px 14px;color:#fff;font-family:var(--display);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:8px;text-shadow:0 2px 6px rgba(0,0,0,0.45);}',
-      '.mnp-deed-body{padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:12px;}',
-      '.mnp-rent-grid{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-family:var(--mono);font-size:11px;padding:8px 10px;border-radius:10px;background:rgba(5,10,22,0.65);border:1px solid rgba(255,255,255,0.08);}',
-      '.mnp-rent-grid .hi{color:#fde047;font-weight:800;}',
+      '.mnp-deed{border-radius:8px;overflow:hidden;background:#ffffff;border:2.5px solid #122117;outline:1.5px solid #122117;outline-offset:-6px;box-shadow:4px 4px 0 rgba(18,33,23,0.22);color:#122117;display:flex;flex-direction:column;padding:8px;}',
+      '.mnp-deed-head{padding:10px 13px;color:#ffffff;font-family:var(--display);font-size:14px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;gap:8px;border:2px solid #122117;border-radius:4px;text-shadow:0 1px 3px rgba(0,0,0,0.55);}',
+      '.mnp-deed-body{padding:10px 6px 4px;display:flex;flex-direction:column;gap:8px;font-size:12px;color:#122117;}',
+      '.mnp-rent-grid{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-family:var(--mono);font-size:11.5px;font-weight:700;padding:8px 10px;border-radius:6px;background:#f8fcf9;border:1.5px solid #122117;color:#122117;}',
+      '.mnp-rent-grid .hi{color:#15803d;font-weight:900;background:#dcfce7;padding:0 5px;border-radius:4px;}',
 
       '.mnp-prop-list{display:flex;flex-direction:column;gap:6px;max-height:270px;overflow-y:auto;}',
-      '.mnp-prop-row{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:11px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);font-size:12px;flex-wrap:wrap;}',
-      '.mnp-prop-swatch{width:12px;height:26px;border-radius:4px;flex-shrink:0;}',
+      '.mnp-prop-row{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;background:#ffffff;border:1.5px solid rgba(18,33,23,0.34);color:#122117;font-size:12px;flex-wrap:wrap;}',
+      '.mnp-prop-swatch{width:12px;height:26px;border-radius:3px;border:1.5px solid #122117;flex-shrink:0;}',
 
-      '.mnp-podium{text-align:center;padding:24px 18px;border-radius:20px;border:2px solid rgba(250,204,21,0.72);background:radial-gradient(85% 95% at 50% 0%,rgba(34,197,94,0.3),rgba(13,20,39,0.95));}',
-      '.mnp-rank-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);font-size:13px;font-weight:700;}',
-      '.mnp-rank-row.first{background:rgba(250,204,21,0.16);border-color:rgba(250,204,21,0.58);}',
+      '.mnp-podium{text-align:center;padding:24px 18px;border-radius:14px;border:3px solid #122117;background:linear-gradient(180deg,#fefce8 0%,#ecfdf5 100%);box-shadow:6px 6px 0 #122117;color:#122117;}',
+      '.mnp-rank-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:9px;background:#ffffff;border:1.5px solid rgba(18,33,23,0.28);color:#122117;font-size:13px;font-weight:700;}',
+      '.mnp-rank-row.first{background:#fef9c3;border-color:#122117;box-shadow:3px 3px 0 #122117;}',
 
-      '@media (max-width:860px){.mnp-bottom-grid{grid-template-columns:1fr;}.mnp-board{gap:2px;}.mnp-bar{height:11px;font-size:7px;}.mnp-tok{width:15px;height:15px;font-size:9px;border-width:1.5px;}.mnp-center{padding:7px;gap:5px;}.mnp-die{width:34px;height:34px;padding:4px;}.mnp-pip{width:6px;height:6px;}.mnp-feed{max-height:56px;font-size:9.5px;}}'
-    ].join('');
-    document.head.appendChild(st);
+      '@media (max-width:860px){.mnp-rules-grid{grid-template-columns:1fr;}.mnp-lobby-drawer .p-seg{flex-wrap:wrap;}.mnp-bottom-grid{grid-template-columns:1fr;}.mnp-board{gap:2px;}.mnp-bar{height:11px;font-size:7px;}.mnp-tok{width:15px;height:15px;font-size:9px;border-width:1.5px;}.mnp-center{padding:7px;gap:5px;}.mnp-die{width:34px;height:34px;padding:4px;}.mnp-pip{width:6px;height:6px;}.mnp-feed{max-height:56px;font-size:9.5px;}}'
+    ].join(''));
   }
 
   var PIP_MAP = {
@@ -762,6 +812,7 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
   var prevDiceTs = 0;
   var prevEventId = 0;
   var prevPhase = null;
+  var rulesDrawerOpen = false;
 
   function fmtRub(n) {
     return String(Math.floor(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + '₽';
@@ -798,16 +849,16 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
 
   function handleTransitions(g) {
     var diceJustRolled = g.lastDiceTs && g.lastDiceTs !== prevDiceTs && prevDiceTs !== 0;
-    if (diceJustRolled) API.sfx.pop();
+    if (diceJustRolled) API.sfx.diceRattle();
     if (prevPhase !== null && g.phase !== prevPhase) {
-      if (g.phase === 'finished') API.sfx.win();
+      if (g.phase === 'finished') API.sfx.fanfare();
       else API.sfx.reveal();
     }
     var evs = g.events || [];
     var latestId = evs.length ? evs[evs.length - 1].id : 0;
     if (latestId > prevEventId && prevEventId !== 0 && !diceJustRolled) {
       var lastEv = evs[evs.length - 1];
-      if (lastEv.kind === 'good') API.sfx.reveal();
+      if (lastEv.kind === 'good') API.sfx.chipClink();
       else if (lastEv.kind === 'bad') API.sfx.buzz();
     }
     prevDiceTs = g.lastDiceTs || 0;
@@ -848,44 +899,50 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
       '<button type="button" class="' + (cfg.freeParkingJackpot ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-mnp-cfg="park" data-val="true">🅿️ Банк штрафов ВКЛ</button>' +
       '<button type="button" class="' + (!cfg.freeParkingJackpot ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-mnp-cfg="park" data-val="false">Классика (0₽)</button>';
 
-    var rosterHtml = pls.map(function (p, idx) {
-      return '<div class="mnp-rank-row' + (p.playerId === meId ? ' first' : '') + '">' +
-        '<span class="p-badge">#' + (idx + 1) + '</span>' +
-        '<span class="pr-av" style="background:' + API.esc(p.color) + '">' + API.esc(p.avatar) + '</span>' +
-        '<span style="flex:1">' + API.esc(p.name) + (p.playerId === meId ? ' (ты)' : '') + '</span>' +
-        '<span class="mnp-pl-cash" style="font-size:13px">' + fmtRub(cfg.startingCash) + '</span>' +
+    var tokensHtml = pls.map(function (p) {
+      var isMe = p.playerId === meId;
+      return '<div class="mnp-metal-chip' + (isMe ? ' me' : '') + '">' +
+        '<span class="mnp-metal-disc">' + API.esc(p.avatar) + '</span>' +
+        '<span class="mnp-metal-name">' + API.esc(p.name) + (isMe ? ' (ты)' : '') + '</span>' +
+        '<span class="mnp-bill-tag">' + fmtRub(cfg.startingCash) + '</span>' +
       '</div>';
     }).join('');
+    var emptySlots = Math.max(0, Math.min(3, 4 - pls.length));
+    for (var ei = 0; ei < emptySlots; ei++) {
+      tokensHtml += '<div class="mnp-metal-chip empty">+ Свободный жетон</div>';
+    }
+
+    var turnsSummary = cfg.maxTurns > 0 ? (cfg.maxTurns + ' ходов') : 'До банкротства';
+    var rulesSummary = 'Капитал ' + fmtRub(cfg.startingCash) + ' · ' + turnsSummary + ' · Парковка ' + (cfg.freeParkingJackpot ? 'ВКЛ' : '0₽');
 
     return '<div class="mnp-wrap">' +
-      '<div class="p-card p-card-glow">' +
-        '<div class="p-between">' +
-          '<div>' +
-            '<h1 class="p-h1">🎩 Монополия Онлайн</h1>' +
-            '<p class="p-sub">Динамичная 24-клеточная доска 7×7 для 2–6 магнатов: улицы, монополии, отели, Шанс, Казна, тюрьма и живые аукционы!</p>' +
-          '</div>' +
-          '<span class="p-badge">👥 ' + pls.length + ' / 6</span>' +
+      API.inviteBarHtml() +
+      '<section class="mnp-lobby-board">' +
+        '<div class="mnp-banner-wrap">' +
+          '<h1 class="mnp-lobby-title">Соберите магнатов за столом</h1>' +
+          '<p class="mnp-lobby-sub">24 клетки, улицы, отели, Шанс, Казна и аукционы для 2–6 магнатов</p>' +
         '</div>' +
-        '<div style="margin-top:12px">' + API.inviteBarHtml() + '</div>' +
-      '</div>' +
 
-      '<div class="p-card">' +
-        '<div class="p-grid-3">' +
-          '<div><span class="p-label">Стартовый капитал</span><div class="p-seg">' + cashOpts + '</div></div>' +
-          '<div><span class="p-label">Длительность партии</span><div class="p-seg">' + turnOpts + '</div></div>' +
-          '<div><span class="p-label">Бесплатная парковка</span><div class="p-seg">' + parkOpts + '</div></div>' +
-        '</div>' +
-        '<div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">' +
-          '<span class="p-label">Игроки в комнате</span>' +
-          (rosterHtml || '<div class="p-sub">Ожидание игроков...</div>') +
-        '</div>' +
-        '<div class="p-row" style="margin-top:16px">' +
+        '<div class="mnp-token-tray">' + tokensHtml + '</div>' +
+
+        '<div class="p-row" style="justify-content:center">' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-green p-btn-lg" data-mnp-start="1"' + (canStart ? '' : ' disabled') + '>🎩 Начать Монополию</button>'
-            : '<span class="p-badge">⏳ Ждём старта от хоста...</span>') +
-          (pls.length < 2 ? '<span class="p-sub">Нужно минимум 2 игрока!</span>' : '') +
+            ? '<button type="button" class="p-btn p-btn-green p-btn-lg mnp-start-cta" data-mnp-start="1"' + (canStart ? '' : ' disabled') + '>🎩 НАЧАТЬ МОНОПОЛИЮ</button>'
+            : '<span class="p-badge">⏳ Ждём старта от хоста (' + pls.length + '/6)</span>') +
         '</div>' +
-      '</div>' +
+        (isHost && pls.length < 2 ? '<span style="font-size:12px;font-weight:700;color:#b91c1c">Нужно минимум 2 игрока за доской!</span>' : '') +
+
+        '<details class="p-rules-drawer mnp-lobby-drawer" id="mnpRulesDrawer"' + (rulesDrawerOpen ? ' open' : '') + '>' +
+          '<summary><span>🏦 ' + API.esc(rulesSummary) + '</span></summary>' +
+          '<div class="p-rules-drawer-body">' +
+            '<div class="mnp-rules-grid">' +
+              '<div><span class="p-label">Стартовый капитал</span><div class="p-seg">' + cashOpts + '</div></div>' +
+              '<div><span class="p-label">Длительность партии</span><div class="p-seg">' + turnOpts + '</div></div>' +
+              '<div><span class="p-label">Бесплатная парковка</span><div class="p-seg">' + parkOpts + '</div></div>' +
+            '</div>' +
+          '</div>' +
+        '</details>' +
+      '</section>' +
     '</div>';
   }
 
@@ -911,7 +968,7 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         '<div class="mnp-pl-cash">' + fmtRub(p.cash) + '</div>' +
         '<div class="mnp-pl-sub"><span>Капитал: ' + fmtRub(p.netWorth) + '</span><span>' + API.esc(badges) + '</span></div>' +
-        '<div class="mnp-pl-dots">' + (dots || '<span style="font-size:9px;color:#64748b">Нет улиц</span>') + '</div>' +
+        '<div class="mnp-pl-dots">' + (dots || '<span style="font-size:9.5px;color:#4b6355;font-weight:700">Нет улиц</span>') + '</div>' +
       '</div>';
     }).join('') + '</div>';
   }
@@ -978,7 +1035,7 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
       renderDieHtml(d2, diceAnim) +
       '<div style="display:flex;flex-direction:column;gap:2px">' +
         '<span class="mnp-die-sum">' + (g.lastDice ? ('= ' + (d1 + d2)) : '2d6') + '</span>' +
-        (isDouble ? '<span class="p-badge" style="color:#fef08a;border-color:#facc15;padding:1px 6px;font-size:10px">⚡ ДУБЛЬ!</span>' : '') +
+        (isDouble ? '<span class="mnp-double-tag">⚡ ДУБЛЬ!</span>' : '') +
       '</div>' +
     '</div>';
 
@@ -1004,10 +1061,10 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
       var myCash = me ? me.cash : 0;
 
       actHtml = '<div class="mnp-auc-box">' +
-        '<div style="font-size:12px;font-weight:800;color:#fef08a">🔨 АУКЦИОН: ' + API.esc(aucTile ? aucTile.name : '') + '</div>' +
-        '<div style="font-size:11px;color:#cbd5e1">' +
+        '<div style="font-size:12.5px;font-weight:900;color:#92400e">🔨 АУКЦИОН: ' + API.esc(aucTile ? aucTile.name : '') + '</div>' +
+        '<div style="font-size:11.5px;color:#1e293b;font-weight:700">' +
           (leader
-            ? ('Лидирует ' + API.esc(leader.avatar) + ' ' + API.esc(leader.name) + ' — <b style="color:#4ade80">' + fmtRub(auc.currentBid) + '</b>')
+            ? ('Лидирует ' + API.esc(leader.avatar) + ' ' + API.esc(leader.name) + ' — <b style="color:#15803d">' + fmtRub(auc.currentBid) + '</b>')
             : ('Ставок пока нет (мин. ' + fmtRub(next10) + ')')) +
         '</div>' +
         '<div class="mnp-center-btns">' +
@@ -1024,14 +1081,14 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
     } else if (g.turnStage === 'debt' && g.debt) {
       var debtor = ownersMap[g.debt.debtorId];
       actHtml = '<div class="mnp-debt-box">' +
-        '<div style="font-size:12px;font-weight:800;color:#fecdd3">⚠️ ДОЛГ ' + fmtRub(g.debt.amount) + ' (' + API.esc(g.debt.reason) + ')</div>' +
+        '<div style="font-size:12.5px;font-weight:900;color:#991b1b">⚠️ ДОЛГ ' + fmtRub(g.debt.amount) + ' (' + API.esc(g.debt.reason) + ')</div>' +
         (g.isMyTurn
-          ? '<div style="font-size:11px;color:#ffe4e6">Продай дома или заложи улицы ниже, затем оплати долг!</div>' +
+          ? '<div style="font-size:11.5px;color:#7f1d1d;font-weight:700">Продай дома или заложи улицы ниже, затем оплати долг!</div>' +
             '<div class="mnp-center-btns">' +
               '<button type="button" class="p-btn p-btn-green p-btn-sm" data-mnp-act="pay_debt"' + (g.canPayDebt ? '' : ' disabled') + '>✅ Оплатить ' + fmtRub(g.debt.amount) + '</button>' +
               '<button type="button" class="p-btn p-btn-red p-btn-sm" data-mnp-act="declare_bankruptcy">🏳️ Банкротство</button>' +
             '</div>'
-          : '<div style="font-size:11px;color:#ffe4e6">Ждём, пока ' + API.esc(debtor ? debtor.name : 'игрок') + ' соберёт деньги...</div>') +
+          : '<div style="font-size:11.5px;color:#7f1d1d;font-weight:700">Ждём, пока ' + API.esc(debtor ? debtor.name : 'игрок') + ' соберёт деньги...</div>') +
       '</div>';
     } else if (g.isMyTurn) {
       var btns = '';
@@ -1167,7 +1224,7 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
             '<span class="mnp-prop-swatch" style="background:' + API.esc(t.groupColor || '#38bdf8') + '"></span>' +
             '<div style="flex:1;min-width:110px;cursor:pointer" data-mnp-tile="' + t.index + '">' +
               '<div style="font-weight:800">' + API.esc(t.name) + ' ' + renderHousesIcons(t.houses) + '</div>' +
-              '<div style="font-size:10px;color:#94a3b8">' + (t.mortgaged ? 'В залоге' : ('Аренда: ' + fmtRub(t.currentRent))) + '</div>' +
+              '<div style="font-size:10.5px;color:#395443;font-weight:700">' + (t.mortgaged ? 'В залоге' : ('Аренда: ' + fmtRub(t.currentRent))) + '</div>' +
             '</div>' +
             '<div class="p-row" style="gap:4px">' +
               (t.canBuild ? '<button type="button" class="p-btn p-btn-green p-btn-sm" data-mnp-prop="build_house" data-idx="' + t.index + '">+🏠 ' + fmtRub(t.houseCost) + '</button>' : '') +
@@ -1259,6 +1316,13 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function bindEvents(root) {
+    var rulesDr = root.querySelector('#mnpRulesDrawer');
+    if (rulesDr) {
+      rulesDr.addEventListener('toggle', function () {
+        rulesDrawerOpen = rulesDr.open;
+      });
+    }
+
     root.querySelectorAll('[data-mnp-cfg]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var key = btn.getAttribute('data-mnp-cfg');
@@ -1285,7 +1349,9 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
         if (btn.disabled) return;
         var actName = btn.getAttribute('data-mnp-act');
         if (!actName) return;
-        API.sfx.click();
+        if (actName === 'roll_dice') API.sfx.diceRattle();
+        else if (actName === 'buy_property' || actName === 'pay_jail' || actName === 'pay_debt') API.sfx.chipClink();
+        else API.sfx.click();
         API.act(actName, {}).catch(function () {});
       });
     });
@@ -1294,7 +1360,7 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
       btn.addEventListener('click', function () {
         var amount = Number(btn.getAttribute('data-mnp-bid'));
         if (!amount) return;
-        API.sfx.pop();
+        API.sfx.chipClink();
         API.act('bid', { amount: amount }).catch(function () {});
       });
     });
@@ -1304,7 +1370,7 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
         var actName = btn.getAttribute('data-mnp-prop');
         var idx = Number(btn.getAttribute('data-idx'));
         if (!actName || isNaN(idx)) return;
-        API.sfx.click();
+        API.sfx.chipClink();
         API.act(actName, { tileIndex: idx }).catch(function () {});
       });
     });

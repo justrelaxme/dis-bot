@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 
 /**
  * Медиа-ядро игры «🎬 Студия Дубляжа» (`dub`):
@@ -670,22 +672,52 @@ async function searchWikimediaVideos(query: string, deadlineMs: number): Promise
   return results;
 }
 
+const RU_TO_EN_VIDEO_MAP: ReadonlyArray<readonly [RegExp, string]> = [
+  [/мульт|мультик|анимац/i, 'cartoon animation'],
+  [/аниме|япон/i, 'anime cartoon'],
+  [/космос|галактик|планет|ракет|нло/i, 'space sci-fi rocket'],
+  [/нуар|детектив|мафи|полиц|криминал/i, 'film noir detective'],
+  [/комед|смеш|угар|мем|прикол/i, 'comedy slapstick funny'],
+  [/кот|котик|кошк/i, 'cat kitten funny'],
+  [/собак|пёс|пес|щен/i, 'dog puppy'],
+  [/ужас|хоррор|монстр|зомби|призрак/i, 'horror monster classic'],
+  [/экшен|боевик|погон|драк/i, 'action chase fight'],
+  [/реклам|тв|телевиз/i, 'vintage commercial tv'],
+  [/робот|фантаст|кибер|будущ/i, 'robot sci-fi future'],
+  [/машин|гонк|авто/i, 'car race chase'],
+  [/природ|океан|море|лес|животн/i, 'wildlife ocean nature'],
+  [/вестерн|ковбой/i, 'western cowboy'],
+  [/кино|фильм|сцена/i, 'classic movie scene'],
+];
+
+function expandDubSearchQuery(rawQuery: string): string {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return '';
+  if (!/[а-яё]/i.test(trimmed)) return trimmed;
+  for (const [re, en] of RU_TO_EN_VIDEO_MAP) {
+    if (re.test(trimmed)) return en;
+  }
+  return 'cartoon comedy classic movie';
+}
+
 /**
- * Ищет бесплатные видеоотрывки в Internet Archive и Wikimedia Commons параллельно.
+ * Ищет бесплатные видеоотрывки в Internet Archive и Wikimedia Commons параллельно
+ * (с умным переводом RU-запросов на EN для максимальной выдачи).
  * Никогда не бросает исключений при оффлайне или таймауте — возвращает то, что успело загрузиться за 4.5с.
  */
 export async function searchInternetDubClips(query: string): Promise<DubSearchResult[]> {
+  const effectiveQuery = expandDubSearchQuery(query);
   const deadlineMs = Date.now() + SEARCH_DEADLINE_MS;
   const collected: DubSearchResult[] = [];
 
-  const iaPromise = searchInternetArchive(query, deadlineMs)
+  const iaPromise = searchInternetArchive(effectiveQuery, deadlineMs)
     .then((items) => {
       collected.push(...items);
       return items;
     })
     .catch(() => [] as DubSearchResult[]);
 
-  const wmPromise = searchWikimediaVideos(query, deadlineMs)
+  const wmPromise = searchWikimediaVideos(effectiveQuery, deadlineMs)
     .then((items) => {
       collected.push(...items);
       return items;
@@ -800,4 +832,233 @@ export function getDubMediaStoreStats(): { count: number; totalBytes: number; ma
     totalBytes: totalStoredBytes,
     maxBytes: MAX_DUB_STORE_BYTES,
   };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// GROQ WHISPER AUTO-TRANSCRIPTION (OPTIONAL FREE `GROQ_API_KEY` IN .env)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const MAX_WHISPER_BYTES = 24 * 1024 * 1024;
+const WHISPER_TIMEOUT_MS = 28_000;
+
+function isPrivateOrLocalIp(ip: string): boolean {
+  const lower = ip.toLowerCase();
+  if (lower === '::1' || lower === '0.0.0.0' || lower.startsWith('fe80:') || lower.startsWith('fc') || lower.startsWith('fd')) {
+    return true;
+  }
+  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(lower);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
+}
+
+async function fetchSafePublicMediaBuffer(rawUrl: string): Promise<{ buf: Buffer; mime: string; ext: string }> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('Некорректный URL видео.');
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('Разрешены только http/https ссылки на видео.');
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new Error('Локальные адреса запрещены.');
+  }
+  if (isIP(host) !== 0) {
+    if (isPrivateOrLocalIp(host)) throw new Error('Приватные IP-адреса запрещены.');
+  } else {
+    const recs = await lookup(host, { all: true }).catch(() => []);
+    if (recs.length === 0 || recs.some((r) => isPrivateOrLocalIp(r.address))) {
+      throw new Error('Не удалось безопасно разрешить адрес видео.');
+    }
+  }
+
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 16_000);
+  try {
+    const res = await fetch(parsed.toString(), {
+      signal: ac.signal,
+      headers: FETCH_HEADERS,
+    });
+    if (!res.ok) throw new Error(`Не удалось скачать видео для расшифровки (HTTP ${res.status}).`);
+    const cl = Number(res.headers.get('content-length') ?? 0);
+    if (Number.isFinite(cl) && cl > MAX_WHISPER_BYTES) {
+      throw new Error('Видео больше 24 МБ — выбери более короткий ролик или загрузи обрезанный .mp4.');
+    }
+    const chunks: Buffer[] = [];
+    let total = 0;
+    if (res.body) {
+      const reader = res.body.getReader();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        if (total > MAX_WHISPER_BYTES) {
+          await reader.cancel().catch(() => {});
+          throw new Error('Видео превышает лимит 24 МБ для Whisper.');
+        }
+        chunks.push(Buffer.from(value));
+      }
+    } else {
+      const ab = await res.arrayBuffer();
+      if (ab.byteLength > MAX_WHISPER_BYTES) throw new Error('Видео превышает лимит 24 МБ для Whisper.');
+      total = ab.byteLength;
+      chunks.push(Buffer.from(ab));
+    }
+    const ct = (res.headers.get('content-type') ?? 'video/mp4').split(';')[0]?.trim().toLowerCase() ?? 'video/mp4';
+    const ext = ct.includes('webm') ? 'webm' : ct.includes('ogg') ? 'ogg' : 'mp4';
+    return { buf: Buffer.concat(chunks, total), mime: ct || 'video/mp4', ext };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function isGroqWhisperConfigured(): boolean {
+  return Boolean(process.env.GROQ_API_KEY?.trim());
+}
+
+interface GroqVerboseSegment {
+  start?: number;
+  end?: number;
+  text?: string;
+}
+
+interface GroqVerboseResponse {
+  language?: string;
+  text?: string;
+  segments?: GroqVerboseSegment[];
+}
+
+/**
+ * Автоматически расшифровывает речь из загруженного `.mp4/.webm` или внешнего видеоклипа
+ * через бесплатный Groq Whisper (`whisper-large-v3-turbo`) и раскладывает таймкодированные реплики по ролям!
+ */
+export async function transcribeDubMediaWithGroq(options: {
+  mediaId?: string;
+  videoUrl?: string;
+  startSec?: number;
+  durationSec?: number;
+  roleCount?: number;
+  language?: string;
+}): Promise<{ cues: DubCue[]; language: string }> {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('Не задан GROQ_API_KEY в .env хостинга (бесплатный ключ на console.groq.com/keys).');
+  }
+
+  let buf: Buffer;
+  let mime = 'video/mp4';
+  let ext = 'mp4';
+
+  if (options.mediaId) {
+    const stored = getDubMedia(options.mediaId);
+    if (!stored) throw new Error('Загруженное видео не найдено в памяти сервера.');
+    buf = stored.buf;
+    mime = stored.mime;
+    ext = mime.includes('webm') ? 'webm' : mime.includes('ogg') ? 'ogg' : 'mp4';
+  } else if (options.videoUrl) {
+    const urlStr = options.videoUrl.trim();
+    const localMatch = /^\/api\/games\/dub\/media\/([a-z0-9-]+)$/i.exec(urlStr);
+    if (localMatch?.[1]) {
+      const stored = getDubMedia(localMatch[1]);
+      if (!stored) throw new Error('Загруженное видео не найдено в памяти сервера.');
+      buf = stored.buf;
+      mime = stored.mime;
+      ext = mime.includes('webm') ? 'webm' : 'mp4';
+    } else {
+      const fetched = await fetchSafePublicMediaBuffer(urlStr);
+      buf = fetched.buf;
+      mime = fetched.mime;
+      ext = fetched.ext;
+    }
+  } else {
+    throw new Error('Укажи видеофайл или прямую ссылку на .mp4/.webm (YouTube-ссылки сначала нужно скачать файлом).');
+  }
+
+  const form = new FormData();
+  const blob = new Blob([new Uint8Array(buf)], { type: mime });
+  form.append('file', blob, `clip.${ext}`);
+  form.append('model', 'whisper-large-v3-turbo');
+  form.append('response_format', 'verbose_json');
+  form.append('timestamp_granularities[]', 'segment');
+  if (options.language && /^[a-z]{2}$/i.test(options.language.trim())) {
+    form.append('language', options.language.trim().toLowerCase());
+  }
+
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), WHISPER_TIMEOUT_MS);
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      signal: ac.signal,
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+      },
+      body: form,
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error(`Groq Whisper вернул HTTP ${res.status}${errTxt ? `: ${errTxt.slice(0, 120)}` : ''}`);
+    }
+
+    const payload = (await res.json()) as GroqVerboseResponse;
+    const rawSegs = Array.isArray(payload.segments) ? payload.segments : [];
+    const winStart = Math.max(0, Number(options.startSec ?? 0) || 0);
+    const winDur = Math.max(10, Math.min(90, Number(options.durationSec ?? 30) || 30));
+    const winEnd = winStart + winDur;
+    const rolesN = Math.max(1, Math.min(4, Number(options.roleCount ?? 3) || 3));
+
+    const filtered = rawSegs.filter((s) => {
+      const txt = typeof s.text === 'string' ? s.text.trim() : '';
+      if (!txt) return false;
+      const st = Number(s.start ?? 0);
+      const en = Number(s.end ?? st + 2);
+      return en > winStart && st < winEnd;
+    });
+
+    const chosen = filtered.length > 0 ? filtered : rawSegs.filter((s) => typeof s.text === 'string' && s.text.trim());
+    const emotions = ['Оригинал · живо', 'Выразительно', 'С эмоцией', 'Драматично', 'Бодро', 'С характером'];
+    const cues: DubCue[] = [];
+
+    for (let i = 0; i < Math.min(18, chosen.length); i++) {
+      const seg = chosen[i]!;
+      const txt = (seg.text ?? '').trim().slice(0, 180);
+      if (!txt) continue;
+      const relStart = Math.max(0.2, Math.round(((Number(seg.start ?? 0) - winStart) || i * 3) * 10) / 10);
+      const rawEnd = Math.round(((Number(seg.end ?? relStart + 3) - winStart) || relStart + 3) * 10) / 10;
+      const relEnd = Math.min(winDur - 0.2, Math.max(relStart + 1.1, rawEnd));
+      if (relStart >= winDur - 0.5) continue;
+      cues.push({
+        id: `wh${i + 1}`,
+        roleIndex: i % rolesN,
+        startSec: relStart,
+        endSec: relEnd,
+        text: txt,
+        emotion: emotions[i % emotions.length]!,
+      });
+    }
+
+    if (cues.length === 0) {
+      throw new Error('В этом отрезке видео не распознано речи (попробуй другой фрагмент или режим Импровизации).');
+    }
+    return { cues, language: payload.language ?? 'auto' };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Превышено время ожидания Groq Whisper (28 сек).');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
