@@ -20,7 +20,13 @@ export type PartyGameId =
   | 'whoami'
   | 'alias'
   | 'wordle'
-  | 'battleship';
+  | 'battleship'
+  | 'dub'
+  | 'meme'
+  | 'imposter'
+  | 'tierlist'
+  | 'poker'
+  | 'monopoly';
 
 export interface PartyGameCatalogMeta {
   readonly id: PartyGameId | 'krillion' | 'craft';
@@ -361,6 +367,102 @@ export const PARTY_GAME_CATALOG: readonly PartyGameCatalogMeta[] = [
     maxPlayers: 2,
   },
   {
+    id: 'dub',
+    title: 'Студия Дубляжа',
+    subtitle: 'Озвучка по ролям · ON AIR',
+    tagline: 'Ищи видеоотрывки в сети или вставь YouTube/MP4, озвучь роли микрофоном с фильтрами голоса и смотри общую премьеру!',
+    players: '1–8 игроков',
+    duration: '10–20 мин',
+    emoji: '🎬',
+    accent: '#ef4444',
+    accent2: '#f59e0b',
+    gradient: 'linear-gradient(135deg, #2e0a12 0%, #261607 100%)',
+    badge: 'Хит · Голос',
+    href: '/games/dub',
+    minPlayers: 1,
+    maxPlayers: 8,
+  },
+  {
+    id: 'meme',
+    title: 'Мем-Битва',
+    subtitle: 'Make It Meme · TikTok Хит',
+    tagline: 'Хватай вирусный шаблон, накидывай угарную подпись пока тикает таймер — и оценивай шедевры друзей на шоу-показе!',
+    players: '2–12 игроков',
+    duration: '8–15 мин',
+    emoji: '😂',
+    accent: '#a3e635',
+    accent2: '#f43f5e',
+    gradient: 'linear-gradient(135deg, #1d2e08 0%, #340b1d 100%)',
+    badge: 'Тренд TikTok',
+    href: '/games/meme',
+    minPlayers: 2,
+    maxPlayers: 12,
+  },
+  {
+    id: 'imposter',
+    title: 'Слово-Самозванец',
+    subtitle: 'Word Imposter · 1 подсказка',
+    tagline: 'Все знают тайное слово — кроме Самозванца! Дай тонкую подсказку в 1 слово, не спали тему и разоблачи вруна.',
+    players: '3–12 игроков',
+    duration: '5–12 мин',
+    emoji: '🤫',
+    accent: '#f43f5e',
+    accent2: '#38bdf8',
+    gradient: 'linear-gradient(135deg, #2d0914 0%, #0a1f36 100%)',
+    badge: 'Вирусная',
+    href: '/games/imposter',
+    minPlayers: 3,
+    maxPlayers: 12,
+  },
+  {
+    id: 'tierlist',
+    title: 'Тир-Лист Споров',
+    subtitle: 'S → F · Угадай вкус друга',
+    tagline: 'Расставляйте игры, еду, мемы и персонажей по тирам от S до F и выясняйте, у кого главный раздор в компании!',
+    players: '2–12 игроков',
+    duration: '8–15 мин',
+    emoji: '🏆',
+    accent: '#f59e0b',
+    accent2: '#a855f7',
+    gradient: 'linear-gradient(135deg, #321c05 0%, #240d3a 100%)',
+    badge: 'Споры в войсе',
+    href: '/games/tierlist',
+    minPlayers: 2,
+    maxPlayers: 12,
+  },
+  {
+    id: 'poker',
+    title: 'Покер Холдем',
+    subtitle: 'Texas Hold’em · Блайнды',
+    tagline: 'VIP-стол на 2–8 игроков: блайнды, Флоп/Тёрн/Ривер, чек, рейз, олл-ин, сайд-поты и точный подсчёт комбинаций.',
+    players: '2–8 игроков',
+    duration: '15–40 мин',
+    emoji: '💎',
+    accent: '#10b981',
+    accent2: '#facc15',
+    gradient: 'linear-gradient(135deg, #062b1f 0%, #2b2205 100%)',
+    badge: 'Казино VIP',
+    href: '/games/poker',
+    minPlayers: 2,
+    maxPlayers: 8,
+  },
+  {
+    id: 'monopoly',
+    title: 'Монополия Онлайн',
+    subtitle: 'Улицы · Отели · Торги',
+    tagline: 'Быстрая партия с бросками кубиков, скупкой районов, строительством отелей, карточками Шанс, тюрьмой и аукционами!',
+    players: '2–6 игроков',
+    duration: '15–30 мин',
+    emoji: '🎩',
+    accent: '#22c55e',
+    accent2: '#ef4444',
+    gradient: 'linear-gradient(135deg, #0b2c1a 0%, #2f0d12 100%)',
+    badge: 'Настолка',
+    href: '/games/monopoly',
+    minPlayers: 2,
+    maxPlayers: 6,
+  },
+  {
     id: 'craft',
     title: 'GigaCraft 3D',
     subtitle: '24/7 Воксельный мир в браузере',
@@ -527,6 +629,12 @@ const GAME_PREFIX: Record<PartyGameId, string> = {
   alias: 'ALS',
   wordle: 'WRD',
   battleship: 'SHP',
+  dub: 'DUB',
+  meme: 'MEM',
+  imposter: 'IMP',
+  tierlist: 'TIR',
+  poker: 'PKR',
+  monopoly: 'MON',
 };
 
 export function sanitizePartyRoomId(raw: string): string | null {
@@ -597,13 +705,16 @@ function cleanNick(raw: string): string {
   return raw.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 22) || 'Игрок';
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyPartyGameEngine = PartyGameEngine<any>;
+
 export class PartyHubManager {
-  private readonly engines = new Map<PartyGameId, PartyGameEngine<any>>();
+  private readonly engines = new Map<PartyGameId, AnyPartyGameEngine>();
   private readonly rooms = new Map<string, InternalPartyRoom>();
   private readonly tickTimer: ReturnType<typeof setInterval>;
   private readonly gcTimer: ReturnType<typeof setInterval>;
 
-  constructor(engines: readonly PartyGameEngine<any>[]) {
+  constructor(engines: readonly AnyPartyGameEngine[]) {
     for (const e of engines) this.engines.set(e.gameId, e);
     this.tickTimer = setInterval(() => this.tickAllRooms(), 1_000);
     this.tickTimer.unref?.();

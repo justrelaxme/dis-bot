@@ -41,6 +41,9 @@ export interface SigamePackSummary {
   rounds: number;
   questionCount: number;
   builtin: boolean;
+  tags: string[];
+  source: 'builtin' | 'siq' | 'music';
+  category?: string;
 }
 
 export interface SigameActiveCell {
@@ -233,6 +236,9 @@ function getAvailablePacks(): SigamePackSummary[] {
     rounds: p.rounds.length,
     questionCount: p.questionCount,
     builtin: true,
+    tags: p.tags ? [...p.tags] : [],
+    source: 'builtin',
+    ...(p.category ? { category: p.category } : {}),
   }));
   const uploaded: SigamePackSummary[] = listServerSiqPacks().map((p) => ({
     id: p.id,
@@ -241,6 +247,9 @@ function getAvailablePacks(): SigamePackSummary[] {
     rounds: p.rounds,
     questionCount: p.questionCount,
     builtin: false,
+    tags: [...p.tags],
+    source: p.isAutoMusic ? 'music' : 'siq',
+    ...(p.category ? { category: p.category } : {}),
   }));
   return [...builtins, ...uploaded];
 }
@@ -282,6 +291,11 @@ function ensurePlayerEntry(state: SigameState, playerId: string): SigamePlayerSt
 function buildMediaUrl(packId: string, mediaKey: string | null): string | null {
   if (!mediaKey) return null;
   return `/api/games/sigame/media/${encodeURIComponent(packId)}/${encodeURIComponent(mediaKey)}`;
+}
+
+function resolveQuestionMediaUrl(packId: string, question: SiqQuestion): string | null {
+  if (question.mediaUrl) return question.mediaUrl;
+  return buildMediaUrl(packId, question.mediaKey);
 }
 
 function normalizeAnswerForCompare(raw: string): string {
@@ -706,7 +720,8 @@ export const sigameEngine: PartyGameEngine<SigameState> = {
     const { playerId, isHost, players, hostId, action, payload, nowMs, pushSystemChat } = ctx;
 
     switch (action) {
-      case 'select_pack': {
+      case 'select_pack':
+      case 'set_pack': {
         if (!isHost) return { ok: false, error: 'Выбирать пак может только хост комнаты.', status: 403 };
         if (state.phase !== 'lobby') {
           return { ok: false, error: 'Сменить пак можно только в лобби.' };
@@ -1205,7 +1220,7 @@ export const sigameEngine: PartyGameEngine<SigameState> = {
       if (isPromptVisible) {
         currentQuestion.prompt = q.prompt;
         currentQuestion.mediaType = q.mediaType;
-        currentQuestion.mediaUrl = buildMediaUrl(state.packId, q.mediaKey);
+        currentQuestion.mediaUrl = resolveQuestionMediaUrl(state.packId, q);
       }
       // Античит: answers и comment НИКОГДА не отдаются до фазы 'reveal' / 'finished'!
       if (isRevealOrFinished) {

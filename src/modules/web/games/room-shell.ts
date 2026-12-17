@@ -1,5 +1,6 @@
 import { SERVER_CREDIT } from '../art.js';
 import { escape } from '../render.js';
+import { getGameTheme } from './game-themes.js';
 import {
   PARTY_AVATARS,
   PARTY_COLORS,
@@ -7,8 +8,6 @@ import {
   PARTY_REACTIONS,
   type PartyGameId,
 } from './hub-core.js';
-
-const FONT_LINKS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">`;
 
 export const PARTY_ROOM_CSS = `
 :root {
@@ -46,6 +45,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
     radial-gradient(60% 55% at 50% 95%, rgba(56, 189, 248, 0.14), transparent 70%),
     #070b17;
   transition: background 0.6s ease;
+}
+.pr-scene {
+  position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr-scene *, .pr-scene *::before, .pr-scene *::after { animation: none !important; }
 }
 body.mafia-night .pr-bg {
   background:
@@ -170,10 +175,12 @@ body.mafia-day .pr-bg {
 .p-btn-blue { background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff; }
 .p-btn-green { background: linear-gradient(135deg, #34d399, #059669); color: #052015; }
 .p-btn-gold { background: linear-gradient(135deg, #fde047, #f59e0b); color: #1f1202; }
-.p-btn-ghost {
+.p-btn-ghost,
+.p-btn-sec {
   background: rgba(255,255,255,0.06); border-color: var(--line); color: #e2ecff;
 }
-.p-btn-ghost:hover:not(:disabled) { border-color: var(--ac); background: rgba(255,255,255,0.11); }
+.p-btn-ghost:hover:not(:disabled),
+.p-btn-sec:hover:not(:disabled) { border-color: var(--ac); background: rgba(255,255,255,0.11); }
 .p-btn-sm { padding: 6px 11px; font-size: 11px; border-radius: 9px; }
 .p-btn-lg { padding: 13px 22px; font-size: 14px; border-radius: 14px; }
 
@@ -196,7 +203,8 @@ body.mafia-day .pr-bg {
 }
 .p-seg button:disabled { opacity: 0.5; cursor: default; }
 
-.p-badge {
+.p-badge,
+.p-pill {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 10px; border-radius: 999px;
   font-family: var(--mono); font-size: 11px; font-weight: 700;
@@ -772,6 +780,7 @@ export function renderPartyRoomPage(options: {
 }): string {
   const meta = PARTY_GAMES_BY_ID.get(options.gameId);
   if (!meta) throw new Error(`Unknown gameId: ${options.gameId}`);
+  const theme = getGameTheme(options.gameId);
   const title = `${meta.emoji} ${meta.title} · Комната ${options.roomId}`;
   const desc = `${meta.tagline} Подключайся к комнате ${options.roomId} по ссылке — без регистрации!`;
   const ogUrl = options.publicBaseUrl
@@ -803,18 +812,20 @@ export function renderPartyRoomPage(options: {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="${theme.colorScheme}">
 <title>${escape(title)}</title>
 <meta name="description" content="${escape(desc)}">
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(desc)}">
 ${ogUrl ? `<meta property="og:url" content="${escape(ogUrl)}">` : ''}
-<meta name="theme-color" content="${meta.accent}">
-${FONT_LINKS}
-<style>${PARTY_ROOM_CSS}</style>
+<meta name="theme-color" content="${theme.themeColor}">
+${theme.fontLink}
+<style>${PARTY_ROOM_CSS}
+${theme.css}</style>
 </head>
-<body style="--ac:${meta.accent};--ac2:${meta.accent2}">
+<body data-game="${meta.id}" data-scheme="${theme.colorScheme}" style="--ac:${meta.accent};--ac2:${meta.accent2}">
 <div class="pr-bg" aria-hidden="true"></div>
+<div class="pr-scene" aria-hidden="true">${theme.sceneHtml}</div>
 <div class="pr-fx-layer" id="prFxLayer" aria-hidden="true"></div>
 
 <header class="pr-top">

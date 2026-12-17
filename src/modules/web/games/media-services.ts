@@ -1,3 +1,6 @@
+import { randomBytes } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import { inflateRawSync } from 'node:zlib';
 
 /**
@@ -17,6 +20,7 @@ export interface SiqQuestion {
   readonly prompt: string;
   readonly mediaType: 'none' | 'image' | 'audio' | 'video';
   readonly mediaKey: string | null;
+  readonly mediaUrl?: string | null;
   readonly answers: readonly string[];
   readonly comment: string;
 }
@@ -38,6 +42,9 @@ export interface ParsedSiqPack {
   readonly rounds: readonly SiqRound[];
   readonly mediaFiles: ReadonlyMap<string, { mime: string; data: Buffer }>;
   readonly questionCount: number;
+  readonly tags?: readonly string[];
+  readonly category?: string;
+  readonly isAutoMusic?: boolean;
 }
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -296,12 +303,29 @@ export function parseSiqBuffer(buf: Buffer, packId: string, fallbackTitle = 'З�
     rounds,
     mediaFiles,
     questionCount: qSeq,
+    tags: ['Загруженный .siq'],
+    category: 'siq',
+    isAutoMusic: false,
   };
 }
 
 /** Общая полка загруженных на сервер `.siq`-паков (кэшируются в памяти сервера). */
 const serverSiqLibrary = new Map<string, ParsedSiqPack>();
-const MAX_SERVER_SIQ_PACKS = 12;
+const MAX_SERVER_SIQ_PACKS = 24;
+const MAX_SIQ_FETCH_BYTES = 32 * 1024 * 1024;
+const SIQ_FETCH_TIMEOUT_MS = 15_000;
+const MAX_SIQ_REDIRECTS = 4;
+
+export interface ServerSiqPackSummary {
+  id: string;
+  title: string;
+  author: string;
+  rounds: number;
+  questionCount: number;
+  tags: readonly string[];
+  category?: string;
+  isAutoMusic: boolean;
+}
 
 export function saveServerSiqPack(pack: ParsedSiqPack): void {
   if (serverSiqLibrary.size >= MAX_SERVER_SIQ_PACKS && !serverSiqLibrary.has(pack.id)) {
@@ -315,14 +339,272 @@ export function getServerSiqPack(id: string): ParsedSiqPack | null {
   return serverSiqLibrary.get(id) ?? null;
 }
 
-export function listServerSiqPacks(): { id: string; title: string; author: string; rounds: number; questionCount: number }[] {
+export function listServerSiqPacks(): ServerSiqPackSummary[] {
   return [...serverSiqLibrary.values()].map((p) => ({
     id: p.id,
     title: p.title,
     author: p.author,
     rounds: p.rounds.length,
     questionCount: p.questionCount,
+    tags: p.tags ?? (p.isAutoMusic ? ['Музыка', 'Аудио'] : ['Загруженный .siq']),
+    ...(p.category ? { category: p.category } : {}),
+    isAutoMusic: Boolean(p.isAutoMusic),
   }));
+}
+
+function isBlockedIpv4(ip: string): boolean {
+  const parts = ip.split('.');
+  if (parts.length !== 4) return true;
+  const nums = parts.map((p) => Number(p));
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b] = nums as [number, number, number, number];
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 127) return true; // 127.0.0.0/8 loopback
+  if (a === 10) return true; // 10.0.0.0/8 RFC1918
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 RFC1918
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16 RFC1918
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+  if (a >= 224) return true; // multicast & reserved
+  return false;
+}
+
+function parseIpv6Groups(rawIp: string): number[] | null {
+  const ip = rawIp.toLowerCase().split('%')[0] ?? '';
+  const doubleColon = ip.split('::');
+  if (doubleColon.length > 2) return null;
+
+  const parsePart = (part: string): number[] | null => {
+    if (!part) return [];
+    const tokens = part.split(':');
+    const out: number[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i]!;
+      if (tok.includes('.')) {
+        if (i !== tokens.length - 1) return null;
+        const v4 = tok.split('.').map((p) => Number(p));
+        if (v4.length !== 4 || v4.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+        out.push(((v4[0]! << 8) | v4[1]!) >>> 0);
+        out.push(((v4[2]! << 8) | v4[3]!) >>> 0);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+        out.push(parseInt(tok, 16));
+      }
+    }
+    return out;
+  };
+
+  const left = parsePart(doubleColon[0] ?? '');
+  if (!left) return null;
+  if (doubleColon.length === 1) {
+    return left.length === 8 ? left : null;
+  }
+  const right = parsePart(doubleColon[1] ?? '');
+  if (!right) return null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 1) return null;
+  return [...left, ...new Array<number>(missing).fill(0), ...right];
+}
+
+function isBlockedIp(rawIp: string): boolean {
+  const ip = rawIp.trim().replace(/^\[|\]$/g, '');
+  const family = isIP(ip);
+  if (family === 4) return isBlockedIpv4(ip);
+  if (family === 6) {
+    const g = parseIpv6Groups(ip);
+    if (!g) return true;
+    if (g.every((v) => v === 0)) return true; // ::
+    if (g.slice(0, 7).every((v) => v === 0) && g[7] === 1) return true; // ::1
+    // IPv4-mapped ::ffff:a.b.c.d
+    if (g.slice(0, 5).every((v) => v === 0) && g[5] === 0xffff) {
+      const v4 = `${g[6]! >> 8}.${g[6]! & 0xff}.${g[7]! >> 8}.${g[7]! & 0xff}`;
+      return isBlockedIpv4(v4);
+    }
+    // IPv4-compatible ::a.b.c.d
+    if (g.slice(0, 6).every((v) => v === 0) && (g[6]! !== 0 || g[7]! > 1)) {
+      const v4 = `${g[6]! >> 8}.${g[6]! & 0xff}.${g[7]! >> 8}.${g[7]! & 0xff}`;
+      return isBlockedIpv4(v4);
+    }
+    const g0 = g[0]!;
+    if ((g0 & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+    if ((g0 & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+    if ((g0 & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+    return false;
+  }
+  return true;
+}
+
+async function assertSafeExternalUrl(rawUrl: string): Promise<URL> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error('Некорректный URL. Укажите полную ссылку http:// или https://.');
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Разрешены только ссылки с протоколом http:// или https://.');
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    throw new Error('Запрещена загрузка с локальных или внутренних адресов.');
+  }
+
+  if (isIP(host) !== 0) {
+    if (isBlockedIp(host)) {
+      throw new Error('Запрещена загрузка с приватных или loopback IP-адресов.');
+    }
+    return parsed;
+  }
+
+  let records: { address: string; family: number }[];
+  try {
+    records = await lookup(host, { all: true });
+  } catch {
+    throw new Error('Не удалось разрешить доменное имя указанной ссылки.');
+  }
+
+  if (records.length === 0) {
+    throw new Error('Домен не вернул ни одного IP-адреса.');
+  }
+  for (const rec of records) {
+    if (isBlockedIp(rec.address)) {
+      throw new Error('Домен указывает на локальный или приватный IP-адрес.');
+    }
+  }
+  return parsed;
+}
+
+/**
+ * Скачивает `.siq`-архив по внешней HTTP(S)-ссылке с SSRF-защитой,
+ * таймаутом 15с и лимитом 32 МБ, парсит его и сохраняет на полку сервера.
+ */
+export async function fetchSiqFromUrl(rawUrl: string): Promise<ParsedSiqPack> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), SIQ_FETCH_TIMEOUT_MS);
+
+  try {
+    let currentUrl = await assertSafeExternalUrl(rawUrl);
+    let response: Response | null = null;
+
+    for (let hop = 0; hop <= MAX_SIQ_REDIRECTS; hop++) {
+      const res = await fetch(currentUrl.toString(), {
+        signal: ac.signal,
+        redirect: 'manual',
+        headers: {
+          'user-agent': 'GigaBot-SIGame-Importer/1.0',
+          accept: 'application/octet-stream, application/zip, */*',
+        },
+      });
+
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get('location');
+        if (!loc) {
+          throw new Error(`Сервер вернул редирект (${res.status}) без заголовка Location.`);
+        }
+        if (hop === MAX_SIQ_REDIRECTS) {
+          throw new Error('Слишком много редиректов при скачивании .siq файла.');
+        }
+        const nextUrl = new URL(loc, currentUrl);
+        currentUrl = await assertSafeExternalUrl(nextUrl.toString());
+        continue;
+      }
+
+      response = res;
+      break;
+    }
+
+    if (!response) {
+      throw new Error('Не удалось получить ответ от удалённого сервера.');
+    }
+    if (!response.ok) {
+      throw new Error(`Не удалось скачать .siq файл (HTTP ${response.status}).`);
+    }
+
+    const contentLengthHeader = response.headers.get('content-length');
+    if (contentLengthHeader) {
+      const declared = Number(contentLengthHeader);
+      if (Number.isFinite(declared) && declared > MAX_SIQ_FETCH_BYTES) {
+        throw new Error('Файл .siq по ссылке превышает лимит 32 МБ.');
+      }
+    }
+
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+
+    if (response.body) {
+      const reader = response.body.getReader();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_SIQ_FETCH_BYTES) {
+          try {
+            await reader.cancel();
+          } catch {
+            // ignore cancel error
+          }
+          throw new Error('Файл .siq по ссылке превышает лимит 32 МБ.');
+        }
+        chunks.push(Buffer.from(value));
+      }
+    } else {
+      const arrBuf = await response.arrayBuffer();
+      if (arrBuf.byteLength > MAX_SIQ_FETCH_BYTES) {
+        throw new Error('Файл .siq по ссылке превышает лимит 32 МБ.');
+      }
+      totalBytes = arrBuf.byteLength;
+      chunks.push(Buffer.from(arrBuf));
+    }
+
+    if (totalBytes < 64) {
+      throw new Error('Скачанный файл слишком мал и не является корректным .siq архивом.');
+    }
+
+    const buf = Buffer.concat(chunks, totalBytes);
+    const rawSegment = currentUrl.pathname.split('/').pop() ?? '';
+    const decodedSegment = (() => {
+      try {
+        return decodeURIComponent(rawSegment);
+      } catch {
+        return rawSegment;
+      }
+    })();
+    const fallbackTitle =
+      decodedSegment
+        .replace(/\.siq$/i, '')
+        .replace(/\.zip$/i, '')
+        .replace(/[_+]+/g, ' ')
+        .trim()
+        .slice(0, 64) || 'Пак .siq по ссылке';
+
+    const packId = `siq-${randomBytes(4).toString('hex')}`;
+    const parsed = parseSiqBuffer(buf, packId, fallbackTitle);
+    const pack: ParsedSiqPack = {
+      ...parsed,
+      tags: ['Загруженный .siq', 'URL'],
+      category: 'siq',
+      isAutoMusic: false,
+    };
+    saveServerSiqPack(pack);
+    return pack;
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Превышено время скачивания файла .siq (15 сек).');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -465,4 +747,189 @@ export async function fetchAutoMusicPool(options: {
     }
   }
   return pool;
+}
+
+const MUSIC_SIGAME_PRICES = [100, 200, 300, 400, 500] as const;
+
+function shuffleCopy<T>(items: readonly T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i]!;
+    arr[i] = arr[j]!;
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function buildMusicSiqQuestion(id: string, price: number, track: AutoMusicTrack): SiqQuestion {
+  const rawAnswers = [
+    track.title,
+    track.artist,
+    `${track.artist} - ${track.title}`,
+    `${track.artist} ${track.title}`,
+  ];
+  const answers: string[] = [];
+  const seen = new Set<string>();
+  for (const a of rawAnswers) {
+    const trimmed = a.trim();
+    const key = trimmed.toLowerCase();
+    if (!trimmed || seen.has(key)) continue;
+    seen.add(key);
+    answers.push(trimmed);
+  }
+  const yearSuffix = track.year ? ` (${track.year})` : '';
+  return {
+    id,
+    price,
+    type: 'standard',
+    prompt: '🎵 Угадайте исполнителя или название трека!',
+    mediaType: 'audio',
+    mediaKey: null,
+    mediaUrl: track.previewUrl,
+    answers,
+    comment: `${track.artist} — ${track.title}${yearSuffix}`,
+  };
+}
+
+/**
+ * Автоматически генерирует полноценный музыкальный SIGame-пак (5 тем × 5 вопросов = 25 живых 30с аудио-треков)
+ * через iTunes Search API по кастомному запросу или как микс 5 разнообразных жанров.
+ */
+export async function generateAutoMusicSiqPack(customQuery?: string): Promise<ParsedSiqPack> {
+  const cleanQuery = (customQuery ?? '').trim().slice(0, 80);
+  const themes: SiqTheme[] = [];
+  let qSeq = 0;
+
+  if (cleanQuery) {
+    const primary = await fetchAutoMusicPool({
+      presetId: 'pop_hits',
+      customQuery: cleanQuery,
+      needed: 35,
+    });
+    const deduped: AutoMusicTrack[] = [];
+    const seen = new Set<string>();
+    for (const tr of primary) {
+      const k = `${tr.artist.toLowerCase()}::${tr.title.toLowerCase()}`;
+      if (seen.has(k) || !tr.previewUrl) continue;
+      seen.add(k);
+      deduped.push(tr);
+    }
+
+    if (deduped.length === 0) {
+      throw new Error(`По запросу «${cleanQuery}» не найдено треков с аудио-превью. Попробуйте другого артиста или жанр.`);
+    }
+
+    // Если iTunes вернул меньше 25 треков, добираем популярные хиты для заполнения табло 5×5.
+    if (deduped.length < 25) {
+      const extra = await fetchAutoMusicPool({ presetId: 'pop_hits', needed: 28 });
+      for (const tr of shuffleCopy(extra)) {
+        if (deduped.length >= 25) break;
+        const k = `${tr.artist.toLowerCase()}::${tr.title.toLowerCase()}`;
+        if (seen.has(k) || !tr.previewUrl) continue;
+        seen.add(k);
+        deduped.push(tr);
+      }
+    }
+
+    const selected = deduped.slice(0, 25);
+    const themeNames = [
+      `🔥 Хиты: ${cleanQuery.slice(0, 28)}`,
+      '⚡ Быстрый старт',
+      '🎸 Классика и Альбомы',
+      '🎧 Глубокий срез',
+      '🏆 Финальный раунд',
+    ];
+
+    // Распределяем по темам «змейкой», чтобы топ-хиты чаще попадали на 100–200, а редкие треки на 400–500.
+    const buckets: AutoMusicTrack[][] = [[], [], [], [], []];
+    for (let i = 0; i < selected.length; i++) {
+      const targetBucket = buckets[i % 5]!;
+      if (targetBucket.length < 5) {
+        targetBucket.push(selected[i]!);
+      }
+    }
+
+    for (let tIdx = 0; tIdx < buckets.length; tIdx++) {
+      const tracks = buckets[tIdx]!;
+      if (tracks.length === 0) continue;
+      const questions: SiqQuestion[] = tracks.map((tr, idx) => {
+        qSeq += 1;
+        const price = MUSIC_SIGAME_PRICES[idx] ?? (idx + 1) * 100;
+        return buildMusicSiqQuestion(`msq-${qSeq}`, price, tr);
+      });
+      themes.push({
+        name: (themeNames[tIdx] ?? `Подборка ${tIdx + 1}`).slice(0, 60),
+        questions,
+      });
+    }
+  } else {
+    const [popPool, rockPool, ruRockPool, ruRapPool, animePool, ostPool] = await Promise.all([
+      fetchAutoMusicPool({ presetId: 'pop_hits', needed: 16 }),
+      fetchAutoMusicPool({ presetId: 'rock_classic', needed: 16 }),
+      fetchAutoMusicPool({ presetId: 'ru_rock', needed: 16 }),
+      fetchAutoMusicPool({ presetId: 'ru_pop_rap', needed: 16 }),
+      fetchAutoMusicPool({ presetId: 'anime_ost', needed: 12 }),
+      fetchAutoMusicPool({ presetId: 'game_movie_ost', needed: 12 }),
+    ]);
+
+    const mixedOstPool = [...shuffleCopy(animePool).slice(0, 8), ...shuffleCopy(ostPool).slice(0, 8)];
+    const themeSources: { name: string; pool: AutoMusicTrack[] }[] = [
+      { name: '🔥 Мировые поп-хиты', pool: popPool },
+      { name: '🎸 Рок и Метал', pool: rockPool },
+      { name: '⚡ Русский рок', pool: ruRockPool },
+      { name: '🎤 Ру-хиты и Рэп', pool: ruRapPool },
+      { name: '🇯🇵 Аниме и OST игр', pool: mixedOstPool },
+    ];
+
+    const usedKeys = new Set<string>();
+    for (const src of themeSources) {
+      const picked: AutoMusicTrack[] = [];
+      for (const tr of shuffleCopy(src.pool)) {
+        if (picked.length >= 5) break;
+        const k = `${tr.artist.toLowerCase()}::${tr.title.toLowerCase()}`;
+        if (usedKeys.has(k) || !tr.previewUrl) continue;
+        usedKeys.add(k);
+        picked.push(tr);
+      }
+      if (picked.length === 0) continue;
+      const questions: SiqQuestion[] = picked.map((tr, idx) => {
+        qSeq += 1;
+        const price = MUSIC_SIGAME_PRICES[idx] ?? (idx + 1) * 100;
+        return buildMusicSiqQuestion(`msq-${qSeq}`, price, tr);
+      });
+      themes.push({ name: src.name, questions });
+    }
+  }
+
+  if (themes.length === 0 || qSeq === 0) {
+    throw new Error('Не удалось загрузить аудио-треки из iTunes API. Попробуйте снова чуть позже.');
+  }
+
+  const packId = `music-${randomBytes(4).toString('hex')}`;
+  const title = cleanQuery
+    ? `🎵 Муз-SIGame: ${cleanQuery.slice(0, 48)}`
+    : '🎵 Музыкальный SIGame · Микс 5 жанров';
+
+  const pack: ParsedSiqPack = {
+    id: packId,
+    title,
+    author: 'Auto-Music iTunes',
+    rounds: [
+      {
+        name: cleanQuery
+          ? `Раунд 1 · ${cleanQuery.slice(0, 40)}`
+          : 'Раунд 1 · Угадай мелодию (30с аудио)',
+        themes,
+      },
+    ],
+    mediaFiles: new Map(),
+    questionCount: qSeq,
+    tags: cleanQuery ? ['Музыка', 'Аудио', cleanQuery.slice(0, 20)] : ['Музыка', 'Аудио', 'Авто-пак'],
+    category: 'music',
+    isAutoMusic: true,
+  };
+
+  saveServerSiqPack(pack);
+  return pack;
 }

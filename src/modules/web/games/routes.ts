@@ -4,8 +4,10 @@ import { z } from 'zod';
 import { BLUFF_CLIENT_SCRIPT, DRAW_CLIENT_SCRIPT, QUIZ_CLIENT_SCRIPT, WAVELENGTH_CLIENT_SCRIPT } from './client-arcade-quad.js';
 import { DURAK_CLIENT_SCRIPT, UNO_CLIENT_SCRIPT } from './client-cards-uno-durak.js';
 import { BUNKER_CLIENT_SCRIPT, CODENAMES_CLIENT_SCRIPT } from './client-codenames-bunker.js';
+import { DUB_CLIENT_SCRIPT } from './client-dub.js';
 import { BOMB_CLIENT_SCRIPT, GARTIC_CLIENT_SCRIPT } from './client-gartic-bomb.js';
 import { MAFIA_CLIENT_SCRIPT, SPY_CLIENT_SCRIPT } from './client-mafia-spy.js';
+import { MONOPOLY_CLIENT_SCRIPT, POKER_CLIENT_SCRIPT } from './client-poker-monopoly.js';
 import { MUSIC_CLIENT_SCRIPT, SIGAME_CLIENT_SCRIPT } from './client-sigame-music.js';
 import {
   ALIAS_CLIENT_SCRIPT,
@@ -14,7 +16,15 @@ import {
   WHOAMI_CLIENT_SCRIPT,
   WORDLE_CLIENT_SCRIPT,
 } from './client-social-duel-pack.js';
+import { IMPOSTER_CLIENT_SCRIPT, MEME_CLIENT_SCRIPT, TIERLIST_CLIENT_SCRIPT } from './client-viral-tiktok.js';
 import { registerCraftWorldRoutes } from './craft-world.js';
+import {
+  getDubMedia,
+  MAX_DUB_AUDIO_BYTES,
+  MAX_DUB_VIDEO_BYTES,
+  saveDubMedia,
+  searchInternetDubClips,
+} from './dub-media.js';
 import { aliasEngine } from './engine-alias.js';
 import { avalonEngine } from './engine-avalon.js';
 import { battleshipEngine } from './engine-battleship.js';
@@ -23,13 +33,19 @@ import { bombEngine } from './engine-bomb.js';
 import { bunkerEngine } from './engine-bunker.js';
 import { codenamesEngine } from './engine-codenames.js';
 import { drawEngine } from './engine-draw.js';
+import { dubEngine } from './engine-dub.js';
 import { durakEngine } from './engine-durak.js';
 import { garticEngine } from './engine-gartic.js';
+import { imposterEngine } from './engine-imposter.js';
 import { mafiaEngine } from './engine-mafia.js';
+import { fetchLiveMemeTemplates, memeEngine } from './engine-meme.js';
+import { monopolyEngine } from './engine-monopoly.js';
 import { musicEngine } from './engine-music.js';
+import { pokerEngine } from './engine-poker.js';
 import { quizEngine } from './engine-quiz.js';
 import { sigameEngine } from './engine-sigame.js';
 import { spyEngine } from './engine-spy.js';
+import { tierlistEngine } from './engine-tierlist.js';
 import { unoEngine } from './engine-uno.js';
 import { wavelengthEngine } from './engine-wavelength.js';
 import { whoamiEngine } from './engine-whoami.js';
@@ -41,9 +57,11 @@ import {
   type PartyGameId,
   type PartySseClient,
 } from './hub-core.js';
-import { renderGamesHubPage } from './hub-page.js';
+import { EMBEDDED_ARENA_BY_SLUG, renderEmbeddedArenaPage, renderGamesHubPage } from './hub-page.js';
 import {
   fetchAutoMusicPool,
+  fetchSiqFromUrl,
+  generateAutoMusicSiqPack,
   getServerSiqPack,
   listServerSiqPacks,
   MUSIC_PLAYLIST_PRESETS,
@@ -77,6 +95,12 @@ const GAME_CLIENT_SCRIPTS: Record<PartyGameId, string> = {
   alias: ALIAS_CLIENT_SCRIPT,
   wordle: WORDLE_CLIENT_SCRIPT,
   battleship: BATTLESHIP_CLIENT_SCRIPT,
+  dub: DUB_CLIENT_SCRIPT,
+  meme: MEME_CLIENT_SCRIPT,
+  imposter: IMPOSTER_CLIENT_SCRIPT,
+  tierlist: TIERLIST_CLIENT_SCRIPT,
+  poker: POKER_CLIENT_SCRIPT,
+  monopoly: MONOPOLY_CLIENT_SCRIPT,
 };
 
 const JOIN_BODY = z.object({
@@ -111,8 +135,34 @@ const MUSIC_PREPARE_BODY = z.object({
   listenSeconds: z.number().int().min(10).max(30).optional(),
 });
 
+const SIGAME_IMPORT_URL_BODY = z.object({
+  url: z.string().min(8).max(1200),
+});
+
+const SIGAME_GEN_MUSIC_BODY = z.object({
+  query: z.string().max(100).optional(),
+});
+
 const HEARTBEAT_MS = 20_000;
 const MAX_SIQ_UPLOAD_BYTES = 32 * 1024 * 1024;
+
+function sanitizeMediaMime(raw: string | undefined, kind: 'video' | 'audio'): string {
+  const clean = (raw ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+  if (kind === 'video') {
+    if (clean === 'video/mp4' || clean === 'video/webm' || clean === 'video/ogg') return clean;
+    return 'video/mp4';
+  }
+  if (
+    clean === 'audio/webm' ||
+    clean === 'audio/ogg' ||
+    clean === 'audio/mpeg' ||
+    clean === 'audio/mp4' ||
+    clean === 'audio/wav'
+  ) {
+    return clean;
+  }
+  return 'audio/webm';
+}
 
 export function registerGamesHubRoutes(
   server: FastifyInstance,
@@ -138,6 +188,12 @@ export function registerGamesHubRoutes(
     aliasEngine,
     wordleEngine,
     battleshipEngine,
+    dubEngine,
+    memeEngine,
+    imposterEngine,
+    tierlistEngine,
+    pokerEngine,
+    monopolyEngine,
   ]);
 
   // 24/7 3D Воксельный мир GigaCraft (`/games/craft`)
@@ -162,10 +218,17 @@ export function registerGamesHubRoutes(
     hub.destroy();
   });
 
-  // ── Витрина Игрового клуба (21 игра + Open-Source Зал) ──
+  // ── Витрина Игрового клуба (27 нативных игр + Open-Source Арена внутри сайта) ──
   server.get('/games', async (_request, reply) => {
     const html = renderGamesHubPage({ publicBaseUrl: options.publicBaseUrl ?? null });
     return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(html);
+  });
+
+  // ── Встроенная арена Open-Source хитов прямо внутри нашего сайта (без перехода на внешние сайты!) ──
+  server.get<{ Params: { slug: string } }>('/games/arena/:slug', async (request, reply) => {
+    const game = EMBEDDED_ARENA_BY_SLUG.get(request.params.slug.trim().toLowerCase());
+    if (!game) return reply.redirect('/games', 302);
+    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderEmbeddedArenaPage(game));
   });
 
   // ── Загрузка готового `.siq` пака SIGame (Drag & Drop прямо из браузера!) ──
@@ -207,6 +270,141 @@ export function registerGamesHubRoutes(
       }
     },
   );
+
+  // ── Импорт `.siq` пака по прямой URL-ссылке (с SSRF-защитой) ──
+  server.post('/api/games/sigame/import-url', async (request, reply) => {
+    const parsed = SIGAME_IMPORT_URL_BODY.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Вставь корректную ссылку https://... на файл .siq.' });
+    try {
+      const pack = await fetchSiqFromUrl(parsed.data.url);
+      return reply.header('cache-control', 'no-store').send({
+        ok: true,
+        pack: {
+          id: pack.id,
+          title: pack.title,
+          author: pack.author,
+          rounds: pack.rounds.length,
+          questionCount: pack.questionCount,
+          mediaCount: pack.mediaFiles.size,
+        },
+        library: listServerSiqPacks(),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Не удалось скачать или разобрать .siq по ссылке.';
+      return reply.code(400).send({ error: msg });
+    }
+  });
+
+  // ── Генерация музыкального SIGame-пака (25 живых 30с треков из iTunes в 1 клик!) ──
+  server.post('/api/games/sigame/generate-music-pack', async (request, reply) => {
+    const parsed = SIGAME_GEN_MUSIC_BODY.safeParse(request.body ?? {});
+    const query = parsed.success ? (parsed.data.query?.trim() ?? '') : '';
+    try {
+      const pack = await generateAutoMusicSiqPack(query || undefined);
+      return reply.header('cache-control', 'no-store').send({
+        ok: true,
+        pack: {
+          id: pack.id,
+          title: pack.title,
+          author: pack.author,
+          rounds: pack.rounds.length,
+          questionCount: pack.questionCount,
+          mediaCount: pack.mediaFiles.size,
+        },
+        library: listServerSiqPacks(),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Не удалось собрать музыкальный пак.';
+      return reply.code(502).send({ error: msg });
+    }
+  });
+
+  // ── Студия Дубляжа: поиск видеоотрывков в интернете (Internet Archive + Wikimedia) ──
+  server.get<{ Querystring: { q?: string } }>('/api/games/dub/search', async (request, reply) => {
+    const q = String(request.query.q ?? '').trim().slice(0, 80);
+    const results = await searchInternetDubClips(q);
+    return reply.header('cache-control', 'no-store').send({ ok: true, results });
+  });
+
+  // ── Студия Дубляжа: загрузка своего видеоотрывка (.mp4 / .webm до 20 МБ) ──
+  server.post<{ Querystring: { mime?: string; filename?: string } }>(
+    '/api/games/dub/upload-video',
+    { bodyLimit: MAX_DUB_VIDEO_BYTES },
+    async (request, reply) => {
+      const buf = Buffer.isBuffer(request.body) ? request.body : null;
+      if (!buf || buf.length < 256) {
+        return reply.code(400).send({ error: 'Прикрепи видеофайл (.mp4 или .webm).' });
+      }
+      if (buf.length > MAX_DUB_VIDEO_BYTES) {
+        return reply.code(413).send({ error: 'Видео превышает лимит 20 МБ.' });
+      }
+      const mime = sanitizeMediaMime(request.query.mime, 'video');
+      const mediaId = saveDubMedia(buf, mime, 'video');
+      return reply.header('cache-control', 'no-store').send({
+        ok: true,
+        mediaId,
+        videoUrl: `/api/games/dub/media/${mediaId}`,
+      });
+    },
+  );
+
+  // ── Студия Дубляжа: загрузка аудио-дубля с микрофона игрока (до 2 МБ) ──
+  server.post<{ Params: { roomId: string }; Querystring: { mime?: string } }>(
+    '/api/games/dub/rooms/:roomId/upload-take',
+    { bodyLimit: MAX_DUB_AUDIO_BYTES },
+    async (request, reply) => {
+      const roomId = sanitizePartyRoomId(request.params.roomId);
+      if (!roomId) return reply.code(400).send({ error: 'Некорректный код комнаты.' });
+      const buf = Buffer.isBuffer(request.body) ? request.body : null;
+      if (!buf || buf.length < 64) {
+        return reply.code(400).send({ error: 'Пустая аудиозапись.' });
+      }
+      if (buf.length > MAX_DUB_AUDIO_BYTES) {
+        return reply.code(413).send({ error: 'Аудиозапись превышает лимит 2 МБ.' });
+      }
+      const mime = sanitizeMediaMime(request.query.mime, 'audio');
+      const mediaId = saveDubMedia(buf, mime, 'audio');
+      return reply.header('cache-control', 'no-store').send({
+        ok: true,
+        mediaId,
+        audioUrl: `/api/games/dub/media/${mediaId}`,
+      });
+    },
+  );
+
+  // ── Студия Дубляжа: раздача видео и голосовых дорожек (с поддержкой Range для перемотки!) ──
+  server.get<{ Params: { mediaId: string } }>('/api/games/dub/media/:mediaId', async (request, reply) => {
+    const item = getDubMedia(request.params.mediaId);
+    if (!item) return reply.code(404).send({ error: 'Медиа не найдено.' });
+    const total = item.buf.length;
+    const rangeHeader = request.headers.range;
+    if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader)) {
+      const [startStr, endStr] = rangeHeader.replace(/^bytes=/i, '').split('-');
+      const start = startStr ? Math.min(total - 1, Math.max(0, Number.parseInt(startStr, 10) || 0)) : 0;
+      const end = endStr ? Math.min(total - 1, Math.max(start, Number.parseInt(endStr, 10) || total - 1)) : total - 1;
+      const chunk = item.buf.subarray(start, end + 1);
+      return reply
+        .code(206)
+        .type(item.mime)
+        .header('accept-ranges', 'bytes')
+        .header('content-range', `bytes ${start}-${end}/${total}`)
+        .header('content-length', chunk.length)
+        .header('cache-control', 'public, max-age=3600')
+        .send(chunk);
+    }
+    return reply
+      .type(item.mime)
+      .header('accept-ranges', 'bytes')
+      .header('content-length', total)
+      .header('cache-control', 'public, max-age=3600')
+      .send(item.buf);
+  });
+
+  // ── Мем-Битва: список свежих шаблонов мемов (Imgflip + встроенные) ──
+  server.get('/api/games/meme/templates', async (_request, reply) => {
+    const templates = await fetchLiveMemeTemplates();
+    return reply.header('cache-control', 'public, max-age=300').send({ ok: true, templates });
+  });
 
   // ── Раздача картинок / аудио / видео из загруженного `.siq` пака ──
   server.get<{ Params: { packId: string; mediaKey: string } }>(

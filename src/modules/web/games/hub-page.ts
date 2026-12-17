@@ -184,6 +184,99 @@ button, input { font: inherit; color: inherit; }
 .g-card-top {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
 }
+.g-art {
+  height: 44px; border-radius: 12px; margin: 12px 0 4px; padding: 0 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+  overflow: hidden; position: relative;
+  border: 1px solid rgba(255,255,255,0.16);
+}
+.g-art.art-light {
+  color: #16181d; border-color: rgba(15,23,42,0.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.7);
+}
+.g-art.art-crt {
+  background: repeating-linear-gradient(0deg, rgba(250,204,21,0.09) 0 2px, transparent 2px 4px), #0a0f06;
+  color: #facc15; border-color: rgba(250,204,21,0.45);
+}
+.g-art.art-felt {
+  background: radial-gradient(circle at 50% 40%, #146c43, #07331e);
+  color: #fde68a; border-color: rgba(250,204,21,0.48);
+}
+.g-art.art-radar {
+  background: radial-gradient(circle at 20% 50%, rgba(52,211,153,0.34), transparent 55%), #021714;
+  color: #34d399; border-color: rgba(52,211,153,0.45);
+}
+.g-art.art-studio {
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,0.14) 0 6px, transparent 6px 14px) top/100% 4px no-repeat,
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.14) 0 6px, transparent 6px 14px) bottom/100% 4px no-repeat,
+    linear-gradient(90deg, #21090f, #120c14);
+  color: #fca5a5; border-color: rgba(239,68,68,0.55);
+}
+.g-art.art-sketch {
+  background: linear-gradient(rgba(59,130,246,0.12) 1px, transparent 1px) 0 0/12px 12px,
+    linear-gradient(90deg, rgba(59,130,246,0.12) 1px, transparent 1px) 0 0/12px 12px, #fffdf7;
+  color: #1e293b; border: 2px solid #1e293b; box-shadow: 3px 3px 0 #1e293b;
+}
+.g-art.art-tier {
+  background: linear-gradient(90deg, #ef4444 0 16%, #f97316 16% 32%, #facc15 32% 48%, #4ade80 48% 64%, #38bdf8 64% 80%, #a855f7 80% 100%);
+  color: #09090b; border-color: rgba(255,255,255,0.35);
+}
+.g-art.art-krillion {
+  background: linear-gradient(90deg, #7dd3fc 0%, #0284c7 45%, #1e1b4b 100%);
+  color: #fff; border-color: rgba(56,217,240,0.55);
+}
+.g-art.art-pop {
+  background: linear-gradient(135deg, #2b0a5e, #6d1064);
+  color: #fde047; border: 2px solid #09090b; box-shadow: 3px 3px 0 #facc15;
+}
+.g-art.art-paper {
+  background: linear-gradient(135deg, #f6eedc, #eadbc0);
+  color: #2b1d12; border-color: #9a6b3e;
+}
+.g-art.art-monopoly {
+  background: linear-gradient(90deg, #d62828 0 34%, #dceee0 34% 100%);
+  color: #122117; border: 2px solid #122117;
+}
+.g-art.art-cork {
+  background: linear-gradient(135deg, #e7cda2, #d5b27c);
+  color: #291c0d; border-color: #9c7238;
+}
+.g-art.art-news {
+  background: #f7f6f1; color: #111; border: 1.5px solid #222;
+}
+.g-art.art-velvet {
+  background: linear-gradient(135deg, #2a0612, #12040a);
+  color: #f6d379; border-color: rgba(246,211,121,0.48);
+}
+.g-art.art-tv {
+  background: radial-gradient(ellipse at 50% 0%, rgba(250,204,21,0.35), transparent 65%), #071952;
+  color: #fef08a; border-color: rgba(250,204,21,0.55);
+}
+.g-art.art-vinyl {
+  background: linear-gradient(90deg, #1b0633, #3a0b3e);
+  color: #f472b6; border-color: rgba(244,114,182,0.5);
+}
+.g-art.art-meme {
+  background: linear-gradient(135deg, #121218, #1d2b0c);
+  color: #bef264; border: 2px solid #a3e635; box-shadow: 3px 3px 0 #f43f5e;
+}
+.g-art.art-interrog {
+  background: radial-gradient(circle at 50% 0%, rgba(148,163,184,0.3), transparent 70%), #0a0f16;
+  color: #fda4af; border-color: rgba(244,63,94,0.5);
+}
+.g-art.art-stone {
+  background: radial-gradient(circle at 20% 50%, rgba(251,146,60,0.28), transparent 60%), #1a120b;
+  color: #fcd34d; border-color: rgba(251,191,36,0.45);
+}
+.g-art.art-retro70 {
+  background: linear-gradient(90deg, #4a2c18 0 26%, #f4ebd9 26% 100%);
+  color: #4a2c18; border-color: #8b5a2b;
+}
+.g-art.art-voxel {
+  background: linear-gradient(90deg, #3f6212 0 50%, #0e7490 50% 100%);
+  color: #ecfccb; border-color: rgba(163,230,53,0.5);
+}
 .g-ico {
   width: 56px; height: 56px; border-radius: 16px;
   display: grid; place-items: center; font-size: 30px;
@@ -304,6 +397,12 @@ export const GAMES_HUB_CLIENT_SCRIPT = String.raw`(function () {
     ALS: '/games/alias/room/',
     WRD: '/games/wordle/room/',
     SHP: '/games/battleship/room/',
+    DUB: '/games/dub/room/',
+    MEM: '/games/meme/room/',
+    IMP: '/games/imposter/room/',
+    TIR: '/games/tierlist/room/',
+    PKR: '/games/poker/room/',
+    MON: '/games/monopoly/room/',
     KRL: '/krillion/room/',
   };
   var codeInp = document.getElementById('hubCodeInput');
@@ -370,28 +469,216 @@ export const GAMES_HUB_CLIENT_SCRIPT = String.raw`(function () {
 `;
 
 const GAME_FILTER_TAGS: Record<string, string> = {
+  dub: 'viral fun voice creative',
+  meme: 'viral fun creative',
+  imposter: 'viral social voice',
+  tierlist: 'viral fun voice',
+  poker: 'cards duel',
+  monopoly: 'cards social',
   codenames: 'social team',
-  bunker: 'social voice',
+  bunker: 'social voice viral',
   mafia: 'social voice',
   spy: 'social voice',
   avalon: 'social voice',
   whoami: 'social voice',
   alias: 'social team',
   draw: 'fun creative',
-  gartic: 'fun creative',
+  gartic: 'viral fun creative',
   bluff: 'fun voice',
-  wavelength: 'fun voice',
+  wavelength: 'fun voice viral',
   bomb: 'fun words',
   wordle: 'fun words quiz',
   uno: 'cards duel',
   durak: 'cards duel',
   battleship: 'cards duel',
   quiz: 'quiz',
-  sigame: 'quiz',
-  music: 'quiz fun',
-  krillion: 'quiz fun',
+  sigame: 'quiz viral',
+  music: 'quiz fun viral',
+  krillion: 'quiz fun viral',
   craft: 'fun sandbox',
 };
+
+const CARD_ART_PREVIEW: Record<string, { cls: string; left: string; right: string }> = {
+  dub: { cls: 'art-studio', left: '● ON AIR · 35MM', right: '🎙️ МИКШЕР + SFX' },
+  meme: { cls: 'art-meme', left: 'TOP TEXT / BOTTOM', right: '👍 😐 👎 ШОУ' },
+  imposter: { cls: 'art-interrog', left: 'CLASSIFIED · ДОПРОС', right: '1 ПОДСКАЗКА' },
+  tierlist: { cls: 'art-tier', left: 'S · A · B · C · D · F', right: '🔥 РАЗДОР' },
+  poker: { cls: 'art-felt', left: '♠ ♥ ♦ ♣ VIP СТОЛ', right: 'ALL-IN' },
+  monopoly: { cls: 'art-monopoly art-light', left: 'МОНОПОЛИЯ', right: '🎲 24 КЛЕТКИ · 🏨' },
+  codenames: { cls: 'art-paper art-light', left: 'TOP SECRET DOSSIER', right: '5×5 АГЕНТЫ' },
+  bunker: { cls: 'art-crt', left: 'VAULT-OS // CRT', right: '☢ РАДИАЦИЯ' },
+  mafia: { cls: 'art-velvet', left: 'CHICAGO 1932 · NOIR', right: '🌙 НОЧЬ / ДЕНЬ' },
+  spy: { cls: 'art-paper art-light', left: '✈ PASSPORT STAMP', right: '50+ ЛОКАЦИЙ' },
+  draw: { cls: 'art-sketch art-light', left: '✏ СКЕТЧБУК', right: 'LIVE CANVAS' },
+  gartic: { cls: 'art-sketch art-light', left: '🖍 СТИКЕРБУК', right: 'АЛЬБОМ-ШОУ' },
+  bluff: { cls: 'art-pop', left: 'POP-ART TV SHOW', right: 'JACKBOX VIBE' },
+  quiz: { cls: 'art-pop', left: '⚡ АРЕНА ШОУ', right: 'СТРИК ×2' },
+  wavelength: { cls: 'art-retro70 art-light', left: 'FM 70s', right: '📡 ШКАЛА' },
+  sigame: { cls: 'art-tv', left: '● В ЭФИРЕ · ТАБЛО', right: '10 ПАКОВ + .SIQ' },
+  music: { cls: 'art-vinyl', left: '💿 ВИНИЛ-КЛУБ', right: '30с ITUNES' },
+  bomb: { cls: 'art-studio', left: '💣 ФИТИЛЬ 8 СЕК', right: 'СЛОГ → СЛОВО' },
+  uno: { cls: 'art-felt', left: '🃏 +2 / +4 СТЭКИНГ', right: 'КАРНАВАЛ' },
+  durak: { cls: 'art-felt', left: '♣ ЗЕЛЁНОЕ СУКНО', right: '36 КАРТ' },
+  avalon: { cls: 'art-stone', left: '⚔ КРУГЛЫЙ СТОЛ', right: 'СУРГУЧ' },
+  whoami: { cls: 'art-cork art-light', left: '📌 ПРОБКОВАЯ ДОСКА', right: 'СТИКЕР' },
+  alias: { cls: 'art-cork art-light', left: '⏳ 60 СЕК · КАРТЫ', right: 'КОМАНДЫ' },
+  wordle: { cls: 'art-news art-light', left: 'THE DAILY 5×6', right: '🟩🟨⬜' },
+  battleship: { cls: 'art-radar', left: '◎ СОНАР 10×10', right: 'ЗАЛП 1v1' },
+  krillion: { cls: 'art-krillion', left: '📺 CRT · 1 900+ ТЕМ', right: '🦐 7 000М' },
+  craft: { cls: 'art-voxel', left: '⛏ 60 FPS WEBGL', right: 'МИР 24/7' },
+};
+
+export interface EmbeddedArenaGame {
+  readonly slug: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly desc: string;
+  readonly emoji: string;
+  readonly badge: string;
+  readonly embedUrl: string;
+  readonly accent: string;
+  readonly accent2: string;
+  readonly gradient: string;
+  readonly cta: string;
+}
+
+/**
+ * Только проверенные Open-Source браузерные хиты без X-Frame-Options/frame-ancestors,
+ * которые запускаются прямо ВНУТРИ нашего сайта (`/games/arena/:slug`) без ухода на внешние сайты!
+ */
+export const EMBEDDED_ARENA_GAMES: readonly EmbeddedArenaGame[] = [
+  {
+    slug: 'suroi',
+    title: 'Suroi',
+    subtitle: '2D Королевская битва · Сквады',
+    desc: 'Открытый наследник surviv.io: лут, здания, десятки пушек, сужающаяся зона и игра отрядом прямо внутри нашего сайта!',
+    emoji: '🔫',
+    badge: 'Battle Royale · MIT',
+    embedUrl: 'https://suroi.io',
+    accent: '#f97316',
+    accent2: '#ef4444',
+    gradient: 'linear-gradient(135deg,#331407 0%,#350c12 100%)',
+    cta: '🔫 Играть внутри сайта',
+  },
+  {
+    slug: 'classicube',
+    title: 'ClassiCube',
+    subtitle: 'Minecraft Classic · 60 FPS WebGL',
+    desc: 'Легендарный открытый движок Minecraft Classic прямо в окне нашего сайта с 24/7 серверами, паркуром и стройкой!',
+    emoji: '🧱',
+    badge: 'Minecraft · WASM',
+    embedUrl: 'https://www.classicube.net/server/play/',
+    accent: '#84cc16',
+    accent2: '#10b981',
+    gradient: 'linear-gradient(135deg,#152e09 0%,#072b21 100%)',
+    cta: '🧱 Играть внутри сайта',
+  },
+  {
+    slug: 'mk48',
+    title: 'mk48.io',
+    subtitle: 'Морские баталии · Подлодки и линкоры',
+    desc: 'Open-source морской экшен от катера до авианосца и атомной подлодки в одной живой акватории!',
+    emoji: '🚢',
+    badge: 'Rust + WASM',
+    embedUrl: 'https://mk48.io',
+    accent: '#38bdf8',
+    accent2: '#6366f1',
+    gradient: 'linear-gradient(135deg,#07243b 0%,#181744 100%)',
+    cta: '🚢 Играть внутри сайта',
+  },
+  {
+    slug: 'kiomet',
+    title: 'Kiomet',
+    subtitle: 'Быстрая RTS · Захват башен',
+    desc: 'Защищай короля, захватывай башни снабжения и дави соперников армиями в реальном времени.',
+    emoji: '⚔️',
+    badge: 'RTS · Rust + WASM',
+    embedUrl: 'https://kiomet.com',
+    accent: '#a855f7',
+    accent2: '#ec4899',
+    gradient: 'linear-gradient(135deg,#250d3f 0%,#350b24 100%)',
+    cta: '⚔️ Играть внутри сайта',
+  },
+  {
+    slug: 'freeciv',
+    title: 'Freeciv Web',
+    subtitle: 'Цивилизация в браузере',
+    desc: 'Полноценная открытая 4X-стратегия от каменного века до космоса — прямо внутри сайта!',
+    emoji: '🏛️',
+    badge: '4X Strategy · GPL',
+    embedUrl: 'https://www.freecivweb.org',
+    accent: '#facc15',
+    accent2: '#f97316',
+    gradient: 'linear-gradient(135deg,#302205 0%,#341406 100%)',
+    cta: '🏛️ Играть внутри сайта',
+  },
+];
+
+export const EMBEDDED_ARENA_BY_SLUG: ReadonlyMap<string, EmbeddedArenaGame> = new Map(
+  EMBEDDED_ARENA_GAMES.map((g) => [g.slug, g]),
+);
+
+export function renderEmbeddedArenaPage(game: EmbeddedArenaGame): string {
+  return `<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>${escape(game.title)} — Игровой клуб</title>
+<link rel="icon" href="${FAVICON}">
+${FONT_LINKS}
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050812;color:#f5f7ff;font-family:'Inter',system-ui,sans-serif;display:flex;flex-direction:column}
+.ar-top{height:50px;flex:0 0 50px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px;background:rgba(7,11,23,0.95);border-bottom:1px solid rgba(255,255,255,0.12)}
+.ar-l,.ar-r{display:flex;align-items:center;gap:8px}
+.ar-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#f1f5f9;font-size:12px;font-weight:700;text-decoration:none;cursor:pointer;transition:border-color 0.14s,background 0.14s}
+.ar-btn:hover{border-color:${game.accent};background:rgba(255,255,255,0.12)}
+.ar-title{display:inline-flex;align-items:center;gap:8px;font-family:'Unbounded','Inter',sans-serif;font-size:13px;font-weight:700}
+.ar-badge{padding:3px 8px;border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;background:color-mix(in srgb,${game.accent} 24%,rgba(0,0,0,0.5));border:1px solid ${game.accent};color:#fff}
+.ar-frame-wrap{flex:1;position:relative;background:#000}
+.ar-frame{width:100%;height:100%;border:0;display:block;background:#000}
+</style>
+</head>
+<body>
+<header class="ar-top">
+  <div class="ar-l">
+    <a class="ar-btn" href="/games">← Все игры</a>
+    <span class="ar-title"><span>${game.emoji}</span><span>${escape(game.title)}</span></span>
+    <span class="ar-badge">${escape(game.badge)}</span>
+  </div>
+  <div class="ar-r">
+    <button type="button" class="ar-btn" id="arCopyBtn">🔗 Позвать друга</button>
+    <button type="button" class="ar-btn" id="arFsBtn">⛶ Полный экран</button>
+  </div>
+</header>
+<main class="ar-frame-wrap" id="arWrap">
+  <iframe class="ar-frame" src="${escape(game.embedUrl)}" title="${escape(game.title)}" allow="fullscreen; gamepad; autoplay; clipboard-read; clipboard-write; pointer-lock" allowfullscreen></iframe>
+</main>
+<script>
+(function(){
+  var fsBtn = document.getElementById('arFsBtn');
+  var wrap = document.getElementById('arWrap');
+  if (fsBtn && wrap) {
+    fsBtn.addEventListener('click', function(){
+      if (!document.fullscreenElement && wrap.requestFullscreen) wrap.requestFullscreen().catch(function(){});
+      else if (document.exitFullscreen) document.exitFullscreen().catch(function(){});
+    });
+  }
+  var cp = document.getElementById('arCopyBtn');
+  if (cp) {
+    cp.addEventListener('click', function(){
+      if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(function(){});
+      cp.textContent = '✓ Ссылка скопирована';
+      setTimeout(function(){ cp.textContent = '🔗 Позвать друга'; }, 1800);
+    });
+  }
+})();
+</script>
+</body>
+</html>`;
+}
 
 export function renderGamesHubPage(options?: { publicBaseUrl?: string | null }): string {
   const baseUrl = options?.publicBaseUrl?.replace(/\/$/, '') ?? '';
@@ -407,6 +694,10 @@ export function renderGamesHubPage(options?: { publicBaseUrl?: string | null }):
     const secBtn = isDirect
       ? ''
       : `<a class="g-btn-sec" href="${escape(g.href)}">Открыть</a>`;
+    const art = CARD_ART_PREVIEW[g.id];
+    const artHtml = art
+      ? `<div class="g-art ${art.cls}"><span>${escape(art.left)}</span><span>${escape(art.right)}</span></div>`
+      : '';
     return `<article class="g-card" data-tags="${GAME_FILTER_TAGS[g.id] ?? 'all'}" style="--ac:${g.accent};--ac2:${g.accent2};--grad:${g.gradient}">
       <div>
         <div class="g-card-top">
@@ -416,7 +707,8 @@ export function renderGamesHubPage(options?: { publicBaseUrl?: string | null }):
             <span class="g-live" data-live-id="${escape(g.id)}"></span>
           </div>
         </div>
-        <h2 class="g-title" style="margin-top:14px">${escape(g.title)}</h2>
+        ${artHtml}
+        <h2 class="g-title" style="margin-top:8px">${escape(g.title)}</h2>
         <div class="g-sub">${escape(g.subtitle)}</div>
         <p class="g-desc">${escape(g.tagline)}</p>
       </div>
@@ -430,6 +722,18 @@ export function renderGamesHubPage(options?: { publicBaseUrl?: string | null }):
       </div>
     </article>`;
   }).join('\n');
+
+  const arenaCardsHtml = EMBEDDED_ARENA_GAMES.map(
+    (g) => `<article class="g-card" style="--ac:${g.accent};--ac2:${g.accent2};--grad:${g.gradient}">
+        <div>
+          <div class="g-card-top"><div class="g-ico">${g.emoji}</div><div class="g-badges"><span class="g-badge">${escape(g.badge)}</span></div></div>
+          <h3 class="g-title" style="margin-top:12px">${escape(g.title)}</h3>
+          <div class="g-sub">${escape(g.subtitle)}</div>
+          <p class="g-desc">${escape(g.desc)}</p>
+        </div>
+        <div class="g-actions"><a class="g-btn" href="/games/arena/${escape(g.slug)}">${escape(g.cta)}</a></div>
+      </article>`,
+  ).join('\n');
 
   return `<!doctype html>
 <html lang="ru">
@@ -478,6 +782,7 @@ ${FONT_LINKS}
     </div>
     <div class="hub-tabs">
       <button type="button" class="hub-tab active" data-hub-filter="all">Все игры (${totalGames})</button>
+      <button type="button" class="hub-tab" data-hub-filter="viral">🔥 Тренды и Хиты</button>
       <button type="button" class="hub-tab" data-hub-filter="social">🗣️ Роли и голос</button>
       <button type="button" class="hub-tab" data-hub-filter="quiz">🧠 Квизы и музыка</button>
       <button type="button" class="hub-tab" data-hub-filter="cards">🃏 Карты и 1v1</button>
@@ -492,66 +797,13 @@ ${FONT_LINKS}
   <section style="margin-top:42px">
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px">
       <div>
-        <span class="hub-eyebrow" style="font-size:10px">🌐 OPEN-SOURCE ЗАЛ · 0 МБ НАГРУЗКИ НА ХОСТИНГ · БЕСПЛАТНО</span>
+        <span class="hub-eyebrow" style="font-size:10px">🌐 OPEN-SOURCE АРЕНА · ВНУТРИ НАШЕГО САЙТА · 0 МБ RAM</span>
         <h2 style="margin:8px 0 4px;font-family:var(--display);font-size:clamp(20px,3vw,28px)">Крупные открытые браузерные хиты</h2>
-        <p style="margin:0;font-size:13px;color:var(--muted)">Официальные бесплатные open-source мультиплеерные миры прямо в браузере — без скачивания и регистрации.</p>
+        <p style="margin:0;font-size:13px;color:var(--muted)">Запускаются прямо внутри нашего сайта без перехода на сторонние страницы и без установки.</p>
       </div>
     </div>
     <div class="hub-cards">
-      <article class="g-card" style="--ac:#22d3ee;--ac2:#3b82f6;--grad:linear-gradient(135deg,#072538 0%,#0f1a3e 100%)">
-        <div>
-          <div class="g-card-top"><div class="g-ico">🌍</div><div class="g-badges"><span class="g-badge">RTS · Open Source</span></div></div>
-          <h3 class="g-title" style="margin-top:12px">OpenFront.io</h3>
-          <div class="g-sub">Глобальная стратегия · 20–100 игроков</div>
-          <p class="g-desc">Захват стран на карте мира, альянсы, флот, ядерные удары и приватные лобби с друзьями по коду!</p>
-        </div>
-        <div class="g-actions"><a class="g-btn" href="https://openfront.io" target="_blank" rel="noopener noreferrer">🌍 Открыть лобби ↗</a></div>
-      </article>
-      <article class="g-card" style="--ac:#f97316;--ac2:#ef4444;--grad:linear-gradient(135deg,#331407 0%,#350c12 100%)">
-        <div>
-          <div class="g-card-top"><div class="g-ico">🔫</div><div class="g-badges"><span class="g-badge">Battle Royale · MIT</span></div></div>
-          <h3 class="g-title" style="margin-top:12px">Suroi</h3>
-          <div class="g-sub">2D Королевская битва · Сквады</div>
-          <p class="g-desc">Открытый наследник surviv.io: лут, здания, десятки пушек, сужающаяся зона и игра отрядом по ссылке!</p>
-        </div>
-        <div class="g-actions"><a class="g-btn" href="https://suroi.io" target="_blank" rel="noopener noreferrer">🔫 В бой сквадом ↗</a></div>
-      </article>
-      <article class="g-card" style="--ac:#84cc16;--ac2:#10b981;--grad:linear-gradient(135deg,#152e09 0%,#072b21 100%)">
-        <div>
-          <div class="g-card-top"><div class="g-ico">🧱</div><div class="g-badges"><span class="g-badge">Minecraft Classic · WASM</span></div></div>
-          <h3 class="g-title" style="margin-top:12px">ClassiCube</h3>
-          <div class="g-sub">60 FPS WebGL · Серверы 24/7</div>
-          <p class="g-desc">Легендарный открытый движок Minecraft Classic в браузере с сотнями 24/7 серверов, паркуром и стройкой!</p>
-        </div>
-        <div class="g-actions"><a class="g-btn" href="https://www.classicube.net/server/play/" target="_blank" rel="noopener noreferrer">🧱 Запустить в браузере ↗</a></div>
-      </article>
-      <article class="g-card" style="--ac:#38bdf8;--ac2:#6366f1;--grad:linear-gradient(135deg,#07243b 0%,#181744 100%)">
-        <div>
-          <div class="g-card-top"><div class="g-ico">🚢</div><div class="g-badges"><span class="g-badge">Rust + WASM</span></div></div>
-          <h3 class="g-title" style="margin-top:12px">mk48.io</h3>
-          <div class="g-sub">Морские баталии · Подлодки и линкоры</div>
-          <p class="g-desc">Open-source морской экшен от катера до авианосца и атомной подлодки в одной живой акватории!</p>
-        </div>
-        <div class="g-actions"><a class="g-btn" href="https://mk48.io" target="_blank" rel="noopener noreferrer">🚢 Выйти в море ↗</a></div>
-      </article>
-      <article class="g-card" style="--ac:#a855f7;--ac2:#ec4899;--grad:linear-gradient(135deg,#250d3f 0%,#350b24 100%)">
-        <div>
-          <div class="g-card-top"><div class="g-ico">⚔️</div><div class="g-badges"><span class="g-badge">RTS · Rust + WASM</span></div></div>
-          <h3 class="g-title" style="margin-top:12px">Kiomet</h3>
-          <div class="g-sub">Быстрая RTS · Захват башен</div>
-          <p class="g-desc">Защищай короля, захватывай башни снабжения и дави соперников армиями в реальном времени.</p>
-        </div>
-        <div class="g-actions"><a class="g-btn" href="https://kiomet.com" target="_blank" rel="noopener noreferrer">⚔️ Начать захват ↗</a></div>
-      </article>
-      <article class="g-card" style="--ac:#facc15;--ac2:#f97316;--grad:linear-gradient(135deg,#302205 0%,#341406 100%)">
-        <div>
-          <div class="g-card-top"><div class="g-ico">🏛️</div><div class="g-badges"><span class="g-badge">4X Strategy · GPL</span></div></div>
-          <h3 class="g-title" style="margin-top:12px">Freeciv Web</h3>
-          <div class="g-sub">Цивилизация в браузере</div>
-          <p class="g-desc">Полноценная открытая 4X-стратегия от каменного века до космоса — можно играть с друзьями по сети!</p>
-        </div>
-        <div class="g-actions"><a class="g-btn" href="https://www.freecivweb.org" target="_blank" rel="noopener noreferrer">🏛️ Основать империю ↗</a></div>
-      </article>
+      ${arenaCardsHtml}
     </div>
   </section>
 

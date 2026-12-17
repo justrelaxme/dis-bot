@@ -1,5 +1,5 @@
 import { SERVER_CREDIT } from './art.js';
-import { KRILLION_PACKS, KRILLION_TIERS } from './krillion-data.js';
+import { KRILLION_BASE_PROMPTS, KRILLION_PACKS, KRILLION_PROMPTS, KRILLION_TIERS } from './krillion-data.js';
 import { ALLOWED_REACTIONS, KRILLION_KRILL_COLORS } from './krillion-rooms.js';
 import { escape } from './render.js';
 
@@ -378,6 +378,46 @@ body.mode-deep .kr-tagline { color: #a7d4ee; }
   border-color: var(--pink);
   box-shadow: 0 0 0 3px rgba(242, 77, 134, 0.28);
 }
+.kr-input.kr-error {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(255, 93, 115, 0.32);
+}
+.kr-shake {
+  animation: krShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes krShake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-8px); }
+  36% { transform: translateX(8px); }
+  54% { transform: translateX(-6px); }
+  72% { transform: translateX(5px); }
+  88% { transform: translateX(-2px); }
+}
+.kr-retry-hint {
+  margin-top: 9px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(255, 93, 115, 0.16);
+  border: 1.5px solid rgba(255, 93, 115, 0.55);
+  color: #ff9eab;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.35;
+}
+.kr-wiki-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: rgba(192, 132, 252, 0.24);
+  border: 1.5px solid rgba(192, 132, 252, 0.72);
+  color: #f1dcff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
 .kr-input::placeholder { color: rgba(176, 214, 238, 0.5); font-weight: 500; }
 
 .kr-pack-strip {
@@ -551,6 +591,19 @@ body.mode-deep .kr-tagline { color: #a7d4ee; }
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
+}
+.kr-constraint-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: rgba(255, 190, 79, 0.16);
+  border: 1px solid rgba(255, 190, 79, 0.65);
+  color: #ffd885;
+  font-size: 11px;
+  font-weight: 800;
+  margin-bottom: 10px;
 }
 .kr-depth-hud {
   font-family: var(--pixel);
@@ -1482,6 +1535,7 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
     soloStartedAtMs: 0,
     soloRoundEndsAtMs: 0,
     soloSubmitting: false,
+    soloTimedOut: false,
     soloChallenge: BOOT.challenge || null,
     soloFinishMeta: null,
     // Multiplayer state
@@ -1553,10 +1607,30 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
     return fetch(url, Object.assign({ headers: { 'content-type': 'application/json' } }, opts || {}))
       .then(function (r) {
         return r.json().then(function (data) {
-          if (!r.ok) throw new Error(data.error || ('Ошибка ' + r.status));
+          if (!r.ok) {
+            var err = new Error(data.error || ('Ошибка ' + r.status));
+            err.status = r.status;
+            throw err;
+          }
           return data;
         });
       });
+  }
+
+  function triggerInputShake(inp, hintEl, msg) {
+    SFX.miss();
+    if (hintEl) {
+      hintEl.textContent = msg;
+      hintEl.classList.remove('hidden');
+    }
+    if (inp) {
+      inp.classList.remove('kr-shake');
+      inp.classList.add('kr-error');
+      void inp.offsetWidth;
+      inp.classList.add('kr-shake');
+      inp.focus();
+      try { inp.select(); } catch (e) {}
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -1576,6 +1650,79 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
     var m = Math.floor((sec % 3600) / 60);
     var s = sec % 60;
     return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  var CLIENT_LATIN_TO_CYR = {
+    a: 'аэ', b: 'б', c: 'ксцч', d: 'д', e: 'еэи', f: 'ф', g: 'гд', h: 'хг',
+    i: 'иай', j: 'джйя', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'пф',
+    q: 'к', r: 'р', s: 'сшщ', t: 'тц', u: 'уюа', v: 'в', w: 'ву', x: 'кзхс',
+    y: 'яюйеиы', z: 'зж',
+  };
+
+  function formatTopicCounter(count) {
+    var n = Math.max(100, Number(count) || 1200);
+    var floored = Math.floor(n / 100) * 100;
+    return String(floored).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + '+ тем';
+  }
+
+  function describeConstraintBadge(c) {
+    if (!c) return '';
+    if (c.kind === 'starts_with') return '⚡ На букву «' + String(c.letter || '').toUpperCase() + '»';
+    if (c.kind === 'ends_with') return '⚡ Кончается на «' + String(c.letter || '').toUpperCase() + '»';
+    if (c.kind === 'max_length') return '⚡ Короткое (до ' + c.chars + ' букв)';
+    if (c.kind === 'min_length') return '⚡ Длинное (от ' + c.chars + ' букв)';
+    if (c.kind === 'multi_word') return '⚡ Из 2+ слов';
+    return '';
+  }
+
+  function checkClientConstraint(raw, c) {
+    if (!c) return null;
+    var trimmed = String(raw || '').trim();
+    if (!trimmed) return null;
+    var cleanEdge = trimmed
+      .replace(/^[«»"'\u0060’‘([\s]+/, '')
+      .replace(/[«»"'\u0060’‘)\]\s!?.:;,]+$/, '')
+      .toLowerCase()
+      .replace(/ё/g, 'е');
+    if (c.kind === 'starts_with') {
+      var target = String(c.letter || '').toLowerCase().replace(/ё/g, 'е').slice(0, 1);
+      var m1 = /^[a-zа-я]/.exec(cleanEdge);
+      var actual = m1 ? m1[0] : '';
+      var ok1 = false;
+      if (actual === target) {
+        ok1 = true;
+      } else if (actual) {
+        var aCyr = /[а-я]/.test(actual);
+        var tCyr = /[а-я]/.test(target);
+        if (aCyr !== tCyr) {
+          var lat = aCyr ? target : actual;
+          var cyr = aCyr ? actual : target;
+          var mapStr = CLIENT_LATIN_TO_CYR[lat] || '';
+          ok1 = mapStr.indexOf(cyr) >= 0;
+        }
+      }
+      return ok1 ? null : ('Ответ должен начинаться на букву «' + target.toUpperCase() + '»!');
+    }
+    if (c.kind === 'ends_with') {
+      var target2 = String(c.letter || '').toLowerCase().replace(/ё/g, 'е').slice(0, 1);
+      var m2 = /[a-zа-я]$/.exec(cleanEdge);
+      var last = m2 ? m2[0] : '';
+      return last === target2 ? null : ('Ответ должен заканчиваться на букву «' + target2.toUpperCase() + '»!');
+    }
+    if (c.kind === 'min_length') {
+      var lenMin = trimmed.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я]/g, '').length;
+      return lenMin >= c.chars ? null : ('Ответ должен быть не короче ' + c.chars + ' букв!');
+    }
+    if (c.kind === 'max_length') {
+      var lenMax = trimmed.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я]/g, '').length;
+      return (lenMax >= 1 && lenMax <= c.chars) ? null : ('Ответ должен быть короче ' + (c.chars + 1) + ' букв!');
+    }
+    if (c.kind === 'multi_word') {
+      var wClean = trimmed.replace(/[«»"'\u0060’‘]/g, '').replace(/[-–—_/\\.,:;!?()]+/g, ' ').trim();
+      var words = wClean ? wClean.split(/\s+/).filter(function (w) { return /[a-zа-яё0-9]/i.test(w); }).length : 0;
+      return (/[a-zа-яё]/i.test(trimmed) && words >= 2) ? null : 'Ответ должен быть из 2+ слов!';
+    }
+    return null;
   }
 
   function renderHome() {
@@ -1633,7 +1780,7 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
           (nextIn ? '<span>⏳ До нового дня: <b id="dailyCountdown">' + formatHms(nextIn) + '</b></span>' : '') +
         '</div>' +
       '</div>' +
-      '<div class="kr-foot">' + esc(BOOT.credit) + ' · 40 тем · 3 000+ ответов · live-дуэли по ссылке</div>';
+      '<div class="kr-foot">' + esc(BOOT.credit) + ' · ' + formatTopicCounter(BOOT.promptCount) + ' · 🧠 Вики-проверка · ' + Math.floor((BOOT.answerCount || 4000) / 100) * 100 + '+ ответов · live-дуэли</div>';
 
     document.getElementById('startDailyBtn').addEventListener('click', function () {
       SFX.splash();
@@ -1706,6 +1853,7 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
     stopRoundTicker();
     state.view = 'solo-play';
     state.soloSubmitting = false;
+    state.soloTimedOut = false;
     var prompt = state.soloPrompts[state.soloIndex];
     if (!prompt) { finishSoloRun(); return; }
 
@@ -1723,27 +1871,41 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
           '<span class="kr-depth-hud">🌊 ' + fmtDepth(state.soloTotalDepth) + '</span>' +
         '</div>' +
         '<div class="kr-timer-wrap"><div class="kr-timer-fill" id="krTimerFill"></div><div class="kr-timer-txt" id="krTimerTxt">' + state.soloRoundSeconds + 'с</div></div>' +
+        (prompt.constraint ? '<div style="text-align:center"><span class="kr-constraint-badge">' + esc(describeConstraintBadge(prompt.constraint)) + '</span></div>' : '') +
         '<h2 class="kr-prompt-title">' + esc(prompt.prompt) + '</h2>' +
         '<p class="kr-prompt-hint">' + esc(prompt.hint) + ' · избегай очевидных ответов и ловушек!</p>' +
         '<form class="kr-answer-form" id="soloForm">' +
           '<input class="kr-input kr-answer-input" id="soloInput" placeholder="Введи самый редкий ответ..." maxlength="80" autocomplete="off" autofocus>' +
-          '<button type="submit" class="kr-btn kr-btn-pink">Нырнуть ↓</button>' +
+          '<button type="submit" class="kr-btn kr-btn-pink" id="soloSubmitBtn">Нырнуть ↓</button>' +
         '</form>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:11px;color:#8cc4e3">' +
-          '<span>Принимаются русские и английские названия</span>' +
+        '<div class="kr-retry-hint hidden" id="soloRetryHint"></div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:11px;color:#8cc4e3;gap:8px;flex-wrap:wrap">' +
+          '<span>RU / EN · 🧠 Википедия · промах не сжигает таймер</span>' +
           '<button type="button" class="kr-btn kr-btn-ghost kr-btn-sm" id="soloGiveUpBtn">Пропустить (0м)</button>' +
         '</div>' +
       '</div>';
 
     var inp = document.getElementById('soloInput');
+    var hintEl = document.getElementById('soloRetryHint');
     setTimeout(function () { if (inp) inp.focus(); }, 20);
+    if (inp) {
+      inp.addEventListener('input', function () {
+        inp.classList.remove('kr-error');
+      });
+    }
 
     document.getElementById('soloForm').addEventListener('submit', function (e) {
       e.preventDefault();
-      submitSoloAnswer(inp ? inp.value : '');
+      var val = inp ? inp.value : '';
+      var leftMs = state.soloRoundEndsAtMs - Date.now();
+      if (!val.trim() && leftMs > 0) {
+        triggerInputShake(inp, hintEl, '❌ Введи ответ или нажми «Пропустить» — время ещё идёт!');
+        return;
+      }
+      submitSoloAnswer(val, { allowRetry: leftMs > 0 });
     });
     document.getElementById('soloGiveUpBtn').addEventListener('click', function () {
-      submitSoloAnswer('');
+      submitSoloAnswer('', { allowRetry: false });
     });
 
     countdownInterval = setInterval(function () {
@@ -1764,20 +1926,59 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       }
       if (leftMs <= 0) {
         stopRoundTicker();
-        submitSoloAnswer(inp ? inp.value : '');
+        state.soloTimedOut = true;
+        if (!state.soloSubmitting) {
+          submitSoloAnswer(inp ? inp.value : '', { allowRetry: false });
+        }
       }
     }, 80);
   }
 
-  function submitSoloAnswer(raw) {
+  function submitSoloAnswer(raw, opts) {
     if (state.soloSubmitting || state.view !== 'solo-play') return;
+    var allowRetry = Boolean(opts && opts.allowRetry);
     state.soloSubmitting = true;
-    stopRoundTicker();
-    var prompt = state.soloPrompts[state.soloIndex];
+    if (!allowRetry) stopRoundTicker();
+
+    var roundIdx = state.soloIndex;
+    var prompt = state.soloPrompts[roundIdx];
+    var btn = document.getElementById('soloSubmitBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Проверка...';
+    }
+
     api('/api/krillion/check', {
       method: 'POST',
-      body: JSON.stringify({ promptId: prompt.id, answer: raw }),
+      body: JSON.stringify({ promptId: prompt.id, answer: raw, allowRetry: allowRetry }),
     }).then(function (res) {
+      if (state.view !== 'solo-play' || state.soloIndex !== roundIdx) return;
+
+      if (res && res.accepted === false) {
+        state.soloSubmitting = false;
+        var btnNow = document.getElementById('soloSubmitBtn');
+        if (btnNow) {
+          btnNow.disabled = false;
+          btnNow.textContent = 'Нырнуть ↓';
+        }
+        var inpNow = document.getElementById('soloInput');
+        var hintNow = document.getElementById('soloRetryHint');
+        if (state.soloTimedOut || state.soloRoundEndsAtMs - Date.now() <= 0) {
+          submitSoloAnswer(raw, { allowRetry: false });
+          return;
+        }
+        var trimmed = (raw || '').trim();
+        var constraintMsg = checkClientConstraint(trimmed, prompt && prompt.constraint);
+        var msg = constraintMsg
+          ? ('❌ ' + constraintMsg)
+          : trimmed
+            ? ('❌ «' + trimmed + '» не найдено — впиши другой вариант, время ещё есть!')
+            : ('❌ ' + (res.message || 'Ответ не найден — попробуй другой вариант!'));
+        triggerInputShake(inpNow, hintNow, msg);
+        return;
+      }
+
+      stopRoundTicker();
       state.soloTotalPoints += res.points;
       state.soloTotalDepth += res.depth;
       state.soloResults.push({ prompt: prompt, eval: res });
@@ -1791,6 +1992,11 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       renderSoloReveal(prompt, res);
     }).catch(function (err) {
       state.soloSubmitting = false;
+      var btnErr = document.getElementById('soloSubmitBtn');
+      if (btnErr) {
+        btnErr.disabled = false;
+        btnErr.textContent = 'Нырнуть ↓';
+      }
       showToast('Ошибка проверки: ' + err.message);
     });
   }
@@ -1815,6 +2021,10 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       ? esc(res.canonical) + (res.fuzzyCorrected ? ' <small style="color:#7fe7ff">(засчитано с опечаткой)</small>' : '') + ' · ' + res.rarityPct + '% игроков'
       : (res.rawInput ? '«' + esc(res.rawInput) + '» — не найдено' : 'Время вышло');
 
+    var wikiBadge = res.wikiVerified
+      ? '<div class="kr-wiki-badge">🧠 Подтверждено Википедией</div>'
+      : '';
+
     stageEl.innerHTML =
       '<div class="kr-card">' +
         '<div class="kr-hud-row">' +
@@ -1826,6 +2036,7 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
           '<div class="kr-tier-title">' + res.emoji + ' ' + esc(res.tierLabel.toUpperCase()) + '</div>' +
           '<div class="kr-tier-depth">+' + res.depth + ' м</div>' +
           '<div class="kr-tier-answer">' + ansLine + '</div>' +
+          wikiBadge +
           '<div class="kr-tier-feedback">' + esc(res.feedback) + '</div>' +
         '</div>' +
         renderSpotlightHtml(res.popularExamples, res.trenchGems) +
@@ -1909,7 +2120,7 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       var ev = r.eval;
       return '<div class="kr-br-row">' +
         '<div><div class="kr-br-q">' + (idx + 1) + '. ' + esc(r.prompt.prompt) + '</div>' +
-        '<div class="kr-br-a">' + ev.emoji + ' ' + esc(ev.canonical || ev.rawInput || 'Пропуск') + ' <span style="color:' + esc(ev.color) + ';font-size:11px">(' + esc(ev.tierLabel) + (ev.matched ? ' · ' + ev.rarityPct + '%' : '') + ')</span></div></div>' +
+        '<div class="kr-br-a">' + ev.emoji + ' ' + esc(ev.canonical || ev.rawInput || 'Пропуск') + ' <span style="color:' + esc(ev.color) + ';font-size:11px">(' + esc(ev.tierLabel) + (ev.matched ? ' · ' + ev.rarityPct + '%' : '') + ')</span>' + (ev.wikiVerified ? ' <span class="kr-wiki-badge" style="padding:1px 6px;font-size:10px">🧠 Вики</span>' : '') + '</div></div>' +
         '<div style="font-family:var(--pixel);font-size:11px;color:' + esc(ev.color) + '">+' + ev.depth + 'м</div>' +
       '</div>';
     }).join('');
@@ -2275,8 +2486,10 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       ? '<div style="text-align:center;padding:16px;border-radius:8px;background:rgba(93,226,165,0.14);border:2px solid #5de2a5;font-weight:800">✓ Твой ответ зафиксирован! Ждём остальных ныряльщиков...</div>' + renderReactionStripHtml()
       : '<form class="kr-answer-form" id="mpAnswerForm">' +
           '<input class="kr-input kr-answer-input" id="mpAnswerInput" placeholder="Введи самый редкий ответ (не совпади с другом!)..." maxlength="80" autocomplete="off" autofocus>' +
-          '<button type="submit" class="kr-btn kr-btn-pink">Нырнуть ↓</button>' +
-        '</form>';
+          '<button type="submit" class="kr-btn kr-btn-pink" id="mpSubmitBtn">Нырнуть ↓</button>' +
+        '</form>' +
+        '<div class="kr-retry-hint hidden" id="mpRetryHint"></div>' +
+        '<div style="text-align:center;margin-top:8px;font-size:11px;color:#8cc4e3">RU / EN · 🧠 умная проверка Википедией · ошибка не блокирует раунд</div>';
 
     stageEl.innerHTML =
       '<div class="kr-card">' +
@@ -2286,6 +2499,7 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
           '<span class="kr-depth-hud">🌊 ' + fmtDepth(me ? me.totalDepth : 0) + '</span>' +
         '</div>' +
         '<div class="kr-timer-wrap"><div class="kr-timer-fill" id="krTimerFill"></div><div class="kr-timer-txt" id="krTimerTxt">' + room.config.roundSeconds + 'с</div></div>' +
+        (prompt.constraint ? '<div style="text-align:center"><span class="kr-constraint-badge">' + esc(describeConstraintBadge(prompt.constraint)) + '</span></div>' : '') +
         '<h2 class="kr-prompt-title">' + esc(prompt.prompt) + '</h2>' +
         '<p class="kr-prompt-hint">' + esc(prompt.hint) + '</p>' +
         bodyForm +
@@ -2297,6 +2511,11 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
     } else {
       var inp = document.getElementById('mpAnswerInput');
       setTimeout(function () { if (inp) inp.focus(); }, 20);
+      if (inp) {
+        inp.addEventListener('input', function () {
+          inp.classList.remove('kr-error');
+        });
+      }
       document.getElementById('mpAnswerForm').addEventListener('submit', function (e) {
         e.preventDefault();
         submitMpAnswer(inp ? inp.value : '');
@@ -2330,19 +2549,50 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
 
   function submitMpAnswer(raw) {
     if (!state.room || state.mpSubmittedRound === state.room.roundIndex) return;
+    var leftMs = state.room.roundEndsAtMs
+      ? (state.room.roundEndsAtMs - (Date.now() + state.clockOffsetMs))
+      : 0;
+    var allowRetry = leftMs > 500;
+    var inp = document.getElementById('mpAnswerInput');
+    var hintEl = document.getElementById('mpRetryHint');
+    var btn = document.getElementById('mpSubmitBtn');
+
+    if (!(raw || '').trim() && allowRetry) {
+      triggerInputShake(inp, hintEl, '❌ Введи ответ — таймер ещё идёт!');
+      return;
+    }
+
     state.mpSubmittedRound = state.room.roundIndex;
-    SFX.lock();
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Проверка...';
+    }
+
     api('/api/krillion/rooms/' + encodeURIComponent(state.room.roomId) + '/submit', {
       method: 'POST',
-      body: JSON.stringify({ playerId: playerId, answer: raw }),
+      body: JSON.stringify({ playerId: playerId, answer: raw, allowRetry: allowRetry }),
     }).then(function (data) {
+      SFX.lock();
       if (data && data.state) {
         applyRoomState(data.state);
         if (data.state.phase === 'playing') renderMpPlay();
       }
     }).catch(function (err) {
       state.mpSubmittedRound = -1;
-      showToast(err.message);
+      var btnNow = document.getElementById('mpSubmitBtn');
+      if (btnNow) {
+        btnNow.disabled = false;
+        btnNow.textContent = 'Нырнуть ↓';
+      }
+      if (err && err.status === 422) {
+        var inpNow = document.getElementById('mpAnswerInput');
+        var hintNow = document.getElementById('mpRetryHint');
+        var mpPrompt = state.room && state.room.currentPrompt;
+        var mpConstraintMsg = checkClientConstraint(raw, mpPrompt && mpPrompt.constraint);
+        triggerInputShake(inpNow, hintNow, '❌ ' + (mpConstraintMsg || err.message));
+      } else {
+        showToast(err.message);
+      }
     });
   }
 
@@ -2363,7 +2613,7 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       var col = pk.collidedWith && pk.collidedWith.length > 0;
       var pColor = colorById[pk.playerId] || '#40d9ef';
       var ansText = pk.matched
-        ? esc(pk.canonical) + (pk.fuzzyCorrected ? ' (опечатка ✓)' : '')
+        ? esc(pk.canonical) + (pk.fuzzyCorrected ? ' (опечатка ✓)' : '') + (pk.wikiVerified ? ' <span class="kr-wiki-badge" style="padding:1px 6px;font-size:10px;vertical-align:middle">🧠 Википедия</span>' : '')
         : (pk.rawInput ? '«' + esc(pk.rawInput) + '» — мимо' : 'Не успел');
       var subText = col
         ? '⚡ СТОЛКНОВЕНИЕ с ' + esc(pk.collidedWith.join(', ')) + ' (×0.5!)'
@@ -2593,8 +2843,9 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       '</div>';
     }).join('');
     modalBox.innerHTML =
-      '<div class="kr-modal-head"><h3>📖 КАК ИГРАТЬ В KRILLION</h3><button class="kr-btn kr-btn-ghost kr-btn-sm" id="closeModalBtn">✕</button></div>' +
+      '<div class="kr-modal-head"><h3>📖 КАК ИГРАТЬ В KRILLION 2.0</h3><button class="kr-btn kr-btn-ghost kr-btn-sm" id="closeModalBtn">✕</button></div>' +
       '<p style="font-size:12px;line-height:1.55;color:#cfeafb;margin-top:0">Это викторина наоборот: <b>называй самый РЕДКИЙ правильный ответ</b>, который никто другой не вспомнит. Чем реже ответ — тем глубже твой криль погружается в океан (до 7 000 м!).</p>' +
+      '<p style="font-size:12px;line-height:1.55;color:#a8f5d0"><b>🔄 Безопасные попытки:</b> если ответ не найден, раунд не заканчивается — можно сразу вписать другой вариант, пока тикает таймер!<br><b>🧠 Умная Википедия:</b> редкие реальные ответы вне базы автоматически проверяются через Википедию и приносят до +1000 м!</p>' +
       '<p style="font-size:12px;line-height:1.55;color:#ffd885"><b>⚡ Правило дуэлей с друзьями:</b> если двое игроков в комнате написали <b>одинаковый</b> ответ в одном раунде, происходит <b>Столкновение</b> — глубина обоих режется вдвое! Придётся читать мысли друга.</p>' +
       listHtml;
     document.getElementById('closeModalBtn').addEventListener('click', closeModal);
@@ -2617,11 +2868,13 @@ export function renderKrillionPage(options: RenderKrillionPageOptions): string {
     : options.challengeFrom
       ? `Вызов от ${options.challengeFrom} — KRILLION · The Daily Dive`
       : `KRILLION — Ежедневное погружение · Заныр #${options.diveNumber}`;
+  const topicFloor = Math.floor(KRILLION_PROMPTS.length / 100) * 100;
+  const topicCounterLabel = `${String(topicFloor).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}+ тем · Вики-проверка`;
   const description = isRoom
     ? `Живая дуэль в KRILLION (комната ${options.roomId}): 7 тем, 25 секунд на ответ, чем реже ответ — тем глубже! Подключайся по ссылке.`
     : options.challengeFrom
       ? `${options.challengeFrom} нырнул на ${options.challengeTargetDepth ?? 0} м в KRILLION. Попробуй превзойти результат на тех же вопросах!`
-      : `Викторина наоборот: 7 тем · 25 секунд · чем реже ответ, тем глубже погружение. Играй один или соревнуйся с друзьями по ссылке!`;
+      : `Викторина наоборот (${topicCounterLabel}): 7 тем · 25 секунд · чем реже ответ, тем глубже погружение. Играй один или соревнуйся с друзьями по ссылке!`;
 
   const ogUrl = options.publicBaseUrl
     ? `${options.publicBaseUrl.replace(/\/$/, '')}${isRoom ? `/krillion/room/${options.roomId}` : '/krillion'}`
@@ -2646,6 +2899,8 @@ export function renderKrillionPage(options: RenderKrillionPageOptions): string {
     reactions: ALLOWED_REACTIONS,
     logoSvg: KRILLION_LOGO_SVG,
     credit: SERVER_CREDIT,
+    promptCount: KRILLION_PROMPTS.length,
+    answerCount: KRILLION_BASE_PROMPTS.reduce((sum, p) => sum + p.answers.length, 0),
   }).replaceAll('<', '\\u003c');
 
   return `<!doctype html>

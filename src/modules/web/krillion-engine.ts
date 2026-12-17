@@ -1,14 +1,20 @@
 import {
+  KRILLION_BASE_PROMPTS,
   KRILLION_BRACKETS,
   KRILLION_PROMPTS,
   KRILLION_PROMPTS_BY_ID,
   KRILLION_TIERS,
   type KrillionAnswerEntry,
+  type KrillionConstraint,
   type KrillionDepthBracket,
   type KrillionPackId,
   type KrillionPrompt,
   type KrillionTierId,
 } from './krillion-data.js';
+import { matchesPromptConstraint } from './krillion-procedural.js';
+import { verifyAnswerWithWikipedia } from './krillion-wiki.js';
+
+export { matchesPromptConstraint, type KrillionConstraint };
 
 export const KRILLION_EPOCH_DAY = '2026-01-01';
 export const DEFAULT_ROUNDS = 7;
@@ -99,6 +105,9 @@ function getPromptIndex(prompt: KrillionPrompt): PromptIndex {
 export interface EvaluatedAnswer {
   readonly matched: boolean;
   readonly fuzzyCorrected: boolean;
+  readonly wikiVerified?: boolean;
+  readonly wikiSummary?: string;
+  readonly constraintReason?: string;
   readonly rawInput: string;
   readonly canonical: string | null;
   readonly tier: KrillionTierId;
@@ -136,8 +145,13 @@ export function evaluateKrillionAnswer(
 
   let matchedEntry = idx.exactMap.get(norm) ?? idx.exactMap.get(norm.replace(/\s+/g, ''));
   let fuzzyCorrected = false;
+  const rawConstraintCheck = prompt.constraint
+    ? matchesPromptConstraint(rawInput, prompt.constraint)
+    : { ok: true };
 
-  if (!matchedEntry && norm.length >= 4) {
+  // On constrained prompts, only allow fuzzy typo matching if rawInput respects the constraint
+  // (prevents e.g. "Омск" fuzzy-matching "Томск" on letter "Т", or "Иран" matching "Ирак" on ends_with "К").
+  if (!matchedEntry && norm.length >= 4 && rawConstraintCheck.ok) {
     const allowedDist = norm.length >= 9 ? 2 : 1;
     let bestDist = allowedDist + 1;
     let bestEntry: KrillionAnswerEntry | undefined;
@@ -159,7 +173,19 @@ export function evaluateKrillionAnswer(
   }
 
   if (!matchedEntry) {
-    return buildMissResult(rawInput, idx, liveCounts);
+    return buildMissResult(
+      rawInput,
+      idx,
+      liveCounts,
+      rawConstraintCheck.ok ? undefined : rawConstraintCheck.reason,
+    );
+  }
+
+  if (prompt.constraint) {
+    const canonConstraintCheck = matchesPromptConstraint(matchedEntry.canonical, prompt.constraint);
+    if (!canonConstraintCheck.ok) {
+      return buildMissResult(rawInput, idx, liveCounts, canonConstraintCheck.reason);
+    }
   }
 
   // Compute hybrid rarity % blending baseline + real server counts
@@ -215,17 +241,107 @@ export function evaluateKrillionAnswer(
   };
 }
 
+/**
+ * Умная асинхронная проверка ответа:
+ * сначала мгновенно ищет в кураторской базе (с защитой от опечаток),
+ * и только при промахе обращается к живому верификатору Википедии.
+ */
+export async function evaluateKrillionAnswerSmart(
+  promptId: string,
+  rawInput: string,
+  liveCounts?: ReadonlyMap<string, number>,
+): Promise<EvaluatedAnswer> {
+  const local = evaluateKrillionAnswer(promptId, rawInput, liveCounts);
+  if (local.matched || !rawInput.trim() || local.constraintReason) return local;
+
+  const prompt = KRILLION_PROMPTS_BY_ID.get(promptId);
+  if (!prompt) return local;
+
+  if (prompt.constraint) {
+    const rawCheck = matchesPromptConstraint(rawInput, prompt.constraint);
+    if (!rawCheck.ok) {
+      return buildMissResult(rawInput, getPromptIndex(prompt), liveCounts, rawCheck.reason);
+    }
+  }
+
+  const wiki = await verifyAnswerWithWikipedia(promptId, rawInput);
+  if (!wiki || !wiki.verified) return local;
+
+  const idx = getPromptIndex(prompt);
+  if (prompt.constraint) {
+    const wikiCheck = matchesPromptConstraint(wiki.canonical, prompt.constraint);
+    if (!wikiCheck.ok) {
+      return buildMissResult(rawInput, idx, liveCounts, wikiCheck.reason);
+    }
+  }
+  let liveTotal = 0;
+  if (liveCounts) {
+    for (const c of liveCounts.values()) liveTotal += c;
+  }
+  const canonKey = normalizeAnswer(wiki.canonical);
+  const liveHits = liveCounts?.get(canonKey) ?? 0;
+
+  const LIVE_VOTE_POWER = 14;
+  const totalPool = idx.totalBaseWeight + liveTotal * LIVE_VOTE_POWER;
+  const entryBase = KRILLION_TIERS[wiki.tier].baseWeight;
+  const entryWeight = entryBase + liveHits * LIVE_VOTE_POWER;
+  const rawPct = totalPool > 0 ? (entryWeight / totalPool) * 100 : 0.2;
+  const rarityPct = Math.max(0.1, Math.min(68, Math.round(rawPct * 10) / 10));
+
+  let effectiveTier: Exclude<KrillionTierId, 'miss'> = wiki.tier;
+  let serverTrapTriggered = false;
+  if (liveTotal >= 6 && liveHits >= 3 && liveHits / liveTotal >= 0.28) {
+    effectiveTier = 'too_clever';
+    serverTrapTriggered = true;
+  }
+
+  const tierSpec = KRILLION_TIERS[effectiveTier];
+  const feedback = serverTrapTriggered
+    ? `Серверная ловушка! ${Math.round((liveHits / liveTotal) * 100)}% игроков сервера тоже написали «${wiki.canonical}»!`
+    : wiki.summary
+      ? `🧠 Подтверждено Википедией! ${wiki.summary}`
+      : '🧠 Подтверждено Википедией — ультраредкое знание с самого дна!';
+
+  const { popularExamples, trenchGems } = buildPromptSpotlight(idx, liveCounts, wiki.canonical);
+
+  return {
+    matched: true,
+    fuzzyCorrected: false,
+    wikiVerified: true,
+    ...(wiki.summary ? { wikiSummary: wiki.summary } : {}),
+    rawInput,
+    canonical: wiki.canonical,
+    tier: effectiveTier,
+    tierLabel: tierSpec.label,
+    points: tierSpec.points,
+    depth: tierSpec.depth,
+    color: tierSpec.color,
+    emoji: tierSpec.emoji,
+    rarityPct,
+    feedback,
+    popularExamples,
+    trenchGems,
+  };
+}
+
 function buildMissResult(
   rawInput: string,
   idx: PromptIndex | null,
   liveCounts?: ReadonlyMap<string, number>,
+  constraintReason?: string,
 ): EvaluatedAnswer {
   const miss = KRILLION_TIERS.miss;
   const trimmed = rawInput.trim();
   const spotlight = idx ? buildPromptSpotlight(idx, liveCounts, null) : { popularExamples: [], trenchGems: [] };
+  const feedback = constraintReason
+    ? constraintReason
+    : trimmed
+      ? `«${trimmed}» не найдено в базе этой темы — 0 м.`
+      : 'Время вышло — пузыри ушли вверх, 0 м.';
   return {
     matched: false,
     fuzzyCorrected: false,
+    ...(constraintReason ? { constraintReason } : {}),
     rawInput,
     canonical: null,
     tier: 'miss',
@@ -235,7 +351,7 @@ function buildMissResult(
     color: miss.color,
     emoji: miss.emoji,
     rarityPct: 0,
-    feedback: trimmed ? `«${trimmed}» не найдено в базе этой темы — 0 м.` : 'Время вышло — пузыри ушли вверх, 0 м.',
+    feedback,
     ...spotlight,
   };
 }
@@ -344,6 +460,8 @@ export interface PublicPromptView {
   readonly prompt: string;
   readonly hint: string;
   readonly answerCount: number;
+  readonly constraint?: KrillionConstraint;
+  readonly isProcedural?: boolean;
 }
 
 export function toPublicPrompt(p: KrillionPrompt): PublicPromptView {
@@ -354,12 +472,69 @@ export function toPublicPrompt(p: KrillionPrompt): PublicPromptView {
     prompt: p.prompt,
     hint: p.hint,
     answerCount: p.answers.length,
+    ...(p.constraint ? { constraint: p.constraint } : {}),
+    ...(p.isProcedural ? { isProcedural: true } : {}),
   };
+}
+
+/** Индекс процедурных промптов по ID базовой темы (для честной и мгновенной выборки без повторов базы). */
+const PROCEDURAL_BY_BASE_ID: ReadonlyMap<string, readonly KrillionPrompt[]> = (() => {
+  const map = new Map<string, KrillionPrompt[]>();
+  for (const p of KRILLION_PROMPTS) {
+    if (!p.isProcedural || !p.baseId) continue;
+    let list = map.get(p.baseId);
+    if (!list) {
+      list = [];
+      map.set(p.baseId, list);
+    }
+    list.push(p);
+  }
+  return map;
+})();
+
+const THEMATIC_PACKS: readonly Exclude<KrillionPackId, 'mix'>[] = ['classic', 'science', 'culture', 'gamer'];
+
+function pickBalancedFromPool(
+  pool: readonly KrillionPrompt[],
+  pack: KrillionPackId,
+  needed: number,
+  seedNum: number,
+): KrillionPrompt[] {
+  if (needed <= 0 || pool.length === 0) return [];
+  if (pack !== 'mix') {
+    const filtered = pool.filter((p) => p.pack === pack);
+    return seededShuffle(filtered, seedNum).slice(0, needed);
+  }
+
+  const unsignedSeed = seedNum >>> 0;
+  const perBucket = THEMATIC_PACKS.map((b, i) =>
+    seededShuffle(
+      pool.filter((p) => p.pack === b),
+      (unsignedSeed ^ ((i + 1) * 0x45d9f3b)) >>> 0,
+    ),
+  );
+  const picked: KrillionPrompt[] = [];
+  const cursors = [0, 0, 0, 0];
+  let step = unsignedSeed % THEMATIC_PACKS.length;
+  let guard = 0;
+  while (picked.length < needed && guard < 120) {
+    guard++;
+    const bIdx = step % THEMATIC_PACKS.length;
+    step++;
+    const list = perBucket[bIdx]!;
+    const cur = cursors[bIdx]!;
+    if (cur < list.length) {
+      picked.push(list[cur]!);
+      cursors[bIdx] = cur + 1;
+    }
+  }
+  return picked;
 }
 
 /**
  * Выбирает детерминированный набор из N неповторяющихся промптов для пака и сида.
- * В режиме `mix` старается чередовать категории, чтобы в каждом заныре были и мир, и наука, и культура, и игры.
+ * Смешивает классические базовые темы и процедурные темы с ограничениями (4 базовых + 3 процедурных в 7-раундовом заныре,
+ * пропорционально для других длин), не повторяя одну и ту же базовую тему в рамках одного заныра.
  */
 export function selectPromptsForRun(options: {
   pack: KrillionPackId;
@@ -369,40 +544,70 @@ export function selectPromptsForRun(options: {
   const count = Math.max(3, Math.min(12, options.count ?? DEFAULT_ROUNDS));
   const seedNum = hashString(`${options.pack}:${options.seed}`);
 
-  if (options.pack !== 'mix') {
-    const pool = KRILLION_PROMPTS.filter((p) => p.pack === options.pack);
-    const shuffled = seededShuffle(pool, seedNum);
-    if (shuffled.length >= count) return shuffled.slice(0, count);
-    // Pad from mix if pack has fewer prompts than requested rounds
-    const used = new Set(shuffled.map((p) => p.id));
-    const rest = seededShuffle(KRILLION_PROMPTS.filter((p) => !used.has(p.id)), seedNum ^ 0x9e3779b9);
-    return [...shuffled, ...rest].slice(0, count);
+  const proceduralTarget = Math.max(1, Math.round((count * 3) / 7));
+  const baseTarget = Math.max(1, count - proceduralTarget);
+
+  const basePicked = pickBalancedFromPool(KRILLION_BASE_PROMPTS, options.pack, baseTarget, seedNum);
+  const usedBaseIds = new Set<string>(basePicked.map((p) => p.id));
+
+  // Choose distinct unused base topics that have procedural variants, balanced by pack
+  const eligibleBasesForProcedural = KRILLION_BASE_PROMPTS.filter(
+    (b) => !usedBaseIds.has(b.id) && (PROCEDURAL_BY_BASE_ID.get(b.id)?.length ?? 0) > 0,
+  );
+  const chosenProcBases = pickBalancedFromPool(
+    eligibleBasesForProcedural,
+    options.pack,
+    proceduralTarget,
+    (seedNum ^ 0x85ebca6b) >>> 0,
+  );
+
+  const proceduralPicked: KrillionPrompt[] = [];
+  const usedKinds = new Set<string>();
+  for (const base of chosenProcBases) {
+    const variants = PROCEDURAL_BY_BASE_ID.get(base.id);
+    if (!variants || variants.length === 0) continue;
+    const shuffledVariants = seededShuffle(variants, (seedNum ^ hashString(base.id)) >>> 0);
+    const preferred =
+      shuffledVariants.find((v) => v.constraint && !usedKinds.has(v.constraint.kind)) ??
+      shuffledVariants[0]!;
+    if (preferred.constraint) usedKinds.add(preferred.constraint.kind);
+    usedBaseIds.add(base.id);
+    proceduralPicked.push(preferred);
   }
 
-  // Balanced mix across all 4 thematic packs
-  const buckets: readonly Exclude<KrillionPackId, 'mix'>[] = ['classic', 'science', 'culture', 'gamer'];
-  const perBucket = buckets.map((b, i) =>
-    seededShuffle(
-      KRILLION_PROMPTS.filter((p) => p.pack === b),
-      seedNum ^ ((i + 1) * 0x45d9f3b),
-    ),
-  );
-  const picked: KrillionPrompt[] = [];
-  const cursors = [0, 0, 0, 0];
-  let step = seedNum % buckets.length;
-  let guard = 0;
-  while (picked.length < count && guard < 100) {
-    guard++;
-    const bIdx = step % buckets.length;
-    step++;
-    const list = perBucket[bIdx]!;
-    const cur = cursors[bIdx]!;
-    if (cur < list.length) {
-      picked.push(list[cur]!);
-      cursors[bIdx] = cur + 1;
+  const picked: KrillionPrompt[] = [...basePicked, ...proceduralPicked];
+
+  // Pad if pack had fewer distinct topics than requested count
+  if (picked.length < count) {
+    const usedIds = new Set(picked.map((p) => p.id));
+    const restBase = seededShuffle(
+      KRILLION_BASE_PROMPTS.filter((p) => !usedIds.has(p.id)),
+      seedNum ^ 0x9e3779b9,
+    );
+    for (const p of restBase) {
+      if (picked.length >= count) break;
+      picked.push(p);
+      usedIds.add(p.id);
+    }
+    if (picked.length < count) {
+      const restAll = seededShuffle(
+        KRILLION_PROMPTS.filter((p) => !usedIds.has(p.id)),
+        seedNum ^ 0xc2b2ae35,
+      );
+      for (const p of restAll) {
+        if (picked.length >= count) break;
+        picked.push(p);
+        usedIds.add(p.id);
+      }
     }
   }
-  return seededShuffle(picked, seedNum ^ 0x27d4eb2d);
+
+  return seededShuffle(picked.slice(0, count), seedNum ^ 0x27d4eb2d);
+}
+
+/** Возвращает детерминированный микс тем ежедневного заныра (4 классических + 3 процедурных на 7 раундов). */
+export function getDailyPrompts(dayKey: string = moscowDayKey(), count: number = DEFAULT_ROUNDS): KrillionPrompt[] {
+  return selectPromptsForRun({ pack: 'mix', seed: `daily:${dayKey}`, count });
 }
 
 /** Итоговое океанское звание по набранным очкам и числу раундов. */
@@ -425,6 +630,7 @@ export interface MultiplayerRoundSubmission {
   readonly playerName: string;
   readonly rawInput: string;
   readonly submittedAtMs: number;
+  readonly preEvaluated?: EvaluatedAnswer | undefined;
 }
 
 export interface MultiplayerResolvedPick extends EvaluatedAnswer {
@@ -445,7 +651,7 @@ export function resolveMultiplayerRound(
 ): MultiplayerResolvedPick[] {
   const evaluated = submissions.map((s) => ({
     sub: s,
-    ev: evaluateKrillionAnswer(promptId, s.rawInput, options.liveCounts),
+    ev: s.preEvaluated ?? evaluateKrillionAnswer(promptId, s.rawInput, options.liveCounts),
   }));
 
   // Group matched players by canonical answer

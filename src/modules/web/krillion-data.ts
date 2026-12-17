@@ -6,6 +6,10 @@
  * Принимаются и русские, и английские названия, а также частые разговорные варианты.
  */
 
+import { generateProceduralPrompts, type KrillionConstraint } from './krillion-procedural.js';
+
+export type { KrillionConstraint };
+
 export type KrillionTierId =
   | 'miss'
   | 'plankton'
@@ -226,6 +230,9 @@ export interface KrillionPrompt {
   readonly hint: string;
   readonly trapNote: string;
   readonly answers: readonly KrillionAnswerEntry[];
+  readonly baseId?: string;
+  readonly constraint?: KrillionConstraint;
+  readonly isProcedural?: boolean;
 }
 
 function expandPrompt(raw: RawPromptDef): KrillionPrompt {
@@ -650,27 +657,38 @@ const RAW_PROMPTS: readonly RawPromptDef[] = [
         ['Dodge', 'додж'], ['Opel', 'опель'], ['Suzuki', 'сузуки'], ['Geely', 'джили'],
         ['Chery', 'чери'], ['Haval', 'хавейл', 'хавал'], ['Rolls-Royce', 'роллс-ройс', 'роллс ройс'],
         ['Bentley', 'бентли'], ['Aston Martin', 'астон мартин'], ['Jaguar', 'ягуар'], ['Land Rover', 'ленд ровер'],
+        ['Daewoo', 'дэу', 'деу', 'даеву'],
       ],
       rare: [
         ['Alfa Romeo', 'альфа ромео'], ['Maserati', 'мазерати'], ['Lotus', 'лотус'], ['Mini', 'мини'],
         ['Smart', 'смарт'], ['Seat', 'сеат'], ['Cupra', 'купра'], ['Dacia', 'дачия'], ['Saab', 'сааб'],
         ['Infiniti', 'инфинити'], ['Acura', 'акура'], ['Genesis', 'генезис'], ['Cadillac', 'кадиллак'],
         ['Buick', 'бьюик'], ['Chrysler', 'крайслер'], ['Lincoln', 'линкольн'], ['GMC', 'гмс'],
-        ['Pontiac', 'понтиак'], ['Hummer', 'хаммер'], ['Isuzu', 'исузу'], ['Daihatsu', 'дайхатсу'],
+        ['RAM', 'рам', 'ram trucks'], ['Pontiac', 'понтиак'], ['Hummer', 'хаммер'],
+        ['Isuzu', 'исузу'], ['Daihatsu', 'дайхатсу'], ['Datsun', 'датсун'],
         ['SsangYong', 'сангйонг'], ['BYD', 'бид'], ['Zeekr', 'зикр'], ['Li Auto', 'lixiang', 'лисян'],
         ['Changan', 'чанган'], ['Tank', 'танк'], ['Exeed', 'эксид'], ['Omoda', 'омода'], ['Voyah', 'воя'],
+        ['Lifan', 'лифан'], ['Jetour', 'джетур', 'жетур'], ['Jaecoo', 'джейку', 'жаеку'],
         ['УАЗ', 'uaz'], ['ГАЗ', 'gaz'], ['Москвич', 'moskvich'], ['ЗАЗ', 'zaz', 'запорожец'], ['Aurus', 'аурус'],
+        ['КамАЗ', 'камаз', 'kamaz'], ['Волга', 'volga'], ['Жигули', 'zhiguli', 'жигуль'], ['Ока', 'oka'],
       ],
       deep_cut: [
         ['Lancia', 'лянча'], ['Abarth', 'абарт'], ['Alpine', 'альпин'], ['DS', 'ds automobiles'],
-        ['Vauxhall', 'воксол'], ['Holden', 'холден'], ['Saturn', 'сатурн'], ['Oldsmobile', 'олдсмобиль'],
+        ['Vauxhall', 'воксол'], ['Rover', 'ровер'], ['Holden', 'холден'], ['Saturn', 'сатурн'], ['Oldsmobile', 'олдсмобиль'],
         ['Plymouth', 'плимут'], ['Mercury', 'меркури'], ['Scion', 'сайон'], ['Rivian', 'ривиан'],
-        ['Lucid', 'люсид'], ['Polestar', 'полстар'], ['Rimac', 'римац'], ['Nio', 'нио'],
+        ['Lucid', 'люсид', 'lucid motors'], ['Polestar', 'полстар'], ['Rimac', 'римац'], ['Nio', 'нио'],
         ['XPeng', 'икспенг'], ['Xiaomi', 'сяоми'], ['Hongqi', 'хунцы'], ['JAC', 'джак'],
-        ['FAW', 'фав'], ['Dongfeng', 'дунфэн'], ['Great Wall', 'грейт волл'], ['Tata', 'тата'],
-        ['Mahindra', 'махиндра'], ['Proton', 'протон'], ['Perodua', 'перодуа'], ['VinFast', 'винфаст'],
+        ['FAW', 'фав'], ['Dongfeng', 'дунфэн'], ['Great Wall', 'грейт волл'], ['BAIC', 'баик', 'баич'],
+        ['Kaiyi', 'каи', 'кайи', 'каии'], ['Sollers', 'соллерс', 'солерс'], ['Evolute', 'эволют'],
+        ['Avatr', 'аватр'], ['Lynk & Co', 'линк энд ко', 'lynk co', 'lynk'],
+        ['Ora', 'ора'], ['Wey', 'вей'], ['Aito', 'айто', 'seres', 'серес'], ['Ravon', 'равон'],
+        ['Иж', 'ижавто', 'izh', 'ижмаш'], ['МАЗ', 'маз', 'maz'], ['ЗиЛ', 'зил', 'zil', 'амо зил'],
+        ['БелАЗ', 'белаз', 'belaz'], ['ПАЗ', 'паз', 'paz', 'пазик'], ['ЛиАЗ', 'лиаз', 'liaz'],
+        ['Чайка', 'chaika'], ['Урал', 'уралаз', 'ural'], ['КрАЗ', 'краз', 'kraz'],
+        ['Tata', 'тата'], ['Mahindra', 'махиндра'], ['Proton', 'протон'], ['Perodua', 'перодуа'], ['VinFast', 'винфаст'],
         ['Tatra', 'татра'], ['Trabant', 'трабант'], ['Wartburg', 'вартбург'], ['DeLorean', 'делориан'],
         ['Morgan', 'морган'], ['Caterham', 'катерхэм'], ['TVR', 'твр'], ['MG', 'мг'],
+        ['Scania', 'скания'], ['MAN', 'ман'], ['Iveco', 'ивеко'], ['DAF', 'даф'], ['Belgee', 'белджи'],
       ],
       krillion: [
         ['Spyker', 'спайкер'], ['Wiesmann', 'визман'], ['Gumpert', 'гумперт'], ['Apollo', 'аполло'],
@@ -682,6 +700,10 @@ const RAW_PROMPTS: readonly RawPromptDef[] = [
         ['Pegaso', 'пегасо'], ['Hispano-Suiza', 'испано сюиза'], ['Facel Vega', 'фасель вега'],
         ['Venturi', 'вентури'], ['Matra', 'матра'], ['Borgward', 'боргвард'], ['NSU', 'нсу'],
         ['Studebaker', 'студебекер'], ['Packard', 'паккард'], ['Duesenberg', 'дюзенберг'], ['Tucker', 'такер'],
+        ['ЛуАЗ', 'луаз', 'luaz'], ['РАФ', 'раф', 'raf', 'рафик'], ['ЕрАЗ', 'ераз', 'eraz'],
+        ['ТагАЗ', 'тагаз', 'tagaz'], ['ЗИС', 'зис', 'zis'], ['ЗИМ', 'зим', 'zim'], ['СМЗ', 'смз'],
+        ['НефАЗ', 'нефаз', 'nefaz'], ['Богдан', 'bogdan'], ['Zotye', 'зоти'], ['Brilliance', 'бриллианс'],
+        ['Foton', 'фотон'], ['Livan', 'ливан'], ['SWM', 'свм'], ['Denza', 'денза'], ['Yangwang', 'янван'],
         ['Marussia', 'маруся'], ['Ё-мобиль', 'е-мобиль'], ['Iran Khodro', 'иран ходро'], ['Togg', 'тогг'],
       ],
     },
@@ -3522,6 +3544,7 @@ const RAW_PROMPTS: readonly RawPromptDef[] = [
 ];
 
 import { EXTRA_RAW_PROMPTS } from './krillion-data-extra.js';
+import { EXTRA2_RAW_PROMPTS } from './krillion-data-extra2.js';
 
 // Clean up any accidental duplicate canonical entries inside a prompt.
 function sanitizePrompt(raw: RawPromptDef): KrillionPrompt {
@@ -3537,10 +3560,20 @@ function sanitizePrompt(raw: RawPromptDef): KrillionPrompt {
   return { ...expanded, answers: deduped };
 }
 
-/** Полный каталог промптов Krillion (все паки). */
-export const KRILLION_PROMPTS: readonly KrillionPrompt[] = [...RAW_PROMPTS, ...EXTRA_RAW_PROMPTS].map(sanitizePrompt);
+/** Кураторские базовые темы Krillion (101 тема без процедурных вариаций). */
+export const KRILLION_BASE_PROMPTS: readonly KrillionPrompt[] = [
+  ...RAW_PROMPTS,
+  ...EXTRA_RAW_PROMPTS,
+  ...EXTRA2_RAW_PROMPTS,
+].map(sanitizePrompt);
 
-/** Индекс промптов по ID для быстрого серверного поиска. */
+/** Полный каталог промптов Krillion (базовые + валидированные процедурные темы с ограничениями). */
+export const KRILLION_PROMPTS: readonly KrillionPrompt[] = [
+  ...KRILLION_BASE_PROMPTS,
+  ...generateProceduralPrompts(KRILLION_BASE_PROMPTS),
+];
+
+/** Индекс промптов по ID для быстрого серверного поиска (включая все процедурные темы). */
 export const KRILLION_PROMPTS_BY_ID: ReadonlyMap<string, KrillionPrompt> = new Map(
   KRILLION_PROMPTS.map((p) => [p.id, p]),
 );

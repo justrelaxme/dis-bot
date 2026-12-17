@@ -28,6 +28,44 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
       '.sig-pack-tag{font-family:var(--mono);font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;' +
       'background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.42);color:#bae6fd}' +
       '.sig-pack-tag.siq{background:rgba(250,204,21,0.18);border-color:rgba(250,204,21,0.55);color:#fef08a}' +
+      '.sig-pack-tag.music{background:rgba(236,72,153,0.2);border-color:rgba(244,114,182,0.62);color:#fbcfe8}' +
+      '.sig-pack-pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}' +
+      '.sig-pack-pill{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,0.07);color:#cbd5e1}' +
+      '.sig-toolbar{display:flex;flex-direction:column;gap:9px;margin-bottom:10px}' +
+      '.sig-search-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
+      '.sig-search-box{position:relative;flex:1;min-width:220px}' +
+      '.sig-search-box input{width:100%;padding-left:34px;padding-right:32px}' +
+      '.sig-search-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:14px;opacity:0.75;pointer-events:none}' +
+      '.sig-search-clr{position:absolute;right:7px;top:50%;transform:translateY(-50%);border:0;background:rgba(255,255,255,0.1);' +
+      'color:#e2e8f0;width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:11px;display:grid;place-items:center}' +
+      '.sig-search-clr:hover{background:rgba(255,255,255,0.22)}' +
+      '.sig-chips{display:flex;gap:6px;flex-wrap:wrap}' +
+      '.sig-chip{padding:6px 12px;border-radius:999px;border:1.5px solid rgba(255,255,255,0.15);background:rgba(12,24,58,0.82);' +
+      'color:#cbd5e1;font-size:12px;font-weight:700;cursor:pointer;transition:transform 0.1s,border-color 0.14s,background 0.14s,color 0.14s}' +
+      '.sig-chip:hover{border-color:#60a5fa;color:#fff;transform:translateY(-1px)}' +
+      '.sig-chip.active{border-color:#facc15;background:linear-gradient(135deg,rgba(250,204,21,0.24),rgba(56,189,248,0.18));color:#fef08a;box-shadow:0 0 14px rgba(250,204,21,0.2)}' +
+      '.sig-url-bar{display:flex;flex-direction:column;gap:8px;padding:13px 15px;border-radius:15px;' +
+      'background:linear-gradient(135deg,rgba(12,28,70,0.88),rgba(8,16,40,0.94));border:1.5px solid rgba(56,189,248,0.38)}' +
+      '.sig-url-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
+      '.sig-url-form input{flex:1;min-width:220px}' +
+      '.sig-music-gen{position:relative;display:flex;flex-direction:column;gap:10px;padding:15px 16px;border-radius:16px;' +
+      'border:1.5px solid rgba(244,114,182,0.58);' +
+      'background:radial-gradient(circle at 8% 0%,rgba(236,72,153,0.22),transparent 54%),radial-gradient(circle at 92% 100%,rgba(56,189,248,0.2),transparent 52%),linear-gradient(135deg,rgba(49,17,84,0.88),rgba(13,20,52,0.95));' +
+      'box-shadow:0 0 28px rgba(236,72,153,0.18),inset 0 1px 0 rgba(255,255,255,0.12)}' +
+      '.sig-music-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
+      '.sig-music-form input{flex:1;min-width:220px}' +
+      '.sig-spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:sigSpin 0.7s linear infinite;vertical-align:-2px;margin-right:6px}' +
+      '@keyframes sigSpin{to{transform:rotate(360deg)}}' +
+      '.sig-studio-banner{position:relative;overflow:hidden;padding:14px 18px;border-radius:16px;' +
+      'border:1.5px solid rgba(250,204,21,0.56);' +
+      'background:radial-gradient(circle at 18% 0%,rgba(56,189,248,0.3),transparent 52%),radial-gradient(circle at 86% 100%,rgba(250,204,21,0.24),transparent 52%),linear-gradient(135deg,#0b1c52 0%,#071133 65%,#0d1b4a 100%);' +
+      'box-shadow:0 12px 30px rgba(0,0,0,0.44),inset 0 1px 0 rgba(255,255,255,0.14);display:flex;flex-direction:column;gap:10px}' +
+      '.sig-live-badge{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;' +
+      'background:rgba(239,68,68,0.2);border:1px solid rgba(248,113,113,0.68);color:#fecaca;' +
+      'font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase}' +
+      '.sig-live-dot{width:7px;height:7px;border-radius:50%;background:#ef4444;box-shadow:0 0 10px #ef4444;animation:sigLivePulse 1.05s ease-in-out infinite alternate}' +
+      '@keyframes sigLivePulse{from{opacity:0.42;transform:scale(0.85)}to{opacity:1;transform:scale(1.18)}}' +
+      '.sig-studio-title{margin:0;font-family:var(--display);font-size:clamp(18px,2.4vw,25px);font-weight:800;letter-spacing:0.01em;color:#fff;text-shadow:0 2px 14px rgba(56,189,248,0.42)}' +
       '.sig-dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;' +
       'padding:18px 14px;border-radius:16px;text-align:center;cursor:pointer;' +
       'border:2px dashed rgba(250,204,21,0.52);background:linear-gradient(135deg,rgba(29,78,216,0.14),rgba(250,204,21,0.08));' +
@@ -127,9 +165,125 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
   var mountedKey = '';
   var uploadingSiq = false;
   var uploadStatusText = '';
+  var importingUrl = false;
+  var generatingMusicPack = false;
+  var packSearch = '';
+  var packFilter = 'all';
+  var siqUrlDraft = '';
+  var musicQueryDraft = '';
+  var lastLobbyPacksSig = '';
   var buzzInFlight = false;
   var lastAutoplayedQId = '';
   var stakeDraft = 100;
+
+  var PACK_FILTERS = [
+    { id: 'all', label: 'Все' },
+    { id: 'games', label: 'Игры' },
+    { id: 'cinema', label: 'Кино/Аниме' },
+    { id: 'music', label: 'Музыка' },
+    { id: 'memes', label: 'Мемы/IT' },
+    { id: 'siq', label: 'Загруженные .siq' },
+  ];
+
+  function packMatchesFilter(pk, filterId, query) {
+    var tagsStr = (pk.tags && pk.tags.length) ? pk.tags.join(' ') : '';
+    var hay = ((pk.title || '') + ' ' + (pk.author || '') + ' ' + tagsStr + ' ' + (pk.id || '')).toLowerCase();
+    var cat = (pk.category || '').toLowerCase();
+    var src = pk.source || (pk.builtin ? 'builtin' : 'siq');
+
+    if (filterId === 'games') {
+      if (cat !== 'games' && !/игр|шутер|кибер|dota|cs2|deadlock|valorant|геншин|гача/.test(hay)) return false;
+    } else if (filterId === 'cinema') {
+      if (cat !== 'cinema' && !/кино|сериал|аниме|манга|поп-культ/.test(hay)) return false;
+    } else if (filterId === 'music') {
+      if (src !== 'music' && cat !== 'music' && !/музык|рок|рэп|аудио|трек|опенин/.test(hay)) return false;
+    } else if (filterId === 'memes') {
+      if (cat !== 'memes' && !/мем|twitch|стрим|наук|космос|\bit\b|эрудиц/.test(hay)) return false;
+    } else if (filterId === 'siq') {
+      if (pk.builtin) return false;
+    }
+
+    var q = (query || '').trim().toLowerCase();
+    if (q && hay.indexOf(q) < 0) return false;
+    return true;
+  }
+
+  function renderPackCardsHtml(packs, selectedPackId, isHost) {
+    var filtered = (packs || []).filter(function (pk) {
+      return packMatchesFilter(pk, packFilter, packSearch);
+    });
+    if (!filtered.length) {
+      return '<div style="grid-column:1/-1;padding:18px;border-radius:14px;text-align:center;border:1.5px dashed rgba(255,255,255,0.18);background:rgba(8,16,38,0.6)">' +
+        '<div style="font-size:13px;color:#cbd5e1;margin-bottom:8px">По фильтру ничего не найдено</div>' +
+        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigResetFilterBtn">Сбросить поиск и фильтры</button>' +
+      '</div>';
+    }
+    return filtered.map(function (pk) {
+      var active = selectedPackId === pk.id ? ' active' : '';
+      var src = pk.source || (pk.builtin ? 'builtin' : 'siq');
+      var tagCls = src === 'music' ? 'sig-pack-tag music' : (pk.builtin ? 'sig-pack-tag' : 'sig-pack-tag siq');
+      var tagTxt = src === 'music' ? '🎵 Аудио-пак' : (pk.builtin ? 'Встроенный' : '.SIQ пак');
+      var pills = (pk.tags && pk.tags.length)
+        ? '<div class="sig-pack-pills">' + pk.tags.slice(0, 3).map(function (tg) {
+            return '<span class="sig-pack-pill">#' + API.esc(tg) + '</span>';
+          }).join('') + '</div>'
+        : '';
+      return '<button type="button" class="sig-pack-card' + active + '" data-sig-pack="' + API.esc(pk.id) + '"' + (isHost ? '' : ' disabled') + '>' +
+        '<div class="p-between" style="gap:6px">' +
+          '<span class="' + tagCls + '">' + tagTxt + '</span>' +
+          (selectedPackId === pk.id ? '<span style="color:#fde047;font-size:12px;font-weight:800">✓ Выбран</span>' : '') +
+        '</div>' +
+        '<div class="sig-pack-title">' + API.esc(pk.title) + '</div>' +
+        '<div class="sig-pack-meta">' +
+          '<span>' + pk.rounds + ' раунд.</span>' +
+          '<span>·</span>' +
+          '<span>' + pk.questionCount + ' вопр.</span>' +
+          (pk.author ? '<span>· ' + API.esc(pk.author) + '</span>' : '') +
+        '</div>' +
+        pills +
+      '</button>';
+    }).join('');
+  }
+
+  function refreshPackGrid(root, packs, selectedPackId, isHost) {
+    var grid = root && root.querySelector('#sigPackGrid');
+    var countEl = root && root.querySelector('#sigPackCount');
+    if (!grid) return;
+    var filteredCount = (packs || []).filter(function (pk) {
+      return packMatchesFilter(pk, packFilter, packSearch);
+    }).length;
+    if (countEl) {
+      countEl.textContent = filteredCount === (packs || []).length
+        ? String((packs || []).length)
+        : (filteredCount + ' из ' + (packs || []).length);
+    }
+    grid.innerHTML = renderPackCardsHtml(packs, selectedPackId, isHost);
+
+    var resetBtn = grid.querySelector('#sigResetFilterBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        packSearch = '';
+        packFilter = 'all';
+        var sInp = root.querySelector('#sigPackSearch');
+        if (sInp) sInp.value = '';
+        var clrBtn = root.querySelector('#sigSearchClearBtn');
+        if (clrBtn) clrBtn.classList.add('hidden');
+        root.querySelectorAll('[data-sig-filter]').forEach(function (ch) {
+          ch.classList.toggle('active', ch.getAttribute('data-sig-filter') === 'all');
+        });
+        refreshPackGrid(root, packs, selectedPackId, isHost);
+      });
+    }
+
+    if (isHost) {
+      grid.querySelectorAll('[data-sig-pack]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          API.sfx.click();
+          API.act('select_pack', { packId: b.getAttribute('data-sig-pack') });
+        });
+      });
+    }
+  }
 
   function findPlayer(snap, pid) {
     if (!pid || !snap || !snap.players) return null;
@@ -346,6 +500,98 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
       });
   }
 
+  function handleSiqUrlImport(root) {
+    if (importingUrl) return;
+    var urlInp = root && root.querySelector('#sigUrlInput');
+    var rawUrl = (urlInp ? urlInp.value : siqUrlDraft || '').trim();
+    if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+      API.sfx.buzz();
+      API.toast('Укажи прямую ссылку на .siq файл (http:// или https://).');
+      return;
+    }
+
+    importingUrl = true;
+    siqUrlDraft = rawUrl;
+    var btn = root && root.querySelector('#sigImportUrlBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="sig-spin"></span>Скачиваем...';
+    }
+
+    fetch('/api/games/sigame/import-url', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url: rawUrl }),
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (!res.ok) throw new Error((data && data.error) || ('Ошибка импорта (' + res.status + ')'));
+          return data;
+        });
+      })
+      .then(function (data) {
+        importingUrl = false;
+        siqUrlDraft = '';
+        var pack = (data && data.pack) || data;
+        if (!pack || !pack.id) throw new Error('Сервер не вернул импортированный пак.');
+        API.sfx.pop();
+        API.toast('🔗 Пак «' + (pack.title || 'SIGame') + '» загружен по ссылке!');
+        return API.act('select_pack', { packId: pack.id });
+      })
+      .catch(function (err) {
+        importingUrl = false;
+        API.sfx.buzz();
+        API.toast((err && err.message) || 'Не удалось загрузить .siq по ссылке.');
+        if (btn && btn.isConnected) {
+          btn.disabled = false;
+          btn.textContent = '🔗 Импортировать';
+        }
+      });
+  }
+
+  function handleGenerateMusicPack(root) {
+    if (generatingMusicPack) return;
+    var qInp = root && root.querySelector('#sigMusicQueryInput');
+    var liveQuery = (qInp ? qInp.value : musicQueryDraft || '').trim();
+    musicQueryDraft = liveQuery;
+    generatingMusicPack = true;
+
+    var btn = root && root.querySelector('#sigGenMusicBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="sig-spin"></span>Подбираем 25 треков...';
+    }
+
+    fetch('/api/games/sigame/generate-music-pack', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ query: liveQuery }),
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (!res.ok) throw new Error((data && data.error) || ('Ошибка генерации (' + res.status + ')'));
+          return data;
+        });
+      })
+      .then(function (data) {
+        generatingMusicPack = false;
+        var pack = (data && data.pack) || data;
+        if (!pack || !pack.id) throw new Error('Сервер не вернул музыкальный пак.');
+        API.sfx.pop();
+        API.toast('🎵 Пак «' + (pack.title || 'Музыкальный SIGame') + '» готов (' + (pack.questionCount || 25) + ' треков)!');
+        return API.act('select_pack', { packId: pack.id });
+      })
+      .catch(function (err) {
+        generatingMusicPack = false;
+        API.sfx.buzz();
+        API.toast((err && err.message) || 'Не удалось сгенерировать музыкальный пак.');
+        if (btn && btn.isConnected) {
+          btn.disabled = false;
+          btn.textContent = '✨ Сгенерировать пак (25 треков)';
+        }
+      });
+  }
+
   function triggerBuzz() {
     var snap = API.getSnap();
     if (!snap || snap.gameId !== 'sigame' || !snap.game) return;
@@ -378,49 +624,82 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
   function renderLobby(root, snap, g, isHost) {
     var packs = g.availablePacks || [];
     var cfg = g.config || {};
+    var selectedId = cfg.packId || g.packId;
+    lastLobbyPacksSig = selectedId + '|' + packs.map(function (x) { return x.id + ':' + x.questionCount; }).join(',');
+
+    var filteredCount = packs.filter(function (pk) {
+      return packMatchesFilter(pk, packFilter, packSearch);
+    }).length;
+    var countText = filteredCount === packs.length ? String(packs.length) : (filteredCount + ' из ' + packs.length);
 
     root.innerHTML =
       API.inviteBarHtml() +
       '<div class="p-card p-card-glow" style="display:flex;flex-direction:column;gap:16px">' +
         '<div>' +
           '<h1 class="p-h1">🎯 Своя Игра · Табло и Баззер</h1>' +
-          '<p class="p-sub">Классическая викторина с Котом в мешке, ставками, апелляциями и поддержкой настоящих .siq-паков с картинками, аудио и видео!</p>' +
+          '<p class="p-sub">10 встроенных паков (250+ вопросов), авто-генератор музыкальных паков с живыми 30с треками и загрузка любых настоящих .siq-паков файлом или по ссылке!</p>' +
         '</div>' +
 
         '<div>' +
-          '<span class="p-label">📦 Выбор пака вопросов (' + packs.length + ')</span>' +
-          '<div class="sig-pack-grid">' +
-            packs.map(function (pk) {
-              var active = cfg.packId === pk.id ? ' active' : '';
-              var tagCls = pk.builtin ? 'sig-pack-tag' : 'sig-pack-tag siq';
-              var tagTxt = pk.builtin ? 'Встроенный' : '.SIQ пак';
-              return '<button type="button" class="sig-pack-card' + active + '" data-sig-pack="' + API.esc(pk.id) + '"' + (isHost ? '' : ' disabled') + '>' +
-                '<div class="p-between" style="gap:6px">' +
-                  '<span class="' + tagCls + '">' + tagTxt + '</span>' +
-                  (cfg.packId === pk.id ? '<span style="color:#fde047;font-size:12px;font-weight:800">✓ Выбран</span>' : '') +
-                '</div>' +
-                '<div class="sig-pack-title">' + API.esc(pk.title) + '</div>' +
-                '<div class="sig-pack-meta">' +
-                  '<span>' + pk.rounds + ' раунд.</span>' +
-                  '<span>·</span>' +
-                  '<span>' + pk.questionCount + ' вопр.</span>' +
-                  (pk.author ? '<span>· ' + API.esc(pk.author) + '</span>' : '') +
-                '</div>' +
-              '</button>';
-            }).join('') +
+          '<span class="p-label">📦 Выбор пака вопросов (<span id="sigPackCount">' + countText + '</span>)</span>' +
+          '<div class="sig-toolbar">' +
+            '<div class="sig-search-row">' +
+              '<div class="sig-search-box">' +
+                '<span class="sig-search-ico">🔍</span>' +
+                '<input class="p-input" id="sigPackSearch" type="text" maxlength="64" placeholder="Поиск паков по названию, теме или тегу (Аниме, CS2, Рок, Мемы...)" value="' + API.esc(packSearch) + '" autocomplete="off">' +
+                '<button type="button" class="sig-search-clr' + (packSearch ? '' : ' hidden') + '" id="sigSearchClearBtn" aria-label="Очистить поиск">✕</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="sig-chips" id="sigFilterChips">' +
+              PACK_FILTERS.map(function (fl) {
+                var act = packFilter === fl.id ? ' active' : '';
+                return '<button type="button" class="sig-chip' + act + '" data-sig-filter="' + fl.id + '">' + fl.label + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div class="sig-pack-grid" id="sigPackGrid">' +
+            renderPackCardsHtml(packs, selectedId, isHost) +
           '</div>' +
         '</div>' +
 
         (isHost
-          ? '<div class="sig-dropzone' + (uploadingSiq ? ' uploading' : '') + '" id="sigDropZone">' +
-              '<input type="file" id="sigSiqInput" accept=".siq,.zip">' +
-              '<div style="font-size:26px">📂</div>' +
-              '<div style="font-family:var(--display);font-size:13px;font-weight:700;color:#fef08a" id="sigUploadStatus">' +
-                API.esc(uploadStatusText || 'Перетащи сюда свой .siq пак или нажми для выбора файла') +
+          ? '<div style="display:flex;flex-direction:column;gap:10px">' +
+              '<div class="sig-dropzone' + (uploadingSiq ? ' uploading' : '') + '" id="sigDropZone">' +
+                '<input type="file" id="sigSiqInput" accept=".siq,.zip">' +
+                '<div style="font-size:26px">📂</div>' +
+                '<div style="font-family:var(--display);font-size:13px;font-weight:700;color:#fef08a" id="sigUploadStatus">' +
+                  API.esc(uploadStatusText || 'Перетащи сюда свой .siq пак или нажми для выбора файла') +
+                '</div>' +
+                '<div style="font-size:11px;color:#9eb2cf">Поддерживаются SIGame .siq / .zip до 30 МБ (текст, картинки, MP3, MP4)</div>' +
               '</div>' +
-              '<div style="font-size:11px;color:#9eb2cf">Поддерживаются SIGame .siq / .zip до 30 МБ (текст, картинки, MP3, MP4)</div>' +
+
+              '<div class="sig-url-bar">' +
+                '<span class="p-label" style="margin:0;color:#bae6fd">🔗 Загрузить .siq по ссылке (URL)</span>' +
+                '<form class="sig-url-form" id="sigUrlForm">' +
+                  '<input class="p-input" id="sigUrlInput" type="url" maxlength="512" placeholder="https://example.com/pack.siq — прямая ссылка на .siq архив" value="' + API.esc(siqUrlDraft) + '" autocomplete="off">' +
+                  '<button type="submit" class="p-btn p-btn-primary" id="sigImportUrlBtn"' + (importingUrl ? ' disabled' : '') + '>' +
+                    (importingUrl ? '<span class="sig-spin"></span>Скачиваем...' : '🔗 Импортировать') +
+                  '</button>' +
+                '</form>' +
+              '</div>' +
+
+              '<div class="sig-music-gen">' +
+                '<div class="p-between" style="gap:8px;flex-wrap:wrap">' +
+                  '<div>' +
+                    '<div style="font-family:var(--display);font-size:14px;font-weight:800;color:#fff">🎵 Сгенерировать музыкальный SIGame-пак (25 живых треков)</div>' +
+                    '<div style="font-size:11px;color:#e9d5ff;margin-top:2px">5 тем × 5 вопросов (100–500) с настоящими 30-секундными аудио-превью iTunes!</div>' +
+                  '</div>' +
+                  '<span class="sig-pack-tag music">LIVE AUDIO</span>' +
+                '</div>' +
+                '<form class="sig-music-form" id="sigMusicGenForm">' +
+                  '<input class="p-input" id="sigMusicQueryInput" maxlength="80" placeholder="Пусто = Микс 5 жанров, или впиши артиста: Король и Шут / Аниме / Рок" value="' + API.esc(musicQueryDraft) + '" autocomplete="off">' +
+                  '<button type="submit" class="p-btn p-btn-gold" id="sigGenMusicBtn"' + (generatingMusicPack ? ' disabled' : '') + '>' +
+                    (generatingMusicPack ? '<span class="sig-spin"></span>Подбираем 25 треков...' : '✨ Сгенерировать пак (25 треков)') +
+                  '</button>' +
+                '</form>' +
+              '</div>' +
             '</div>'
-          : '<div class="p-badge" style="justify-content:center;padding:9px 12px">📂 Хост комнаты может выбрать встроенный пак или загрузить свой .siq файл</div>') +
+          : '<div class="p-badge" style="justify-content:center;padding:9px 12px">📂 Хост комнаты может выбрать любой из 10 паков, сгенерировать музыкальный пак или загрузить .siq</div>') +
 
         '<div class="p-grid-3">' +
           '<div>' +
@@ -449,20 +728,60 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
 
         '<div class="p-between" style="padding-top:8px;border-top:1px solid var(--line)">' +
-          '<span class="p-sub" style="margin:0">Игроков: <b>' + snap.players.length + '</b> · Пак: <b style="color:#fde047">' + API.esc(g.packTitle || '—') + '</b></span>' +
+          '<span class="p-sub" style="margin:0" id="sigLobbyFooterMeta">Игроков: <b>' + snap.players.length + '</b> · Пак: <b style="color:#fde047">' + API.esc(g.packTitle || '—') + '</b></span>' +
           (isHost
             ? '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="sigStartBtn">🎯 Начать Свою Игру!</button>'
             : '<span class="p-badge">👑 Ждём старт от хоста</span>') +
         '</div>' +
       '</div>';
 
-    if (isHost) {
-      root.querySelectorAll('[data-sig-pack]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          API.sfx.click();
-          API.act('select_pack', { packId: b.getAttribute('data-sig-pack') });
-        });
+    // Search & filter chips (available to everyone so non-hosts can browse packs too)
+    var searchInp = root.querySelector('#sigPackSearch');
+    var clrSearchBtn = root.querySelector('#sigSearchClearBtn');
+    function getLivePacksCtx() {
+      var s = API.getSnap();
+      var gg = s && s.game;
+      return {
+        packs: (gg && gg.availablePacks) || packs,
+        sel: (gg && ((gg.config && gg.config.packId) || gg.packId)) || selectedId,
+        host: s ? (s.hostId === API.me().playerId) : isHost,
+      };
+    }
+
+    if (searchInp) {
+      searchInp.addEventListener('input', function () {
+        packSearch = searchInp.value || '';
+        if (clrSearchBtn) clrSearchBtn.classList.toggle('hidden', !packSearch);
+        var ctx = getLivePacksCtx();
+        refreshPackGrid(root, ctx.packs, ctx.sel, ctx.host);
       });
+    }
+    if (clrSearchBtn && searchInp) {
+      clrSearchBtn.addEventListener('click', function () {
+        packSearch = '';
+        searchInp.value = '';
+        clrSearchBtn.classList.add('hidden');
+        var ctx = getLivePacksCtx();
+        refreshPackGrid(root, ctx.packs, ctx.sel, ctx.host);
+        try { searchInp.focus(); } catch (err) {}
+      });
+    }
+    root.querySelectorAll('[data-sig-filter]').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        API.sfx.click();
+        packFilter = chip.getAttribute('data-sig-filter') || 'all';
+        root.querySelectorAll('[data-sig-filter]').forEach(function (c) {
+          c.classList.toggle('active', c === chip);
+        });
+        var ctx = getLivePacksCtx();
+        refreshPackGrid(root, ctx.packs, ctx.sel, ctx.host);
+      });
+    });
+
+    // Bind initial pack cards & empty-state reset button
+    refreshPackGrid(root, packs, selectedId, isHost);
+
+    if (isHost) {
       root.querySelectorAll('[data-sig-pen]').forEach(function (b) {
         b.addEventListener('click', function () {
           API.sfx.click();
@@ -486,6 +805,34 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         startBtn.addEventListener('click', function () {
           API.sfx.pop();
           API.act('start', {});
+        });
+      }
+
+      var urlInp = root.querySelector('#sigUrlInput');
+      var urlForm = root.querySelector('#sigUrlForm');
+      if (urlInp) {
+        urlInp.addEventListener('input', function () {
+          siqUrlDraft = urlInp.value || '';
+        });
+      }
+      if (urlForm) {
+        urlForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          handleSiqUrlImport(root);
+        });
+      }
+
+      var musicInp = root.querySelector('#sigMusicQueryInput');
+      var musicForm = root.querySelector('#sigMusicGenForm');
+      if (musicInp) {
+        musicInp.addEventListener('input', function () {
+          musicQueryDraft = musicInp.value || '';
+        });
+      }
+      if (musicForm) {
+        musicForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          handleGenerateMusicPack(root);
         });
       }
 
@@ -535,15 +882,23 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     root.innerHTML =
       '<div class="p-card p-card-glow" style="display:flex;flex-direction:column;gap:14px">' +
         scoreStripHtml(snap, g, meId) +
-        '<div class="p-between">' +
-          '<div class="p-row">' +
-            '<span class="p-badge" style="border-color:#facc15;color:#fef08a">Раунд ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
-            '<h2 class="p-h2" style="color:#fff">' + API.esc(g.roundName || g.packTitle || 'Табло') + '</h2>' +
+        '<div class="sig-studio-banner">' +
+          '<div class="p-between" style="gap:10px;flex-wrap:wrap">' +
+            '<div class="p-row" style="gap:8px;flex-wrap:wrap">' +
+              '<span class="sig-live-badge"><span class="sig-live-dot"></span>● В ЭФИРЕ · СВОЯ ИГРА</span>' +
+              '<span class="p-badge" style="border-color:#facc15;color:#fef08a">Раунд ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
+              '<span class="p-badge">Осталось: ' + g.remainingQuestions + '</span>' +
+            '</div>' +
+            '<div class="p-row" style="gap:8px;flex-wrap:wrap">' +
+              '<span class="p-badge" style="border-color:#38bdf8;color:#bae6fd">🎯 Выбирает: <b>' + API.esc(chooserLabel) + '</b></span>' +
+              (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigLobbyBtn">В лобби</button>' : '') +
+            '</div>' +
           '</div>' +
-          '<div class="p-row">' +
-            '<span class="p-badge" style="border-color:#38bdf8;color:#bae6fd">🎯 Выбирает вопрос: <b>' + API.esc(chooserLabel) + '</b></span>' +
-            '<span class="p-badge">Осталось: ' + g.remainingQuestions + '</span>' +
-            (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigLobbyBtn">В лобби</button>' : '') +
+          '<div style="display:flex;flex-direction:column;gap:2px">' +
+            '<h2 class="sig-studio-title">' + API.esc(g.roundName || g.packTitle || 'Табло Своей Игры') + '</h2>' +
+            (g.packTitle && g.roundName && g.packTitle !== g.roundName
+              ? '<div style="font-size:12px;color:#93c5fd;font-weight:700">' + API.esc(g.packTitle) + '</div>'
+              : '') +
           '</div>' +
         '</div>' +
         '<div class="sig-board-wrap">' +
@@ -1021,6 +1376,25 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
       lastPhase = g.phase;
     }
 
+    // Keep lobby search / URL / music-pack query inputs focused during SSE updates
+    if (g.phase === 'lobby' && document.activeElement) {
+      var aeId = document.activeElement.id;
+      if (aeId === 'sigPackSearch' || aeId === 'sigUrlInput' || aeId === 'sigMusicQueryInput') {
+        var metaEl = root.querySelector('#sigLobbyFooterMeta');
+        if (metaEl) {
+          metaEl.innerHTML = 'Игроков: <b>' + snap.players.length + '</b> · Пак: <b style="color:#fde047">' + API.esc(g.packTitle || '—') + '</b>';
+        }
+        var curPacks = g.availablePacks || [];
+        var curSel = (g.config && g.config.packId) || g.packId;
+        var nextLobbySig = curSel + '|' + curPacks.map(function (x) { return x.id + ':' + x.questionCount; }).join(',');
+        if (nextLobbySig !== lastLobbyPacksSig) {
+          lastLobbyPacksSig = nextLobbySig;
+          refreshPackGrid(root, curPacks, curSel, isHost);
+        }
+        return;
+      }
+    }
+
     // Preserve active answer input while typing so chat/joins never wipe input
     if (g.phase === 'answering' && g.canAnswer && g.currentQuestion) {
       var ansKey = 'ans:' + g.currentQuestion.id + ':' + me.playerId;
@@ -1057,10 +1431,12 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
       h: isHost,
       me: me.playerId,
       up: uploadingSiq,
+      imp: importingUrl,
+      gen: generatingMusicPack,
       pc: (snap.players || []).map(function (pl) { return pl.playerId + ':' + pl.name + ':' + pl.avatar + ':' + (pl.connected ? 1 : 0); }),
       cfg: g.config,
       pk: g.packId,
-      ap: g.phase === 'lobby' ? (g.availablePacks || []).map(function (x) { return x.id + ':' + x.questionCount; }) : null,
+      ap: g.phase === 'lobby' ? (g.availablePacks || []).map(function (x) { return x.id + ':' + x.questionCount + ':' + (x.source || ''); }) : null,
       ri: g.roundIndex,
       rn: g.roundName,
       rem: g.remainingQuestions,
@@ -1147,23 +1523,53 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
       '.mus-stage-card{display:flex;flex-direction:column;align-items:center;gap:16px;padding:clamp(16px,2.6vw,26px);' +
       'border-radius:20px;background:radial-gradient(circle at 50% 0%,rgba(168,85,247,0.22),rgba(10,16,38,0.92) 68%);' +
       'border:1.5px solid rgba(168,85,247,0.45)}' +
-      '.mus-cover-frame{position:relative;width:190px;height:190px;border-radius:20px;overflow:hidden;' +
-      'border:2.5px solid rgba(255,255,255,0.24);box-shadow:0 16px 38px rgba(0,0,0,0.55);background:#0c142a;flex-shrink:0}' +
+      '.mus-turntable{position:relative;width:244px;height:244px;display:grid;place-items:center;flex-shrink:0}' +
+      '.mus-turntable-glow{position:absolute;inset:-8px;border-radius:50%;pointer-events:none;' +
+      'background:radial-gradient(circle,rgba(236,72,153,0.38) 0%,rgba(168,85,247,0.24) 46%,rgba(56,189,248,0.14) 68%,transparent 76%);' +
+      'filter:blur(8px);transition:opacity 0.35s ease,transform 0.35s ease}' +
+      '.mus-turntable-glow.idle{opacity:0.35;transform:scale(0.92)}' +
+      '.mus-vinyl-disc{position:relative;z-index:1;width:222px;height:222px;border-radius:50%;display:grid;place-items:center;' +
+      'background:repeating-radial-gradient(circle at 50% 50%,#111827 0px,#111827 2px,#050814 3px,#0a1020 5px);' +
+      'border:2.5px solid rgba(244,114,182,0.62);' +
+      'box-shadow:0 18px 42px rgba(0,0,0,0.68),0 0 28px rgba(168,85,247,0.34),inset 0 0 24px rgba(56,189,248,0.2);' +
+      'animation:musSpin 6.5s linear infinite;will-change:transform}' +
+      '.mus-vinyl-disc::before{content:"";position:absolute;inset:2px;border-radius:50%;pointer-events:none;' +
+      'background:conic-gradient(from 25deg,rgba(255,255,255,0.16) 0deg,transparent 42deg,transparent 145deg,rgba(56,189,248,0.14) 185deg,transparent 230deg,rgba(236,72,153,0.14) 315deg,rgba(255,255,255,0.16) 360deg)}' +
+      '.mus-vinyl-disc.paused{animation-play-state:paused}' +
+      '.mus-vinyl-label{position:relative;z-index:2;width:124px;height:124px;border-radius:50%;overflow:hidden;' +
+      'border:3px solid rgba(250,204,21,0.74);box-shadow:0 0 0 4px rgba(4,9,24,0.92),0 0 22px rgba(236,72,153,0.44);background:#0c142a}' +
+      '.mus-vinyl-spindle{position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;' +
+      'background:radial-gradient(circle at 35% 35%,#f8fafc,#94a3b8 56%,#1e293b 100%);border:2px solid #020617;z-index:5;' +
+      'box-shadow:0 0 8px rgba(0,0,0,0.85);pointer-events:none}' +
+      '.mus-tonearm{position:absolute;top:14px;right:8px;width:54px;height:126px;z-index:4;pointer-events:none;' +
+      'transform-origin:38px 16px;transform:rotate(-8deg);transition:transform 0.55s cubic-bezier(0.22,1,0.36,1)}' +
+      '.mus-tonearm.engaged{transform:rotate(19deg)}' +
+      '.mus-tonearm-pivot{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;' +
+      'background:radial-gradient(circle at 35% 35%,#e2e8f0,#64748b 62%,#0f172a 100%);border:2px solid rgba(250,204,21,0.65);box-shadow:0 4px 12px rgba(0,0,0,0.6)}' +
+      '.mus-tonearm-rod{position:absolute;top:20px;right:14px;width:4px;height:90px;border-radius:999px;' +
+      'background:linear-gradient(180deg,#e2e8f0,#94a3b8,#cbd5e1);transform:rotate(12deg);transform-origin:top center;box-shadow:0 2px 6px rgba(0,0,0,0.5)}' +
+      '.mus-tonearm-head{position:absolute;bottom:6px;left:6px;width:14px;height:22px;border-radius:4px;' +
+      'background:linear-gradient(135deg,#f43f5e,#f59e0b);border:1px solid rgba(255,255,255,0.45);transform:rotate(24deg);box-shadow:0 0 12px rgba(244,63,94,0.65)}' +
       '.mus-cover-img{width:100%;height:100%;object-fit:cover;display:block;transition:filter 0.65s ease,transform 0.65s ease}' +
-      '.mus-cover-img.blurred{filter:blur(18px);transform:scale(1.14)}' +
+      '.mus-cover-img.blurred{filter:blur(16px);transform:scale(1.18)}' +
       '.mus-cover-img.unblurred{filter:blur(0px);transform:scale(1);animation:musUnblur 0.65s ease both}' +
-      '@keyframes musUnblur{from{filter:blur(18px);transform:scale(1.14)}to{filter:blur(0px);transform:scale(1)}}' +
-      '.mus-vinyl-fallback{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;' +
-      'background:radial-gradient(circle,#1e293b 18%,#0f172a 54%,#020617 100%);color:#e2ecff;font-size:46px}' +
-      '.mus-vinyl-fallback.spinning{animation:musSpin 7s linear infinite}' +
+      '@keyframes musUnblur{from{filter:blur(16px);transform:scale(1.18)}to{filter:blur(0px);transform:scale(1)}}' +
+      '.mus-vinyl-fallback{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;' +
+      'background:radial-gradient(circle,#3b0764 10%,#1e1b4b 54%,#020617 100%);color:#e2ecff;font-size:40px}' +
       '@keyframes musSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}' +
-      '.mus-cover-badge{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-size:44px;font-weight:800;' +
-      'color:rgba(255,255,255,0.9);text-shadow:0 4px 18px rgba(0,0,0,0.8);pointer-events:none}' +
-      '.mus-eq{display:flex;align-items:flex-end;justify-content:center;gap:5px;height:46px;padding:4px 10px}' +
-      '.mus-eq-bar{width:7px;height:12px;border-radius:999px;background:linear-gradient(180deg,#fde047,#ec4899,#38bdf8);' +
-      'animation:musBounce 0.75s ease-in-out infinite alternate}' +
-      '.mus-eq.paused .mus-eq-bar{animation-play-state:paused;height:8px !important;opacity:0.4}' +
-      '@keyframes musBounce{0%{height:8px;opacity:0.65}100%{height:42px;opacity:1}}' +
+      '.mus-cover-badge{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-size:34px;font-weight:800;' +
+      'color:rgba(255,255,255,0.92);text-shadow:0 4px 18px rgba(0,0,0,0.85);pointer-events:none;z-index:3}' +
+      '.mus-eq{display:flex;align-items:flex-end;justify-content:center;gap:5px;height:58px;padding:9px 15px;border-radius:14px;' +
+      'background:rgba(4,9,24,0.8);border:1px solid rgba(168,85,247,0.36);box-shadow:inset 0 0 22px rgba(0,0,0,0.58),0 0 20px rgba(236,72,153,0.16)}' +
+      '.mus-eq-bar{position:relative;width:8px;height:14px;border-radius:4px 4px 2px 2px;overflow:hidden;will-change:height}' +
+      '.mus-eq-bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 4px,rgba(4,9,24,0.72) 4px 6px);pointer-events:none}' +
+      '.mus-eq-bar.v0{animation:musVuA 0.62s ease-in-out infinite alternate}' +
+      '.mus-eq-bar.v1{animation:musVuB 0.74s ease-in-out infinite alternate}' +
+      '.mus-eq-bar.v2{animation:musVuC 0.56s ease-in-out infinite alternate}' +
+      '.mus-eq.paused .mus-eq-bar{animation-play-state:paused;height:7px !important;opacity:0.35;box-shadow:none !important}' +
+      '@keyframes musVuA{0%{height:8px}35%{height:36px}68%{height:18px}100%{height:44px}}' +
+      '@keyframes musVuB{0%{height:12px}40%{height:42px}72%{height:14px}100%{height:34px}}' +
+      '@keyframes musVuC{0%{height:9px}30%{height:26px}65%{height:43px}100%{height:16px}}' +
       '.mus-player-bar{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' +
       'padding:10px 14px;border-radius:14px;background:rgba(5,10,24,0.82);border:1px solid rgba(255,255,255,0.14)}' +
       '.mus-vol-wrap{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}' +
@@ -1202,6 +1608,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
   var activePreviewUrl = '';
   var autoplayBlocked = false;
   var isPlayingAudio = false;
+  var isRevealPhase = false;
   var isPreparing = false;
   var localCustomQuery = null;
 
@@ -1445,21 +1852,44 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
 
   function updateAudioUi(root) {
     if (!root) return;
+    var shouldSpin = isPlayingAudio && !isRevealPhase;
     var eq = root.querySelector('#musEq');
     if (eq) eq.classList.toggle('paused', !isPlayingAudio);
     var unmuteBtn = root.querySelector('#musUnmuteBtn');
     if (unmuteBtn) unmuteBtn.classList.toggle('hidden', !autoplayBlocked);
     var toggleBtn = root.querySelector('#musTogglePlayBtn');
     if (toggleBtn) toggleBtn.textContent = isPlayingAudio ? '⏸ Пауза' : '▶️ Играть';
-    var vinyl = root.querySelector('#musVinylArt');
-    if (vinyl) vinyl.classList.toggle('spinning', isPlayingAudio);
+    var disc = root.querySelector('#musVinylDisc');
+    if (disc) disc.classList.toggle('paused', !shouldSpin);
+    var arm = root.querySelector('#musTonearm');
+    if (arm) arm.classList.toggle('engaged', shouldSpin);
+    var glow = root.querySelector('#musTurntableGlow');
+    if (glow) glow.classList.toggle('idle', !shouldSpin);
   }
 
   function eqBarsHtml() {
-    var durs = [0.46, 0.62, 0.52, 0.74, 0.44, 0.68, 0.56, 0.78, 0.49, 0.64, 0.54, 0.7];
+    var bars = [
+      { dur: 0.44, grad: 'linear-gradient(180deg,#67e8f9,#06b6d4,#0284c7)', glow: 'rgba(34,211,238,0.55)' },
+      { dur: 0.62, grad: 'linear-gradient(180deg,#38bdf8,#3b82f6,#1d4ed8)', glow: 'rgba(56,189,248,0.55)' },
+      { dur: 0.50, grad: 'linear-gradient(180deg,#818cf8,#6366f1,#4338ca)', glow: 'rgba(129,140,248,0.55)' },
+      { dur: 0.72, grad: 'linear-gradient(180deg,#c084fc,#a855f7,#7e22ce)', glow: 'rgba(192,132,252,0.55)' },
+      { dur: 0.48, grad: 'linear-gradient(180deg,#e879f9,#d946ef,#a21caf)', glow: 'rgba(232,121,249,0.55)' },
+      { dur: 0.66, grad: 'linear-gradient(180deg,#f472b6,#ec4899,#be185d)', glow: 'rgba(244,114,182,0.6)' },
+      { dur: 0.54, grad: 'linear-gradient(180deg,#fb7185,#f43f5e,#be123c)', glow: 'rgba(251,113,133,0.6)' },
+      { dur: 0.78, grad: 'linear-gradient(180deg,#fde047,#f97316,#ea580c)', glow: 'rgba(250,204,21,0.6)' },
+      { dur: 0.46, grad: 'linear-gradient(180deg,#fde047,#f59e0b,#d97706)', glow: 'rgba(250,204,21,0.6)' },
+      { dur: 0.64, grad: 'linear-gradient(180deg,#fb7185,#ec4899,#be185d)', glow: 'rgba(244,114,182,0.6)' },
+      { dur: 0.52, grad: 'linear-gradient(180deg,#e879f9,#c026d3,#86198f)', glow: 'rgba(232,121,249,0.55)' },
+      { dur: 0.70, grad: 'linear-gradient(180deg,#c084fc,#9333ea,#6b21a8)', glow: 'rgba(192,132,252,0.55)' },
+      { dur: 0.56, grad: 'linear-gradient(180deg,#818cf8,#4f46e5,#3730a3)', glow: 'rgba(129,140,248,0.55)' },
+      { dur: 0.68, grad: 'linear-gradient(180deg,#38bdf8,#0284c7,#0369a1)', glow: 'rgba(56,189,248,0.55)' },
+      { dur: 0.49, grad: 'linear-gradient(180deg,#34d399,#10b981,#047857)', glow: 'rgba(52,211,153,0.55)' },
+      { dur: 0.60, grad: 'linear-gradient(180deg,#67e8f9,#22d3ee,#0891b2)', glow: 'rgba(34,211,238,0.55)' },
+    ];
     var html = '<div class="mus-eq' + (isPlayingAudio ? '' : ' paused') + '" id="musEq" aria-hidden="true">';
-    for (var i = 0; i < durs.length; i++) {
-      html += '<span class="mus-eq-bar" style="animation-duration:' + durs[i] + 's;animation-delay:-' + (i * 0.08).toFixed(2) + 's"></span>';
+    for (var i = 0; i < bars.length; i++) {
+      var b = bars[i];
+      html += '<span class="mus-eq-bar v' + (i % 3) + '" style="background:' + b.grad + ';box-shadow:0 0 10px ' + b.glow + ';animation-duration:' + b.dur + 's;animation-delay:-' + (i * 0.07).toFixed(2) + 's"></span>';
     }
     html += '</div>';
     return html;
@@ -1523,17 +1953,26 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function artworkHtml(url, blurred) {
-    if (url) {
-      return '<div class="mus-cover-frame">' +
-        '<img class="mus-cover-img ' + (blurred ? 'blurred' : 'unblurred') + '" src="' + API.esc(url) + '" alt="Обложка трека">' +
-        (blurred ? '<div class="mus-cover-badge">🎵</div>' : '') +
-      '</div>';
-    }
-    return '<div class="mus-cover-frame">' +
-      '<div class="mus-vinyl-fallback' + (isPlayingAudio ? ' spinning' : '') + '" id="musVinylArt">' +
-        (blurred ? '💿' : '🎹') +
+    var shouldSpin = isPlayingAudio && blurred;
+    var labelInner = url
+      ? '<img class="mus-cover-img ' + (blurred ? 'blurred' : 'unblurred') + '" src="' + API.esc(url) + '" alt="Обложка трека">' +
+        (blurred ? '<div class="mus-cover-badge">🎵</div>' : '')
+      : '<div class="mus-vinyl-fallback">' + (blurred ? '💿' : '🎹') + '</div>' +
+        (blurred ? '<div class="mus-cover-badge">?</div>' : '');
+
+    return '<div class="mus-turntable">' +
+      '<div class="mus-turntable-glow' + (shouldSpin ? '' : ' idle') + '" id="musTurntableGlow" aria-hidden="true"></div>' +
+      '<div class="mus-vinyl-disc' + (shouldSpin ? '' : ' paused') + '" id="musVinylDisc">' +
+        '<div class="mus-vinyl-label">' +
+          labelInner +
+        '</div>' +
+        '<div class="mus-vinyl-spindle" aria-hidden="true"></div>' +
       '</div>' +
-      (blurred ? '<div class="mus-cover-badge">?</div>' : '') +
+      '<div class="mus-tonearm' + (shouldSpin ? ' engaged' : '') + '" id="musTonearm" aria-hidden="true">' +
+        '<div class="mus-tonearm-pivot"></div>' +
+        '<div class="mus-tonearm-rod"></div>' +
+        '<div class="mus-tonearm-head"></div>' +
+      '</div>' +
     '</div>';
   }
 
@@ -2029,6 +2468,8 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
         }
         lastPhase = g.phase;
       }
+
+      isRevealPhase = g.phase === 'reveal';
 
       // Sync persistent audio/synth playback ONLY when roundIndex/previewUrl changes!
       syncTrackPlayback(root, g);

@@ -2,9 +2,11 @@ import { randomBytes } from 'node:crypto';
 import type { KrillionPackId, KrillionPrompt, KrillionTierId } from './krillion-data.js';
 import {
   bracketForScore,
+  evaluateKrillionAnswerSmart,
   resolveMultiplayerRound,
   selectPromptsForRun,
   toPublicPrompt,
+  type EvaluatedAnswer,
   type MultiplayerResolvedPick,
   type MultiplayerRoundSubmission,
   type PublicPromptView,
@@ -434,6 +436,7 @@ export class KrillionRoomManager {
     rawRoomId: string,
     playerId: string,
     rawAnswer: string,
+    options?: { allowRetry?: boolean | undefined },
   ): Promise<{ ok: true; state: KrillionRoomPublicState } | { ok: false; error: string; status: number }> {
     const room = this.getInternal(rawRoomId);
     if (!room) return { ok: false, error: 'Комната не найдена.', status: 404 };
@@ -448,11 +451,49 @@ export class KrillionRoomManager {
       return { ok: true, state: this.toPublicState(room) };
     }
 
+    const trimmed = rawAnswer.trim();
+    const allowRetry = options?.allowRetry === true;
+    let preEvaluated: EvaluatedAnswer | undefined;
+
+    if (allowRetry) {
+      if (!trimmed) {
+        return {
+          ok: false,
+          status: 422,
+          error: 'Введи ответ — таймер ещё идёт!',
+        };
+      }
+      const roundIndexAtStart = room.roundIndex;
+      const prompt = room.prompts[roundIndexAtStart];
+      if (prompt) {
+        const liveCounts = this.hooks.getLiveCounts ? await this.hooks.getLiveCounts(prompt.id) : undefined;
+        const evaluation = await evaluateKrillionAnswerSmart(prompt.id, trimmed, liveCounts);
+
+        // Guard against race if round resolved while Wikipedia verification was in flight
+        if (room.phase !== 'playing' || room.roundIndex !== roundIndexAtStart) {
+          return { ok: false, error: 'Раунд уже завершился.', status: 409 };
+        }
+        if (room.currentSubmissions.has(playerId)) {
+          return { ok: true, state: this.toPublicState(room) };
+        }
+
+        if (!evaluation.matched) {
+          return {
+            ok: false,
+            status: 422,
+            error: `«${trimmed}» не найдено в базе — попробуй другой ответ! Таймер ещё идёт.`,
+          };
+        }
+        preEvaluated = evaluation;
+      }
+    }
+
     room.currentSubmissions.set(playerId, {
       playerId,
       playerName: player.name,
       rawInput: rawAnswer.slice(0, 80),
       submittedAtMs: Date.now(),
+      ...(preEvaluated ? { preEvaluated } : {}),
     });
 
     const resolvedNow = await this.checkEarlyRoundResolve(room);

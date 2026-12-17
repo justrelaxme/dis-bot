@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import vm from 'node:vm';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
@@ -9,8 +10,10 @@ import {
 } from '../../../src/modules/web/games/client-arcade-quad.js';
 import { DURAK_CLIENT_SCRIPT, UNO_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-cards-uno-durak.js';
 import { BUNKER_CLIENT_SCRIPT, CODENAMES_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-codenames-bunker.js';
+import { DUB_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-dub.js';
 import { BOMB_CLIENT_SCRIPT, GARTIC_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-gartic-bomb.js';
 import { MAFIA_CLIENT_SCRIPT, SPY_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-mafia-spy.js';
+import { MONOPOLY_CLIENT_SCRIPT, POKER_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-poker-monopoly.js';
 import { MUSIC_CLIENT_SCRIPT, SIGAME_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-sigame-music.js';
 import {
   ALIAS_CLIENT_SCRIPT,
@@ -19,9 +22,17 @@ import {
   WHOAMI_CLIENT_SCRIPT,
   WORDLE_CLIENT_SCRIPT,
 } from '../../../src/modules/web/games/client-social-duel-pack.js';
+import {
+  IMPOSTER_CLIENT_SCRIPT,
+  MEME_CLIENT_SCRIPT,
+  TIERLIST_CLIENT_SCRIPT,
+} from '../../../src/modules/web/games/client-viral-tiktok.js';
 import { CRAFT_CLIENT_SCRIPT } from '../../../src/modules/web/games/craft-world.js';
+import { BUILTIN_SIGAME_PACKS } from '../../../src/modules/web/games/data-wave2.js';
+import { getGameTheme } from '../../../src/modules/web/games/game-themes.js';
 import { PARTY_GAME_CATALOG, type PartyGameId } from '../../../src/modules/web/games/hub-core.js';
-import { GAMES_HUB_CLIENT_SCRIPT } from '../../../src/modules/web/games/hub-page.js';
+import { EMBEDDED_ARENA_GAMES, GAMES_HUB_CLIENT_SCRIPT } from '../../../src/modules/web/games/hub-page.js';
+import { fetchSiqFromUrl } from '../../../src/modules/web/games/media-services.js';
 import { PARTY_SHELL_SCRIPT } from '../../../src/modules/web/games/room-shell.js';
 import { registerGamesHubRoutes } from '../../../src/modules/web/games/routes.js';
 
@@ -45,10 +56,16 @@ const ALL_PARTY_GAMES: readonly PartyGameId[] = [
   'alias',
   'wordle',
   'battleship',
+  'dub',
+  'meme',
+  'imposter',
+  'tierlist',
+  'poker',
+  'monopoly',
 ];
 
-describe('Party Games Hub (/games) — all 21 multiplayer games, GigaCraft 3D & anti-cheat', () => {
-  it('validates syntax of all 22 client JS bundles (hub + shell + 19 games + GigaCraft 3D)', () => {
+describe('Party Games Hub (/games) — all 27 multiplayer games, 25 themes, GigaCraft 3D & anti-cheat', () => {
+  it('validates syntax of all 28 client JS bundles and 25 bespoke themes', () => {
     const scripts = [
       ['hub', GAMES_HUB_CLIENT_SCRIPT],
       ['shell', PARTY_SHELL_SCRIPT],
@@ -71,6 +88,12 @@ describe('Party Games Hub (/games) — all 21 multiplayer games, GigaCraft 3D & 
       ['alias', ALIAS_CLIENT_SCRIPT],
       ['wordle', WORDLE_CLIENT_SCRIPT],
       ['battleship', BATTLESHIP_CLIENT_SCRIPT],
+      ['dub', DUB_CLIENT_SCRIPT],
+      ['meme', MEME_CLIENT_SCRIPT],
+      ['imposter', IMPOSTER_CLIENT_SCRIPT],
+      ['tierlist', TIERLIST_CLIENT_SCRIPT],
+      ['poker', POKER_CLIENT_SCRIPT],
+      ['monopoly', MONOPOLY_CLIENT_SCRIPT],
       ['craft', CRAFT_CLIENT_SCRIPT],
     ] as const;
 
@@ -79,10 +102,19 @@ describe('Party Games Hub (/games) — all 21 multiplayer games, GigaCraft 3D & 
       expect(src.includes('</script'), `${name} has no closing script tag`).toBe(false);
       expect(() => new vm.Script(src), `${name} compiles cleanly`).not.toThrow();
     }
-    expect(PARTY_GAME_CATALOG).toHaveLength(21);
+    expect(PARTY_GAME_CATALOG).toHaveLength(27);
+    expect(BUILTIN_SIGAME_PACKS.length).toBeGreaterThanOrEqual(10);
+
+    const uniqueThemeColors = new Set(ALL_PARTY_GAMES.map((gid) => getGameTheme(gid).themeColor));
+    expect(uniqueThemeColors.size).toBe(25);
   });
 
-  it('serves /games hub, GigaCraft 3D (/games/craft) and all 19 multiplayer rooms via Fastify', async () => {
+  it('blocks private SSRF URLs in SIGame URL importer', async () => {
+    await expect(fetchSiqFromUrl('http://127.0.0.1/secret.siq')).rejects.toThrow();
+    await expect(fetchSiqFromUrl('http://localhost:3000/test.siq')).rejects.toThrow();
+  });
+
+  it('serves /games hub (zero external redirects), in-site arena, GigaCraft 3D and all 25 rooms via Fastify', async () => {
     const app = Fastify();
     registerGamesHubRoutes(app, { publicBaseUrl: 'https://vichesuki.bothost.tech' });
 
@@ -90,9 +122,19 @@ describe('Party Games Hub (/games) — all 21 multiplayer games, GigaCraft 3D & 
       const hubRes = await app.inject({ method: 'GET', url: '/games' });
       expect(hubRes.statusCode).toBe(200);
       expect(hubRes.body).toContain('Своя Игра');
-      expect(hubRes.body).toContain('Угадай мелодию');
-      expect(hubRes.body).toContain('GigaCraft 3D');
-      expect(hubRes.body).toContain('OpenFront.io');
+      expect(hubRes.body).toContain('Студия Дубляжа');
+      expect(hubRes.body).toContain('Мем-Битва');
+      expect(hubRes.body).toContain('Покер Холдем');
+      expect(hubRes.body).toContain('Монополия Онлайн');
+      expect(hubRes.body).toContain('/games/arena/suroi');
+      expect(hubRes.body).not.toContain('target="_blank"');
+
+      for (const arena of EMBEDDED_ARENA_GAMES) {
+        const arRes = await app.inject({ method: 'GET', url: `/games/arena/${arena.slug}` });
+        expect(arRes.statusCode, `arena ${arena.slug}`).toBe(200);
+        expect(arRes.body).toContain('<iframe');
+        expect(arRes.body).toContain(arena.embedUrl);
+      }
 
       const craftRes = await app.inject({ method: 'GET', url: '/games/craft' });
       expect(craftRes.statusCode).toBe(200);
@@ -109,6 +151,7 @@ describe('Party Games Hub (/games) — all 21 multiplayer games, GigaCraft 3D & 
         const roomPage = await app.inject({ method: 'GET', url: `/games/${gid}/room/${roomId}` });
         expect(roomPage.statusCode, `page ${gid}`).toBe(200);
         expect(roomPage.body).toContain(roomId);
+        expect(roomPage.body).toContain(`data-game="${gid}"`);
         expect(roomPage.body).toContain('PARTY_API');
       }
     } finally {
@@ -192,6 +235,44 @@ describe('Party Games Hub (/games) — all 21 multiplayer games, GigaCraft 3D & 
       expect(shp1.phase).toBe('playing');
       expect(shp1.opponentBoard.ships).toBeNull();
       expect(shp1.myBoard.ships).toHaveLength(10);
+
+      // Wave 3: Poker hides opponents' hole cards before showdown
+      const pkrRoom = hub.createRoom('poker').roomId;
+      hub.joinPlayer('poker', pkrRoom, { playerId: 'pk1', name: 'Ace' });
+      hub.joinPlayer('poker', pkrRoom, { playerId: 'pk2', name: 'King' });
+      expect(hub.dispatchAction('poker', pkrRoom, 'pk1', 'start_game', {}).ok).toBe(true);
+      const pkr1 = hub.getOrCreateRoom('poker', pkrRoom, 'pk1')!.game as any;
+      const mySeat = pkr1.seats.find((s: any) => s.playerId === 'pk1');
+      const oppSeat = pkr1.seats.find((s: any) => s.playerId === 'pk2');
+      expect(mySeat.holeCards).toHaveLength(2);
+      expect(oppSeat.holeCards).toBeNull();
+
+      // Wave 3: Word Imposter hides secret word from classic imposter
+      const impRoom = hub.createRoom('imposter').roomId;
+      hub.joinPlayer('imposter', impRoom, { playerId: 'im1', name: 'A' });
+      hub.joinPlayer('imposter', impRoom, { playerId: 'im2', name: 'B' });
+      hub.joinPlayer('imposter', impRoom, { playerId: 'im3', name: 'C' });
+      expect(hub.dispatchAction('imposter', impRoom, 'im1', 'start', {}).ok).toBe(true);
+      const impViews = ['im1', 'im2', 'im3'].map((id) => hub.getOrCreateRoom('imposter', impRoom, id)!.game as any);
+      expect(impViews.filter((v) => v.myCard?.kind === 'imposter')).toHaveLength(1);
+      expect(impViews.filter((v) => v.myCard?.kind === 'word')).toHaveLength(2);
+
+      // Wave 3: Dubbing Studio uploads take & reaches recording
+      const dubRoom = hub.createRoom('dub').roomId;
+      hub.joinPlayer('dub', dubRoom, { playerId: 'd1', name: 'Actor' });
+      expect(hub.dispatchAction('dub', dubRoom, 'd1', 'start_game', {}).ok).toBe(true);
+      const dubSnap = hub.getOrCreateRoom('dub', dubRoom, 'd1')!.game as any;
+      expect(dubSnap.phase).toBe('recording');
+      expect(dubSnap.scene.cues.length).toBeGreaterThan(0);
+
+      // Wave 3: Monopoly starts with 24 tiles & players on Start
+      const monRoom = hub.createRoom('monopoly').roomId;
+      hub.joinPlayer('monopoly', monRoom, { playerId: 'm1', name: 'Boss' });
+      hub.joinPlayer('monopoly', monRoom, { playerId: 'm2', name: 'Rival' });
+      expect(hub.dispatchAction('monopoly', monRoom, 'm1', 'start', {}).ok).toBe(true);
+      const monSnap = hub.getOrCreateRoom('monopoly', monRoom, 'm1')!.game as any;
+      expect(monSnap.phase).toBe('playing');
+      expect(monSnap.board).toHaveLength(24);
     } finally {
       await app.close();
     }

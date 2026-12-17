@@ -7,7 +7,7 @@ import {
   bracketForScore,
   DEFAULT_ROUNDS,
   diveNumberForDay,
-  evaluateKrillionAnswer,
+  evaluateKrillionAnswerSmart,
   moscowDayKey,
   normalizeAnswer,
   secondsUntilNextDaily,
@@ -48,6 +48,7 @@ const PACK_ENUM = z.enum(['mix', 'classic', 'gamer', 'science', 'culture']);
 const CHECK_BODY = z.object({
   promptId: z.string().min(1).max(64),
   answer: z.string().max(100),
+  allowRetry: z.boolean().optional(),
 });
 const FINISH_BODY = z.object({
   mode: z.string().min(1).max(24).default('daily'),
@@ -93,6 +94,7 @@ const PLAYER_ACTION_BODY = z.object({
 const SUBMIT_ROOM_BODY = z.object({
   playerId: z.string().min(1).max(48),
   answer: z.string().max(100),
+  allowRetry: z.boolean().optional(),
 });
 const REACT_ROOM_BODY = z.object({
   playerId: z.string().min(1).max(48),
@@ -413,15 +415,29 @@ export function registerKrillionRoutes(
       return reply.code(400).send({ error: 'Некорректные данные ответа.' });
     }
     const { promptId, answer } = parsed.data;
+    const allowRetry = parsed.data.allowRetry ?? true;
     if (!KRILLION_PROMPTS_BY_ID.has(promptId)) {
       return reply.code(404).send({ error: 'Вопрос не найден.' });
     }
     const liveCounts = await getLiveCounts(promptId);
-    const evaluation = evaluateKrillionAnswer(promptId, answer, liveCounts);
+    const evaluation = await evaluateKrillionAnswerSmart(promptId, answer, liveCounts);
+    if (!evaluation.matched && allowRetry) {
+      const trimmed = answer.trim();
+      return reply.header('cache-control', 'no-store').send({
+        accepted: false,
+        reason: 'not_found',
+        message: trimmed
+          ? `«${trimmed}» не найдено — пробуй другой ответ!`
+          : 'Введи ответ — таймер ещё идёт!',
+      });
+    }
     if (evaluation.matched && evaluation.canonical) {
       await recordAnswerHit(promptId, evaluation.canonical);
     }
-    return reply.header('cache-control', 'no-store').send(evaluation);
+    return reply.header('cache-control', 'no-store').send({
+      accepted: true,
+      ...evaluation,
+    });
   });
 
   server.post('/api/krillion/finish', async (request, reply) => {
@@ -436,7 +452,7 @@ export function registerKrillionRoutes(
     const verifiedAnswers: unknown[] = [];
     for (const item of body.answers) {
       const liveCounts = await getLiveCounts(item.promptId);
-      const ev = evaluateKrillionAnswer(item.promptId, item.rawInput, liveCounts);
+      const ev = await evaluateKrillionAnswerSmart(item.promptId, item.rawInput, liveCounts);
       totalPoints += ev.points;
       totalDepth += ev.depth;
       verifiedAnswers.push({
@@ -607,7 +623,12 @@ export function registerKrillionRoutes(
   server.post<{ Params: { roomId: string } }>('/api/krillion/rooms/:roomId/submit', async (request, reply) => {
     const parsed = SUBMIT_ROOM_BODY.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Некорректный ответ.' });
-    const res = await rooms.submitAnswer(request.params.roomId, parsed.data.playerId, parsed.data.answer);
+    const res = await rooms.submitAnswer(
+      request.params.roomId,
+      parsed.data.playerId,
+      parsed.data.answer,
+      parsed.data.allowRetry !== undefined ? { allowRetry: parsed.data.allowRetry } : undefined,
+    );
     if (!res.ok) return reply.code(res.status).send({ error: res.error });
     return reply.header('cache-control', 'no-store').send({ ok: true, state: res.state });
   });
