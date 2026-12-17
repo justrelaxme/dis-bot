@@ -1,4 +1,4 @@
-import { index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp } from 'drizzle-orm/pg-core';
 
 /**
  * Что разрешает пропуск. Областей три, и они для разных людей: `formats` — организатору,
@@ -68,3 +68,55 @@ export const castStates = pgTable('cast_states', {
 });
 
 export type CastStateRow = typeof castStates.$inferSelect;
+
+/**
+ * Завершённый заныр в игре Krillion (ежедневный, тематический, хардкор или дуэль).
+ * Идентификация анонимная по `playerId` из localStorage — без OAuth, в духе витрины.
+ */
+export const krillionRuns = pgTable(
+  'krillion_runs',
+  {
+    id: serial('id').primaryKey(),
+    guildId: text('guild_id').notNull(),
+    /** `YYYY-MM-DD` (МСК) для ежедневного заныра либо `pack:seed` для дуэли/свободного. */
+    dayKey: text('day_key').notNull(),
+    /** `daily` | `gamer` | `classic` | `science` | `culture` | `hardcore` | `duel`. */
+    mode: text('mode').notNull().default('daily'),
+    playerId: text('player_id').notNull(),
+    playerName: text('player_name').notNull(),
+    totalPoints: integer('total_points').notNull(),
+    totalDepth: integer('total_depth').notNull(),
+    rounds: integer('rounds').notNull().default(7),
+    bracketId: text('bracket_id').notNull(),
+    streak: integer('streak').notNull().default(1),
+    answersJson: jsonb('answers_json').$type<unknown[]>().notNull().default([]),
+    durationMs: integer('duration_ms').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('krillion_runs_daily_idx').on(table.guildId, table.dayKey, table.mode, table.totalDepth),
+    index('krillion_runs_player_idx').on(table.guildId, table.playerId, table.createdAt),
+  ],
+);
+
+export type KrillionRunRow = typeof krillionRuns.$inferSelect;
+
+/**
+ * Живая статистика ответов сервера по каждому вопросу Krillion —
+ * смешивается с базовой моделью редкости, превращая популярные «умные» ответы друзей в ловушки.
+ */
+export const krillionAnswerStats = pgTable(
+  'krillion_answer_stats',
+  {
+    guildId: text('guild_id').notNull(),
+    promptId: text('prompt_id').notNull(),
+    normalizedAnswer: text('normalized_answer').notNull(),
+    canonicalAnswer: text('canonical_answer').notNull(),
+    hitCount: integer('hit_count').notNull().default(1),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.guildId, table.promptId, table.normalizedAnswer] })],
+);
+
+export type KrillionAnswerStatRow = typeof krillionAnswerStats.$inferSelect;
+

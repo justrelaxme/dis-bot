@@ -35,6 +35,7 @@ import {
 } from './render.js';
 import { listVerifiedSteamClubLinks, loadServerClubReport, renderDeadlockClubPage } from './deadlock-club.js';
 import { registerAppsRoutes } from './apps-page.js';
+import { registerKrillionRoutes } from './krillion-routes.js';
 import { registerStratRoutes } from './strat-board.js';
 import { registerVodRoutes } from './vod-room.js';
 import { registerWrappedRoutes } from './wrapped-page.js';
@@ -155,6 +156,11 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
   registerAppsRoutes(server, {
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
     resolveDraftUrl: resolveDeadlockDraftUrl,
+  });
+  registerKrillionRoutes(server, {
+    db,
+    guildId: deps.guildId,
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
   registerWrappedRoutes(server, {
     db,

@@ -274,6 +274,13 @@
       "when": 1796828000000,
       "tag": "0038_genshin_build_history",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797505000000,
+      "tag": "0039_krillion_dive",
+      "breakpoints": true
     }
   ]
 }
