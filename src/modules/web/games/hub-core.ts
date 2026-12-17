@@ -9,10 +9,21 @@ export type PartyGameId =
   | 'draw'
   | 'bluff'
   | 'wavelength'
-  | 'quiz';
+  | 'quiz'
+  | 'sigame'
+  | 'music'
+  | 'gartic'
+  | 'bomb'
+  | 'uno'
+  | 'durak'
+  | 'avalon'
+  | 'whoami'
+  | 'alias'
+  | 'wordle'
+  | 'battleship';
 
 export interface PartyGameCatalogMeta {
-  readonly id: PartyGameId | 'krillion';
+  readonly id: PartyGameId | 'krillion' | 'craft';
   readonly title: string;
   readonly subtitle: string;
   readonly tagline: string;
@@ -173,13 +184,204 @@ export const PARTY_GAME_CATALOG: readonly PartyGameCatalogMeta[] = [
     minPlayers: 1,
     maxPlayers: 12,
   },
+  {
+    id: 'sigame',
+    title: 'Своя Игра',
+    subtitle: 'SIGame Web + .siq паки',
+    tagline: 'Табло 5×5, баззер на Пробел, «Кот в мешке», авто-ведущий и прямая загрузка любых .siq паков перетаскиванием!',
+    players: '1–10 игроков',
+    duration: '15–35 мин',
+    emoji: '🎯',
+    accent: '#60a5fa',
+    accent2: '#fbbf24',
+    gradient: 'linear-gradient(135deg, #0d1f47 0%, #2b2108 100%)',
+    badge: 'Загрузка .siq',
+    href: '/games/sigame',
+    minPlayers: 1,
+    maxPlayers: 10,
+  },
+  {
+    id: 'music',
+    title: 'Угадай мелодию',
+    subtitle: 'Живые треки · Авто-плейлисты',
+    tagline: 'Выбери жанр (рок, поп, рэп, аниме, OST игр) или впиши любого артиста — сервер сам подтянет реальную музыку!',
+    players: '1–16 игроков',
+    duration: '5–12 мин',
+    emoji: '🎵',
+    accent: '#f43f5e',
+    accent2: '#a855f7',
+    gradient: 'linear-gradient(135deg, #350920 0%, #1c0f3a 100%)',
+    badge: 'Реальная музыка',
+    href: '/games/music',
+    minPlayers: 1,
+    maxPlayers: 16,
+  },
+  {
+    id: 'gartic',
+    title: 'Сломанный телефон',
+    subtitle: 'Gartic Phone · Цепочки',
+    tagline: 'Напиши дикую фразу → друг её нарисует → следующий угадает → в финале угарный кинопоказ всех альбомов!',
+    players: '2–12 игроков',
+    duration: '10–20 мин',
+    emoji: '📞',
+    accent: '#c084fc',
+    accent2: '#f472b6',
+    gradient: 'linear-gradient(135deg, #270e3f 0%, #340e29 100%)',
+    badge: 'Абсолютный угар',
+    href: '/games/gartic',
+    minPlayers: 2,
+    maxPlayers: 12,
+  },
+  {
+    id: 'bomb',
+    title: 'Бомба в словах',
+    subtitle: 'BombParty · 8 секунд',
+    tagline: 'Тикающая бомба летит по кругу: впиши слово с заданным слогом пока не рванула! Собери алфавит ради жизни.',
+    players: '2–12 игроков',
+    duration: '5–10 мин',
+    emoji: '💣',
+    accent: '#fb923c',
+    accent2: '#ef4444',
+    gradient: 'linear-gradient(135deg, #361705 0%, #360a0e 100%)',
+    badge: 'Адреналин',
+    href: '/games/bomb',
+    minPlayers: 2,
+    maxPlayers: 12,
+  },
+  {
+    id: 'uno',
+    title: 'UNO Онлайн',
+    subtitle: 'Карты · +2 / +4 Стэкинг',
+    tagline: 'Яркая карточная заруба по ссылке: реверсы, пропуски, стэкинг +2/+4 и ловля тех, кто забыл крикнуть «UNO!»',
+    players: '2–8 игроков',
+    duration: '10–15 мин',
+    emoji: '🃏',
+    accent: '#ef4444',
+    accent2: '#facc15',
+    gradient: 'linear-gradient(135deg, #380b10 0%, #302405 100%)',
+    badge: 'Карточная',
+    href: '/games/uno',
+    minPlayers: 2,
+    maxPlayers: 8,
+  },
+  {
+    id: 'durak',
+    title: 'Дурак Онлайн',
+    subtitle: 'Подкидной · Переводной',
+    tagline: 'Классика на 36 карт для компании: козыри, подкидывание, перевод, «Бито» и вечное звание Дурака.',
+    players: '2–6 игроков',
+    duration: '10–20 мин',
+    emoji: '♣️',
+    accent: '#22c55e',
+    accent2: '#14b8a6',
+    gradient: 'linear-gradient(135deg, #072c18 0%, #072629 100%)',
+    badge: 'Классика',
+    href: '/games/durak',
+    minPlayers: 2,
+    maxPlayers: 6,
+  },
+  {
+    id: 'avalon',
+    title: 'Авалон',
+    subtitle: 'Миссии · Мерлин и Ассасин',
+    tagline: 'Социальная дедукция без выбывания: собирайте отряды в походы, вычисляйте предателей и спасайте Мерлина!',
+    players: '4–10 игроков',
+    duration: '15–25 мин',
+    emoji: '🛡️',
+    accent: '#818cf8',
+    accent2: '#38bdf8',
+    gradient: 'linear-gradient(135deg, #131642 0%, #09243a 100%)',
+    badge: 'Без выбывания',
+    href: '/games/avalon',
+    minPlayers: 4,
+    maxPlayers: 10,
+  },
+  {
+    id: 'whoami',
+    title: 'Кто я?',
+    subtitle: 'Стикер на лоб',
+    tagline: 'Все видят персонажа на твоём лбу — кроме тебя! Задавай да/нет вопросы в голосе и угадай, кто ты.',
+    players: '2–12 игроков',
+    duration: '10–15 мин',
+    emoji: '🏷️',
+    accent: '#f59e0b',
+    accent2: '#ec4899',
+    gradient: 'linear-gradient(135deg, #331e04 0%, #330d24 100%)',
+    badge: 'Для голоса',
+    href: '/games/whoami',
+    minPlayers: 2,
+    maxPlayers: 12,
+  },
+  {
+    id: 'alias',
+    title: 'Алиас',
+    subtitle: 'Объясни за 60 сек',
+    tagline: 'Командная гонка: объясняй слова без однокоренных, свайпая «Угадали / Скип», с геймерским и обычным паками.',
+    players: '2–16 игроков',
+    duration: '10–15 мин',
+    emoji: '🗣️',
+    accent: '#14b8a6',
+    accent2: '#84cc16',
+    gradient: 'linear-gradient(135deg, #062b28 0%, #1c2d07 100%)',
+    badge: 'Командная',
+    href: '/games/alias',
+    minPlayers: 2,
+    maxPlayers: 16,
+  },
+  {
+    id: 'wordle',
+    title: 'Wordle-Дуэль',
+    subtitle: '5 букв · Гонка на скорость',
+    tagline: 'Одно тайное русское слово на всю комнату и 6 попыток — кто расшифрует первым, забирает раунд!',
+    players: '1–12 игроков',
+    duration: '5–10 мин',
+    emoji: '🟩',
+    accent: '#4ade80',
+    accent2: '#eab308',
+    gradient: 'linear-gradient(135deg, #0b2d16 0%, #2c2506 100%)',
+    badge: 'Словесная',
+    href: '/games/wordle',
+    minPlayers: 1,
+    maxPlayers: 12,
+  },
+  {
+    id: 'battleship',
+    title: 'Морской бой',
+    subtitle: 'Дуэль 1v1 · Флот 10×10',
+    tagline: 'Расставь корабли вручную или в 1 клик, кинь ссылку другу и топи его флот с залпами и взрывами!',
+    players: '2 игрока',
+    duration: '5–10 мин',
+    emoji: '🚢',
+    accent: '#0ea5e9',
+    accent2: '#6366f1',
+    gradient: 'linear-gradient(135deg, #06253c 0%, #141744 100%)',
+    badge: 'Дуэль 1v1',
+    href: '/games/battleship',
+    minPlayers: 2,
+    maxPlayers: 2,
+  },
+  {
+    id: 'craft',
+    title: 'GigaCraft 3D',
+    subtitle: '24/7 Воксельный мир в браузере',
+    tagline: 'Постоянный 3D-мир сервера в WebGL 60 FPS: ломай и строй блоки вместе с друзьями 24/7 без лаунчера и модов!',
+    players: '1–24 игрока',
+    duration: 'Мир 24/7',
+    emoji: '⛏️',
+    accent: '#84cc16',
+    accent2: '#06b6d4',
+    gradient: 'linear-gradient(135deg, #162e08 0%, #072a36 100%)',
+    badge: '3D Песочница 24/7',
+    href: '/games/craft',
+    minPlayers: 1,
+    maxPlayers: 24,
+  },
 ];
 
 export const PARTY_GAMES_BY_ID: ReadonlyMap<PartyGameId, PartyGameCatalogMeta> = new Map(
-  PARTY_GAME_CATALOG.filter((g): g is PartyGameCatalogMeta & { id: PartyGameId } => g.id !== 'krillion').map((g) => [
-    g.id,
-    g,
-  ]),
+  PARTY_GAME_CATALOG.filter(
+    (g): g is PartyGameCatalogMeta & { id: PartyGameId } => g.id !== 'krillion' && g.id !== 'craft',
+  ).map((g) => [g.id, g]),
 );
 
 export const PARTY_AVATARS = ['🦊', '🐱', '🐼', '🐸', '🐙', '🦄', '👾', '🤖', '🐲', '🦉', '🦝', '🦈', '🐧', '🦁', '🐝', '🦐'] as const;
@@ -314,6 +516,17 @@ const GAME_PREFIX: Record<PartyGameId, string> = {
   bluff: 'BLF',
   wavelength: 'WAV',
   quiz: 'QIZ',
+  sigame: 'SIG',
+  music: 'MUS',
+  gartic: 'GAR',
+  bomb: 'BMB',
+  uno: 'UNO',
+  durak: 'DRK',
+  avalon: 'AVL',
+  whoami: 'WHO',
+  alias: 'ALS',
+  wordle: 'WRD',
+  battleship: 'SHP',
 };
 
 export function sanitizePartyRoomId(raw: string): string | null {
@@ -413,16 +626,10 @@ export class PartyHubManager {
   }
 
   getActiveStats(): Record<PartyGameId, { rooms: number; players: number }> {
-    const out: Record<PartyGameId, { rooms: number; players: number }> = {
-      codenames: { rooms: 0, players: 0 },
-      bunker: { rooms: 0, players: 0 },
-      mafia: { rooms: 0, players: 0 },
-      spy: { rooms: 0, players: 0 },
-      draw: { rooms: 0, players: 0 },
-      bluff: { rooms: 0, players: 0 },
-      wavelength: { rooms: 0, players: 0 },
-      quiz: { rooms: 0, players: 0 },
-    };
+    const out = {} as Record<PartyGameId, { rooms: number; players: number }>;
+    for (const id of Object.keys(GAME_PREFIX) as PartyGameId[]) {
+      out[id] = { rooms: 0, players: 0 };
+    }
     const now = Date.now();
     for (const room of this.rooms.values()) {
       if (now - room.lastAccessMs > 30 * 60_000 && room.clients.size === 0) continue;

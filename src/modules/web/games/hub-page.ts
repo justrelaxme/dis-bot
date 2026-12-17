@@ -293,6 +293,17 @@ export const GAMES_HUB_CLIENT_SCRIPT = String.raw`(function () {
     BLF: '/games/bluff/room/',
     WAV: '/games/wavelength/room/',
     QIZ: '/games/quiz/room/',
+    SIG: '/games/sigame/room/',
+    MUS: '/games/music/room/',
+    GAR: '/games/gartic/room/',
+    BMB: '/games/bomb/room/',
+    UNO: '/games/uno/room/',
+    DRK: '/games/durak/room/',
+    AVL: '/games/avalon/room/',
+    WHO: '/games/whoami/room/',
+    ALS: '/games/alias/room/',
+    WRD: '/games/wordle/room/',
+    SHP: '/games/battleship/room/',
     KRL: '/krillion/room/',
   };
   var codeInp = document.getElementById('hubCodeInput');
@@ -363,21 +374,37 @@ const GAME_FILTER_TAGS: Record<string, string> = {
   bunker: 'social voice',
   mafia: 'social voice',
   spy: 'social voice',
+  avalon: 'social voice',
+  whoami: 'social voice',
+  alias: 'social team',
   draw: 'fun creative',
+  gartic: 'fun creative',
   bluff: 'fun voice',
   wavelength: 'fun voice',
+  bomb: 'fun words',
+  wordle: 'fun words quiz',
+  uno: 'cards duel',
+  durak: 'cards duel',
+  battleship: 'cards duel',
   quiz: 'quiz',
+  sigame: 'quiz',
+  music: 'quiz fun',
   krillion: 'quiz fun',
+  craft: 'fun sandbox',
 };
 
 export function renderGamesHubPage(options?: { publicBaseUrl?: string | null }): string {
   const baseUrl = options?.publicBaseUrl?.replace(/\/$/, '') ?? '';
+  const totalGames = PARTY_GAME_CATALOG.length;
   const cardsHtml = PARTY_GAME_CATALOG.map((g) => {
-    const isKrillion = g.id === 'krillion';
-    const ctaBtn = isKrillion
-      ? `<a class="g-btn" href="/krillion">🦐 Играть сейчас →</a>`
-      : `<button type="button" class="g-btn" data-create-game="${escape(g.id)}">⚡ Создать комнату</button>`;
-    const secBtn = isKrillion
+    const isDirect = g.id === 'krillion' || g.id === 'craft';
+    const ctaBtn =
+      g.id === 'krillion'
+        ? `<a class="g-btn" href="/krillion">🦐 Играть сейчас →</a>`
+        : g.id === 'craft'
+          ? `<a class="g-btn" href="/games/craft">⛏️ Войти в 3D-мир 24/7 →</a>`
+          : `<button type="button" class="g-btn" data-create-game="${escape(g.id)}">⚡ Создать комнату</button>`;
+    const secBtn = isDirect
       ? ''
       : `<a class="g-btn-sec" href="${escape(g.href)}">Открыть</a>`;
     return `<article class="g-card" data-tags="${GAME_FILTER_TAGS[g.id] ?? 'all'}" style="--ac:${g.accent};--ac2:${g.accent2};--grad:${g.gradient}">
@@ -410,10 +437,10 @@ export function renderGamesHubPage(options?: { publicBaseUrl?: string | null }):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Игровой клуб — Codenames, Бункер, Мафия, Шпион, Крокодил и ещё 4 игры</title>
-<meta name="description" content="9 бесплатных мультиплеерных пати-игр для компании в Discord по одной ссылке — без регистрации и скачивания.">
-<meta property="og:title" content="🎮 Игровой клуб сервера — 9 игр по одной ссылке">
-<meta property="og:description" content="Кодовые имена, Бункер, Мафия с авто-ведущим, Шпион, Крокодил, Блеф-Шоу, Длина Волны, Квиз-Баттл и Krillion!">
+<title>Игровой клуб — ${totalGames} мультиплеерных игр по ссылке (SIGame, Codenames, Бункер, Мафия, UNO, Дурак, GigaCraft 3D)</title>
+<meta name="description" content="${totalGames} бесплатных мультиплеерных игр для компании в Discord по одной ссылке — без регистрации и скачивания.">
+<meta property="og:title" content="🎮 Игровой клуб сервера — ${totalGames} игр по одной ссылке">
+<meta property="og:description" content="Своя Игра (.siq), Угадай мелодию, Кодовые имена, Бункер, Мафия, Авалон, Шпион, UNO, Дурак, Сломанный телефон, Бомба, Крокодил, Krillion и 3D-мир GigaCraft!">
 ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/games`)}">` : ''}
 <meta name="theme-color" content="#0b1020">
 <link rel="icon" href="${FAVICON}">
@@ -439,26 +466,93 @@ ${FONT_LINKS}
 
 <main class="hub-wrap">
   <section class="hub-hero">
-    <span class="hub-eyebrow">⚡ 9 МУЛЬТИПЛЕЕРНЫХ ИГР · БЕЗ РЕГИСТРАЦИИ · РЕАЛЬНОЕ ВРЕМЯ</span>
+    <span class="hub-eyebrow">⚡ ${totalGames} МУЛЬТИПЛЕЕРНЫХ ИГР · БЕЗ РЕГИСТРАЦИИ · РЕАЛЬНОЕ ВРЕМЯ</span>
     <h1>Собирай друзей в один клик</h1>
-    <p>Создай комнату, кинь ссылку в Discord — и играйте вместе прямо в браузере с телефона или ПК. Тайные роли защищены сервером, ведущий автоматический.</p>
+    <p>Создай комнату, кинь ссылку в Discord — и играйте вместе прямо в браузере с телефона или ПК. Тайные роли защищены сервером, музыка и паки SIGame работают прямо в браузере.</p>
   </section>
 
   <section class="hub-toolbar">
     <div class="hub-join">
-      <input id="hubCodeInput" placeholder="Код комнаты (BNK-7X4M, CDN-..., MAF-...) или ссылка" autocomplete="off">
+      <input id="hubCodeInput" placeholder="Код комнаты (SIG-..., UNO-..., BNK-...) или ссылка" autocomplete="off">
       <button type="button" id="hubCodeBtn">Войти →</button>
     </div>
     <div class="hub-tabs">
-      <button type="button" class="hub-tab active" data-hub-filter="all">Все игры (9)</button>
-      <button type="button" class="hub-tab" data-hub-filter="social">🗣️ Разговорные и роли</button>
-      <button type="button" class="hub-tab" data-hub-filter="fun">🎨 Угар и творчество</button>
-      <button type="button" class="hub-tab" data-hub-filter="quiz">🧠 Квизы</button>
+      <button type="button" class="hub-tab active" data-hub-filter="all">Все игры (${totalGames})</button>
+      <button type="button" class="hub-tab" data-hub-filter="social">🗣️ Роли и голос</button>
+      <button type="button" class="hub-tab" data-hub-filter="quiz">🧠 Квизы и музыка</button>
+      <button type="button" class="hub-tab" data-hub-filter="cards">🃏 Карты и 1v1</button>
+      <button type="button" class="hub-tab" data-hub-filter="fun">🎨 Угар и 3D</button>
     </div>
   </section>
 
   <section class="hub-cards" id="hubCards">
     ${cardsHtml}
+  </section>
+
+  <section style="margin-top:42px">
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+      <div>
+        <span class="hub-eyebrow" style="font-size:10px">🌐 OPEN-SOURCE ЗАЛ · 0 МБ НАГРУЗКИ НА ХОСТИНГ · БЕСПЛАТНО</span>
+        <h2 style="margin:8px 0 4px;font-family:var(--display);font-size:clamp(20px,3vw,28px)">Крупные открытые браузерные хиты</h2>
+        <p style="margin:0;font-size:13px;color:var(--muted)">Официальные бесплатные open-source мультиплеерные миры прямо в браузере — без скачивания и регистрации.</p>
+      </div>
+    </div>
+    <div class="hub-cards">
+      <article class="g-card" style="--ac:#22d3ee;--ac2:#3b82f6;--grad:linear-gradient(135deg,#072538 0%,#0f1a3e 100%)">
+        <div>
+          <div class="g-card-top"><div class="g-ico">🌍</div><div class="g-badges"><span class="g-badge">RTS · Open Source</span></div></div>
+          <h3 class="g-title" style="margin-top:12px">OpenFront.io</h3>
+          <div class="g-sub">Глобальная стратегия · 20–100 игроков</div>
+          <p class="g-desc">Захват стран на карте мира, альянсы, флот, ядерные удары и приватные лобби с друзьями по коду!</p>
+        </div>
+        <div class="g-actions"><a class="g-btn" href="https://openfront.io" target="_blank" rel="noopener noreferrer">🌍 Открыть лобби ↗</a></div>
+      </article>
+      <article class="g-card" style="--ac:#f97316;--ac2:#ef4444;--grad:linear-gradient(135deg,#331407 0%,#350c12 100%)">
+        <div>
+          <div class="g-card-top"><div class="g-ico">🔫</div><div class="g-badges"><span class="g-badge">Battle Royale · MIT</span></div></div>
+          <h3 class="g-title" style="margin-top:12px">Suroi</h3>
+          <div class="g-sub">2D Королевская битва · Сквады</div>
+          <p class="g-desc">Открытый наследник surviv.io: лут, здания, десятки пушек, сужающаяся зона и игра отрядом по ссылке!</p>
+        </div>
+        <div class="g-actions"><a class="g-btn" href="https://suroi.io" target="_blank" rel="noopener noreferrer">🔫 В бой сквадом ↗</a></div>
+      </article>
+      <article class="g-card" style="--ac:#84cc16;--ac2:#10b981;--grad:linear-gradient(135deg,#152e09 0%,#072b21 100%)">
+        <div>
+          <div class="g-card-top"><div class="g-ico">🧱</div><div class="g-badges"><span class="g-badge">Minecraft Classic · WASM</span></div></div>
+          <h3 class="g-title" style="margin-top:12px">ClassiCube</h3>
+          <div class="g-sub">60 FPS WebGL · Серверы 24/7</div>
+          <p class="g-desc">Легендарный открытый движок Minecraft Classic в браузере с сотнями 24/7 серверов, паркуром и стройкой!</p>
+        </div>
+        <div class="g-actions"><a class="g-btn" href="https://www.classicube.net/server/play/" target="_blank" rel="noopener noreferrer">🧱 Запустить в браузере ↗</a></div>
+      </article>
+      <article class="g-card" style="--ac:#38bdf8;--ac2:#6366f1;--grad:linear-gradient(135deg,#07243b 0%,#181744 100%)">
+        <div>
+          <div class="g-card-top"><div class="g-ico">🚢</div><div class="g-badges"><span class="g-badge">Rust + WASM</span></div></div>
+          <h3 class="g-title" style="margin-top:12px">mk48.io</h3>
+          <div class="g-sub">Морские баталии · Подлодки и линкоры</div>
+          <p class="g-desc">Open-source морской экшен от катера до авианосца и атомной подлодки в одной живой акватории!</p>
+        </div>
+        <div class="g-actions"><a class="g-btn" href="https://mk48.io" target="_blank" rel="noopener noreferrer">🚢 Выйти в море ↗</a></div>
+      </article>
+      <article class="g-card" style="--ac:#a855f7;--ac2:#ec4899;--grad:linear-gradient(135deg,#250d3f 0%,#350b24 100%)">
+        <div>
+          <div class="g-card-top"><div class="g-ico">⚔️</div><div class="g-badges"><span class="g-badge">RTS · Rust + WASM</span></div></div>
+          <h3 class="g-title" style="margin-top:12px">Kiomet</h3>
+          <div class="g-sub">Быстрая RTS · Захват башен</div>
+          <p class="g-desc">Защищай короля, захватывай башни снабжения и дави соперников армиями в реальном времени.</p>
+        </div>
+        <div class="g-actions"><a class="g-btn" href="https://kiomet.com" target="_blank" rel="noopener noreferrer">⚔️ Начать захват ↗</a></div>
+      </article>
+      <article class="g-card" style="--ac:#facc15;--ac2:#f97316;--grad:linear-gradient(135deg,#302205 0%,#341406 100%)">
+        <div>
+          <div class="g-card-top"><div class="g-ico">🏛️</div><div class="g-badges"><span class="g-badge">4X Strategy · GPL</span></div></div>
+          <h3 class="g-title" style="margin-top:12px">Freeciv Web</h3>
+          <div class="g-sub">Цивилизация в браузере</div>
+          <p class="g-desc">Полноценная открытая 4X-стратегия от каменного века до космоса — можно играть с друзьями по сети!</p>
+        </div>
+        <div class="g-actions"><a class="g-btn" href="https://www.freecivweb.org" target="_blank" rel="noopener noreferrer">🏛️ Основать империю ↗</a></div>
+      </article>
+    </div>
   </section>
 
   <footer class="hub-foot">
