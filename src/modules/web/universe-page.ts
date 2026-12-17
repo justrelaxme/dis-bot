@@ -1655,6 +1655,7 @@ ${buildThreeImportMap(hasLocalThree)}
     <button type="button" class="nav-link" data-drawer="/rules" data-title="Правила">Правила</button>
     <a class="nav-link" href="/deadlock/player">Стата DL</a>
     <a class="nav-link" href="/genshin/player">Стата GI</a>
+    <a class="nav-link" href="/games">🎮 Игры</a>
     <a class="nav-link" href="/krillion">🦐 Krillion</a>
     <a class="nav-link" href="/apps">⬇ Софт</a>
     <button type="button" class="pill-ghost" id="moodBtn">Студия</button>
