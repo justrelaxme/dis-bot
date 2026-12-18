@@ -1184,7 +1184,7 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
         spawnFloatReaction(r);
       } catch (err) {}
     });
-    ['draw_stroke', 'draw_clear_reload', 'bomb_typing'].forEach(function (evName) {
+    ['draw_stroke', 'draw_clear_reload', 'bomb_typing', 'karaoke_energy'].forEach(function (evName) {
       es.addEventListener(evName, function (e) {
         try {
           var d = JSON.parse(e.data);

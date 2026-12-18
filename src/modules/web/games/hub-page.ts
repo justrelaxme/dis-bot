@@ -1111,6 +1111,7 @@ export const GAMES_HUB_CLIENT_SCRIPT = String.raw`(function () {
     TIR: '/games/tierlist/room/',
     PKR: '/games/poker/room/',
     MON: '/games/monopoly/room/',
+    KAR: '/games/karaoke/room/',
     KRL: '/krillion/room/',
   };
   var codeInp = document.getElementById('hubCodeInput');
@@ -1177,6 +1178,7 @@ export const GAMES_HUB_CLIENT_SCRIPT = String.raw`(function () {
 `;
 
 const GAME_FILTER_TAGS: Record<string, string> = {
+  karaoke: 'viral quiz fun voice',
   dub: 'viral fun voice creative',
   meme: 'viral fun creative',
   imposter: 'viral social voice',
@@ -1230,6 +1232,7 @@ const CARD_MATERIAL_CLASS: Record<string, string> = {
   mafia: 'card-velvet',
   sigame: 'card-studio',
   music: 'card-vinyl',
+  karaoke: 'card-vinyl',
   tierlist: 'card-studio card-tierlist',
   imposter: 'card-studio card-imposter',
   avalon: 'card-stone',
@@ -1665,6 +1668,15 @@ const GAME_POSTER_ART: Record<string, string> = {
       <span>30s LIVE</span>
     </div>`,
 
+  karaoke: `
+    <div style="display:flex;align-items:center;justify-content:center;gap:14px;width:100%;height:100%;background:radial-gradient(circle at 30% 30%,rgba(236,72,153,0.34),transparent 62%),radial-gradient(circle at 75% 70%,rgba(34,211,238,0.28),transparent 60%),#130524">
+      <div style="font-size:38px;filter:drop-shadow(0 0 14px rgba(236,72,153,0.75))">🎤</div>
+      <div style="display:flex;flex-direction:column;gap:4px;text-align:left">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:800;padding:2px 7px;border-radius:999px;background:linear-gradient(90deg,#ec4899,#22d3ee);color:#090414;width:fit-content">KTV · МИНУС / ПЛЮС</span>
+        <span style="font-family:'Unbounded',sans-serif;font-size:12px;font-weight:800;color:#fff;text-shadow:0 0 12px rgba(236,72,153,0.6)">ПОЁМ ПО РОЛЯМ</span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:9.5px;color:#67e8f9">LRCLIB · WebRTC LIVE</span>
+      </div>
+    </div>`,
   tierlist: `
     <div class="p-tier-rack">
       <div class="p-tier-row"><span class="p-tier-k" style="background:#ef4444">S</span><span class="p-tier-track"><span class="p-tier-chip" style="width:36px;background:#fca5a5"></span><span class="p-tier-chip" style="width:24px;background:#fde047"></span></span></div>
@@ -2045,6 +2057,8 @@ ${FONT_LINKS}
   </a>
   <nav class="hub-nav">
     <a class="hub-chip" href="/worlds">← Миры</a>
+    <a class="hub-chip" href="/arcade" style="border-color:rgba(244,63,94,0.55);background:rgba(244,63,94,0.14)">🕹️ Аркада (314)</a>
+    <a class="hub-chip" href="/studio" style="border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.14)">🎬 GigaStudio</a>
     <a class="hub-chip" href="/krillion">🦐 Krillion</a>
     <a class="hub-chip" href="/apps">⬇ Софт</a>
     <a class="hub-chip" href="/hall">Зал славы</a>

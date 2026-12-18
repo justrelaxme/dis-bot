@@ -1,11 +1,27 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import {
+  ARCADE_CONSOLES,
+  ARCADE_CONSOLES_BY_ID,
+  ArcadeRomError,
+  FEATURED_ARCADE_BY_SLUG,
+  fetchArcadeRom,
+  getArcadeCatalog,
+  isArcadeConsoleId,
+  isValidArcadeRomFileName,
+} from './arcade-catalog.js';
+import {
+  renderArcadeClassicPage,
+  renderArcadeHallPage,
+  renderArcadePlayPage,
+} from './arcade-page.js';
 import { BLUFF_CLIENT_SCRIPT, DRAW_CLIENT_SCRIPT, QUIZ_CLIENT_SCRIPT, WAVELENGTH_CLIENT_SCRIPT } from './client-arcade-quad.js';
 import { DURAK_CLIENT_SCRIPT, UNO_CLIENT_SCRIPT } from './client-cards-uno-durak.js';
 import { BUNKER_CLIENT_SCRIPT, CODENAMES_CLIENT_SCRIPT } from './client-codenames-bunker.js';
 import { DUB_CLIENT_SCRIPT } from './client-dub.js';
 import { BOMB_CLIENT_SCRIPT, GARTIC_CLIENT_SCRIPT } from './client-gartic-bomb.js';
+import { KARAOKE_CLIENT_SCRIPT } from './client-karaoke.js';
 import { MAFIA_CLIENT_SCRIPT, SPY_CLIENT_SCRIPT } from './client-mafia-spy.js';
 import { MONOPOLY_CLIENT_SCRIPT, POKER_CLIENT_SCRIPT } from './client-poker-monopoly.js';
 import { MUSIC_CLIENT_SCRIPT, SIGAME_CLIENT_SCRIPT } from './client-sigame-music.js';
@@ -39,6 +55,7 @@ import { dubEngine } from './engine-dub.js';
 import { durakEngine } from './engine-durak.js';
 import { garticEngine } from './engine-gartic.js';
 import { imposterEngine } from './engine-imposter.js';
+import { karaokeEngine } from './engine-karaoke.js';
 import { mafiaEngine } from './engine-mafia.js';
 import { fetchLiveMemeTemplates, memeEngine } from './engine-meme.js';
 import { monopolyEngine } from './engine-monopoly.js';
@@ -60,6 +77,20 @@ import {
   type PartySseClient,
 } from './hub-core.js';
 import { EMBEDDED_ARENA_BY_SLUG, renderEmbeddedArenaPage, renderGamesHubPage } from './hub-page.js';
+import {
+  BUILTIN_KARAOKE_PRESETS,
+  formatKaraokeVoiceSse,
+  getKaraokeAudio,
+  isValidKaraokePeerId,
+  karaokeVoiceHub,
+  MAX_KARAOKE_AUDIO_BYTES,
+  sanitizeKaraokeAudioMime,
+  sanitizeKaraokeVoiceRoomId,
+  saveKaraokeAudio,
+  searchKaraokeAudioProxy,
+  searchKaraokeTracks,
+  type KaraokeVoicePeerClient,
+} from './karaoke-media.js';
 import {
   fetchAutoMusicPool,
   fetchSiqFromUrl,
@@ -104,6 +135,7 @@ const GAME_CLIENT_SCRIPTS: Record<PartyGameId, string> = {
   tierlist: TIERLIST_CLIENT_SCRIPT,
   poker: POKER_CLIENT_SCRIPT,
   monopoly: MONOPOLY_CLIENT_SCRIPT,
+  karaoke: KARAOKE_CLIENT_SCRIPT,
 };
 
 const JOIN_BODY = z.object({
@@ -207,6 +239,7 @@ export function registerGamesHubRoutes(
     tierlistEngine,
     pokerEngine,
     monopolyEngine,
+    karaokeEngine,
   ]);
 
   // 24/7 3D Воксельный мир GigaCraft (`/games/craft`)
@@ -228,8 +261,312 @@ export function registerGamesHubRoutes(
   server.addHook('onClose', async () => {
     for (const fn of [...activeCleanups]) fn();
     activeCleanups.clear();
+    karaokeVoiceHub.closeAll();
     hub.destroy();
   });
+
+  // ── Ретро-Аркада (`/arcade`: 308+ консольных ROM + 6 WASM-классик из коробки) ──
+  server.get('/arcade', async (_request, reply) => {
+    const html = renderArcadeHallPage({ publicBaseUrl: options.publicBaseUrl ?? null });
+    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(html);
+  });
+
+  server.get('/arcade/local', async (_request, reply) => {
+    const html = renderArcadePlayPage({ localOnly: true, publicBaseUrl: options.publicBaseUrl ?? null });
+    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(html);
+  });
+
+  server.get<{ Params: { slug: string } }>('/arcade/classic/:slug', async (request, reply) => {
+    const classic = FEATURED_ARCADE_BY_SLUG.get(request.params.slug.trim().toLowerCase());
+    if (!classic) return reply.redirect('/arcade', 302);
+    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(renderArcadeClassicPage(classic));
+  });
+
+  server.get<{ Params: { consoleId: string; fileName: string } }>(
+    '/arcade/play/:consoleId/:fileName',
+    async (request, reply) => {
+      const cid = request.params.consoleId.trim().toLowerCase();
+      const fn = request.params.fileName.trim();
+      if (!isArcadeConsoleId(cid) || !isValidArcadeRomFileName(cid, fn)) {
+        return reply.redirect('/arcade', 302);
+      }
+      const catalog = await getArcadeCatalog().catch(() => []);
+      const found = catalog.find((g) => g.consoleId === cid && g.fileName === fn);
+      const html = renderArcadePlayPage({
+        consoleId: cid,
+        fileName: fn,
+        title: found?.title ?? fn.replace(/\.[^.]+$/, ''),
+        author: found?.author ?? 'Retrobrews',
+        romUrl: `/api/arcade/rom/${encodeURIComponent(cid)}/${encodeURIComponent(fn)}`,
+        publicBaseUrl: options.publicBaseUrl ?? null,
+      });
+      return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(html);
+    },
+  );
+
+  server.get('/api/arcade/catalog', async (_request, reply) => {
+    const games = await getArcadeCatalog();
+    const byConsole: Record<string, number> = {};
+    for (const c of ARCADE_CONSOLES) byConsole[c.id] = 0;
+    for (const g of games) byConsole[g.consoleId] = (byConsole[g.consoleId] ?? 0) + 1;
+    return reply.header('cache-control', 'public, max-age=300').send({
+      ok: true,
+      total: games.length,
+      byConsole,
+      consoles: ARCADE_CONSOLES,
+      games,
+    });
+  });
+
+  const serveArcadeRom = async (
+    consoleIdRaw: string,
+    fileNameRaw: string,
+    reply: import('fastify').FastifyReply,
+  ) => {
+    const cid = consoleIdRaw.trim().toLowerCase();
+    const fn = fileNameRaw.trim();
+    if (!isArcadeConsoleId(cid) || !ARCADE_CONSOLES_BY_ID.has(cid)) {
+      return reply.code(400).send({ error: 'Неподдерживаемая консоль.' });
+    }
+    try {
+      const payload = await fetchArcadeRom(cid, fn);
+      return reply
+        .type(payload.contentType)
+        .header('cache-control', 'public, max-age=86400')
+        .header('content-disposition', `inline; filename="${payload.fileName}"`)
+        .send(payload.buf);
+    } catch (err) {
+      if (err instanceof ArcadeRomError) return reply.code(err.status).send({ error: err.message });
+      return reply.code(502).send({ error: 'Не удалось загрузить ROM с GitHub.' });
+    }
+  };
+
+  server.get<{ Params: { consoleId: string; fileName: string } }>(
+    '/api/arcade/rom/:consoleId/:fileName',
+    async (request, reply) => serveArcadeRom(request.params.consoleId, request.params.fileName, reply),
+  );
+  server.get<{ Params: { consoleId: string; fileName: string } }>(
+    '/api/games/arcade/rom/:consoleId/:fileName',
+    async (request, reply) => serveArcadeRom(request.params.consoleId, request.params.fileName, reply),
+  );
+
+  // ── Караоке-Клуб (`/games/karaoke`): LRCLIB + iTunes + Vocal-Remover Audio Proxy + WebRTC ──
+  server.get<{ Querystring: { q?: string } }>('/api/games/karaoke/search', async (request, reply) => {
+    const q = String(request.query.q ?? '').trim().slice(0, 100);
+    const results = await searchKaraokeTracks(q);
+    return reply.header('cache-control', 'no-store').send({
+      ok: true,
+      results,
+      tracks: results,
+      presets: BUILTIN_KARAOKE_PRESETS,
+    });
+  });
+
+  const serveKaraokeProxy = async (
+    urlRaw: string | undefined,
+    rangeHeader: string | undefined,
+    reply: import('fastify').FastifyReply,
+  ) => {
+    const targetUrl = String(urlRaw ?? '').trim();
+    if (!targetUrl) return reply.code(400).send({ error: 'Не указан URL аудио.' });
+    try {
+      const audio = await searchKaraokeAudioProxy(targetUrl);
+      const total = audio.buf.length;
+      if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader)) {
+        const [startStr, endStr] = rangeHeader.replace(/^bytes=/i, '').split('-');
+        const start = startStr ? Math.min(total - 1, Math.max(0, Number.parseInt(startStr, 10) || 0)) : 0;
+        const end = endStr ? Math.min(total - 1, Math.max(start, Number.parseInt(endStr, 10) || total - 1)) : total - 1;
+        const chunk = audio.buf.subarray(start, end + 1);
+        return reply
+          .code(206)
+          .type(audio.mime)
+          .header('accept-ranges', 'bytes')
+          .header('content-range', `bytes ${start}-${end}/${total}`)
+          .header('content-length', chunk.length)
+          .header('access-control-allow-origin', '*')
+          .header('cache-control', 'public, max-age=3600')
+          .send(chunk);
+      }
+      return reply
+        .type(audio.mime)
+        .header('accept-ranges', 'bytes')
+        .header('content-length', total)
+        .header('access-control-allow-origin', '*')
+        .header('cache-control', 'public, max-age=3600')
+        .send(audio.buf);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Не удалось загрузить аудио.';
+      return reply.code(400).send({ error: msg });
+    }
+  };
+
+  server.get<{ Querystring: { url?: string } }>('/api/games/karaoke/proxy-audio', async (request, reply) =>
+    serveKaraokeProxy(request.query.url, request.headers.range, reply),
+  );
+  server.get<{ Querystring: { url?: string } }>('/api/games/karaoke/audio-proxy', async (request, reply) =>
+    serveKaraokeProxy(request.query.url, request.headers.range, reply),
+  );
+
+  server.post<{ Querystring: { mime?: string } }>(
+    '/api/games/karaoke/upload-audio',
+    { bodyLimit: MAX_KARAOKE_AUDIO_BYTES },
+    async (request, reply) => {
+      const buf = Buffer.isBuffer(request.body) ? request.body : null;
+      if (!buf || buf.length < 128) return reply.code(400).send({ error: 'Прикрепи аудиофайл (.mp3, .wav, .ogg).' });
+      if (buf.length > MAX_KARAOKE_AUDIO_BYTES) return reply.code(413).send({ error: 'Аудио превышает лимит 15 МБ.' });
+      const mime = sanitizeKaraokeAudioMime(request.query.mime);
+      const audioId = saveKaraokeAudio(buf, mime);
+      return reply.header('cache-control', 'no-store').send({
+        ok: true,
+        audioId,
+        mediaId: audioId,
+        audioUrl: `/api/games/karaoke/audio/${audioId}`,
+      });
+    },
+  );
+
+  const serveKaraokeUploaded = async (
+    audioId: string,
+    rangeHeader: string | undefined,
+    reply: import('fastify').FastifyReply,
+  ) => {
+    const item = getKaraokeAudio(audioId);
+    if (!item) return reply.code(404).send({ error: 'Аудио не найдено.' });
+    const total = item.buf.length;
+    if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader)) {
+      const [startStr, endStr] = rangeHeader.replace(/^bytes=/i, '').split('-');
+      const start = startStr ? Math.min(total - 1, Math.max(0, Number.parseInt(startStr, 10) || 0)) : 0;
+      const end = endStr ? Math.min(total - 1, Math.max(start, Number.parseInt(endStr, 10) || total - 1)) : total - 1;
+      const chunk = item.buf.subarray(start, end + 1);
+      return reply
+        .code(206)
+        .type(item.mime)
+        .header('accept-ranges', 'bytes')
+        .header('content-range', `bytes ${start}-${end}/${total}`)
+        .header('content-length', chunk.length)
+        .header('cache-control', 'public, max-age=3600')
+        .send(chunk);
+    }
+    return reply
+      .type(item.mime)
+      .header('accept-ranges', 'bytes')
+      .header('content-length', total)
+      .header('cache-control', 'public, max-age=3600')
+      .send(item.buf);
+  };
+
+  server.get<{ Params: { audioId: string } }>('/api/games/karaoke/audio/:audioId', async (request, reply) =>
+    serveKaraokeUploaded(request.params.audioId, request.headers.range, reply),
+  );
+  server.get<{ Params: { audioId: string } }>('/api/games/karaoke/media/:audioId', async (request, reply) =>
+    serveKaraokeUploaded(request.params.audioId, request.headers.range, reply),
+  );
+
+  const handleKaraokeRtcEvents = async (
+    request: import('fastify').FastifyRequest<{
+      Params: { roomId: string };
+      Querystring: { peerId?: string; name?: string; avatar?: string; color?: string; muted?: string };
+    }>,
+    reply: import('fastify').FastifyReply,
+  ) => {
+    const roomId = sanitizeKaraokeVoiceRoomId(request.params.roomId);
+    const peerId = String(request.query.peerId ?? '').trim();
+    if (!roomId || !isValidKaraokePeerId(peerId)) {
+      return reply.code(400).send({ error: 'Некорректный roomId или peerId.' });
+    }
+    reply.hijack();
+    const raw = reply.raw;
+    raw.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache, no-transform',
+      'x-accel-buffering': 'no',
+      connection: 'keep-alive',
+    });
+
+    let closed = false;
+    const cleanup = (): void => {
+      if (closed) return;
+      closed = true;
+      clearInterval(hb);
+      activeCleanups.delete(cleanup);
+      karaokeVoiceHub.detachPeer(roomId, peerId, client);
+      if (!raw.writableEnded && !raw.destroyed) {
+        try {
+          raw.end();
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    const client: KaraokeVoicePeerClient = {
+      peerId,
+      name: String(request.query.name ?? 'Певец').slice(0, 24),
+      avatar: String(request.query.avatar ?? '🎤').slice(0, 8),
+      color: String(request.query.color ?? '#ec4899').slice(0, 16),
+      muted: request.query.muted === '1' || request.query.muted === 'true',
+      joinedAt: Date.now(),
+      write(chunk: string): void {
+        if (closed || raw.writableEnded || raw.destroyed) {
+          cleanup();
+          return;
+        }
+        try {
+          raw.write(chunk);
+        } catch {
+          cleanup();
+        }
+      },
+      close: cleanup,
+    };
+
+    karaokeVoiceHub.attachPeer(roomId, client);
+    activeCleanups.add(cleanup);
+    const hb = setInterval(() => client.write(': ping\n\n'), HEARTBEAT_MS);
+    hb.unref?.();
+    request.raw.on('close', cleanup);
+    raw.on('close', cleanup);
+    client.write(formatKaraokeVoiceSse('ready', { roomId, peerId }));
+  };
+
+  server.get('/api/games/karaoke/rooms/:roomId/voice/events', handleKaraokeRtcEvents);
+  server.get('/api/games/karaoke/rooms/:roomId/rtc-events', handleKaraokeRtcEvents);
+
+  const KARAOKE_RTC_BODY = z.object({
+    fromPeerId: z.string().min(1).max(48).optional(),
+    toPeerId: z.string().min(1).max(48).optional(),
+    payload: z.record(z.string(), z.unknown()).optional(),
+    peerId: z.string().min(1).max(48).optional(),
+    muted: z.boolean().optional(),
+  });
+
+  const handleKaraokeRtcSignal = async (
+    request: import('fastify').FastifyRequest<{ Params: { roomId: string } }>,
+    reply: import('fastify').FastifyReply,
+  ) => {
+    const roomId = sanitizeKaraokeVoiceRoomId(request.params.roomId);
+    if (!roomId) return reply.code(400).send({ error: 'Некорректный код комнаты.' });
+    const parsed = KARAOKE_RTC_BODY.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: 'Некорректный WebRTC-сигнал.' });
+    const d = parsed.data;
+    if (d.peerId && typeof d.muted === 'boolean') {
+      karaokeVoiceHub.setPeerMuted(roomId, d.peerId, d.muted);
+      return reply.header('cache-control', 'no-store').send({ ok: true });
+    }
+    if (d.fromPeerId && d.toPeerId && d.payload) {
+      const res = karaokeVoiceHub.relaySignal(roomId, {
+        fromPeerId: d.fromPeerId,
+        toPeerId: d.toPeerId,
+        payload: d.payload,
+      });
+      if (!res.ok) return reply.code(res.status).send({ error: res.error });
+      return reply.header('cache-control', 'no-store').send({ ok: true });
+    }
+    return reply.code(400).send({ error: 'Отсутствуют поля сигнала.' });
+  };
+
+  server.post('/api/games/karaoke/rooms/:roomId/voice/signal', handleKaraokeRtcSignal);
+  server.post('/api/games/karaoke/rooms/:roomId/rtc-signal', handleKaraokeRtcSignal);
 
   // ── Витрина Игрового клуба (27 нативных игр + Open-Source Арена внутри сайта) ──
   server.get('/games', async (_request, reply) => {

@@ -3,6 +3,11 @@ import vm from 'node:vm';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import {
+  ARCADE_CLASSIC_CLIENT_SCRIPT,
+  ARCADE_HALL_CLIENT_SCRIPT,
+  ARCADE_PLAY_CLIENT_SCRIPT,
+} from '../../../src/modules/web/games/arcade-page.js';
+import {
   BLUFF_CLIENT_SCRIPT,
   DRAW_CLIENT_SCRIPT,
   QUIZ_CLIENT_SCRIPT,
@@ -12,6 +17,7 @@ import { DURAK_CLIENT_SCRIPT, UNO_CLIENT_SCRIPT } from '../../../src/modules/web
 import { BUNKER_CLIENT_SCRIPT, CODENAMES_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-codenames-bunker.js';
 import { DUB_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-dub.js';
 import { BOMB_CLIENT_SCRIPT, GARTIC_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-gartic-bomb.js';
+import { KARAOKE_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-karaoke.js';
 import { MAFIA_CLIENT_SCRIPT, SPY_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-mafia-spy.js';
 import { MONOPOLY_CLIENT_SCRIPT, POKER_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-poker-monopoly.js';
 import { MUSIC_CLIENT_SCRIPT, SIGAME_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-sigame-music.js';
@@ -35,6 +41,17 @@ import { EMBEDDED_ARENA_GAMES, GAMES_HUB_CLIENT_SCRIPT } from '../../../src/modu
 import { fetchSiqFromUrl } from '../../../src/modules/web/games/media-services.js';
 import { PARTY_SHELL_SCRIPT } from '../../../src/modules/web/games/room-shell.js';
 import { registerGamesHubRoutes } from '../../../src/modules/web/games/routes.js';
+import { STUDIO_AI_CLIENT_SCRIPT } from '../../../src/modules/web/studio/ai-client.js';
+import { CRAFT_PRO_APPS, CRAFT_PRO_CLIENT_SCRIPT } from '../../../src/modules/web/studio/craft-host.js';
+import { registerStudioRoutes } from '../../../src/modules/web/studio/routes.js';
+import { STUDIO_HUB_CLIENT_SCRIPT } from '../../../src/modules/web/studio/studio-shell.js';
+import { STUDIO_AUDIO_CLIENT_SCRIPT } from '../../../src/modules/web/studio/tool-audio.js';
+import { STUDIO_DOCS_CLIENT_SCRIPT, STUDIO_DROP_CLIENT_SCRIPT } from '../../../src/modules/web/studio/tool-docs.js';
+import { STUDIO_PHOTO_CLIENT_SCRIPT } from '../../../src/modules/web/studio/tool-photo.js';
+import { STUDIO_RECORD_CLIENT_SCRIPT } from '../../../src/modules/web/studio/tool-record.js';
+import { STUDIO_THUMB_CLIENT_SCRIPT } from '../../../src/modules/web/studio/tool-thumb.js';
+import { STUDIO_TOOLKIT_CLIENT_SCRIPT } from '../../../src/modules/web/studio/tool-toolkit.js';
+import { STUDIO_VIDEO_CLIENT_SCRIPT } from '../../../src/modules/web/studio/tool-video.js';
 
 const ALL_PARTY_GAMES: readonly PartyGameId[] = [
   'codenames',
@@ -62,10 +79,11 @@ const ALL_PARTY_GAMES: readonly PartyGameId[] = [
   'tierlist',
   'poker',
   'monopoly',
+  'karaoke',
 ];
 
-describe('Party Games Hub (/games) — all 27 multiplayer games, 25 themes, GigaCraft 3D & anti-cheat', () => {
-  it('validates syntax of all 28 client JS bundles and 25 bespoke themes', () => {
+describe('Party Games Hub (/games), Retro Arcade (/arcade) & GigaStudio (/studio) — full suite', () => {
+  it('validates syntax of all client JS bundles (games + karaoke + arcade + studio) and 26 bespoke themes', () => {
     const scripts = [
       ['hub', GAMES_HUB_CLIENT_SCRIPT],
       ['shell', PARTY_SHELL_SCRIPT],
@@ -94,7 +112,22 @@ describe('Party Games Hub (/games) — all 27 multiplayer games, 25 themes, Giga
       ['tierlist', TIERLIST_CLIENT_SCRIPT],
       ['poker', POKER_CLIENT_SCRIPT],
       ['monopoly', MONOPOLY_CLIENT_SCRIPT],
+      ['karaoke', KARAOKE_CLIENT_SCRIPT],
       ['craft', CRAFT_CLIENT_SCRIPT],
+      ['arcade-hall', ARCADE_HALL_CLIENT_SCRIPT],
+      ['arcade-play', ARCADE_PLAY_CLIENT_SCRIPT],
+      ['arcade-classic', ARCADE_CLASSIC_CLIENT_SCRIPT],
+      ['studio-hub', STUDIO_HUB_CLIENT_SCRIPT],
+      ['studio-ai', STUDIO_AI_CLIENT_SCRIPT],
+      ['studio-craft', CRAFT_PRO_CLIENT_SCRIPT],
+      ['studio-video', STUDIO_VIDEO_CLIENT_SCRIPT],
+      ['studio-photo', STUDIO_PHOTO_CLIENT_SCRIPT],
+      ['studio-audio', STUDIO_AUDIO_CLIENT_SCRIPT],
+      ['studio-docs', STUDIO_DOCS_CLIENT_SCRIPT],
+      ['studio-drop', STUDIO_DROP_CLIENT_SCRIPT],
+      ['studio-record', STUDIO_RECORD_CLIENT_SCRIPT],
+      ['studio-thumb', STUDIO_THUMB_CLIENT_SCRIPT],
+      ['studio-toolkit', STUDIO_TOOLKIT_CLIENT_SCRIPT],
     ] as const;
 
     for (const [name, src] of scripts) {
@@ -102,11 +135,45 @@ describe('Party Games Hub (/games) — all 27 multiplayer games, 25 themes, Giga
       expect(src.includes('</script'), `${name} has no closing script tag`).toBe(false);
       expect(() => new vm.Script(src), `${name} compiles cleanly`).not.toThrow();
     }
-    expect(PARTY_GAME_CATALOG).toHaveLength(27);
+    expect(PARTY_GAME_CATALOG).toHaveLength(28);
     expect(BUILTIN_SIGAME_PACKS.length).toBeGreaterThanOrEqual(10);
+    expect(CRAFT_PRO_APPS).toHaveLength(11);
 
     const uniqueThemeColors = new Set(ALL_PARTY_GAMES.map((gid) => getGameTheme(gid).themeColor));
-    expect(uniqueThemeColors.size).toBe(25);
+    expect(uniqueThemeColors.size).toBe(26);
+  });
+
+  it('serves /arcade (hall, classic, play) and all /studio/* + 11 /studio/craft/* pages via Fastify', async () => {
+    const app = Fastify();
+    registerGamesHubRoutes(app, { publicBaseUrl: 'https://vichesuki.bothost.tech' });
+    registerStudioRoutes(app, { publicBaseUrl: 'https://vichesuki.bothost.tech' });
+    try {
+      for (const url of [
+        '/arcade',
+        '/arcade/local',
+        '/arcade/classic/minecraft',
+        '/arcade/classic/diablo',
+        '/arcade/play/nes/3in12ppak.nes',
+        '/studio',
+        '/studio/video',
+        '/studio/photo',
+        '/studio/audio',
+        '/studio/docs',
+        '/studio/drop',
+        '/studio/record',
+        '/studio/thumb',
+        '/studio/tools',
+        '/studio/craft/photocraft',
+        '/studio/craft/filmcraft',
+        '/studio/craft/soundcraft',
+      ]) {
+        const res = await app.inject({ method: 'GET', url });
+        expect(res.statusCode, `GET ${url}`).toBe(200);
+        expect(res.body.length, `non-empty ${url}`).toBeGreaterThan(1000);
+      }
+    } finally {
+      await app.close();
+    }
   });
 
   it('blocks private SSRF URLs in SIGame URL importer', async () => {

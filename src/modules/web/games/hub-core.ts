@@ -26,7 +26,8 @@ export type PartyGameId =
   | 'imposter'
   | 'tierlist'
   | 'poker'
-  | 'monopoly';
+  | 'monopoly'
+  | 'karaoke';
 
 export interface PartyGameCatalogMeta {
   readonly id: PartyGameId | 'krillion' | 'craft';
@@ -367,6 +368,22 @@ export const PARTY_GAME_CATALOG: readonly PartyGameCatalogMeta[] = [
     maxPlayers: 2,
   },
   {
+    id: 'karaoke',
+    title: 'Караоке-Клуб',
+    subtitle: 'KTV · Минус / Бэки / Плюс',
+    tagline: 'Ищи миллионы песен с синхронными субтитрами, пой по ролям или в рандом-эстафете с живым голосом и удалением вокала!',
+    players: '1–8 игроков',
+    duration: '5–20 мин',
+    emoji: '🎤',
+    accent: '#ec4899',
+    accent2: '#22d3ee',
+    gradient: 'linear-gradient(135deg, #2b0734 0%, #09213a 100%)',
+    badge: 'Живой голос',
+    href: '/games/karaoke',
+    minPlayers: 1,
+    maxPlayers: 8,
+  },
+  {
     id: 'dub',
     title: 'Студия Дубляжа',
     subtitle: 'Озвучка по ролям · ON AIR',
@@ -635,6 +652,7 @@ const GAME_PREFIX: Record<PartyGameId, string> = {
   tierlist: 'TIR',
   poker: 'PKR',
   monopoly: 'MON',
+  karaoke: 'KAR',
 };
 
 export function sanitizePartyRoomId(raw: string): string | null {

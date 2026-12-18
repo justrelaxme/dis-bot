@@ -1844,6 +1844,216 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     });
   }
 
+  var LOCAL_WHISPER_CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.0/dist/transformers.min.js';
+  var LOCAL_WHISPER_MODEL = 'Xenova/whisper-tiny';
+  var LOCAL_WHISPER_RATE = 16000;
+  var localWhisperPipePromise = null;
+  var localWhisperProgressCb = null;
+
+  function linearResampleSliceTo16kMono(audioBuffer, sliceStartSec, sliceDurSec) {
+    var srcRate = audioBuffer.sampleRate;
+    var numCh = Math.max(1, audioBuffer.numberOfChannels || 1);
+    var srcStart = Math.max(0, Math.min(audioBuffer.length - 1, Math.floor(sliceStartSec * srcRate)));
+    var srcEnd = Math.max(srcStart + 1, Math.min(audioBuffer.length, Math.ceil((sliceStartSec + sliceDurSec) * srcRate)));
+    var srcLen = srcEnd - srcStart;
+    var ratio = srcRate / LOCAL_WHISPER_RATE;
+    var outLen = Math.max(1, Math.round(srcLen / ratio));
+    var out = new Float32Array(outLen);
+    var channels = [];
+    for (var c = 0; c < numCh; c++) channels.push(audioBuffer.getChannelData(c));
+    for (var i = 0; i < outLen; i++) {
+      var pos = srcStart + i * ratio;
+      var i0 = Math.floor(pos);
+      var i1 = Math.min(srcEnd - 1, i0 + 1);
+      var frac = pos - i0;
+      var sum = 0;
+      for (var ch = 0; ch < numCh; ch++) {
+        var arr = channels[ch];
+        sum += arr[i0] * (1 - frac) + arr[i1] * frac;
+      }
+      out[i] = sum / numCh;
+    }
+    return out;
+  }
+
+  async function resampleAudioSliceTo16kMono(audioBuffer, winStartSec, winDurSec) {
+    var bufDur = (audioBuffer.duration && isFinite(audioBuffer.duration))
+      ? audioBuffer.duration
+      : (audioBuffer.length / audioBuffer.sampleRate);
+    var sliceStart = (winStartSec > 0 && winStartSec < bufDur - 1) ? winStartSec : 0;
+    var sliceEnd = Math.min(bufDur, sliceStart + winDurSec);
+    var sliceDur = Math.max(0.25, sliceEnd - sliceStart);
+
+    var OfflineAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (typeof OfflineAC === 'function') {
+      try {
+        var targetLen = Math.max(1, Math.ceil(sliceDur * LOCAL_WHISPER_RATE));
+        var offline = new OfflineAC(1, targetLen, LOCAL_WHISPER_RATE);
+        var src = offline.createBufferSource();
+        src.buffer = audioBuffer;
+        src.connect(offline.destination);
+        src.start(0, sliceStart, sliceDur);
+        var rendered = await offline.startRendering();
+        return { pcm: new Float32Array(rendered.getChannelData(0)), sliceDur: sliceDur };
+      } catch (_e) {
+        // Fallback to linear resampler
+      }
+    }
+    return { pcm: linearResampleSliceTo16kMono(audioBuffer, sliceStart, sliceDur), sliceDur: sliceDur };
+  }
+
+  function getLocalWhisperPipeline(onLoadPct) {
+    localWhisperProgressCb = onLoadPct || null;
+    if (localWhisperPipePromise) return localWhisperPipePromise;
+
+    var filesProg = Object.create(null);
+    localWhisperPipePromise = (async function () {
+      var mod = await import(LOCAL_WHISPER_CDN);
+      if (mod && mod.env) {
+        mod.env.allowLocalModels = false;
+        mod.env.useBrowserCache = true;
+      }
+      if (!mod || typeof mod.pipeline !== 'function') {
+        throw new Error('Не удалось загрузить @huggingface/transformers');
+      }
+      return await mod.pipeline('automatic-speech-recognition', LOCAL_WHISPER_MODEL, {
+        dtype: 'q8',
+        progress_callback: function (info) {
+          if (!localWhisperProgressCb || !info || typeof info !== 'object') return;
+          if (info.status === 'ready') {
+            localWhisperProgressCb(100);
+            return;
+          }
+          var fk = String(info.file || info.name || 'model');
+          if (typeof info.loaded === 'number' && typeof info.total === 'number' && info.total > 0) {
+            filesProg[fk] = { loaded: info.loaded, total: info.total };
+            var loaded = 0;
+            var total = 0;
+            var keys = Object.keys(filesProg);
+            for (var i = 0; i < keys.length; i++) {
+              loaded += filesProg[keys[i]].loaded;
+              total += filesProg[keys[i]].total;
+            }
+            if (total > 0) localWhisperProgressCb(Math.max(1, Math.min(99, Math.round((loaded / total) * 100))));
+          } else if (typeof info.progress === 'number' && isFinite(info.progress)) {
+            localWhisperProgressCb(Math.max(1, Math.min(99, Math.round(info.progress))));
+          }
+        },
+      });
+    })().catch(function (err) {
+      localWhisperPipePromise = null;
+      throw err;
+    });
+
+    return localWhisperPipePromise;
+  }
+
+  function buildBrowserWhisperDubCues(output, winDur, roleCount) {
+    var rawChunks = (output && Array.isArray(output.chunks)) ? output.chunks : [];
+    var fullText = String((output && output.text) || '').replace(/\s+/g, ' ').trim();
+    var segments = [];
+
+    for (var i = 0; i < rawChunks.length; i++) {
+      var ch = rawChunks[i];
+      var txt = String((ch && ch.text) || '').replace(/\s+/g, ' ').trim();
+      if (!txt) continue;
+      var ts = Array.isArray(ch.timestamp) ? ch.timestamp : [null, null];
+      var st = (typeof ts[0] === 'number' && isFinite(ts[0])) ? ts[0] : null;
+      var en = (typeof ts[1] === 'number' && isFinite(ts[1])) ? ts[1] : null;
+      segments.push({ start: st, end: en, text: txt });
+    }
+
+    if (!segments.length && fullText) {
+      var rawSentences = fullText.match(/[^.!?…]+[.!?…]*(?:\s+|$)/g) || [fullText];
+      var cleanSent = rawSentences.map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 16);
+      var slot = Math.max(1.2, (winDur - 0.6) / Math.max(1, cleanSent.length));
+      for (var si = 0; si < cleanSent.length; si++) {
+        segments.push({
+          start: 0.2 + si * slot,
+          end: Math.min(winDur - 0.1, 0.2 + (si + 1) * slot - 0.15),
+          text: cleanSent[si],
+        });
+      }
+    }
+
+    var cues = [];
+    var cursor = 0.2;
+    for (var k = 0; k < segments.length && cues.length < 18; k++) {
+      var seg = segments[k];
+      var cueTxt = seg.text.slice(0, 180);
+      if (!cueTxt) continue;
+      var sRaw = seg.start !== null ? seg.start : cursor;
+      if (sRaw >= winDur - 0.4) continue;
+      var eRaw = seg.end !== null ? seg.end : (sRaw + Math.max(1.2, Math.min(4.5, cueTxt.length * 0.065)));
+      if (eRaw <= 0.05) continue;
+      var relStart = Math.max(0.1, Math.min(winDur - 0.6, Math.round(sRaw * 10) / 10));
+      var relEnd = Math.min(winDur - 0.1, Math.max(relStart + 0.9, Math.round(eRaw * 10) / 10));
+      cues.push({
+        id: 'wh' + (cues.length + 1),
+        roleIndex: cues.length % roleCount,
+        startSec: relStart,
+        endSec: relEnd,
+        text: cueTxt,
+        emotion: inferCueEmotion(cueTxt, cues.length),
+      });
+      cursor = Math.min(winDur - 0.6, relEnd + 0.1);
+    }
+
+    cues.sort(function (a, b) { return a.startSec - b.startSec; });
+    return cues;
+  }
+
+  async function runLocalBrowserWhisper(sc, winStart, winDur, roleCount, onStatus) {
+    onStatus('⏳ Скачиваем аудио клипа...');
+    var resp;
+    try {
+      resp = await fetch(sc.videoUrl);
+    } catch (_netErr) {
+      throw new Error('Не удалось загрузить видео для браузерного AI (возможно, сайт блокирует CORS — загрузи .mp4/.webm файлом).');
+    }
+    if (!resp.ok) {
+      throw new Error('Не удалось скачать видеоклип (HTTP ' + resp.status + ').');
+    }
+    var arrBuf = await resp.arrayBuffer();
+
+    onStatus('⏳ Декодируем аудио (16 кГц)...');
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) {
+      throw new Error('Браузер не поддерживает Web Audio API (AudioContext).');
+    }
+    var tempCtx = new AC();
+    var decoded;
+    try {
+      decoded = await tempCtx.decodeAudioData(arrBuf.slice(0));
+    } catch (_decErr) {
+      throw new Error('В этом видео нет аудиодорожки или кодек не поддерживается браузером.');
+    } finally {
+      try { tempCtx.close(); } catch (_e) {}
+    }
+
+    var resampled = await resampleAudioSliceTo16kMono(decoded, winStart, winDur);
+    onStatus('⏳ Загрузка браузерного Whisper AI...');
+
+    var transcriber;
+    try {
+      transcriber = await getLocalWhisperPipeline(function (pct) {
+        onStatus('⏳ Загрузка Whisper AI (' + pct + '%)...');
+      });
+    } finally {
+      localWhisperProgressCb = null;
+    }
+
+    onStatus('⏳ Браузерный AI распознаёт речь...');
+    var rawOut = await transcriber(resampled.pcm, {
+      return_timestamps: true,
+      chunk_length_s: 30,
+      stride_length_s: 5,
+      task: 'transcribe',
+    });
+    var output = Array.isArray(rawOut) ? rawOut[0] : rawOut;
+    return buildBrowserWhisperDubCues(output, Math.min(winDur, Math.max(2, resampled.sliceDur)), roleCount);
+  }
+
   function triggerWhisperTranscribe(root, isHost) {
     if (!isHost || transcribingWhisper) return;
     var sc = currentLobbyScene;
@@ -1854,11 +2064,14 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     transcribingWhisper = true;
-    var wBtn = document.getElementById('dubWhisperBtn');
-    if (wBtn) {
-      wBtn.disabled = true;
-      wBtn.textContent = '⏳ Расшифровываем (Whisper)...';
+    function setBtnStatus(label, disabled) {
+      var b = document.getElementById('dubWhisperBtn');
+      if (b) {
+        b.disabled = disabled;
+        b.textContent = label;
+      }
     }
+    setBtnStatus('⏳ Расшифровываем (Whisper)...', true);
 
     var reqBody = {
       videoUrl: sc.videoUrl,
@@ -1869,11 +2082,35 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
     function resetBtn() {
       transcribingWhisper = false;
-      var b2 = document.getElementById('dubWhisperBtn');
-      if (b2) {
-        b2.disabled = false;
-        b2.textContent = '🎙️ Авто-расшифровать речь (Groq Whisper AI)';
+      setBtnStatus('🎙️ Авто-расшифровать речь (AI Whisper)', false);
+    }
+
+    function applyRecognizedCues(cues, toastMsg) {
+      if (!cues.length) {
+        resetBtn();
+        API.sfx.buzz();
+        API.toast('Whisper не нашёл реплик в этом отрезке видео.');
+        return Promise.resolve();
       }
+      scriptDraft = exportSceneCuesToSrt({
+        startSec: sc.startSec || 0,
+        roles: sc.roles || [],
+        cues: cues,
+      });
+      var scInp = document.getElementById('dubScriptInput');
+      if (scInp) scInp.value = scriptDraft;
+      var metaEl = document.getElementById('dubScriptParseMeta');
+      if (metaEl) metaEl.textContent = getScriptParseMetaText(scriptDraft, sc);
+
+      return API.act('select_scene', {
+        customScene: buildCustomScenePayload(sc, cues),
+      }).then(function () {
+        resetBtn();
+        API.sfx.pop();
+        API.toast(toastMsg);
+      }).catch(function () {
+        resetBtn();
+      });
     }
 
     fetch('/api/games/dub/transcribe', {
@@ -1888,46 +2125,32 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       })
       .then(function (res) {
         if (!res.ok) {
+          if (res.data.needsKey || res.status === 503) {
+            return runLocalBrowserWhisper(
+              sc,
+              reqBody.startSec,
+              reqBody.durationSec,
+              reqBody.roleCount,
+              function (label) { setBtnStatus(label, true); }
+            ).then(function (localCues) {
+              return applyRecognizedCues(
+                localCues,
+                '🎙️ Браузерный AI распознал ' + localCues.length + ' реплик (без ключей и VPN)!'
+              );
+            });
+          }
           resetBtn();
           API.sfx.buzz();
-          if (res.data.needsKey || res.status === 503) {
-            API.toast('Добавь бесплатный GROQ_API_KEY в .env (console.groq.com/keys) и перезапусти бота!');
-          } else {
-            API.toast(res.data.error || ('Ошибка Whisper (' + res.status + ')'));
-          }
+          API.toast(res.data.error || ('Ошибка Whisper (' + res.status + ')'));
           return;
         }
         var cues = Array.isArray(res.data.cues) ? res.data.cues : [];
-        if (!cues.length) {
-          resetBtn();
-          API.sfx.buzz();
-          API.toast('Whisper не нашёл реплик в этом отрезке видео.');
-          return;
-        }
-        scriptDraft = exportSceneCuesToSrt({
-          startSec: sc.startSec || 0,
-          roles: sc.roles || [],
-          cues: cues,
-        });
-        var scInp = document.getElementById('dubScriptInput');
-        if (scInp) scInp.value = scriptDraft;
-        var metaEl = document.getElementById('dubScriptParseMeta');
-        if (metaEl) metaEl.textContent = getScriptParseMetaText(scriptDraft, sc);
-
-        return API.act('select_scene', {
-          customScene: buildCustomScenePayload(sc, cues),
-        }).then(function () {
-          resetBtn();
-          API.sfx.pop();
-          API.toast('🎙️ Whisper распознал ' + cues.length + ' реплик!');
-        }).catch(function () {
-          resetBtn();
-        });
+        return applyRecognizedCues(cues, '🎙️ Whisper распознал ' + cues.length + ' реплик!');
       })
       .catch(function (err) {
         resetBtn();
         API.sfx.buzz();
-        API.toast((err && err.message) || 'Не удалось связаться с Groq Whisper.');
+        API.toast((err && err.message) || 'Не удалось расшифровать речь.');
       });
   }
 
@@ -2272,7 +2495,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
             '<div class="p-row">' +
               '<button type="button" class="p-btn p-btn-gold p-btn-sm" id="dubScriptRandomBtn"' + (isHost ? '' : ' disabled') + '>🎲 Натянуть случайный комедийный сценарий</button>' +
               '<button type="button" class="p-btn p-btn-blue p-btn-sm" id="dubWhisperBtn"' + (isHost && !transcribingWhisper ? '' : ' disabled') + '>' +
-                (transcribingWhisper ? '⏳ Расшифровываем (Whisper)...' : '🎙️ Авто-расшифровать речь (Groq Whisper AI)') +
+                (transcribingWhisper ? '⏳ Расшифровываем (Whisper)...' : '🎙️ Авто-расшифровать речь (AI Whisper)') +
               '</button>' +
               '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubScriptLoadBtn">📋 Взять текущие (.srt)</button>' +
             '</div>' +

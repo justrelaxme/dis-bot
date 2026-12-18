@@ -2936,6 +2936,88 @@ body[data-game="tierlist"] .pr-chat-log { background: #0a0d16; border-color: rgb
 body[data-game="tierlist"] .pr-modal { background: #141827; border-color: #facc15; }
 `,
   },
+
+  /* ── 26. KARAOKE: Неоновый Караоке-Клуб Токио (KTV VIP: неон-розовый + бирюзовый, диско-шар) ── */
+  karaoke: {
+    label: '🎤 Неоновый Караоке-Клуб KTV',
+    themeColor: '#db2777',
+    colorScheme: 'dark',
+    layout: 'theater',
+    fontLink: buildFontLink(['Orbitron:wght@700;800', 'Russo One']),
+    mastheadHtml:
+      '<div class="mh-kar">' +
+        '<span class="mh-kar-badge">VIP KTV · LIVE</span>' +
+        '<span class="mh-kar-title">🎤 КАРАОКЕ-КЛУБ</span>' +
+      '</div>',
+    sceneHtml:
+      '<div class="kar-scene-beam kar-beam-l"></div>' +
+      '<div class="kar-scene-beam kar-beam-r"></div>' +
+      '<div class="kar-scene-floor"></div>',
+    css: `
+body[data-game="karaoke"] {
+  --bg: #12041f;
+  --ac: #ec4899 !important;
+  --ac2: #22d3ee !important;
+  --ink: #fdf2f8;
+  --muted: #c4b5fd;
+  --line: rgba(236, 72, 153, 0.32);
+  --panel: rgba(24, 9, 44, 0.88);
+  --drawer-bg: rgba(18, 6, 33, 0.96);
+  --display: 'Russo One', 'Orbitron', sans-serif;
+  --btn-depth: #831843;
+}
+body[data-game="karaoke"] .pr-bg {
+  background:
+    radial-gradient(55% 48% at 18% 12%, rgba(236, 72, 153, 0.28), transparent 64%),
+    radial-gradient(50% 45% at 84% 16%, rgba(34, 211, 238, 0.24), transparent 62%),
+    radial-gradient(60% 45% at 50% 96%, rgba(168, 85, 247, 0.22), transparent 68%),
+    #12041f;
+}
+.kar-scene-beam {
+  position: absolute; top: -18%; width: 34vw; height: 90vh;
+  filter: blur(22px); opacity: 0.26; transform-origin: top center;
+  animation: karSweep 9s ease-in-out infinite alternate;
+}
+.kar-beam-l { left: 6%; background: linear-gradient(180deg, rgba(236, 72, 153, 0.85), transparent 80%); transform: rotate(-16deg); }
+.kar-beam-r { right: 6%; background: linear-gradient(180deg, rgba(34, 211, 238, 0.85), transparent 80%); transform: rotate(16deg); animation-delay: -4.5s; }
+@keyframes karSweep {
+  from { transform: rotate(-18deg); }
+  to { transform: rotate(18deg); }
+}
+.kar-scene-floor {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 28vh;
+  background: radial-gradient(ellipse at 50% 100%, rgba(236, 72, 153, 0.2), transparent 72%);
+}
+.mh-kar {
+  display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+  padding: 9px 22px; border-radius: 999px;
+  background: linear-gradient(135deg, rgba(46, 12, 74, 0.94), rgba(14, 29, 58, 0.94));
+  border: 2px solid rgba(236, 72, 153, 0.65);
+  box-shadow: 0 0 28px rgba(236, 72, 153, 0.34), inset 0 0 18px rgba(34, 211, 238, 0.16);
+}
+.mh-kar-badge {
+  padding: 3px 9px; border-radius: 999px; font-family: 'Orbitron', monospace; font-size: 10px; font-weight: 800;
+  background: linear-gradient(90deg, #ec4899, #22d3ee); color: #0b0416; letter-spacing: 0.08em;
+}
+.mh-kar-title {
+  font-family: 'Russo One', 'Orbitron', sans-serif; font-size: clamp(16px, 2.5vw, 24px); letter-spacing: 0.06em;
+  color: #ffffff; text-shadow: 0 0 18px rgba(236, 72, 153, 0.6);
+}
+body[data-game="karaoke"] .p-card {
+  background: rgba(24, 9, 44, 0.88);
+  border: 1.5px solid rgba(236, 72, 153, 0.34);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52), 0 0 24px rgba(34, 211, 238, 0.1);
+}
+body[data-game="karaoke"] .p-btn-primary {
+  background: linear-gradient(135deg, #ec4899, #8b5cf6, #22d3ee); color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+body[data-game="karaoke"] .pr-drawer { border-left: 2px solid #ec4899; background: #140726; }
+body[data-game="karaoke"] .pr-chat-log { background: #0c0418; border-color: rgba(236, 72, 153, 0.22); }
+body[data-game="karaoke"] .pr-modal { background: #180930; border-color: #ec4899; }
+`,
+  },
 };
 
 export function getGameTheme(gameId: PartyGameId): GameThemeSpec {

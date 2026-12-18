@@ -3285,7 +3285,8 @@ export const WORLD_CANVAS_SCRIPT: string = String.raw`(function () {
       case 'mafia': return createMafiaScene();
       case 'battleship': return createBattleshipScene();
       case 'dub': return createDubScene();
-      case 'music': return createMusicScene();
+      case 'music':
+      case 'karaoke': return createMusicScene();
       case 'sigame': return createSigameScene();
       case 'quiz': return createQuizScene();
       case 'bluff': return createBluffScene();

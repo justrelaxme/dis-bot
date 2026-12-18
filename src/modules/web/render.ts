@@ -109,6 +109,8 @@ function medalColor(entry: LeaderboardEntry): string {
 const NAV = [
   { href: '/worlds', label: 'Миры' },
   { href: '/games', label: 'Игры' },
+  { href: '/arcade', label: 'Аркада' },
+  { href: '/studio', label: 'Студия' },
   { href: '/krillion', label: 'Krillion' },
   { href: '/apps', label: 'Софт' },
   { href: '/rules', label: 'Правила' },

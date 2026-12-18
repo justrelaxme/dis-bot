@@ -38,6 +38,7 @@ import { registerAppsRoutes } from './apps-page.js';
 import { registerGamesHubRoutes } from './games/routes.js';
 import { registerKrillionRoutes } from './krillion-routes.js';
 import { registerStratRoutes } from './strat-board.js';
+import { registerStudioRoutes } from './studio/routes.js';
 import { registerVodRoutes } from './vod-room.js';
 import { registerWrappedRoutes } from './wrapped-page.js';
 import { registerDeadlockExtrasRoutes } from './deadlock-extras.js';
@@ -164,6 +165,9 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
   registerGamesHubRoutes(server, {
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  registerStudioRoutes(server, {
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
   registerWrappedRoutes(server, {
