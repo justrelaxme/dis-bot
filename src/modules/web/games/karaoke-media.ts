@@ -5,10 +5,11 @@ import { isIP } from 'node:net';
 /**
  * Медиа-ядро и WebRTC-сигналинг для «🎤 Караоке-Клуб» (`karaoke`, `/games/karaoke`):
  * 1. Параллельный поиск синхронизированных текстов (LRCLIB.net) + 30с аудио-превью и HD-обложек (iTunes Search API, 0 ключей).
- * 2. Парсер LRC-формата `[mm:ss.xx]` / `[mm:ss.xxx]` с авто-детекцией припевов (`chorus`) и бриджей (`bridge`).
- * 3. Безопасный SSRF-защищённый прокси iTunes-превью (строго `audio-ssl.itunes.apple.com` и `*.mzstatic.com`) для AudioContext без CORS taint.
- * 4. Ограниченное FIFO-хранилище в RAM (макс. 15 МБ/файл, 30 МБ всего) для пользовательских минусовок `.mp3`/`.wav`/`.ogg`.
- * 5. Лёгкий in-memory WebRTC-сигналинг (SSE + POST) для живого P2P-войса комнаты (< 50 мс).
+ * 2. Автоматический резолвер полных треков и студийных минусовок (Rutube API + YouTube InnerTube, 0 ключей, LRU-кэш 30 мин).
+ * 3. Парсер LRC-формата `[mm:ss.xx]` / `[mm:ss.xxx]` без наложения строк (`endSec <= next.startSec - 0.02`) и с авто-детекцией припевов (`chorus`) и бриджей (`bridge`).
+ * 4. Безопасный SSRF-защищённый прокси iTunes-превью (строго `audio-ssl.itunes.apple.com` и `*.mzstatic.com`) для AudioContext без CORS taint.
+ * 5. Ограниченное FIFO-хранилище в RAM (макс. 15 МБ/файл, 30 МБ всего) для пользовательских минусовок `.mp3`/`.wav`/`.ogg`.
+ * 6. Лёгкий in-memory WebRTC-сигналинг (SSE + POST) для живого P2P-войса комнаты (< 50 мс).
  */
 
 export type KaraokeLineSection = 'verse' | 'chorus' | 'bridge';
@@ -252,7 +253,7 @@ function detectLyricSections(entries: readonly { startSec: number; text: string 
 
 /**
  * Парсит LRC-текст (`[mm:ss.xx]` / `[mm:ss.xxx]`), убирает пустые/инструментальные строки,
- * вычисляет `endSec` (`nextLine.startSec - 0.08`, зажатый в `[1.8s, 9s]`) и определяет припевы (`chorus`).
+ * вычисляет `endSec` строго без наложения на следующую строку (`<= next.startSec - 0.02`) и определяет припевы (`chorus`).
  */
 export function parseLrcLyrics(syncedLrc: string, totalDurationSec?: number): KaraokeLine[] {
   if (!syncedLrc || typeof syncedLrc !== 'string') return [];
@@ -329,16 +330,17 @@ export function parseLrcLyrics(syncedLrc: string, totalDurationSec?: number): Ka
   for (let i = 0; i < deduped.length; i++) {
     const curr = deduped[i]!;
     const next = deduped[i + 1];
-    let rawEnd: number;
+    let endSec: number;
     if (next) {
-      rawEnd = next.startSec - 0.08;
-    } else if (safeTotalDur !== undefined && safeTotalDur > curr.startSec + 0.5) {
-      rawEnd = safeTotalDur;
+      const maxAllowed = Math.max(curr.startSec + 0.35, next.startSec - 0.02);
+      const boundedDur = Math.min(8.5, Math.max(0.35, next.startSec - curr.startSec - 0.02));
+      endSec = round2(Math.min(maxAllowed, curr.startSec + boundedDur));
     } else {
-      rawEnd = curr.startSec + 4.2;
+      const rawEnd =
+        safeTotalDur !== undefined && safeTotalDur > curr.startSec + 0.5 ? safeTotalDur : curr.startSec + 4.2;
+      const clampedDur = Math.max(1.8, Math.min(8.0, rawEnd - curr.startSec));
+      endSec = round2(curr.startSec + clampedDur);
     }
-    const clampedDur = Math.max(1.8, Math.min(9.0, rawEnd - curr.startSec));
-    const endSec = round2(curr.startSec + clampedDur);
 
     lines.push({
       id: `kl-${i + 1}`,
@@ -379,12 +381,19 @@ export function parsePlainLyricsToLines(plainLyrics: string, totalDurationSec = 
 
   return synthetic.map((item, idx) => {
     const next = synthetic[idx + 1];
-    const rawEnd = next ? next.startSec - 0.08 : item.startSec + Math.min(4.5, slot);
-    const dur = Math.max(1.8, Math.min(9.0, rawEnd - item.startSec));
+    let endSec: number;
+    if (next) {
+      const maxAllowed = Math.max(item.startSec + 0.35, next.startSec - 0.02);
+      const boundedDur = Math.min(8.5, Math.max(0.35, next.startSec - item.startSec - 0.02));
+      endSec = round2(Math.min(maxAllowed, item.startSec + boundedDur));
+    } else {
+      const dur = Math.max(1.8, Math.min(8.0, Math.min(4.5, slot)));
+      endSec = round2(item.startSec + dur);
+    }
     return {
       id: `kp-${idx + 1}`,
       startSec: item.startSec,
-      endSec: round2(item.startSec + dur),
+      endSec,
       text: item.text,
       section: sections[idx] ?? 'verse',
     };
@@ -485,6 +494,40 @@ function upgradeArtworkUrl(raw: string | undefined): string {
   return trimmed.replace(/\/\d+x\d+bb\./i, '/600x600bb.').replace('100x100bb', '600x600bb');
 }
 
+function stripLeadingArtistFromTitle(rawTitle: string, rawArtist: string): string {
+  const title = rawTitle.trim();
+  const artist = rawArtist.trim();
+  if (!title || !artist) return title;
+
+  const escaped = artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const directRe = new RegExp(`^${escaped}\\s*[-\\u2013\\u2014]\\s*(.+)$`, 'i');
+  const directMatch = directRe.exec(title);
+  if (directMatch?.[1]) {
+    const stripped = directMatch[1].trim();
+    if (stripped.length >= 2) return stripped;
+  }
+
+  const artistNorm = normalizeMusicKey(artist);
+  if (!artistNorm) return title;
+  for (let i = 0; i < title.length; i++) {
+    const ch = title[i];
+    if (ch !== '-' && ch !== '\u2013' && ch !== '\u2014') continue;
+    const prefixNorm = normalizeMusicKey(title.slice(0, i));
+    if (prefixNorm === artistNorm) {
+      const stripped = title.slice(i + 1).trim();
+      if (stripped.length >= 2) return stripped;
+    }
+  }
+  return title;
+}
+
+function scoreNormalizedTitleMatch(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 60;
+  if (a.length >= 4 && (b.includes(a) || a.includes(b))) return 44;
+  return Math.round(tokenJaccard(a, b) * 48);
+}
+
 function scoreMatchItunesToLrc(
   lrcNormTitle: string,
   lrcNormArtist: string,
@@ -495,13 +538,14 @@ function scoreMatchItunesToLrc(
   const itArtist = normalizeMusicKey(it.artistName ?? '');
   if (!itTitle || !itArtist) return 0;
 
-  let titleScore = 0;
-  if (lrcNormTitle === itTitle) {
-    titleScore = 60;
-  } else if (lrcNormTitle.length >= 4 && (itTitle.includes(lrcNormTitle) || lrcNormTitle.includes(itTitle))) {
-    titleScore = 44;
-  } else {
-    titleScore = Math.round(tokenJaccard(lrcNormTitle, itTitle) * 48);
+  let titleScore = scoreNormalizedTitleMatch(lrcNormTitle, itTitle);
+  if (
+    lrcNormArtist.length >= 2 &&
+    lrcNormTitle.startsWith(`${lrcNormArtist} `) &&
+    lrcNormTitle.length > lrcNormArtist.length + 2
+  ) {
+    const strippedLrcTitle = lrcNormTitle.slice(lrcNormArtist.length + 1).trim();
+    titleScore = Math.max(titleScore, scoreNormalizedTitleMatch(strippedLrcTitle, itTitle));
   }
   if (titleScore < 24) return 0;
 
@@ -576,13 +620,6 @@ async function fetchLrcLibTracks(query: string): Promise<LrcLibItem[]> {
   return raw as LrcLibItem[];
 }
 
-async function fetchLrcLibByArtist(artistName: string): Promise<LrcLibItem[]> {
-  const url = `https://lrclib.net/api/search?artist_name=${encodeURIComponent(artistName)}`;
-  const raw = await fetchJsonTimed(url, SEARCH_TIMEOUT_MS);
-  if (!Array.isArray(raw)) return [];
-  return raw as LrcLibItem[];
-}
-
 async function fetchItunesSongs(query: string, country: 'RU' | 'US'): Promise<ItunesSongItem[]> {
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=12&country=${country}`;
   const raw = await fetchJsonTimed(url, SEARCH_TIMEOUT_MS);
@@ -607,20 +644,15 @@ export async function searchKaraokeTracks(query: string): Promise<KaraokeTrackCa
   }
 
   const hasCyrillic = /[а-яё]/i.test(cleanQuery);
-  const isShortArtistQuery = cleanQuery.split(' ').length <= 2;
 
-  // Always query LRCLIB (+ artist_name for short artist queries like «Кино») + iTunes in parallel
-  const [lrcRes, lrcArtistRes, itunesRuRes, itunesUsRes] = await Promise.allSettled([
+  // Query LRCLIB + iTunes in parallel
+  const [lrcRes, itunesRuRes, itunesUsRes] = await Promise.allSettled([
     fetchLrcLibTracks(cleanQuery),
-    isShortArtistQuery ? fetchLrcLibByArtist(cleanQuery) : Promise.resolve([] as LrcLibItem[]),
     fetchItunesSongs(cleanQuery, 'RU'),
     hasCyrillic ? Promise.resolve([] as ItunesSongItem[]) : fetchItunesSongs(cleanQuery, 'US'),
   ]);
 
-  const lrcRawList: LrcLibItem[] = [
-    ...(lrcRes.status === 'fulfilled' ? lrcRes.value : []),
-    ...(lrcArtistRes.status === 'fulfilled' ? lrcArtistRes.value : []),
-  ];
+  const lrcRawList: LrcLibItem[] = lrcRes.status === 'fulfilled' ? lrcRes.value : [];
   const seenLrcIds = new Set<string>();
   const lrcItems: LrcLibItem[] = [];
   for (const item of lrcRawList) {
@@ -659,8 +691,9 @@ export async function searchKaraokeTracks(query: string): Promise<KaraokeTrackCa
 
   // 1) Process LRCLIB candidates and enrich with best matching iTunes audio preview + HD cover
   for (const item of lrcItems) {
-    const title = (item.trackName ?? item.name ?? '').trim().slice(0, 96);
+    const rawTitle = (item.trackName ?? item.name ?? '').trim();
     const artist = (item.artistName ?? '').trim().slice(0, 80);
+    const title = stripLeadingArtistFromTitle(rawTitle, artist).slice(0, 96);
     if (!title || !artist) continue;
 
     const syncedLyrics = typeof item.syncedLyrics === 'string' ? item.syncedLyrics.trim() : '';
@@ -1087,12 +1120,14 @@ export function getKaraokeAudioStoreStats(): { count: number; totalBytes: number
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 5. YOUTUBE VIDEO ID PARSER
+// 5. YOUTUBE & RUTUBE VIDEO ID PARSERS + AUTOMATIC FULL-TRACK / MINUS RESOLVER
 // ═══════════════════════════════════════════════════════════════════════════
 
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const RUTUBE_ID_RE = /^[a-f0-9]{32}$/i;
 
-export function parseKaraokeYoutubeId(raw: string): string | null {
+export function parseKaraokeYoutubeId(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (YT_ID_RE.test(trimmed)) return trimmed;
@@ -1114,6 +1149,453 @@ export function parseKaraokeYoutubeId(raw: string): string | null {
     return null;
   }
   return null;
+}
+
+export function parseKaraokeRutubeId(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (RUTUBE_ID_RE.test(trimmed)) return trimmed.toLowerCase();
+
+  try {
+    const u = new URL(trimmed);
+    const host = u.hostname.toLowerCase().replace(/^(?:www\.|m\.)/, '');
+    if (host === 'rutube.ru') {
+      const m = /^\/(?:video|play\/embed|shorts)\/([a-f0-9]{32})(?:\/|$)/i.exec(u.pathname);
+      if (m?.[1]) return m[1].toLowerCase();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export interface FullKaraokeMediaResolution {
+  rutubeId: string;
+  rutubeTitle: string;
+  rutubeDurationSec: number;
+  rutubeMinusId: string;
+  rutubeMinusTitle: string;
+  rutubeMinusDurationSec: number;
+  youtubeId: string;
+  youtubeDurationSec: number;
+  youtubeMinusId: string;
+}
+
+const FULL_MEDIA_TIMEOUT_MS = 5_500;
+const FULL_MEDIA_CACHE_TTL_MS = 30 * 60_000;
+const MAX_FULL_MEDIA_CACHE_ENTRIES = 200;
+const BROWSER_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+const fullMediaCache = new Map<string, { ts: number; data: FullKaraokeMediaResolution }>();
+
+interface FullMediaCandidate {
+  id: string;
+  title: string;
+  author: string;
+  durationSec: number;
+}
+
+interface RutubeSearchItem {
+  id?: unknown;
+  title?: unknown;
+  duration?: unknown;
+  author?: { name?: unknown } | null;
+  is_hidden?: unknown;
+  is_deleted?: unknown;
+  is_paid?: unknown;
+  is_locked?: unknown;
+  is_livestream?: unknown;
+}
+
+// Cyrillic-safe word boundaries (JS `\b` fails on Cyrillic letters)
+const MINUS_KEYWORD_RE =
+  /(?:^|[^a-zа-яё0-9])(минус(?:овк[а-яё]*)?|караоке|karaoke|instrumental|инструментал|backing\s+track|off\s+vocal|без\s+вокала|без\s+голоса)(?=$|[^a-zа-яё0-9])/i;
+
+const MINUS_WITH_VOCALS_RE =
+  /(?:^|[^a-zа-яё0-9])(с\s+вокалом|с\s+голосом|with\s+vocals?)(?=$|[^a-zа-яё0-9])/i;
+
+const MINUS_PLUS_RE = /(?:^|[^a-zа-яё0-9])(плюс|plus)(?=$|[^a-zа-яё0-9])/i;
+
+const MINUS_SINGLE_INST_RE =
+  /(?:^|[^a-zа-яё0-9])(для\s+гитар[а-яё]*|guitar\s+backing|drumless|no\s+drums|без\s+ударных|без\s+гитар[а-яё]*|пианино|piano\s+cover)(?=$|[^a-zа-яё0-9])/i;
+
+const HARD_NOISE_RE =
+  /(?:^|[^a-zа-яё0-9])(разбор|аккорды|табы|урок|реакция|reaction|интервью|сборник|лучшие\s+песни|1\s+час|hour|tutorial|lesson|пародия|parody|полный\s+концерт|full\s+album)(?=$|[^a-zа-яё0-9])/gi;
+
+const SOFT_NOISE_RE =
+  /(?:^|[^a-zа-яё0-9])(cover|кавер|8d|slowed|nightcore|sped\s+up|remix|ремикс)(?=$|[^a-zа-яё0-9])/gi;
+
+const LIVE_NOISE_RE = /(?:^|[^a-zа-яё0-9])(live|лайв|концерт|акустика|acoustic)(?=$|[^a-zа-яё0-9])/gi;
+
+const ORIGINAL_AUDIO_BONUS_RE = /(?:^|[^a-zа-яё0-9])(audio|аудио|official|оригинал|hq|hd)(?=$|[^a-zа-яё0-9])/i;
+
+function parseDurationTextToSec(raw: string): number {
+  const clean = raw.trim();
+  if (!clean) return 0;
+  const parts = clean.split(':').map((p) => Number.parseInt(p.trim(), 10));
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return 0;
+  if (parts.length === 2) return parts[0]! * 60 + parts[1]!;
+  if (parts.length === 3) return parts[0]! * 3600 + parts[1]! * 60 + parts[2]!;
+  return 0;
+}
+
+function extractMusicTokens(norm: string): string[] {
+  if (!norm) return [];
+  const all = norm.split(' ').filter(Boolean);
+  const long = all.filter((w) => w.length >= 2);
+  return long.length > 0 ? long : all;
+}
+
+function countTokenHits(tokens: readonly string[], wordSet: ReadonlySet<string>, normText: string): number {
+  let hits = 0;
+  for (const tok of tokens) {
+    if (wordSet.has(tok) || (tok.length >= 4 && normText.includes(tok))) {
+      hits++;
+    }
+  }
+  return hits;
+}
+
+function countFilteredMatches(re: RegExp, rawText: string, queryNorm: string): number {
+  re.lastIndex = 0;
+  const seen = new Set<string>();
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(rawText)) !== null) {
+    const matched = normalizeMusicKey(m[1] ?? '');
+    if (!matched || seen.has(matched)) continue;
+    if (queryNorm && queryNorm.includes(matched)) continue;
+    seen.add(matched);
+  }
+  return seen.size;
+}
+
+interface MatchContext {
+  normArtist: string;
+  normTitle: string;
+  queryNorm: string;
+  artistTokens: readonly string[];
+  titleTokens: readonly string[];
+  targetDurationSec: number;
+  queryHasMinus: boolean;
+}
+
+function scoreFullMediaCandidate(
+  cand: FullMediaCandidate,
+  ctx: MatchContext,
+  mode: 'original' | 'minus',
+): number {
+  if (cand.durationSec < 45 || cand.durationSec > 720) return Number.NEGATIVE_INFINITY;
+
+  const isMinusTitle = MINUS_KEYWORD_RE.test(cand.title);
+  if (mode === 'minus' && !isMinusTitle) return Number.NEGATIVE_INFINITY;
+
+  const candTitleNorm = normalizeMusicKey(cand.title);
+  if (!candTitleNorm) return Number.NEGATIVE_INFINITY;
+  const candAuthorNorm = normalizeMusicKey(cand.author);
+  const candTitleWords = new Set(candTitleNorm.split(' ').filter(Boolean));
+  const candAuthorWords = new Set(candAuthorNorm.split(' ').filter(Boolean));
+
+  const titleHits = countTokenHits(ctx.titleTokens, candTitleWords, candTitleNorm);
+  if (ctx.titleTokens.length > 0) {
+    if (titleHits === 0) return Number.NEGATIVE_INFINITY;
+    if (ctx.titleTokens.length >= 2 && titleHits / ctx.titleTokens.length < 0.5) {
+      return Number.NEGATIVE_INFINITY;
+    }
+  }
+
+  let score = 0;
+  if (ctx.titleTokens.length > 0) {
+    score += Math.round((titleHits / ctx.titleTokens.length) * 55);
+  }
+  if (ctx.normTitle.length >= 3 && candTitleNorm.includes(ctx.normTitle)) {
+    score += 14;
+  }
+
+  if (ctx.artistTokens.length > 0) {
+    const artistTitleHits = countTokenHits(ctx.artistTokens, candTitleWords, candTitleNorm);
+    const artistAuthorHits = countTokenHits(ctx.artistTokens, candAuthorWords, candAuthorNorm);
+    if (artistTitleHits > 0) {
+      score += Math.round((artistTitleHits / ctx.artistTokens.length) * 45);
+    } else if (artistAuthorHits > 0) {
+      score += Math.round((artistAuthorHits / ctx.artistTokens.length) * 32);
+    } else {
+      score -= 48;
+    }
+  }
+
+  if (ctx.targetDurationSec > 0) {
+    const diff = Math.abs(cand.durationSec - ctx.targetDurationSec);
+    if (diff <= 6) score += 55;
+    else if (diff <= 15) score += 38;
+    else if (diff <= 30) score += 20;
+    else if (diff <= 60) score += 5;
+    else score -= Math.min(55, 10 + Math.round((diff - 60) * 0.45));
+  }
+
+  score -= countFilteredMatches(HARD_NOISE_RE, cand.title, ctx.queryNorm) * 85;
+  score -= countFilteredMatches(SOFT_NOISE_RE, cand.title, ctx.queryNorm) * 55;
+  score -= countFilteredMatches(LIVE_NOISE_RE, cand.title, ctx.queryNorm) * 24;
+
+  if (mode === 'original') {
+    if (isMinusTitle && !ctx.queryHasMinus) score -= 70;
+    if (ORIGINAL_AUDIO_BONUS_RE.test(cand.title)) score += 6;
+  } else {
+    if (MINUS_WITH_VOCALS_RE.test(cand.title)) score -= 130;
+    if (MINUS_PLUS_RE.test(cand.title)) score -= 60;
+    if (MINUS_SINGLE_INST_RE.test(cand.title)) score -= 35;
+    score += 10;
+  }
+
+  return score;
+}
+
+function pickBestFullCandidate(
+  candidates: readonly FullMediaCandidate[],
+  ctx: MatchContext,
+  mode: 'original' | 'minus',
+  minScore: number,
+): FullMediaCandidate | null {
+  let best: FullMediaCandidate | null = null;
+  let bestScore = minScore - 1;
+  for (const cand of candidates) {
+    const s = scoreFullMediaCandidate(cand, ctx, mode);
+    if (s > bestScore) {
+      bestScore = s;
+      best = cand;
+    }
+  }
+  return best;
+}
+
+async function fetchRutubeSearchCandidates(query: string): Promise<FullMediaCandidate[]> {
+  const url = `https://rutube.ru/api/search/video/?query=${encodeURIComponent(query)}&page=1`;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), FULL_MEDIA_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      signal: ac.signal,
+      headers: {
+        'user-agent': BROWSER_USER_AGENT,
+        accept: 'application/json',
+      },
+    });
+    if (!res.ok) return [];
+    const raw = (await res.json()) as { results?: unknown };
+    if (!raw || !Array.isArray(raw.results)) return [];
+
+    const out: FullMediaCandidate[] = [];
+    for (const entry of (raw.results as RutubeSearchItem[]).slice(0, 50)) {
+      if (!entry || typeof entry !== 'object') continue;
+      if (entry.is_hidden || entry.is_deleted || entry.is_paid || entry.is_locked || entry.is_livestream) {
+        continue;
+      }
+      const id = parseKaraokeRutubeId(entry.id);
+      const title = typeof entry.title === 'string' ? entry.title.trim() : '';
+      const durationSec = typeof entry.duration === 'number' && Number.isFinite(entry.duration) ? Math.round(entry.duration) : 0;
+      const author = typeof entry.author?.name === 'string' ? entry.author.name.trim() : '';
+      if (!id || !title || durationSec <= 0) continue;
+      out.push({ id, title, author, durationSec });
+    }
+    return out;
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractYoutubeText(node: unknown): string {
+  if (!node || typeof node !== 'object') return '';
+  const rec = node as { simpleText?: unknown; runs?: unknown };
+  if (typeof rec.simpleText === 'string') return rec.simpleText;
+  if (Array.isArray(rec.runs)) {
+    return rec.runs
+      .map((r) => (r && typeof r === 'object' && typeof (r as { text?: unknown }).text === 'string' ? (r as { text: string }).text : ''))
+      .join('');
+  }
+  return '';
+}
+
+function collectYoutubeVideoRenderers(root: unknown, maxItems = 40): FullMediaCandidate[] {
+  const out: FullMediaCandidate[] = [];
+  const seen = new Set<string>();
+
+  const walk = (node: unknown, depth: number): void => {
+    if (out.length >= maxItems || depth > 25 || !node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        walk(item, depth + 1);
+        if (out.length >= maxItems) return;
+      }
+      return;
+    }
+
+    const rec = node as Record<string, unknown>;
+    const vr = rec.videoRenderer;
+    if (vr && typeof vr === 'object' && !Array.isArray(vr)) {
+      const vrRec = vr as Record<string, unknown>;
+      const videoId = typeof vrRec.videoId === 'string' ? vrRec.videoId.trim() : '';
+      if (YT_ID_RE.test(videoId) && !seen.has(videoId)) {
+        const title = extractYoutubeText(vrRec.title).trim();
+        const lenText = extractYoutubeText(vrRec.lengthText).trim();
+        const durationSec = parseDurationTextToSec(lenText);
+        const author = extractYoutubeText(vrRec.ownerText ?? vrRec.longBylineText).trim();
+        if (title && durationSec > 0) {
+          seen.add(videoId);
+          out.push({ id: videoId, title, author, durationSec });
+        }
+      }
+      return;
+    }
+
+    for (const val of Object.values(rec)) {
+      walk(val, depth + 1);
+      if (out.length >= maxItems) return;
+    }
+  };
+
+  walk(root, 0);
+  return out;
+}
+
+async function fetchYoutubeInnerTubeCandidates(query: string): Promise<FullMediaCandidate[]> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), FULL_MEDIA_TIMEOUT_MS);
+  try {
+    const res = await fetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
+      method: 'POST',
+      signal: ac.signal,
+      headers: {
+        'content-type': 'application/json',
+        'user-agent': BROWSER_USER_AGENT,
+      },
+      body: JSON.stringify({
+        context: {
+          client: {
+            clientName: 'WEB',
+            clientVersion: '2.20241001.01.00',
+            hl: 'ru',
+            gl: 'RU',
+          },
+        },
+        query,
+      }),
+    });
+    if (!res.ok) return [];
+    const raw: unknown = await res.json();
+    return collectYoutubeVideoRenderers(raw);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Автоматически подбирает полную студийную дорожку и студийную минусовку на Rutube и YouTube (без API-ключей и VPN).
+ * Использует кириллически-безопасный скоринг по совпадению артиста/трека, близости длительности к LRC и фильтрации шума.
+ */
+export async function resolveFullKaraokeMedia(
+  artist: string,
+  title: string,
+  targetDurationSec = 0,
+): Promise<FullKaraokeMediaResolution> {
+  const empty: FullKaraokeMediaResolution = {
+    rutubeId: '',
+    rutubeTitle: '',
+    rutubeDurationSec: 0,
+    rutubeMinusId: '',
+    rutubeMinusTitle: '',
+    rutubeMinusDurationSec: 0,
+    youtubeId: '',
+    youtubeDurationSec: 0,
+    youtubeMinusId: '',
+  };
+
+  const cleanArtist = artist.replace(/\s+/g, ' ').trim().slice(0, 80);
+  const cleanTitle = stripLeadingArtistFromTitle(title.replace(/\s+/g, ' ').trim(), cleanArtist).slice(0, 96);
+  if (!cleanArtist && !cleanTitle) return empty;
+
+  const safeTargetDur =
+    typeof targetDurationSec === 'number' && Number.isFinite(targetDurationSec) && targetDurationSec > 10
+      ? Math.round(targetDurationSec)
+      : 0;
+
+  const normArtist = normalizeMusicKey(cleanArtist);
+  const normTitle = normalizeMusicKey(cleanTitle);
+  const cacheKey = `${normArtist}::${normTitle}::${Math.round(safeTargetDur / 5)}`;
+
+  const now = Date.now();
+  const cached = fullMediaCache.get(cacheKey);
+  if (cached) {
+    if (now - cached.ts < FULL_MEDIA_CACHE_TTL_MS) {
+      // Refresh LRU position
+      fullMediaCache.delete(cacheKey);
+      fullMediaCache.set(cacheKey, cached);
+      return cached.data;
+    }
+    fullMediaCache.delete(cacheKey);
+  }
+
+  const baseQuery = `${cleanArtist} ${cleanTitle}`.trim();
+  const hasCyrillic = /[а-яё]/i.test(baseQuery);
+  const minusSuffix = hasCyrillic ? 'минус' : 'karaoke instrumental';
+  const minusQuery = `${baseQuery} ${minusSuffix}`.trim();
+  const ytOriginalQuery = `${baseQuery} audio`.trim();
+
+  const [rtOrigRes, rtMinusRes, ytOrigRes, ytMinusRes] = await Promise.allSettled([
+    fetchRutubeSearchCandidates(baseQuery),
+    fetchRutubeSearchCandidates(minusQuery),
+    fetchYoutubeInnerTubeCandidates(ytOriginalQuery),
+    fetchYoutubeInnerTubeCandidates(minusQuery),
+  ]);
+
+  const rtOrigList = rtOrigRes.status === 'fulfilled' ? rtOrigRes.value : [];
+  const rtMinusList = rtMinusRes.status === 'fulfilled' ? rtMinusRes.value : [];
+  const ytOrigList = ytOrigRes.status === 'fulfilled' ? ytOrigRes.value : [];
+  const ytMinusList = ytMinusRes.status === 'fulfilled' ? ytMinusRes.value : [];
+
+  const ctx: MatchContext = {
+    normArtist,
+    normTitle,
+    queryNorm: `${normArtist} ${normTitle}`.trim(),
+    artistTokens: extractMusicTokens(normArtist),
+    titleTokens: extractMusicTokens(normTitle),
+    targetDurationSec: safeTargetDur,
+    queryHasMinus: MINUS_KEYWORD_RE.test(baseQuery),
+  };
+
+  const bestRtOrig = pickBestFullCandidate(rtOrigList, ctx, 'original', 25);
+  const bestRtMinus =
+    pickBestFullCandidate(rtMinusList, ctx, 'minus', 20) ??
+    pickBestFullCandidate(rtOrigList, ctx, 'minus', 25);
+  const bestYtOrig = pickBestFullCandidate(ytOrigList, ctx, 'original', 25);
+  const bestYtMinus =
+    pickBestFullCandidate(ytMinusList, ctx, 'minus', 20) ??
+    pickBestFullCandidate(ytOrigList, ctx, 'minus', 25);
+
+  const resolved: FullKaraokeMediaResolution = {
+    rutubeId: bestRtOrig?.id ?? '',
+    rutubeTitle: bestRtOrig?.title.slice(0, 140) ?? '',
+    rutubeDurationSec: bestRtOrig?.durationSec ?? 0,
+    rutubeMinusId: bestRtMinus?.id ?? '',
+    rutubeMinusTitle: bestRtMinus?.title.slice(0, 140) ?? '',
+    rutubeMinusDurationSec: bestRtMinus?.durationSec ?? 0,
+    youtubeId: bestYtOrig?.id ?? '',
+    youtubeDurationSec: bestYtOrig?.durationSec ?? 0,
+    youtubeMinusId: bestYtMinus?.id ?? '',
+  };
+
+  // Bounded LRU cache (max 200 entries)
+  while (fullMediaCache.size >= MAX_FULL_MEDIA_CACHE_ENTRIES) {
+    const oldestKey = fullMediaCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    fullMediaCache.delete(oldestKey);
+  }
+  fullMediaCache.set(cacheKey, { ts: now, data: resolved });
+  return resolved;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

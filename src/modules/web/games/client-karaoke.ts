@@ -1,318 +1,472 @@
 /**
- * Клиентский скрипт для бесшовного караоке-клуба «🎤 Tokyo Neon KTV» (`karaoke`, `/games/karaoke`).
+ * Клиентский скрипт для бесшовного караоке-клуба «Shibuya Velvet VIP KTV» (`karaoke`, `/games/karaoke`).
  *
  * Архитектура:
- * - Bespoke Tokyo Neon KTV VIP Club визуальный стиль (Shibuya neon magenta/cyan/gold, 60 FPS disco spotlight & spectrum canvas)
- * - Реальный 3-режимный WebAudio DSP Vocal Remover:
- *   Mid-Side Center-Channel Canceller (`L - R`) + Sub-Bass Rescue (`< 180 Hz` LP `L + R`) +
- *   Center Vocal Band (`220–4500 Hz` crossfade: Под плюс / С бэками / Минус) + Limiter + Spectrum Analyser
- * - Караоке-Эхо (синтетический концертный Hall Reverb ConvolverNode + опциональный монитор в наушники)
- *   + живой анализатор энергии и тональности голоса (RMS + Autocorrelation Pitch Detector)
- * - Живой WebRTC P2P голосовой канал (`/rtc-events` + `/rtc-signal`) с Авто-Гейтом / Открытым микрофоном
- *   и реактивными неоновыми кольцами уровня голоса вокруг аватаров всех певцов
- * - Лобби: поиск треков и синхронных субтитров (8 хит-чипов), загрузка своего `.mp3`/`.wav`,
- *   привязка YouTube с подстройкой синхрона `±0.5с`, 3 режима распределения строк + предпросмотр ролей
- * - Сцена: гигантский KTV-телесуфлёр с плавным пословным градиентным свайпом, бейджем «Готовься!»,
- *   челленджами хаоса, живым пультом и неоновым подиумом звёзд с аплодисментами
+ * - Визуальный язык «Shibuya Velvet & Smoked Brass VIP KTV Lounge»: обсидиановый бархат `#0d0a11` / `#14101a`,
+ *   шлифованный металл `#1b1622`, акцент Velvet Ruby `#e11d48` / `#f43f5e`, шампанская латунь `#f0c674`,
+ *   тёплый пергамент `#faf6ef`, волосяные рамки и чистая геометрия SVG без неонового шума.
+ * - Асимметричное лобби 2 колонки: слева липкая виниловая дека (конверт + выезжающий и крутящийся винил,
+ *   авто-резолв полного трека Rutube + студийный минус, переключатель источника в 1 клик, кнопка «Выйти на сцену»,
+ *   студийные регуляторы), справа каталог-тачбук Apple Music / DAM KTV со строками треков и выдвижной схемой ролей.
+ * - Автоматическое воспроизведение полных треков через официальный Rutube IFrame (`postMessage` API с 60 FPS
+ *   интерполяцией часов, обработкой рекламы и живым бесшовным переключением Оригинал ↔ Студийный минус) + YouTube IFrame API.
+ * - Реальный 3-режимный WebAudio DSP Vocal Remover для загруженных `.mp3`/`.wav` и превью:
+ *   Mid-Side Center-Channel Canceller (`L - R`) + Sub-Bass Rescue (`< 180 Hz`) + Center Vocal Band (`220–4500 Hz`) + Limiter.
+ * - Караоке-Эхо (концертный Hall Reverb ConvolverNode + монитор в наушники) + автокорреляционный Pitch/Energy детектор.
+ * - Живой WebRTC P2P голосовой канал (`/rtc-events` + `/rtc-signal`) с Авто-Гейтом и живыми кольцами уровня голоса.
+ * - Точный пословный свайп телесуфлёра (строгий непересекающийся выбор строки, плавный старт строго с 0.0% 1-го слова,
+ *   подсветка Apple Music Sing в тёплом шампанском золоте, тонкая подстройка синхрона `±0.2с` / `±0.5с`).
  *
- * Vanilla ES2020, без внешних зависимостей, `lastSig`-защита от сброса ввода/аудио/WebRTC при чате.
+ * Vanilla ES2020, без внешних зависимостей, `lastSig`-защита от сброса ввода/аудио/Rutube/YouTube/WebRTC при чате.
  */
 
 export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   var API = window.PARTY_API;
   if (!API) return;
 
-  // ── 1. Inject Bespoke Tokyo Neon KTV VIP Club CSS ──
+  // ── 1. Inject Bespoke "Shibuya Velvet & Smoked Brass VIP KTV Lounge" CSS ──
   API.injectStyle('karKtvCss',
-    /* Global KTV neon accents & layout overrides */
-    'body[data-game="karaoke"]{--kar-pink:#ff2e97;--kar-cyan:#00f0ff;--kar-gold:#ffd166;--kar-violet:#a855f7;--kar-bg:#080512;--kar-card:rgba(16,9,32,0.88)}' +
-    '.kar-wrap{display:flex;flex-direction:column;gap:14px;width:100%;padding-bottom:84px}' +
+    /* Palette tokens & layout base */
+    'body[data-game="karaoke"]{' +
+      '--kar-bg:#0d0a11;--kar-surface:#14101a;--kar-metal:#1b1622;--kar-metal-hi:#241e2e;' +
+      '--kar-ruby:#e11d48;--kar-ruby-hi:#f43f5e;--kar-ruby-deep:#9f1239;' +
+      '--kar-brass:#f0c674;--kar-brass-soft:rgba(240,198,116,0.14);' +
+      '--kar-ink:#faf6ef;--kar-muted:#a89eb0;--kar-dim:#746a7d;' +
+      '--kar-hair:rgba(255,244,228,0.10);--kar-hair-hi:rgba(255,244,228,0.18);--kar-sage:#6ee7b7' +
+    '}' +
+    '.kar-wrap{display:flex;flex-direction:column;gap:16px;width:100%;padding-bottom:96px;color:var(--kar-ink,#faf6ef)}' +
+    '.kar-svg{display:inline-block;vertical-align:middle;flex-shrink:0}' +
+    '.hidden{display:none!important}' +
 
-    /* Neon KTV Marquee Header */
-    '.kar-marquee{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;' +
-    'padding:13px 18px;border-radius:16px;overflow:hidden;' +
-    'background:radial-gradient(circle at 10% 0%,rgba(255,46,151,0.22),transparent 52%),radial-gradient(circle at 92% 100%,rgba(0,240,255,0.18),transparent 55%),linear-gradient(135deg,#150929 0%,#0b0618 65%,#190a2b 100%);' +
-    'border:1.5px solid rgba(255,46,151,0.48);' +
-    'box-shadow:0 14px 36px rgba(0,0,0,0.58),0 0 28px rgba(255,46,151,0.16),inset 0 1px 0 rgba(0,240,255,0.22)}' +
-    '.kar-marquee::after{content:"";position:absolute;inset:0;pointer-events:none;' +
-    'background:repeating-linear-gradient(180deg,rgba(255,255,255,0.025) 0 1px,transparent 1px 4px)}' +
-    '.kar-sign-pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;' +
-    'background:rgba(255,46,151,0.16);border:1.5px solid #ff2e97;color:#ffd6ec;' +
-    'font-family:var(--mono);font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;' +
-    'box-shadow:0 0 18px rgba(255,46,151,0.42)}' +
-    '.kar-live-dot{width:8px;height:8px;border-radius:50%;background:#ff2e97;box-shadow:0 0 10px #ff2e97;' +
-    'animation:karNeonBlink 1s ease-in-out infinite alternate}' +
-    '.kar-sign-pill.cyan{background:rgba(0,240,255,0.14);border-color:#00f0ff;color:#cffafe;box-shadow:0 0 18px rgba(0,240,255,0.34)}' +
-    '.kar-sign-pill.cyan .kar-live-dot{background:#00f0ff;box-shadow:0 0 10px #00f0ff}' +
-    '.kar-sign-pill.gold{background:rgba(255,209,102,0.16);border-color:#ffd166;color:#fef3c7;box-shadow:0 0 18px rgba(255,209,102,0.35)}' +
-    '.kar-sign-pill.gold .kar-live-dot{background:#ffd166;box-shadow:0 0 10px #ffd166}' +
-    '@keyframes karNeonBlink{from{opacity:0.45;transform:scale(0.85)}to{opacity:1;transform:scale(1.2)}}' +
+    /* ── LOBBY: 2-COLUMN ASYMMETRIC VINYL TURNTABLE + KTV TOUCHBOOK ── */
+    '.kar-lobby-grid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;align-items:start}' +
 
-    /* Live Voice Bar Pill */
-    '.kar-voice-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
-    '.kar-mic-btn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;cursor:pointer;' +
-    'border:1.5px solid rgba(0,240,255,0.48);background:rgba(0,240,255,0.12);color:#e0faff;' +
-    'font-size:12px;font-weight:800;transition:transform 0.1s,box-shadow 0.15s,background 0.15s,border-color 0.15s}' +
-    '.kar-mic-btn:hover{transform:translateY(-1px);border-color:#00f0ff;box-shadow:0 0 20px rgba(0,240,255,0.35)}' +
-    '.kar-mic-btn.on{background:linear-gradient(135deg,#ff2e97,#a855f7);border-color:#ffd6ec;color:#fff;' +
-    'box-shadow:0 0 24px rgba(255,46,151,0.55)}' +
-    '.kar-mic-btn.muted{background:rgba(244,63,94,0.2);border-color:#f43f5e;color:#fecdd3}' +
-    '.kar-mic-meter{width:46px;height:7px;border-radius:999px;background:rgba(255,255,255,0.14);overflow:hidden;display:inline-block;vertical-align:middle}' +
-    '.kar-mic-meter-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#34d399,#00f0ff,#ff2e97);transition:width 0.06s linear}' +
+    /* Left Sticky VIP Vinyl Deck Console */
+    '.kar-deck-panel{position:sticky;top:64px;display:flex;flex-direction:column;' +
+      'background:linear-gradient(180deg,#16111e 0%,#0f0b15 100%);' +
+      'border:1px solid var(--kar-hair,rgba(255,244,228,0.10));border-radius:14px;overflow:hidden;' +
+      'box-shadow:0 24px 54px rgba(0,0,0,0.56),inset 0 1px 0 rgba(255,244,228,0.06)}' +
+    '.kar-deck-top{padding:20px 20px 18px;display:flex;flex-direction:column;gap:14px;' +
+      'background:radial-gradient(ellipse at 50% 0%,rgba(240,198,116,0.07),transparent 65%)}' +
 
-    /* Neon KTV Card */
-    '.kar-card{position:relative;padding:16px 18px;border-radius:16px;' +
-    'background:linear-gradient(155deg,rgba(24,13,46,0.92) 0%,rgba(11,6,24,0.95) 100%);' +
-    'border:1.5px solid rgba(168,85,247,0.34);' +
-    'box-shadow:0 16px 38px rgba(0,0,0,0.52),inset 0 1px 0 rgba(255,255,255,0.08)}' +
-    '.kar-card.neon-pink{border-color:rgba(255,46,151,0.48);box-shadow:0 16px 40px rgba(0,0,0,0.54),0 0 26px rgba(255,46,151,0.14)}' +
-    '.kar-card.neon-cyan{border-color:rgba(0,240,255,0.42);box-shadow:0 16px 40px rgba(0,0,0,0.54),0 0 24px rgba(0,240,255,0.12)}' +
+    /* Physical Vinyl Sleeve + Peeking Spinning Record */
+    '.kar-vinyl-stage{position:relative;height:148px;display:flex;align-items:center;justify-content:center;padding-right:34px;user-select:none}' +
+    '.kar-vinyl-wrap{position:relative;width:136px;height:136px;cursor:pointer}' +
+    '.kar-vinyl-disc{position:absolute;top:4px;left:4px;width:128px;height:128px;border-radius:50%;' +
+      'background:radial-gradient(circle at center,#0d0a11 0 11%,#f0c674 11% 29%,#221b2b 29% 31%,transparent 31%),' +
+      'repeating-radial-gradient(circle at center,#120e17 0 2px,#1e1826 2px 3.6px,#0b0810 3.6px 5.2px);' +
+      'box-shadow:0 10px 26px rgba(0,0,0,0.72),inset 0 0 0 1px rgba(255,244,228,0.12);' +
+      'transform:translateX(0);transition:transform 0.55s cubic-bezier(0.22,1,0.36,1)}' +
+    '.kar-vinyl-disc::after{content:"";position:absolute;inset:0;border-radius:50%;' +
+      'background:conic-gradient(from 25deg,rgba(255,244,228,0.11) 0 18deg,transparent 42deg 185deg,rgba(240,198,116,0.09) 205deg 225deg,transparent 255deg 360deg);' +
+      'pointer-events:none}' +
+    '.kar-vinyl-wrap.loaded .kar-vinyl-disc{transform:translateX(46px)}' +
+    '.kar-vinyl-disc-rotor{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center}' +
+    '.kar-vinyl-wrap.spinning .kar-vinyl-disc-rotor{animation:karVinylSpin 3.4s linear infinite}' +
+    '.kar-vinyl-spindle{width:7px;height:7px;border-radius:50%;background:#0d0a11;border:1px solid rgba(255,244,228,0.28);z-index:2}' +
+    '@keyframes karVinylSpin{to{transform:rotate(360deg)}}' +
+    '.kar-sleeve{position:relative;z-index:3;width:136px;height:136px;border-radius:5px;overflow:hidden;' +
+      'background:linear-gradient(145deg,#211a2b,#110d17);' +
+      'border:1px solid rgba(255,244,228,0.16);' +
+      'box-shadow:0 14px 32px rgba(0,0,0,0.68),inset 3px 0 6px rgba(255,244,228,0.06)}' +
+    '.kar-sleeve img{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.kar-sleeve-ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;' +
+      'color:var(--kar-brass,#f0c674);background:radial-gradient(circle at 30% 25%,rgba(225,29,72,0.16),transparent 62%),#15101d}' +
+    '.kar-sleeve-ph span{font-family:var(--mono);font-size:9px;letter-spacing:0.18em;color:var(--kar-dim,#746a7d);text-transform:uppercase}' +
+    '.kar-sleeve-play{position:absolute;right:7px;bottom:7px;width:28px;height:28px;border-radius:50%;' +
+      'display:grid;place-items:center;background:rgba(13,10,17,0.84);color:var(--kar-ink,#faf6ef);' +
+      'border:1px solid rgba(240,198,116,0.42);backdrop-filter:blur(6px);transition:transform 0.14s,background 0.14s}' +
+    '.kar-vinyl-wrap:hover .kar-sleeve-play{background:var(--kar-ruby,#e11d48);border-color:rgba(255,244,228,0.4);transform:scale(1.06)}' +
 
-    /* Lobby Hero Selected Track Card */
-    '.kar-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}' +
-    '.kar-hero-left{display:flex;align-items:center;gap:16px;flex:1;min-width:260px}' +
-    '.kar-cover-wrap{position:relative;width:88px;height:88px;border-radius:14px;flex-shrink:0;overflow:hidden;' +
-    'border:2px solid rgba(255,46,151,0.65);box-shadow:0 0 26px rgba(255,46,151,0.34),0 10px 22px rgba(0,0,0,0.6);' +
-    'background:radial-gradient(circle at 30% 30%,#3b1259,#0c061a)}' +
-    '.kar-cover-img{width:100%;height:100%;object-fit:cover;display:block}' +
-    '.kar-cover-disc{width:100%;height:100%;display:grid;place-items:center;font-size:36px;' +
-    'background:conic-gradient(from 0deg,#1c0a33,#ff2e97,#120724,#00f0ff,#1c0a33);animation:karSpin 9s linear infinite}' +
-    '@keyframes karSpin{to{transform:rotate(360deg)}}' +
-    '.kar-track-title{margin:0;font-family:var(--display);font-size:clamp(18px,2.4vw,25px);font-weight:800;color:#fff;' +
-    'text-shadow:0 0 18px rgba(255,46,151,0.45);line-height:1.18}' +
-    '.kar-track-artist{font-size:13.5px;font-weight:700;color:#7dd3fc;margin-top:3px}' +
-    '.kar-meta-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}' +
-    '.kar-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;' +
-    'font-family:var(--mono);font-size:10.5px;font-weight:800;border:1px solid rgba(255,255,255,0.18);' +
-    'background:rgba(255,255,255,0.06);color:#e2e8f0}' +
-    '.kar-badge.ok{background:rgba(52,211,153,0.15);border-color:rgba(52,211,153,0.58);color:#a7f3d0}' +
-    '.kar-badge.cyan{background:rgba(0,240,255,0.14);border-color:rgba(0,240,255,0.55);color:#bae6fd}' +
-    '.kar-badge.pink{background:rgba(255,46,151,0.16);border-color:rgba(255,46,151,0.58);color:#fbcfe8}' +
-    '.kar-badge.gold{background:rgba(255,209,102,0.16);border-color:rgba(255,209,102,0.58);color:#fef08a}' +
+    /* Deck Track Identity & Resolve Status */
+    '.kar-deck-id{display:flex;flex-direction:column;gap:4px;min-width:0}' +
+    '.kar-kicker{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--kar-brass,#f0c674)}' +
+    '.kar-deck-title{margin:0;font-family:var(--display);font-size:18px;font-weight:700;line-height:1.22;color:var(--kar-ink,#faf6ef);' +
+      'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+    '.kar-deck-artist{font-size:13px;font-weight:500;color:var(--kar-muted,#a89eb0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.kar-deck-meta{font-family:var(--mono);font-size:11px;color:var(--kar-dim,#746a7d);margin-top:3px;line-height:1.45}' +
+    '.kar-resolve-line{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--kar-brass,#f0c674);min-height:18px;margin-top:2px}' +
+    '.kar-resolve-line.dim{color:var(--kar-dim,#746a7d)}' +
+    '.kar-pulse-dot{width:6px;height:6px;border-radius:50%;background:var(--kar-brass,#f0c674);flex-shrink:0;animation:karPulse 1.1s ease-in-out infinite}' +
+    '.kar-pulse-dot.ready{background:var(--kar-sage,#6ee7b7);animation:none}' +
+    '.kar-pulse-dot.ruby{background:var(--kar-ruby-hi,#f43f5e)}' +
+    '@keyframes karPulse{0%,100%{opacity:0.35;transform:scale(0.85)}50%{opacity:1;transform:scale(1.15)}}' +
 
-    /* Giant Neon Go On Stage CTA */
-    '.kar-go-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;' +
-    'padding:15px 28px;border-radius:14px;cursor:pointer;border:2px solid #ffb3da;' +
-    'background:linear-gradient(135deg,#ff2e97 0%,#c026d3 52%,#6366f1 100%);color:#fff;' +
-    'font-family:var(--display);font-size:clamp(15px,2vw,19px);font-weight:800;letter-spacing:0.04em;text-transform:uppercase;' +
-    'text-shadow:0 2px 10px rgba(9,3,22,0.7);' +
-    'box-shadow:0 6px 0 #700f46,0 14px 36px rgba(255,46,151,0.5),0 0 36px rgba(0,240,255,0.28);' +
-    'transition:transform 0.08s,filter 0.14s,box-shadow 0.1s}' +
-    '.kar-go-btn:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-2px);' +
-    'box-shadow:0 8px 0 #700f46,0 18px 42px rgba(255,46,151,0.62),0 0 44px rgba(0,240,255,0.38)}' +
-    '.kar-go-btn:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 #700f46}' +
-    '.kar-go-btn:disabled{opacity:0.5;cursor:not-allowed}' +
+    /* 1-Click Audio Source Segmented Strip */
+    '.kar-src-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:9px;' +
+      'background:#0b0810;border:1px solid var(--kar-hair,rgba(255,244,228,0.10))}' +
+    '.kar-src-btn{padding:6px 5px;border-radius:6px;border:1px solid transparent;background:transparent;' +
+      'color:var(--kar-dim,#746a7d);font-family:var(--mono);font-size:10.5px;font-weight:700;cursor:pointer;' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color 0.14s,background 0.14s,border-color 0.14s}' +
+    '.kar-src-btn:hover:not(:disabled){color:var(--kar-ink,#faf6ef);background:rgba(255,244,228,0.04)}' +
+    '.kar-src-btn.active{background:var(--kar-metal-hi,#241e2e);color:var(--kar-brass,#f0c674);border-color:rgba(240,198,116,0.34)}' +
+    '.kar-src-btn:disabled{opacity:0.34;cursor:not-allowed}' +
 
-    /* Source Tabs (Search / Upload / YouTube) */
-    '.kar-tabs{display:flex;gap:7px;flex-wrap:wrap}' +
-    '.kar-tab{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:11px;cursor:pointer;' +
-    'border:1.5px solid rgba(168,85,247,0.32);background:rgba(16,9,32,0.84);color:#d8ccf0;' +
-    'font-size:12.5px;font-weight:800;transition:transform 0.1s,border-color 0.14s,background 0.14s,color 0.14s}' +
-    '.kar-tab:hover{border-color:#00f0ff;color:#fff;transform:translateY(-1px)}' +
-    '.kar-tab.active{background:linear-gradient(135deg,#ff2e97,#a855f7);border-color:#ffb3da;color:#fff;' +
-    'box-shadow:0 6px 20px rgba(255,46,151,0.36)}' +
+    /* Sculpted Velvet Ruby Primary CTA Push-Button */
+    '.kar-stage-cta{position:relative;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:9px;' +
+      'padding:14px 20px;border-radius:10px;cursor:pointer;' +
+      'background:linear-gradient(180deg,#f43f5e 0%,#e11d48 52%,#be123c 100%);' +
+      'border:1px solid rgba(255,232,236,0.28);color:#faf6ef;' +
+      'font-family:var(--display);font-size:14.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;' +
+      'text-shadow:0 1px 2px rgba(52,5,18,0.55);' +
+      'box-shadow:inset 0 1px 0 rgba(255,240,244,0.36),0 4px 0 #7f0d2a,0 12px 28px rgba(225,29,72,0.32);' +
+      'transition:transform 0.08s,box-shadow 0.16s,filter 0.16s}' +
+    '.kar-stage-cta:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px);' +
+      'box-shadow:inset 0 1px 0 rgba(255,240,244,0.46),0 5px 0 #7f0d2a,0 14px 34px rgba(225,29,72,0.42),0 0 22px rgba(240,198,116,0.22)}' +
+    '.kar-stage-cta:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,240,244,0.24),0 1px 0 #7f0d2a}' +
+    '.kar-stage-cta:disabled{opacity:0.42;cursor:not-allowed;filter:saturate(0.45)}' +
+    '.kar-wait-note{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:9px;' +
+      'background:rgba(240,198,116,0.06);border:1px solid rgba(240,198,116,0.24);' +
+      'font-family:var(--mono);font-size:11px;font-weight:600;color:var(--kar-brass,#f0c674);text-align:center}' +
 
-    /* Search Bar & 8 Instant Hit Chips */
-    '.kar-search-form{display:flex;gap:8px;align-items:center}' +
-    '.kar-search-input{flex:1;min-width:0;padding:11px 14px;border-radius:12px;' +
-    'border:1.5px solid rgba(0,240,255,0.35);background:rgba(8,5,20,0.92);color:#fff;' +
-    'font-size:14px;font-weight:600;outline:none;transition:border-color 0.15s,box-shadow 0.15s}' +
-    '.kar-search-input:focus{border-color:#ff2e97;box-shadow:0 0 0 3px rgba(255,46,151,0.22)}' +
-    '.kar-chips{display:flex;gap:6px;flex-wrap:wrap}' +
-    '.kar-chip{padding:6px 11px;border-radius:999px;cursor:pointer;' +
-    'border:1.5px solid rgba(0,240,255,0.28);background:rgba(18,11,38,0.88);color:#e2e8f0;' +
-    'font-size:11.5px;font-weight:800;transition:transform 0.1s,border-color 0.14s,background 0.14s,box-shadow 0.14s}' +
-    '.kar-chip:hover{border-color:#ff2e97;color:#fff;transform:translateY(-1px);box-shadow:0 0 14px rgba(255,46,151,0.3)}' +
-    '.kar-chip.active{background:linear-gradient(135deg,#00f0ff,#3b82f6);color:#04111f;border-color:transparent}' +
+    /* Studio Console Hairline Control Sections inside Left Deck */
+    '.kar-con-sec{padding:13px 18px;border-top:1px solid var(--kar-hair,rgba(255,244,228,0.08));display:flex;flex-direction:column;gap:8px}' +
+    '.kar-con-head{display:flex;align-items:center;justify-content:space-between;gap:8px}' +
+    '.kar-con-lbl{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--kar-dim,#746a7d)}' +
+    '.kar-studio-tag{font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;' +
+      'padding:2px 6px;border-radius:4px;color:var(--kar-brass,#f0c674);background:rgba(240,198,116,0.12);border:1px solid rgba(240,198,116,0.28)}' +
+    '.kar-hw-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:8px;' +
+      'background:#0b0810;border:1px solid var(--kar-hair,rgba(255,244,228,0.09))}' +
+    '.kar-hw-btn{padding:7px 4px;border-radius:6px;border:1px solid transparent;background:transparent;' +
+      'color:var(--kar-muted,#a89eb0);font-size:11.5px;font-weight:600;cursor:pointer;text-align:center;' +
+      'transition:color 0.14s,background 0.14s,border-color 0.14s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.kar-hw-btn:hover:not(:disabled){color:var(--kar-ink,#faf6ef);background:rgba(255,244,228,0.04)}' +
+    '.kar-hw-btn.active{background:var(--kar-metal-hi,#241e2e);color:var(--kar-ink,#faf6ef);' +
+      'border-color:rgba(240,198,116,0.36);box-shadow:inset 0 1px 0 rgba(255,244,228,0.08)}' +
+    '.kar-hw-btn:disabled{opacity:0.48;cursor:default}' +
 
-    /* Track Results Grid */
-    '.kar-results-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:10px;max-height:360px;overflow-y:auto;padding-right:4px}' +
-    '.kar-track-card{display:flex;flex-direction:column;gap:8px;padding:11px;border-radius:14px;' +
-    'background:linear-gradient(155deg,rgba(26,15,50,0.9),rgba(12,7,26,0.96));' +
-    'border:1.5px solid rgba(255,255,255,0.12);transition:transform 0.12s,border-color 0.15s,box-shadow 0.15s}' +
-    '.kar-track-card:hover{transform:translateY(-2px);border-color:#00f0ff;box-shadow:0 10px 26px rgba(0,240,255,0.16)}' +
-    '.kar-track-card.selected{border-color:#ff2e97;background:linear-gradient(155deg,rgba(62,15,54,0.92),rgba(18,8,34,0.96));' +
-    'box-shadow:0 0 0 2px rgba(255,46,151,0.35),0 12px 26px rgba(255,46,151,0.22)}' +
-    '.kar-tc-top{display:flex;gap:10px;align-items:center}' +
-    '.kar-tc-art{width:54px;height:54px;border-radius:10px;object-fit:cover;flex-shrink:0;background:#1a0d30;border:1px solid rgba(255,255,255,0.16)}' +
-    '.kar-tc-art-ph{width:54px;height:54px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;font-size:24px;' +
-    'background:linear-gradient(135deg,#351153,#120926);border:1px solid rgba(255,46,151,0.35)}' +
-    '.kar-tc-info{min-width:0;flex:1}' +
-    '.kar-tc-name{font-weight:800;font-size:13px;line-height:1.25;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
-    '.kar-tc-artname{font-size:11.5px;color:#93c5fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}' +
-    '.kar-tc-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto}' +
+    /* Inline WebRTC Mic Console Strip */
+    '.kar-mic-strip{display:flex;align-items:center;gap:8px}' +
+    '.kar-mic-toggle{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;' +
+      'padding:8px 11px;border-radius:8px;cursor:pointer;' +
+      'background:var(--kar-metal,#1b1622);border:1px solid var(--kar-hair,rgba(255,244,228,0.12));' +
+      'color:var(--kar-ink,#faf6ef);font-size:12px;font-weight:600;transition:border-color 0.14s,background 0.14s}' +
+    '.kar-mic-toggle:hover{border-color:rgba(240,198,116,0.38)}' +
+    '.kar-mic-toggle.on{background:rgba(225,29,72,0.16);border-color:rgba(244,63,94,0.58);color:#faf6ef}' +
+    '.kar-mic-toggle.muted{background:rgba(255,244,228,0.04);border-color:rgba(255,244,228,0.16);color:var(--kar-muted,#a89eb0)}' +
+    '.kar-mic-left{display:inline-flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.kar-mic-meter{width:42px;height:4px;border-radius:999px;background:rgba(255,244,228,0.12);overflow:hidden;flex-shrink:0}' +
+    '.kar-mic-meter-fill{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#f0c674,#f43f5e);transition:width 0.06s linear}' +
+    '.kar-con-chip{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:8px;cursor:pointer;' +
+      'background:transparent;border:1px solid var(--kar-hair,rgba(255,244,228,0.12));' +
+      'color:var(--kar-muted,#a89eb0);font-size:11.5px;font-weight:600;white-space:nowrap;transition:all 0.14s}' +
+    '.kar-con-chip:hover:not(:disabled){color:var(--kar-ink,#faf6ef);border-color:rgba(255,244,228,0.24)}' +
+    '.kar-con-chip.active{background:rgba(240,198,116,0.13);border-color:rgba(240,198,116,0.44);color:var(--kar-brass,#f0c674)}' +
+    '.kar-con-chip:disabled{opacity:0.42;cursor:not-allowed}' +
 
-    /* Dropzone & LRC Editor */
-    '.kar-dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;' +
-    'padding:20px 16px;border-radius:14px;text-align:center;cursor:pointer;' +
-    'border:2px dashed rgba(0,240,255,0.48);background:linear-gradient(135deg,rgba(255,46,151,0.09),rgba(0,240,255,0.07));' +
-    'transition:border-color 0.15s,background 0.15s}' +
-    '.kar-dropzone:hover,.kar-dropzone.drag-over{border-color:#ff2e97;background:linear-gradient(135deg,rgba(255,46,151,0.18),rgba(0,240,255,0.14))}' +
+    /* ── RIGHT COLUMN: EDITORIAL KTV TOUCHBOOK CATALOG ── */
+    '.kar-book-panel{display:flex;flex-direction:column;' +
+      'background:var(--kar-surface,#14101a);border:1px solid var(--kar-hair,rgba(255,244,228,0.10));' +
+      'border-radius:14px;overflow:hidden;box-shadow:0 20px 48px rgba(0,0,0,0.46)}' +
+    '.kar-book-head{display:flex;align-items:center;justify-content:space-between;gap:12px;' +
+      'padding:0 18px;border-bottom:1px solid var(--kar-hair,rgba(255,244,228,0.09));background:#110d17}' +
+    '.kar-tabs{display:flex;align-items:stretch;gap:22px}' +
+    '.kar-tab{position:relative;padding:14px 2px;border:none;background:transparent;cursor:pointer;' +
+      'color:var(--kar-muted,#a89eb0);font-size:13px;font-weight:600;letter-spacing:0.01em;' +
+      'transition:color 0.15s;white-space:nowrap}' +
+    '.kar-tab:hover{color:var(--kar-ink,#faf6ef)}' +
+    '.kar-tab.active{color:var(--kar-ink,#faf6ef)}' +
+    '.kar-tab.active::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--kar-brass,#f0c674)}' +
+    '.kar-book-count{font-family:var(--mono);font-size:10.5px;color:var(--kar-dim,#746a7d);letter-spacing:0.06em}' +
+
+    /* Spotlight Search Bar & Clean Monochrome Artist Chips */
+    '.kar-search-bar{display:flex;align-items:center;gap:10px;padding:12px 18px;' +
+      'border-bottom:1px solid var(--kar-hair,rgba(255,244,228,0.07));background:#0f0b15}' +
+    '.kar-search-icon{color:var(--kar-dim,#746a7d);display:flex;align-items:center}' +
+    '.kar-search-input{flex:1;min-width:0;border:none;background:transparent;color:var(--kar-ink,#faf6ef);' +
+      'font-size:14px;font-weight:500;outline:none;padding:4px 0}' +
+    '.kar-search-input::placeholder{color:var(--kar-dim,#746a7d)}' +
+    '.kar-search-submit{padding:6px 13px;border-radius:7px;cursor:pointer;' +
+      'background:var(--kar-metal,#1b1622);border:1px solid var(--kar-hair-hi,rgba(255,244,228,0.16));' +
+      'color:var(--kar-brass,#f0c674);font-size:12px;font-weight:600;transition:all 0.14s}' +
+    '.kar-search-submit:hover{background:var(--kar-metal-hi,#241e2e);border-color:rgba(240,198,116,0.42)}' +
+    '.kar-chips{display:flex;gap:6px;flex-wrap:wrap;padding:11px 18px;border-bottom:1px solid var(--kar-hair,rgba(255,244,228,0.07))}' +
+    '.kar-chip{padding:5px 10px;border-radius:6px;cursor:pointer;background:transparent;' +
+      'border:1px solid var(--kar-hair,rgba(255,244,228,0.09));color:var(--kar-muted,#a89eb0);' +
+      'font-size:11.5px;font-weight:500;transition:all 0.14s}' +
+    '.kar-chip:hover{color:var(--kar-ink,#faf6ef);border-color:rgba(255,244,228,0.22);background:rgba(255,244,228,0.03)}' +
+    '.kar-chip.active{color:var(--kar-brass,#f0c674);border-color:rgba(240,198,116,0.44);background:rgba(240,198,116,0.09)}' +
+
+    /* Clean Scannable Track List Rows (Apple Music / DAM KTV Touchbook) */
+    '.kar-track-list{display:flex;flex-direction:column;max-height:460px;overflow-y:auto}' +
+    '.kar-track-row{position:relative;display:flex;align-items:center;gap:12px;padding:9px 18px;cursor:pointer;' +
+      'border-bottom:1px solid rgba(255,244,228,0.05);transition:background 0.13s}' +
+    '.kar-track-row:last-child{border-bottom:none}' +
+    '.kar-track-row:hover{background:rgba(255,244,228,0.035)}' +
+    '.kar-track-row.selected{background:linear-gradient(90deg,rgba(225,29,72,0.12) 0%,rgba(240,198,116,0.04) 48%,transparent 100%)}' +
+    '.kar-track-row.selected::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:0 2px 2px 0;' +
+      'background:linear-gradient(180deg,#f0c674,#e11d48)}' +
+    '.kar-row-art-btn{position:relative;width:44px;height:44px;border-radius:5px;flex-shrink:0;padding:0;border:1px solid rgba(255,244,228,0.12);' +
+      'overflow:hidden;background:#1b1622;cursor:pointer;display:grid;place-items:center}' +
+    '.kar-row-art-btn img{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.kar-row-art-ph{color:var(--kar-dim,#746a7d);display:grid;place-items:center;width:100%;height:100%}' +
+    '.kar-row-play-ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(13,10,17,0.68);color:#faf6ef;' +
+      'opacity:0;transition:opacity 0.14s}' +
+    '.kar-track-row:hover .kar-row-play-ov,.kar-row-art-btn.playing .kar-row-play-ov{opacity:1}' +
+    '.kar-row-art-btn.playing .kar-row-play-ov{background:rgba(225,29,72,0.78)}' +
+    '.kar-row-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}' +
+    '.kar-row-title{font-size:13.5px;font-weight:600;color:var(--kar-ink,#faf6ef);line-height:1.25;' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.kar-track-row.selected .kar-row-title{color:#fff}' +
+    '.kar-row-artist{font-size:12px;color:var(--kar-muted,#a89eb0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.kar-row-meta{display:flex;align-items:center;gap:10px;flex-shrink:0;font-family:var(--mono);font-size:11px}' +
+    '.kar-tag-lrc{color:var(--kar-brass,#f0c674);font-weight:700;letter-spacing:0.03em}' +
+    '.kar-tag-hd{color:var(--kar-sage,#6ee7b7);font-size:10px;font-weight:700;letter-spacing:0.05em;padding:2px 5px;border-radius:4px;' +
+      'background:rgba(110,231,183,0.10);border:1px solid rgba(110,231,183,0.26)}' +
+    '.kar-tag-dur{color:var(--kar-dim,#746a7d);min-width:34px;text-align:right}' +
+    '.kar-row-check{color:var(--kar-brass,#f0c674);display:inline-flex;align-items:center}' +
+    '.kar-empty-state{padding:36px 20px;text-align:center;color:var(--kar-muted,#a89eb0);font-size:13px;line-height:1.5}' +
+
+    /* Upload & YouTube Studio Panes inside Right Touchbook */
+    '.kar-pane-pad{padding:18px;display:flex;flex-direction:column;gap:12px}' +
+    '.kar-dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;' +
+      'padding:24px 16px;border-radius:10px;text-align:center;cursor:pointer;' +
+      'border:1px dashed rgba(240,198,116,0.36);background:rgba(255,244,228,0.02);transition:border-color 0.15s,background 0.15s}' +
+    '.kar-dropzone:hover,.kar-dropzone.drag-over{border-color:var(--kar-brass,#f0c674);background:rgba(240,198,116,0.06)}' +
     '.kar-dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}' +
-    '.kar-lrc-area{width:100%;min-height:92px;resize:vertical;padding:10px 12px;border-radius:11px;' +
-    'border:1.5px solid rgba(168,85,247,0.34);background:rgba(7,4,18,0.92);color:#e2e8f0;' +
-    'font-family:var(--mono);font-size:11.5px;line-height:1.45;outline:none}' +
-    '.kar-lrc-area:focus{border-color:#00f0ff}' +
+    '.kar-field{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--kar-hair-hi,rgba(255,244,228,0.14));' +
+      'background:#0d0a11;color:var(--kar-ink,#faf6ef);font-size:13px;outline:none;transition:border-color 0.14s}' +
+    '.kar-field:focus{border-color:rgba(240,198,116,0.52)}' +
+    '.kar-field::placeholder{color:var(--kar-dim,#746a7d)}' +
+    '.kar-lrc-area{width:100%;min-height:104px;resize:vertical;padding:10px 12px;border-radius:8px;' +
+      'border:1px solid var(--kar-hair-hi,rgba(255,244,228,0.14));background:#0d0a11;color:var(--kar-ink,#faf6ef);' +
+      'font-family:var(--mono);font-size:11.5px;line-height:1.5;outline:none}' +
+    '.kar-lrc-area:focus{border-color:rgba(240,198,116,0.52)}' +
+    '.kar-btn-brass{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 15px;border-radius:8px;cursor:pointer;' +
+      'background:rgba(240,198,116,0.14);border:1px solid rgba(240,198,116,0.42);color:var(--kar-brass,#f0c674);' +
+      'font-size:12.5px;font-weight:700;transition:all 0.14s}' +
+    '.kar-btn-brass:hover:not(:disabled){background:rgba(240,198,116,0.22);border-color:var(--kar-brass,#f0c674);color:#fff}' +
+    '.kar-btn-brass:disabled{opacity:0.42;cursor:not-allowed}' +
 
-    /* Mode Selector Pills & Lineup Preview */
-    '.kar-mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}' +
-    '.kar-seg{display:flex;gap:6px;flex-wrap:wrap}' +
-    '.kar-seg-btn{flex:1;min-width:110px;padding:9px 11px;border-radius:11px;cursor:pointer;' +
-    'border:1.5px solid rgba(255,255,255,0.15);background:rgba(15,8,30,0.85);color:#cbd5e1;' +
-    'font-size:12px;font-weight:800;text-align:center;transition:transform 0.1s,border-color 0.14s,background 0.14s,box-shadow 0.14s}' +
-    '.kar-seg-btn:hover:not(:disabled){border-color:#00f0ff;color:#fff;transform:translateY(-1px)}' +
-    '.kar-seg-btn.active{background:linear-gradient(135deg,#ff2e97,#a855f7);color:#fff;border-color:#ffb3da;' +
-    'box-shadow:0 0 18px rgba(255,46,151,0.4)}' +
-    '.kar-seg-btn.cyan.active{background:linear-gradient(135deg,#00f0ff,#2563eb);color:#031120;border-color:#bae6fd;' +
-    'box-shadow:0 0 18px rgba(0,240,255,0.4)}' +
-    '.kar-seg-btn:disabled{opacity:0.55;cursor:default}' +
+    /* Expandable Hairline Roles Drawer below Track List */
+    '.kar-roles-drawer{border-top:1px solid var(--kar-hair,rgba(255,244,228,0.09));background:#110d17}' +
+    '.kar-roles-sum{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;' +
+      'padding:12px 18px;user-select:none;transition:background 0.14s}' +
+    '.kar-roles-sum::-webkit-details-marker{display:none}' +
+    '.kar-roles-sum:hover{background:rgba(255,244,228,0.025)}' +
+    '.kar-roles-sum-l{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--kar-ink,#faf6ef)}' +
+    '.kar-roles-chev{color:var(--kar-dim,#746a7d);transition:transform 0.18s}' +
+    '.kar-roles-drawer[open] .kar-roles-chev{transform:rotate(180deg)}' +
+    '.kar-roles-body{padding:0 18px 14px;display:flex;flex-direction:column;gap:3px;max-height:240px;overflow-y:auto}' +
+    '.kar-line-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:6px;font-size:12px;' +
+      'border-bottom:1px solid rgba(255,244,228,0.04)}' +
+    '.kar-line-row.chorus{background:rgba(240,198,116,0.07);border-bottom-color:rgba(240,198,116,0.14)}' +
+    '.kar-line-tc{font-family:var(--mono);font-size:10.5px;color:var(--kar-dim,#746a7d);min-width:34px}' +
+    '.kar-singer-dot-lbl{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--kar-ink,#faf6ef);' +
+      'min-width:96px;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}' +
+    '.kar-singer-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}' +
+    '.kar-line-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--kar-muted,#a89eb0)}' +
+    '.kar-line-row.chorus .kar-line-txt{color:var(--kar-ink,#faf6ef)}' +
+    '.kar-chal-tag{font-family:var(--mono);font-size:10px;color:var(--kar-brass,#f0c674);flex-shrink:0}' +
 
-    '.kar-script-preview{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;padding-right:4px}' +
-    '.kar-line-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;' +
-    'background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);font-size:12px}' +
-    '.kar-line-row.chorus{background:linear-gradient(90deg,rgba(255,46,151,0.14),rgba(255,209,102,0.12));border-color:rgba(255,209,102,0.38)}' +
-    '.kar-line-tc{font-family:var(--mono);font-size:10.5px;color:#94a3b8;min-width:36px}' +
-    '.kar-singer-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;' +
-    'font-size:11px;font-weight:800;white-space:nowrap;flex-shrink:0}' +
-    '.kar-line-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f1f5f9}' +
-
-    /* ── LIVE SINGING STAGE (TOKYO NEON KTV THEATER) ── */
-    '.kar-stage-box{position:relative;border-radius:20px;overflow:hidden;min-height:390px;' +
-    'background:#070312;border:2px solid rgba(255,46,151,0.58);' +
-    'box-shadow:0 24px 64px rgba(0,0,0,0.75),0 0 42px rgba(255,46,151,0.22),inset 0 0 48px rgba(0,240,255,0.1)}' +
+    /* ── CINEMA LIVE SINGING STAGE (SHIBUYA VELVET THEATER) ── */
+    '.kar-stage-theater{position:relative;border-radius:16px;overflow:hidden;min-height:438px;' +
+      'background:#0a070f;border:1px solid var(--kar-hair,rgba(255,244,228,0.11));' +
+      'box-shadow:0 28px 68px rgba(0,0,0,0.74),inset 0 1px 0 rgba(255,244,228,0.06)}' +
     '.kar-stage-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;pointer-events:none}' +
-    '.kar-yt-corner{position:absolute;right:14px;top:52px;width:min(220px,36vw);aspect-ratio:16/9;z-index:4;' +
-    'border-radius:12px;overflow:hidden;border:1.5px solid rgba(0,240,255,0.5);box-shadow:0 10px 28px rgba(0,0,0,0.68);background:#000}' +
-    '.kar-yt-corner > div,.kar-yt-corner iframe{width:100%;height:100%;display:block}' +
-    '.kar-stage-content{position:relative;z-index:5;display:flex;flex-direction:column;justify-content:space-between;' +
-    'min-height:390px;padding:16px 20px 18px;gap:14px;' +
-    'background:radial-gradient(ellipse at 50% 48%,rgba(8,4,20,0.28) 0%,rgba(6,3,16,0.62) 100%)}' +
-    '.kar-stage-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
-    '.kar-progress-track{position:relative;width:100%;height:8px;border-radius:999px;background:rgba(255,255,255,0.14);overflow:hidden;cursor:pointer}' +
-    '.kar-progress-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#ff2e97,#a855f7,#00f0ff);' +
-    'box-shadow:0 0 14px rgba(0,240,255,0.75);transition:width 0.1s linear}' +
+    '.kar-stage-content{position:relative;z-index:4;display:flex;flex-direction:column;justify-content:space-between;' +
+      'min-height:438px;background:radial-gradient(ellipse at 50% 45%,rgba(10,7,15,0.16) 0%,rgba(8,6,13,0.68) 100%)}' +
 
-    /* Spotlight Singer Pill & Chaos Badge */
-    '.kar-spot-area{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}' +
-    '.kar-spotlight-pill{display:inline-flex;align-items:center;gap:10px;padding:9px 22px;border-radius:999px;' +
-    'background:rgba(15,8,34,0.86);border:2px solid #00f0ff;color:#fff;' +
-    'font-family:var(--display);font-size:clamp(13px,1.9vw,18px);font-weight:800;letter-spacing:0.03em;' +
-    'box-shadow:0 0 28px rgba(0,240,255,0.45),0 8px 24px rgba(0,0,0,0.55);transition:all 0.2s}' +
-    '.kar-spotlight-pill.my-turn{border-color:#ff2e97;background:linear-gradient(135deg,rgba(255,46,151,0.34),rgba(168,85,247,0.34));' +
-    'box-shadow:0 0 36px rgba(255,46,151,0.72),0 0 64px rgba(255,46,151,0.32);transform:scale(1.04)}' +
-    '.kar-spotlight-pill.chorus{border-color:#ffd166;background:linear-gradient(135deg,rgba(255,46,151,0.34),rgba(255,209,102,0.32),rgba(0,240,255,0.28));' +
-    'box-shadow:0 0 38px rgba(255,209,102,0.65),0 0 68px rgba(255,46,151,0.35);animation:karChorusPulse 0.9s ease-in-out infinite alternate}' +
-    '@keyframes karChorusPulse{from{transform:scale(1)}to{transform:scale(1.05)}}' +
-    '.kar-chaos-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:999px;' +
-    'background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;border:1.5px solid #fef08a;' +
-    'font-family:var(--display);font-size:12px;font-weight:800;letter-spacing:0.03em;' +
-    'box-shadow:0 0 22px rgba(245,158,11,0.65);animation:karChaosPop 0.35s cubic-bezier(0.22,1,0.36,1)}' +
-    '@keyframes karChaosPop{from{transform:scale(0.65) rotate(-4deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}' +
+    /* Minimal Integrated Stage Header + Hairline Gold Progress */
+    '.kar-stage-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;' +
+      'padding:12px 18px;border-bottom:1px solid rgba(255,244,228,0.08);background:rgba(13,10,17,0.52);backdrop-filter:blur(8px)}' +
+    '.kar-stage-id{display:flex;align-items:center;gap:10px;min-width:0;flex:1}' +
+    '.kar-onair{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;font-weight:700;' +
+      'letter-spacing:0.12em;text-transform:uppercase;color:#fda4af;padding:3px 8px;border-radius:4px;' +
+      'background:rgba(225,29,72,0.18);border:1px solid rgba(244,63,94,0.42);flex-shrink:0}' +
+    '.kar-stage-song{font-family:var(--display);font-size:13.5px;font-weight:700;color:var(--kar-ink,#faf6ef);' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.kar-stage-src-pill{font-family:var(--mono);font-size:10px;color:var(--kar-brass,#f0c674);opacity:0.86;flex-shrink:0}' +
+    '.kar-stage-acts{display:flex;align-items:center;gap:8px;flex-shrink:0}' +
+    '.kar-stage-tc{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--kar-brass,#f0c674);letter-spacing:0.04em;margin-right:4px}' +
+    '.kar-progress-track{position:relative;width:100%;height:3px;background:rgba(255,244,228,0.09);overflow:hidden}' +
+    '.kar-progress-fill{height:100%;width:0%;background:linear-gradient(90deg,#e11d48 0%,#f0c674 100%);' +
+      'box-shadow:0 0 12px rgba(240,198,116,0.55);transition:width 0.1s linear}' +
 
-    /* Giant KTV Teleprompter with Word-Fill Sweep */
+    /* Frameless Corner Video PiP (Rutube / YouTube) */
+    '.kar-pip-frame{position:absolute;right:16px;top:64px;width:min(204px,30vw);z-index:7;display:flex;flex-direction:column;gap:5px;isolation:isolate;transform:translateZ(0)}' +
+    '.kar-pip-box{width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#07050a;isolation:isolate;transform:translateZ(0);' +
+      'border:1px solid rgba(255,244,228,0.15);box-shadow:0 14px 32px rgba(0,0,0,0.72)}' +
+    '.kar-pip-box > div,.kar-pip-box iframe{width:100%;height:100%;border:0;display:block}' +
+    '.kar-pip-hint{padding:5px 9px;border-radius:6px;background:rgba(13,10,17,0.88);border:1px solid rgba(240,198,116,0.34);' +
+      'font-family:var(--mono);font-size:10px;line-height:1.35;color:var(--kar-brass,#f0c674);text-align:center;backdrop-filter:blur(6px)}' +
+
+    /* Stage Core Body: Singer Cue + Apple-Music-Sing 3-Line Teleprompter + Avatar Strip */
+    '.kar-stage-main{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:18px 24px 18px;gap:14px}' +
+    '.kar-spot-area{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;max-width:calc(100% - 236px);margin:0 auto}' +
+    '.kar-singer-cue{display:inline-flex;align-items:center;gap:8px;padding:6px 16px;border-radius:999px;' +
+      'background:rgba(13,10,17,0.72);border:1px solid rgba(255,244,228,0.16);backdrop-filter:blur(8px);' +
+      'font-size:12.5px;font-weight:600;color:var(--kar-ink,#faf6ef);transition:border-color 0.2s,background 0.2s}' +
+    '.kar-singer-cue.my-turn{border-color:rgba(244,63,94,0.68);background:rgba(225,29,72,0.16)}' +
+    '.kar-singer-cue.chorus{border-color:rgba(240,198,116,0.64);background:rgba(240,198,116,0.12);color:var(--kar-brass,#f0c674)}' +
+    '.kar-cue-tag{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;' +
+      'padding:2px 7px;border-radius:4px;background:rgba(225,29,72,0.32);color:#ffe4e6}' +
+    '.kar-chaos-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:6px;' +
+      'background:rgba(240,198,116,0.14);border:1px solid rgba(240,198,116,0.42);color:var(--kar-brass,#f0c674);' +
+      'font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:0.03em}' +
+
+    /* 3-Line Apple Music Sing Teleprompter */
     '.kar-prompter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;' +
-    'text-align:center;padding:12px 10px;min-height:176px}' +
-    '.kar-lyric-prev{font-family:var(--display);font-size:clamp(14px,1.8vw,20px);font-weight:700;' +
-    'color:rgba(203,213,225,0.36);min-height:24px;max-width:92%;line-height:1.3;transition:opacity 0.25s}' +
-    '.kar-lyric-active{font-family:var(--display);font-size:clamp(24px,3.8vw,44px);font-weight:800;' +
-    'line-height:1.25;max-width:96%;letter-spacing:-0.01em;' +
-    'filter:drop-shadow(0 4px 16px rgba(0,0,0,0.88))}' +
-    '.kar-word{display:inline-block;margin:0 0.14em;padding:2px 0;color:rgba(255,255,255,0.34);' +
-    'transition:transform 0.08s ease}' +
-    '.kar-word.done{color:#00f0ff;text-shadow:0 0 18px rgba(0,240,255,0.85),0 0 34px rgba(255,46,151,0.45)}' +
-    '.kar-word.sweeping{background-image:linear-gradient(90deg,#ff2e97 0%,#ffd166 calc(var(--wfill,0%) * 0.55),#00f0ff var(--wfill,0%),rgba(255,255,255,0.34) var(--wfill,0%));' +
-    '-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;' +
-    'transform:scale(1.04)}' +
-    '.kar-next-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:92%;min-height:50px}' +
-    '.kar-next-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;' +
-    'background:rgba(255,209,102,0.16);border:1.5px solid rgba(255,209,102,0.58);color:#fef08a;' +
-    'font-family:var(--mono);font-size:11px;font-weight:800;letter-spacing:0.03em;transition:all 0.2s}' +
-    '.kar-next-pill.soon{background:linear-gradient(135deg,#ff2e97,#f59e0b);color:#fff;border-color:#fff;' +
-    'box-shadow:0 0 22px rgba(255,46,151,0.72);animation:karChorusPulse 0.45s ease-in-out infinite alternate}' +
-    '.kar-lyric-next{font-family:var(--display);font-size:clamp(15px,2vw,22px);font-weight:700;color:rgba(226,232,240,0.68);line-height:1.3}' +
+      'text-align:center;padding:12px 8px;min-height:208px}' +
+    '.kar-lyric-prev{font-family:var(--display);font-size:clamp(14px,1.75vw,19px);font-weight:600;' +
+      'color:rgba(250,246,239,0.26);min-height:24px;max-width:88%;line-height:1.35;transition:opacity 0.25s}' +
+    '.kar-lyric-active{font-family:var(--display);font-size:clamp(26px,4vw,46px);font-weight:800;' +
+      'line-height:1.24;max-width:94%;letter-spacing:-0.015em;' +
+      'filter:drop-shadow(0 6px 22px rgba(0,0,0,0.78))}' +
+    '.kar-word{display:inline-block;margin:0 0.13em;padding:2px 0;color:rgba(250,246,239,0.36);' +
+      'transition:transform 0.12s cubic-bezier(0.22,1,0.36,1),color 0.12s ease}' +
+    '.kar-word.sweeping{' +
+      'background-image:linear-gradient(90deg,#faf6ef 0%,#f0c674 max(0%,calc(var(--wfill,0%) - 6%)),#faf6ef var(--wfill,0%),rgba(250,246,239,0.36) calc(var(--wfill,0%) + 1.5%));' +
+      '-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;' +
+      'filter:drop-shadow(0 0 18px rgba(240,198,116,0.42));transform:translateY(-1.5px)}' +
+    '.kar-word.done{color:#faf6ef;text-shadow:0 0 22px rgba(240,198,116,0.55),0 2px 10px rgba(0,0,0,0.72)}' +
+    '.kar-next-wrap{display:flex;flex-direction:column;align-items:center;gap:5px;max-width:88%;min-height:52px}' +
+    '.kar-next-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:4px;' +
+      'background:rgba(240,198,116,0.10);border:1px solid rgba(240,198,116,0.28);color:var(--kar-brass,#f0c674);' +
+      'font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:0.04em;transition:all 0.2s}' +
+    '.kar-next-pill.soon{background:rgba(225,29,72,0.24);border-color:rgba(244,63,94,0.68);color:#ffe4e6}' +
+    '.kar-lyric-next{font-family:var(--display);font-size:clamp(15px,1.9vw,21px);font-weight:600;color:rgba(250,246,239,0.52);line-height:1.32}' +
 
-    /* Autoplay Unlock Overlay */
-    '.kar-unlock-ov{position:absolute;inset:0;z-index:18;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;' +
-    'background:rgba(8,4,20,0.82);backdrop-filter:blur(6px);text-align:center;padding:20px}' +
+    /* Autoplay Unlock Overlay (only for HTML5 <audio>, never blocks Rutube/YouTube iframe) */
+    '.kar-unlock-ov{position:absolute;inset:0;z-index:16;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;' +
+      'background:rgba(10,7,15,0.84);backdrop-filter:blur(8px);text-align:center;padding:24px}' +
 
-    /* Live Singers Avatar Strip with Real-Time Voice Level Rings */
-    '.kar-singers-dock{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding-top:4px}' +
-    '.kar-singer-chip{position:relative;display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 7px;border-radius:999px;' +
-    'background:rgba(13,7,28,0.84);border:1.5px solid rgba(255,255,255,0.16);transition:border-color 0.16s,transform 0.16s,box-shadow 0.16s}' +
-    '.kar-singer-chip.singing{border-color:#ff2e97;background:rgba(46,11,48,0.92);transform:translateY(-2px);' +
-    'box-shadow:0 0 22px rgba(255,46,151,0.52)}' +
-    '.kar-av-ring{position:relative;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:18px;' +
-    'border:2px solid rgba(255,255,255,0.65);box-shadow:0 0 calc(4px + var(--vlvl,0) * 26px) var(--ring-col,#00f0ff);' +
-    'transform:scale(calc(1 + var(--vlvl,0) * 0.18));transition:transform 0.06s linear,box-shadow 0.06s linear}' +
-    '.kar-singer-name{font-size:12px;font-weight:800;color:#f8fafc;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '.kar-pitch-strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 13px;border-radius:12px;' +
-    'background:rgba(10,6,22,0.85);border:1px solid rgba(0,240,255,0.26);font-family:var(--mono);font-size:11.5px}' +
-    '.kar-energy-track{flex:1;min-width:110px;height:8px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden}' +
-    '.kar-energy-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#34d399,#00f0ff,#ffd166,#ff2e97);transition:width 0.08s linear}' +
+    /* Centered Singer Avatar Strip */
+    '.kar-singers-dock{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding-top:4px}' +
+    '.kar-singer-chip{display:inline-flex;align-items:center;gap:8px;padding:5px 11px 5px 6px;border-radius:999px;' +
+      'background:rgba(13,10,17,0.78);border:1px solid rgba(255,244,228,0.12);transition:border-color 0.16s,background 0.16s,transform 0.16s}' +
+    '.kar-singer-chip.singing{border-color:rgba(240,198,116,0.62);background:rgba(36,24,38,0.92);transform:translateY(-1px)}' +
+    '.kar-av-ring{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:16px;' +
+      'border:1.5px solid rgba(255,244,228,0.55);' +
+      'box-shadow:0 0 calc(2px + var(--vlvl,0) * 22px) var(--ring-col,#f0c674);' +
+      'transform:scale(calc(1 + var(--vlvl,0) * 0.14));transition:transform 0.06s linear,box-shadow 0.06s linear}' +
+    '.kar-singer-name{font-size:12px;font-weight:600;color:var(--kar-ink,#faf6ef);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
 
-    /* Live KTV Control Deck */
-    '.kar-deck{display:flex;flex-direction:column;gap:12px}' +
-    '.kar-deck .p-btn:disabled{opacity:0.65;color:#cbd5e1;border-color:rgba(255,255,255,0.22);background:rgba(255,255,255,0.05)}' +
-    '.kar-deck-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
-    '.kar-nudge-group{display:inline-flex;align-items:center;gap:5px;padding:4px 6px;border-radius:11px;' +
-    'background:rgba(8,5,20,0.86);border:1px solid rgba(255,255,255,0.14)}' +
-    '.kar-nudge-val{font-family:var(--mono);font-size:11.5px;font-weight:800;color:#7dd3fc;min-width:54px;text-align:center;cursor:pointer}' +
-    '.kar-slider-wrap{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11.5px;font-weight:700;color:#e2e8f0}' +
-    '.kar-slider-val{min-width:34px;text-align:right;color:#7dd3fc;font-weight:800}' +
-    '.kar-slider{width:84px;accent-color:#ff2e97;cursor:pointer}' +
-    '.kar-cheer-row{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}' +
-    '.kar-cheer-btn{padding:7px 13px;border-radius:999px;cursor:pointer;' +
-    'border:1.5px solid rgba(255,46,151,0.3);background:rgba(22,11,42,0.88);font-size:17px;' +
-    'transition:transform 0.1s,border-color 0.14s,box-shadow 0.14s}' +
-    '.kar-cheer-btn:hover{transform:scale(1.16);border-color:#00f0ff;box-shadow:0 0 16px rgba(0,240,255,0.4)}' +
+    /* ── ONE SLIM BRUSHED-METAL STUDIO MIXER CONSOLE ── */
+    '.kar-mixer{display:flex;flex-direction:column;' +
+      'background:linear-gradient(180deg,#1b1622 0%,#120e18 100%);' +
+      'border:1px solid var(--kar-hair,rgba(255,244,228,0.10));border-radius:12px;overflow:hidden;' +
+      'box-shadow:0 16px 40px rgba(0,0,0,0.48),inset 0 1px 0 rgba(255,244,228,0.06)}' +
+    '.kar-mixer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 16px}' +
+    '.kar-mixer-row + .kar-mixer-row{border-top:1px solid rgba(255,244,228,0.07)}' +
+    '.kar-mixer-seg{display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:#0b0810;border:1px solid var(--kar-hair,rgba(255,244,228,0.09))}' +
+    '.kar-mixer-seg button{padding:6px 11px;border-radius:6px;border:1px solid transparent;background:transparent;' +
+      'color:var(--kar-muted,#a89eb0);font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.14s}' +
+    '.kar-mixer-seg button:hover{color:var(--kar-ink,#faf6ef)}' +
+    '.kar-mixer-seg button.active{background:var(--kar-metal-hi,#241e2e);color:var(--kar-brass,#f0c674);border-color:rgba(240,198,116,0.36)}' +
 
-    /* Voting & Neon KTV Star Podium */
-    '.kar-star-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}' +
-    '.kar-star-card{position:relative;display:flex;flex-direction:column;gap:9px;padding:16px;border-radius:16px;text-align:left;' +
-    'background:linear-gradient(155deg,rgba(32,14,58,0.92),rgba(11,6,24,0.96));' +
-    'border:2px solid rgba(168,85,247,0.38);transition:transform 0.14s,border-color 0.16s,box-shadow 0.16s}' +
+    /* Fine Sync Nudge (-0.5 / -0.2 / 0.0 / +0.2 / +0.5) */
+    '.kar-nudge-group{display:inline-flex;align-items:center;gap:3px;padding:3px 5px;border-radius:8px;' +
+      'background:#0b0810;border:1px solid var(--kar-hair,rgba(255,244,228,0.09))}' +
+    '.kar-nudge-lbl{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--kar-dim,#746a7d);padding:0 5px}' +
+    '.kar-nudge-btn{padding:4px 7px;border-radius:5px;border:none;background:transparent;color:var(--kar-muted,#a89eb0);' +
+      'font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;transition:all 0.12s}' +
+    '.kar-nudge-btn:hover{background:rgba(255,244,228,0.08);color:var(--kar-ink,#faf6ef)}' +
+    '.kar-nudge-val{font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--kar-brass,#f0c674);min-width:46px;text-align:center;cursor:pointer;padding:3px 4px;border-radius:4px}' +
+    '.kar-nudge-val:hover{background:rgba(240,198,116,0.12)}' +
+
+    /* Brass Sliders & Analog Pitch/Drive Meter */
+    '.kar-sliders{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap}' +
+    '.kar-slider-wrap{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--kar-muted,#a89eb0)}' +
+    '.kar-slider{width:78px;accent-color:#f0c674;cursor:pointer}' +
+    '.kar-slider-val{min-width:32px;text-align:right;color:var(--kar-ink,#faf6ef);font-weight:700}' +
+    '.kar-analog-meter{display:inline-flex;align-items:center;gap:9px;padding:5px 10px;border-radius:7px;' +
+      'background:#0b0810;border:1px solid var(--kar-hair,rgba(255,244,228,0.08));font-family:var(--mono);font-size:11px;color:var(--kar-muted,#a89eb0)}' +
+    '.kar-energy-track{width:74px;height:4px;border-radius:999px;background:rgba(255,244,228,0.10);overflow:hidden}' +
+    '.kar-energy-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#f0c674,#f43f5e);transition:width 0.08s linear}' +
+    '.kar-hype-strip{display:inline-flex;align-items:center;gap:4px}' +
+    '.kar-cheer-btn{width:30px;height:30px;border-radius:7px;cursor:pointer;display:grid;place-items:center;font-size:14px;' +
+      'background:transparent;border:1px solid var(--kar-hair,rgba(255,244,228,0.10));transition:transform 0.1s,border-color 0.14s,background 0.14s}' +
+    '.kar-cheer-btn:hover{transform:translateY(-1px);border-color:rgba(240,198,116,0.48);background:rgba(240,198,116,0.10)}' +
+
+    /* ── VOTING & PODIUM (VELVET & CHAMPAGNE GOLD EDITORIAL) ── */
+    '.kar-panel{background:linear-gradient(180deg,#16111e 0%,#100c16 100%);' +
+      'border:1px solid var(--kar-hair,rgba(255,244,228,0.10));border-radius:14px;padding:22px 24px;' +
+      'box-shadow:0 22px 52px rgba(0,0,0,0.52)}' +
+    '.kar-vote-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;' +
+      'padding-bottom:16px;border-bottom:1px solid var(--kar-hair,rgba(255,244,228,0.08))}' +
+    '.kar-h1{margin:4px 0 0;font-family:var(--display);font-size:clamp(20px,2.6vw,28px);font-weight:800;color:var(--kar-ink,#faf6ef);line-height:1.18}' +
+    '.kar-sub{font-size:13px;color:var(--kar-muted,#a89eb0);margin-top:4px}' +
+    '.kar-star-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:16px}' +
+    '.kar-star-card{display:flex;flex-direction:column;gap:10px;padding:15px 16px;border-radius:10px;text-align:left;' +
+      'background:#120e18;border:1px solid var(--kar-hair,rgba(255,244,228,0.10));transition:border-color 0.15s,background 0.15s,transform 0.14s}' +
     '.kar-star-card.clickable{cursor:pointer}' +
-    '.kar-star-card.clickable:hover{transform:translateY(-3px);border-color:#00f0ff;box-shadow:0 12px 30px rgba(0,240,255,0.24)}' +
-    '.kar-star-card.picked,.kar-star-card.winner{border-color:#ffd166;' +
-    'background:linear-gradient(155deg,rgba(82,22,74,0.92),rgba(24,10,44,0.96));' +
-    'box-shadow:0 0 34px rgba(255,209,102,0.36),0 0 22px rgba(255,46,151,0.28)}' +
-    '.kar-podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}' +
-    '.kar-pod{padding:18px 14px;border-radius:16px;text-align:center;position:relative;overflow:hidden;' +
-    'background:linear-gradient(180deg,rgba(28,13,54,0.94),rgba(11,6,24,0.98));border:2px solid rgba(168,85,247,0.35)}' +
-    '.kar-pod.r1{border-color:#ffd166;box-shadow:0 0 38px rgba(255,209,102,0.35),0 0 22px rgba(255,46,151,0.25);padding-top:24px}' +
-    '.kar-pod.r2{border-color:#00f0ff;box-shadow:0 0 26px rgba(0,240,255,0.22)}' +
-    '.kar-pod.r3{border-color:#ff2e97;box-shadow:0 0 24px rgba(255,46,151,0.22)}' +
-    '@media(max-width:680px){.kar-go-btn{width:100%}.kar-stage-box,.kar-stage-content{min-height:330px}.kar-yt-corner{width:130px;top:46px;right:8px}}'
+    '.kar-star-card.clickable:hover{transform:translateY(-2px);border-color:rgba(240,198,116,0.46);background:#181320}' +
+    '.kar-star-card.picked,.kar-star-card.winner{border-color:var(--kar-brass,#f0c674);' +
+      'background:linear-gradient(180deg,rgba(240,198,116,0.11),rgba(20,16,26,0.96));' +
+      'box-shadow:0 10px 28px rgba(0,0,0,0.42),inset 0 1px 0 rgba(240,198,116,0.22)}' +
+    '.kar-podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;align-items:end;margin-top:18px}' +
+    '.kar-pod{padding:18px 14px;border-radius:10px;text-align:center;background:#120e18;' +
+      'border:1px solid var(--kar-hair,rgba(255,244,228,0.10))}' +
+    '.kar-pod.r1{padding-top:26px;border-color:rgba(240,198,116,0.58);' +
+      'background:linear-gradient(180deg,rgba(240,198,116,0.12) 0%,#120e18 100%);' +
+      'box-shadow:0 16px 36px rgba(0,0,0,0.48)}' +
+    '.kar-pod.r2{border-color:rgba(214,207,199,0.34)}' +
+    '.kar-pod.r3{border-color:rgba(201,123,99,0.36)}' +
+    '.kar-rank-num{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--kar-dim,#746a7d)}' +
+    '.kar-pod.r1 .kar-rank-num{color:var(--kar-brass,#f0c674)}' +
+    '.kar-mono-stat{font-family:var(--mono);font-size:11px;color:var(--kar-muted,#a89eb0)}' +
+
+    /* Responsive adjustments */
+    '@media(max-width:940px){.kar-lobby-grid{grid-template-columns:1fr}.kar-deck-panel{position:static}}' +
+    '@media(max-width:680px){' +
+      '.kar-stage-theater,.kar-stage-content{min-height:360px}' +
+      '.kar-pip-frame{width:142px;top:56px;right:10px}' +
+      '.kar-stage-main{padding:14px 14px 16px}' +
+      '.kar-book-head{padding:0 12px}.kar-tabs{gap:14px}' +
+      '.kar-track-row{padding:9px 12px}.kar-search-bar,.kar-chips{padding:10px 12px}' +
+    '}'
   );
 
-  // ── 2. Constants & Presets ──
-  var INSTANT_HIT_CHIPS = [
-    { label: '🎸 Король и Шут', q: 'Король и Шут' },
-    { label: '🕶️ Кино', q: 'Кино' },
-    { label: '💔 МакSим', q: 'МакSим' },
-    { label: '⚡ Звери', q: 'Звери' },
-    { label: '🔥 Linkin Park', q: 'Linkin Park' },
-    { label: '👑 Queen', q: 'Queen' },
-    { label: '🎤 Баста', q: 'Баста' },
-    { label: '🌸 YOASOBI', q: 'YOASOBI' },
+  // ── 2. Crisp Geometric Inline SVG Icons & Constants ──
+  var ICONS = {
+    mic: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+    micOff: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+    play: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+    stop: '<svg class="kar-svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
+    vinyl: '<svg class="kar-svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6" opacity="0.45"/><circle cx="12" cy="12" r="2.2"/></svg>',
+    search: '<svg class="kar-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    upload: '<svg class="kar-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+    headphones: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>',
+    sliders: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+    shuffle: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>',
+    repeat: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+    trophy: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+    chevron: '<svg class="kar-svg kar-roles-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+    check: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    music: '<svg class="kar-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    wave: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="14" y1="3" x2="14" y2="21"/><line x1="19" y1="8" x2="19" y2="16"/></svg>',
+    volume: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+    link: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    star: '<svg class="kar-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    starFill: '<svg class="kar-svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+  };
+
+  var ARTIST_FILTERS = [
+    'Король и Шут',
+    'Кино',
+    'МакSим',
+    'Звери',
+    'Linkin Park',
+    'Queen',
+    'Баста',
+    'YOASOBI',
   ];
 
   var DIST_MODES = [
-    { id: 'roles', label: '🎭 По ролям + Припев хором' },
-    { id: 'random', label: '🔀 Рандом-Эстафета' },
-    { id: 'chaos', label: '⚡ Хаос-Фразы' },
+    { id: 'roles', label: 'По ролям' },
+    { id: 'random', label: 'Рандом' },
+    { id: 'chaos', label: 'Хаос' },
   ];
 
   var VOCAL_MODES = [
-    { id: 'plus', label: '🎤 Под плюс', shortLabel: '🎤 Плюс' },
-    { id: 'backing', label: '🎶 С бэками', shortLabel: '🎶 Бэки' },
-    { id: 'minus', label: '🎸 Минус (Vocal Remover)', shortLabel: '🎸 Минус' },
+    { id: 'plus', label: 'Оригинал', shortLabel: 'Оригинал' },
+    { id: 'backing', label: 'С бэками', shortLabel: 'Бэки' },
+    { id: 'minus', label: 'Минус', shortLabel: 'Минус' },
   ];
 
-  var CHEER_EMOJIS = ['🔥', '👏', '🎤', '⭐', '💃', '🤘', '👑', '😭'];
-
+  var CHEER_EMOJIS = ['🔥', '👏', '🎤', '⭐', '👑'];
   var NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-
   var RTC_ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
@@ -334,6 +488,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   var searchError = '';
   var previewingTrackId = '';
 
+  // Full-track auto-resolver cache (trackId -> { status, rutubeId, rutubeDurationSec, rutubeMinusId, rutubeMinusDurationSec, youtubeId, youtubeDurationSec })
+  var resolveSeq = 0;
+  var resolvedFullByTrackId = {};
+
   // Upload & YouTube local drafts
   var uploadBusy = false;
   var uploadStatus = '';
@@ -343,7 +501,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   var uploadedArtist = '';
   var uploadedDuration = 180;
   var customLyricsDraft = '';
-  var customLyricsMatches = [];
   var customLyricsLoading = false;
   var ytUrlDraft = '';
   var ytTitleDraft = '';
@@ -370,9 +527,19 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     audioStarted: false,
     lastCountdownNum: -1,
     lastEnergyPostMs: 0,
+    // YouTube player state
     ytPlayer: null,
     ytReady: false,
     ytVideoId: '',
+    // Rutube IFrame postMessage player state
+    rtReady: false,
+    rtVideoId: '',
+    rtPlaying: false,
+    rtLastTime: 0,
+    rtLastPerf: 0,
+    rtAdPlaying: false,
+    rtPendingSeekSec: 0,
+    // Visuals & vocal telemetry
     sparks: [],
     energyScore: 0,
     energySamples: 0,
@@ -423,6 +590,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     el.setAttribute('playsinline', '');
     el.preload = 'auto';
     el.style.display = 'none';
+    el.addEventListener('ended', function () {
+      if (previewingTrackId) {
+        previewingTrackId = '';
+        updateSearchResultsDom();
+        syncVinylSpinDom();
+      }
+    });
     el.addEventListener('error', function () {
       var cur = el.getAttribute('src') || '';
       if (cur.indexOf('/api/games/karaoke/proxy-audio?url=') === 0) {
@@ -453,7 +627,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var splitter = ctx.createChannelSplitter(2);
       src.connect(splitter);
 
-      // 1) Side Path (L - R): cancels center-panned lead vocals, keeps stereo instruments crystal clear
+      // 1) Side Path (L - R): cancels center-panned lead vocals, keeps stereo instruments crisp
       var sideL = ctx.createGain();
       sideL.gain.value = 0.5;
       var sideR = ctx.createGain();
@@ -490,7 +664,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       midL.connect(midSum);
       midR.connect(midSum);
 
-      // 2a) Sub-Bass Rescue (< 180 Hz LowPass of L + R) — preserves punchy kick & bassline!
+      // 2a) Sub-Bass Rescue (< 180 Hz LowPass of L + R)
       var subLp = ctx.createBiquadFilter();
       subLp.type = 'lowpass';
       subLp.frequency.value = 180;
@@ -500,7 +674,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       midSum.connect(subLp);
       subLp.connect(subBassGain);
 
-      // 2b) Center Vocal Band (220 Hz – 4500 Hz of L + R) — crossfades smoothly across 3 modes!
+      // 2b) Center Vocal Band (220 Hz - 4500 Hz of L + R)
       var vocHp = ctx.createBiquadFilter();
       vocHp.type = 'highpass';
       vocHp.frequency.value = 220;
@@ -601,6 +775,127 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     dsp.airGain.gain.setTargetAtTime(airVal, now, tc);
   }
 
+  // ── Rutube Official IFrame Player postMessage Bridge ──
+  function sendRutubeCmd(type, data) {
+    var ifr = document.getElementById('karRutubeIframe');
+    if (!ifr || !ifr.contentWindow) return;
+    try {
+      ifr.contentWindow.postMessage(JSON.stringify({ type: type, data: data || {} }), '*');
+    } catch (e) {}
+  }
+
+  function computeEffectiveIframeVolume(hasDedicatedMinus) {
+    var base = Math.max(0, Math.min(1, stageState.trackVolume));
+    if (stageState.vocalMode === 'backing') return base * 0.55;
+    if (stageState.vocalMode === 'minus' && !hasDedicatedMinus) return base * 0.45;
+    return base;
+  }
+
+  function applyRutubeVolume(hasDedicatedMinus) {
+    if (!stageState.rtReady) return;
+    var snap = API.getSnap();
+    var tr = snap && snap.game && snap.game.track ? normTrack(snap.game.track) : null;
+    var meta = getTrackMediaMeta(tr);
+    var dedicated = hasDedicatedMinus !== undefined ? hasDedicatedMinus : Boolean(meta.rutubeMinusId);
+    var v = computeEffectiveIframeVolume(dedicated);
+    sendRutubeCmd('player:setVolume', { volume: Number(v.toFixed(3)) });
+  }
+
+  function updatePipHintDom() {
+    var hintEl = document.getElementById('karPipHint');
+    if (!hintEl) return;
+    var snap = API.getSnap();
+    if (!snap || !snap.game || snap.game.phase !== 'singing') {
+      hintEl.classList.add('hidden');
+      return;
+    }
+    var tr = snap.game.track ? normTrack(snap.game.track) : null;
+    if (!tr || tr.audioSource !== 'rutube') {
+      hintEl.classList.add('hidden');
+      return;
+    }
+    if (stageState.rtAdPlaying) {
+      hintEl.textContent = 'Реклама Rutube — старт сразу после';
+      hintEl.classList.remove('hidden');
+    } else if (stageState.audioStarted && !stageState.rtPlaying && stageState.rtLastTime <= 0.05) {
+      hintEl.textContent = 'Нажми ▶ в плеере, если звук не стартовал сам';
+      hintEl.classList.remove('hidden');
+    } else {
+      hintEl.classList.add('hidden');
+    }
+  }
+
+  window.addEventListener('message', function (ev) {
+    if (!ev || !ev.origin || ev.origin.indexOf('rutube.ru') === -1) return;
+    var msg = null;
+    try {
+      msg = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+    } catch (e) {
+      return;
+    }
+    if (!msg || typeof msg.type !== 'string') return;
+    var data = msg.data || {};
+
+    if (msg.type === 'player:ready') {
+      stageState.rtReady = true;
+      applyRutubeVolume();
+      if (stageState.rtPendingSeekSec > 0.5) {
+        var seekSec = stageState.rtPendingSeekSec;
+        stageState.rtPendingSeekSec = 0;
+        sendRutubeCmd('player:setCurrentTime', { time: seekSec });
+      }
+      if (stageState.audioStarted) {
+        sendRutubeCmd('player:play', {});
+      }
+      updatePipHintDom();
+      return;
+    }
+
+    if (msg.type === 'player:currentTime') {
+      var tVal = Number(data.time);
+      if (isFinite(tVal) && tVal >= 0) {
+        stageState.rtLastTime = tVal;
+        stageState.rtLastPerf = performance.now();
+        stageState.rtPlaying = true;
+        stageState.rtAdPlaying = false;
+        updatePipHintDom();
+      }
+      return;
+    }
+
+    if (msg.type === 'player:durationChange') {
+      var dVal = Number(data.duration);
+      if (isFinite(dVal) && dVal > 5) {
+        stageState.durationSec = dVal;
+      }
+      return;
+    }
+
+    if (msg.type === 'player:changeState') {
+      var st = String(data.state || '').toLowerCase();
+      stageState.rtPlaying = (st === 'playing');
+      if (stageState.rtPlaying) {
+        stageState.rtLastPerf = performance.now();
+        stageState.rtAdPlaying = false;
+      }
+      updatePipHintDom();
+      return;
+    }
+
+    if (msg.type === 'player:adStart') {
+      stageState.rtAdPlaying = true;
+      stageState.rtPlaying = false;
+      updatePipHintDom();
+      return;
+    }
+
+    if (msg.type === 'player:adEnd') {
+      stageState.rtAdPlaying = false;
+      stageState.rtLastPerf = performance.now();
+      updatePipHintDom();
+    }
+  });
+
   function setTrackMasterVolume(vol) {
     var v = Math.max(0, Math.min(1, Number(vol) || 0));
     stageState.trackVolume = v;
@@ -610,7 +905,15 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       dsp.audioEl.volume = v;
     }
     if (stageState.ytPlayer && stageState.ytReady) {
-      try { stageState.ytPlayer.setVolume(Math.round(v * 100)); } catch (e) {}
+      try {
+        var curSnapYt = API.getSnap();
+        var curTrYt = curSnapYt && curSnapYt.game && curSnapYt.game.track ? normTrack(curSnapYt.game.track) : null;
+        var ytMeta = getTrackMediaMeta(curTrYt);
+        stageState.ytPlayer.setVolume(Math.round(computeEffectiveIframeVolume(Boolean(ytMeta.youtubeMinusId)) * 100));
+      } catch (e) {}
+    }
+    if (stageState.rtReady) {
+      applyRutubeVolume();
     }
   }
 
@@ -636,15 +939,15 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       try { dsp.audioEl.pause(); } catch (e) {}
     }
     previewingTrackId = '';
+    syncVinylSpinDom();
   }
 
-  // Synthetic WebAudio Crowd Applause + Neon KTV Fanfare (0 external MP3s!)
+  // Synthetic WebAudio Crowd Applause + Warm Velvet Studio Chime
   function playApplauseSfx() {
     var ctx = getAudioCtx();
     if (!ctx) return;
     var t0 = ctx.currentTime;
 
-    // 1) Stereo crowd applause burst (18 overlapping bandpassed noise claps)
     for (var i = 0; i < 18; i++) {
       var dt = i * 0.065 + Math.random() * 0.04;
       var len = Math.floor(ctx.sampleRate * 0.11);
@@ -670,7 +973,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       ns.stop(t0 + dt + 0.12);
     }
 
-    // 2) Tokyo KTV Major-9 Neon Victory Chime
     var notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
     notes.forEach(function (freq, idx) {
       var osc = ctx.createOscillator();
@@ -706,9 +1008,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     micAnalyser: null,
     micTimeBuf: null,
     localLevel: 0,
-    peers: {}, // peerId -> { pc, audioEl, analyser, timeBuf, level, micOn, makingOffer, ignoreOffer, pendingIce }
-    voicePeers: {}, // peerId -> KaraokeVoicePeerPublic from SSE voice_peers
-    remoteLevels: {}, // peerId -> 0..1
+    peers: {},
+    voicePeers: {},
+    remoteLevels: {},
   };
 
   function createHallImpulse(ctx, durSec, decay) {
@@ -721,7 +1023,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       for (var i = 0; i < length; i++) {
         var env = Math.pow(1 - i / length, decay);
         var white = Math.random() * 2 - 1;
-        lpState = lpState * 0.65 + white * 0.35; // warm velvet hall rolloff
+        lpState = lpState * 0.65 + white * 0.35;
         data[i] = lpState * env * 0.85;
       }
     }
@@ -984,7 +1286,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var rAn = ctx.createAnalyser();
           rAn.fftSize = 512;
           rAn.smoothingTimeConstant = 0.65;
-          rSrc.connect(rAn); // analyser only — audio element handles output without echo!
+          rSrc.connect(rAn);
           entry.analyser = rAn;
           entry.timeBuf = new Float32Array(rAn.fftSize);
         } catch (e) {}
@@ -1004,7 +1306,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (!rawMsg) return;
     var meId = API.me().playerId;
 
-    // 1) Room voice peer roster from KaraokeVoiceSignalHub (voice_peers / peers)
     if (eventType === 'voice_peers' || eventType === 'peers' || Array.isArray(rawMsg.peers)) {
       var peerArr = Array.isArray(rawMsg.peers) ? rawMsg.peers : [];
       var activeMap = {};
@@ -1015,12 +1316,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       });
       rtc.voicePeers = activeMap;
 
-      // Close stale peer connections no longer in voice room
       Object.keys(rtc.peers).forEach(function (existingId) {
         if (!activeMap[existingId]) closePeer(existingId);
       });
 
-      // Deterministically initiate P2P connection to active voice peers (meId < remoteId avoids SDP glare!)
       Object.keys(activeMap).forEach(function (pid) {
         if (pid === meId) return;
         if (!rtc.peers[pid] && (meId < pid || rtc.micEnabled)) {
@@ -1134,7 +1433,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var url = '/api/games/karaoke/rooms/' + encodeURIComponent(roomId) + '/rtc-events?peerId=' + encodeURIComponent(meId) +
       '&name=' + encodeURIComponent(me.name || 'Певец') +
       '&avatar=' + encodeURIComponent(me.avatar || '🎤') +
-      '&color=' + encodeURIComponent(me.color || '#ff2e97');
+      '&color=' + encodeURIComponent(me.color || '#e11d48');
     var es = new window.EventSource(url);
     rtc.sse = es;
 
@@ -1199,7 +1498,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       rtc.micAnalyser = null;
       broadcastMicStateToPeers(false);
       API.sfx.click();
-      API.toast('🎙️ Живой микрофон выключен');
+      API.toast('Микрофон выключен');
       refreshVoiceUiBadges();
       return;
     }
@@ -1225,11 +1524,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       attachLocalTrackToAllPeers(API.getSnap());
       broadcastMicStateToPeers(true);
       API.sfx.pop();
-      API.toast('🎙️ Живой микрофон подключён! Друзья в комнате тебя слышат!');
+      API.toast('Микрофон в эфире · друзья в комнате тебя слышат');
       refreshVoiceUiBadges();
     }).catch(function () {
       API.sfx.buzz();
-      API.toast('Не удалось получить доступ к микрофону. Разреши доступ в браузере!');
+      API.toast('Не удалось получить доступ к микрофону. Разреши доступ в браузере.');
     });
   }
 
@@ -1249,13 +1548,18 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var lbl = btn.querySelector('[data-kar-mic-lbl]');
       if (lbl) {
         lbl.textContent = !rtc.micEnabled
-          ? '🎙️ Живой микрофон (WebRTC)'
-          : (rtc.micMuted ? '🔇 Микрофон на паузе' : '🎙️ В эфире (WebRTC)');
+          ? 'Включить микрофон'
+          : (rtc.micMuted ? 'Микрофон на паузе' : 'В эфире (WebRTC)');
+      }
+      var ico = btn.querySelector('[data-kar-mic-ico]');
+      if (ico) {
+        ico.innerHTML = (rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic;
       }
     });
     document.querySelectorAll('[data-kar-mute-btn]').forEach(function (btn) {
       btn.disabled = !rtc.micEnabled;
-      btn.textContent = rtc.micMuted ? '🔊 Вкл. голос' : '🔇 Мьют';
+      btn.classList.toggle('active', rtc.micEnabled && rtc.micMuted);
+      btn.textContent = rtc.micMuted ? 'Вкл. голос' : 'Мьют';
     });
     document.querySelectorAll('[data-kar-reverb-btn]').forEach(function (btn) {
       btn.classList.toggle('active', rtc.reverbOn);
@@ -1265,7 +1569,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     });
     document.querySelectorAll('[data-kar-gate-btn]').forEach(function (btn) {
       btn.classList.toggle('active', rtc.autoGateOn);
-      btn.textContent = rtc.autoGateOn ? '🎯 Авто-Гейт: ВКЛ' : '📢 Открытый микрофон';
+      btn.textContent = rtc.autoGateOn ? 'Авто-гейт: ВКЛ' : 'Авто-гейт';
     });
   }
 
@@ -1317,6 +1621,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     return m + ':' + (r < 10 ? '0' : '') + r;
   }
 
+  function fmtOffset(sec) {
+    var v = Number(sec) || 0;
+    return (v > 0 ? '+' : '') + v.toFixed(1) + 'с';
+  }
+
   function parseLrcOrPlainText(rawText, totalDurationSec) {
     var text = String(rawText || '').trim();
     if (!text) return [];
@@ -1351,9 +1660,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
     if (synced.length > 0) {
       synced.sort(function (a, b) { return a.startSec - b.startSec; });
-      return synced.slice(0, 120).map(function (item, idx) {
+      return synced.slice(0, 180).map(function (item, idx) {
         var next = synced[idx + 1];
-        var end = next ? Math.max(item.startSec + 1.2, next.startSec - 0.08) : item.startSec + 4.0;
+        var end = next ? Math.max(item.startSec + 0.5, next.startSec - 0.05) : item.startSec + 4.0;
         return {
           id: 'l-' + idx,
           startSec: item.startSec,
@@ -1367,9 +1676,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var dur = Math.max(20, Number(totalDurationSec) || 60);
     var usable = Math.max(12, dur - 4);
     var step = usable / Math.max(1, plain.length);
-    return plain.slice(0, 120).map(function (pTxt, idx) {
+    return plain.slice(0, 180).map(function (pTxt, idx) {
       var st = Number((2 + idx * step).toFixed(2));
-      var en = Number((st + Math.max(1.8, step - 0.2)).toFixed(2));
+      var en = Number((st + Math.max(1.6, step - 0.12)).toFixed(2));
       return {
         id: 'p-' + idx,
         startSec: st,
@@ -1380,7 +1689,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     });
   }
 
-  // ── 7. Snapshot Normalization Helpers (Clean, Resilient Contract) ──
+  // ── 7. Snapshot Normalization & Full-Track Metadata Helpers ──
   function findPlayer(snap, pid) {
     var list = (snap && snap.players) || [];
     for (var i = 0; i < list.length; i++) {
@@ -1403,7 +1712,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         id: ln.id || ('kl-' + (idx + 1)),
         index: idx,
         startSec: st,
-        endSec: Math.max(st + 0.8, en),
+        endSec: Math.max(st + 0.45, en),
         text: String(ln.text || ''),
         section: sec,
         assignedTo: assignee,
@@ -1415,23 +1724,40 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
     var previewUrl = String(raw.previewUrl || '');
     var audioUrl = String(raw.audioUrl || previewUrl || '');
+    var rtId = String(raw.rutubeId || '');
+    var rtMinusId = String(raw.rutubeMinusId || '');
     var ytId = String(raw.youtubeId || '');
-    var audioSource = raw.audioSource || raw.sourceType || (ytId ? 'youtube' : (audioUrl.indexOf('/api/games/karaoke/audio/') === 0 || audioUrl.indexOf('/api/games/karaoke/media/') === 0 ? 'uploaded' : (previewUrl || audioUrl ? 'preview' : 'metronome')));
+    var ytMinusId = String(raw.youtubeMinusId || '');
+    var audioSource = raw.audioSource || raw.sourceType || (
+      (rtId || rtMinusId) ? 'rutube' : (
+        (ytId || ytMinusId) ? 'youtube' : (
+          (audioUrl.indexOf('/api/games/karaoke/audio/') === 0 || audioUrl.indexOf('/api/games/karaoke/media/') === 0)
+            ? 'uploaded'
+            : ((previewUrl || audioUrl) ? 'preview' : 'metronome')
+        )
+      )
+    );
     var dur = Number(raw.durationSec || raw.duration || 0);
     if (!dur && lines.length) dur = Math.ceil(lines[lines.length - 1].endSec + 2);
     if (!dur) dur = 30;
 
     return {
       id: String(raw.id || 'track'),
-      title: String(raw.title || raw.trackName || 'Выбери песню'),
-      artist: String(raw.artist || raw.artistName || 'Tokyo Neon KTV'),
+      title: String(raw.title || raw.trackName || 'Выберите композицию'),
+      artist: String(raw.artist || raw.artistName || 'VIP KTV Lounge'),
       album: String(raw.album || ''),
       artworkUrl: String(raw.artworkUrl || raw.coverUrl || ''),
       audioSource: audioSource,
       sourceType: audioSource,
       audioUrl: audioUrl,
       previewUrl: previewUrl,
+      rutubeId: rtId,
+      rutubeMinusId: rtMinusId,
+      rutubeDurationSec: Number(raw.rutubeDurationSec || 0),
+      rutubeMinusDurationSec: Number(raw.rutubeMinusDurationSec || 0),
       youtubeId: ytId,
+      youtubeMinusId: ytMinusId,
+      youtubeDurationSec: Number(raw.youtubeDurationSec || 0),
       durationSec: dur,
       hasSynced: Boolean(raw.hasSynced || raw.hasSyncedLyrics || lines.length > 0),
       hasSyncedLyrics: Boolean(raw.hasSynced || raw.hasSyncedLyrics || lines.length > 0),
@@ -1475,6 +1801,20 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     };
   }
 
+  function getTrackMediaMeta(tr) {
+    var cached = (tr && tr.id && resolvedFullByTrackId[tr.id]) || null;
+    return {
+      rutubeId: (tr && tr.rutubeId) || (cached && cached.rutubeId) || '',
+      rutubeMinusId: (tr && tr.rutubeMinusId) || (cached && cached.rutubeMinusId) || '',
+      rutubeDurationSec: (tr && tr.rutubeDurationSec) || (cached && cached.rutubeDurationSec) || 0,
+      rutubeMinusDurationSec: (tr && tr.rutubeMinusDurationSec) || (cached && cached.rutubeMinusDurationSec) || 0,
+      youtubeId: (tr && tr.youtubeId) || (cached && cached.youtubeId) || '',
+      youtubeMinusId: (tr && tr.youtubeMinusId) || (cached && cached.youtubeMinusId) || '',
+      youtubeDurationSec: (tr && tr.youtubeDurationSec) || (cached && cached.youtubeDurationSec) || 0,
+      resolveStatus: (cached && cached.status) || '',
+    };
+  }
+
   function buildSelectTrackPayload(tr, explicitOffset) {
     var payload = {
       id: tr.id,
@@ -1486,7 +1826,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       audioSource: tr.audioSource || tr.sourceType || 'preview',
       previewUrl: tr.previewUrl || '',
       audioUrl: tr.audioUrl && tr.audioUrl.indexOf('/api/games/karaoke/audio/') === 0 ? tr.audioUrl : '',
+      rutubeId: tr.rutubeId || '',
+      rutubeMinusId: tr.rutubeMinusId || '',
       youtubeId: tr.youtubeId || '',
+      youtubeMinusId: tr.youtubeMinusId || '',
       hasSynced: Boolean(tr.hasSynced || tr.hasSyncedLyrics || (tr.lines && tr.lines.length > 0)),
       syncedLyrics: tr.syncedLyrics || '',
       plainLyrics: tr.plainLyrics || '',
@@ -1506,7 +1849,125 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     return payload;
   }
 
-  // ── 8. Search & Upload API Helpers ──
+  // ── 8. Search, Auto Full-Track Resolution & Upload API Helpers ──
+  function applyResolvedSourceIfStillSelected(tid, chosen, res, showToast) {
+    var snap = API.getSnap();
+    if (!snap || !snap.game || snap.game.phase !== 'lobby') return;
+    if (snap.hostId !== API.me().playerId) return;
+    var curTr = snap.game.track;
+    if (!curTr || curTr.id !== tid) return;
+
+    var src = (res.rutubeId || res.rutubeMinusId) ? 'rutube' : ((res.youtubeId || res.youtubeMinusId) ? 'youtube' : '');
+    if (!src) return;
+    var fullDur = src === 'rutube'
+      ? (res.rutubeDurationSec || res.rutubeMinusDurationSec || chosen.durationSec || curTr.durationSec || 180)
+      : (res.youtubeDurationSec || chosen.durationSec || curTr.durationSec || 180);
+
+    API.act('set_audio_source', {
+      audioSource: src,
+      rutubeId: res.rutubeId || undefined,
+      rutubeMinusId: res.rutubeMinusId || undefined,
+      youtubeId: res.youtubeId || undefined,
+      youtubeMinusId: res.youtubeMinusId || undefined,
+      durationSec: fullDur,
+      lyricsOffsetSec: 0,
+    }).then(function () {
+      if (showToast) {
+        var durTxt = fmtSec(fullDur);
+        if (src === 'rutube' && res.rutubeMinusId) {
+          API.toast('Полный трек готов (' + durTxt + ') · студийный минус подключён');
+        } else if (src === 'rutube') {
+          API.toast('Полный трек готов (' + durTxt + ') · Rutube');
+        } else if (res.youtubeMinusId) {
+          API.toast('Полный трек готов (' + durTxt + ') · YouTube + минус');
+        } else {
+          API.toast('Полный трек готов (' + durTxt + ') · YouTube');
+        }
+      }
+      refreshLobbyDeckFromSnap();
+      updateSearchResultsDom();
+    }).catch(function () {
+      refreshLobbyDeckFromSnap();
+    });
+  }
+
+  function resolveFullTrackForHost(chosen, selectPromise) {
+    if (!chosen || !chosen.id) return;
+    var tid = chosen.id;
+    var existing = resolvedFullByTrackId[tid];
+    var seq = ++resolveSeq;
+
+    if (existing && existing.status === 'ready') {
+      if (existing.rutubeId || existing.rutubeMinusId || existing.youtubeId || existing.youtubeMinusId) {
+        Promise.resolve(selectPromise).then(function () {
+          if (seq !== resolveSeq) return;
+          applyResolvedSourceIfStillSelected(tid, chosen, existing, false);
+        });
+      }
+      return;
+    }
+
+    resolvedFullByTrackId[tid] = {
+      status: 'loading',
+      rutubeId: chosen.rutubeId || '',
+      rutubeDurationSec: chosen.rutubeDurationSec || 0,
+      rutubeMinusId: chosen.rutubeMinusId || '',
+      rutubeMinusDurationSec: chosen.rutubeMinusDurationSec || 0,
+      youtubeId: chosen.youtubeId || '',
+      youtubeMinusId: chosen.youtubeMinusId || '',
+      youtubeDurationSec: chosen.youtubeDurationSec || 0,
+    };
+    refreshLobbyDeckFromSnap();
+
+    var url = '/api/games/karaoke/resolve-full?artist=' + encodeURIComponent(chosen.artist || '') +
+      '&title=' + encodeURIComponent(chosen.title || '') +
+      '&duration=' + encodeURIComponent(String(Math.round(chosen.durationSec || 180)));
+
+    fetch(url)
+      .then(function (r) {
+        return r.json().then(function (d) {
+          if (!r.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+          return d;
+        });
+      })
+      .then(function (d) {
+        var res = {
+          status: (d && (d.rutubeId || d.rutubeMinusId || d.youtubeId || d.youtubeMinusId)) ? 'ready' : 'none',
+          rutubeId: (d && d.rutubeId) ? String(d.rutubeId) : '',
+          rutubeDurationSec: Number((d && d.rutubeDurationSec) || 0),
+          rutubeMinusId: (d && d.rutubeMinusId) ? String(d.rutubeMinusId) : '',
+          rutubeMinusDurationSec: Number((d && d.rutubeMinusDurationSec) || 0),
+          youtubeId: (d && d.youtubeId) ? String(d.youtubeId) : '',
+          youtubeMinusId: (d && d.youtubeMinusId) ? String(d.youtubeMinusId) : '',
+          youtubeDurationSec: Number((d && d.youtubeDurationSec) || 0),
+        };
+        resolvedFullByTrackId[tid] = res;
+        if (seq !== resolveSeq) return;
+        Promise.resolve(selectPromise).then(function () {
+          if (seq !== resolveSeq) return;
+          if (res.rutubeId || res.rutubeMinusId || res.youtubeId || res.youtubeMinusId) {
+            applyResolvedSourceIfStillSelected(tid, chosen, res, true);
+          } else {
+            refreshLobbyDeckFromSnap();
+          }
+        });
+      })
+      .catch(function () {
+        resolvedFullByTrackId[tid] = {
+          status: 'none',
+          rutubeId: '',
+          rutubeDurationSec: 0,
+          rutubeMinusId: '',
+          rutubeMinusDurationSec: 0,
+          youtubeId: '',
+          youtubeMinusId: '',
+          youtubeDurationSec: 0,
+        };
+        if (seq !== resolveSeq) return;
+        refreshLobbyDeckFromSnap();
+      });
+  }
+
   function runTrackSearch(queryText) {
     var q = String(queryText || '').trim();
     searchQuery = q;
@@ -1528,7 +1989,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         var arr = Array.isArray(d.tracks) ? d.tracks : (Array.isArray(d.results) ? d.results : []);
         searchResults = arr.map(normTrack).filter(Boolean);
         if (!searchResults.length) {
-          searchError = 'Ничего не нашлось — попробуй другого исполнителя или загрузи свой MP3!';
+          searchError = 'Ничего не нашлось — попробуйте другого исполнителя или загрузите свой MP3.';
         }
         updateSearchResultsDom();
       })
@@ -1543,7 +2004,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function fetchLyricsMatchForCustom(queryText) {
     var q = String(queryText || '').trim();
     if (!q) {
-      API.toast('Введи название песни и артиста для поиска субтитров!');
+      API.toast('Введите название песни и исполнителя для поиска субтитров.');
       return;
     }
     customLyricsLoading = true;
@@ -1554,7 +2015,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         customLyricsLoading = false;
         var arr = Array.isArray(d.tracks) ? d.tracks : (Array.isArray(d.results) ? d.results : []);
         var mapped = arr.map(normTrack).filter(function (t) { return t && t.lines && t.lines.length > 0; });
-        customLyricsMatches = mapped;
         if (mapped.length > 0) {
           var top = mapped[0];
           customLyricsDraft = top.lines.map(function (ln) {
@@ -1567,9 +2027,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           if (!uploadedTitle) uploadedTitle = top.title;
           if (!uploadedArtist) uploadedArtist = top.artist;
           API.sfx.reveal();
-          API.toast('✅ Подтянуты синхронные субтитры: ' + top.lines.length + ' строк!');
+          API.toast('Синхронные субтитры загружены: ' + top.lines.length + ' строк');
         } else {
-          API.toast('Синхронные субтитры не найдены — можно вставить текст песни вручную!');
+          API.toast('Синхронные субтитры не найдены — вставьте текст песни вручную.');
         }
         updateCustomLyricsStatusDom();
       })
@@ -1588,10 +2048,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       return;
     }
     uploadBusy = true;
-    uploadStatus = 'Загрузка ' + file.name + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' МБ)...';
+    uploadStatus = 'Загрузка ' + file.name + ' (' + (file.size / 1024 / 1024).toFixed(1) + ' МБ)…';
     updateUploadStatusDom();
 
-    // Estimate duration locally via temporary Audio element
     try {
       var objUrl = URL.createObjectURL(file);
       var probe = new window.Audio();
@@ -1632,28 +2091,40 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         uploadBusy = false;
         uploadedMediaId = d.mediaId || '';
         uploadedAudioUrl = d.audioUrl || (d.mediaId ? ('/api/games/karaoke/audio/' + d.mediaId) : '');
-        uploadStatus = '✅ Трек загружен: ' + file.name + ' — готов для Vocal Remover!';
+        uploadStatus = 'Загружен: ' + file.name + ' · Vocal Remover готов';
         API.sfx.pop();
-        API.toast('✅ Аудиофайл загружен на сервер!');
+        API.toast('Аудиофайл загружен на сервер');
         updateUploadStatusDom();
       })
       .catch(function (err) {
         uploadBusy = false;
-        uploadStatus = '❌ ' + ((err && err.message) || 'Не удалось загрузить аудиофайл.');
+        uploadStatus = (err && err.message) || 'Не удалось загрузить аудиофайл.';
         API.sfx.buzz();
         API.toast(uploadStatus);
         updateUploadStatusDom();
       });
   }
 
+  function syncVinylSpinDom() {
+    var wrap = document.getElementById('karVinylWrap');
+    if (!wrap) return;
+    var deckTid = wrap.getAttribute('data-deck-tid') || '';
+    var isSpinning = Boolean(deckTid && previewingTrackId === deckTid);
+    wrap.classList.toggle('spinning', isSpinning);
+    var playIco = wrap.querySelector('[data-deck-play-ico]');
+    if (playIco) playIco.innerHTML = isSpinning ? ICONS.stop : ICONS.play;
+  }
+
   function toggleLobbyTrackPreview(track) {
-    if (!track || !track.audioUrl) return;
+    var srcRaw = track && (track.previewUrl || track.audioUrl);
+    if (!track || !srcRaw) return;
     if (previewingTrackId === track.id) {
       stopTrackAudio();
       updateSearchResultsDom();
+      syncVinylSpinDom();
       return;
     }
-    var src = resolveProxiedAudioUrl(track.audioUrl);
+    var src = resolveProxiedAudioUrl(srcRaw);
     var el = ensurePersistentAudioEl();
     ensureVocalRemoverGraph();
     applyVocalModeDsp(stageState.vocalMode, false);
@@ -1666,31 +2137,43 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     el.play().catch(function () {
       previewingTrackId = '';
       API.toast('Не удалось проиграть превью.');
+      updateSearchResultsDom();
+      syncVinylSpinDom();
     });
     updateSearchResultsDom();
+    syncVinylSpinDom();
   }
 
-  // ── 9. 60 FPS Tokyo Neon Disco Spotlight & Reactive Spectrum Canvas ──
+  // ── 9. 60 FPS Shibuya Velvet Lounge Visualizer Canvas (Warm Brass & Ruby Analog VU) ──
   function spawnStageSparks(emoji, count) {
-    for (var i = 0; i < (count || 14); i++) {
+    for (var i = 0; i < (count || 10); i++) {
       stageState.sparks.push({
-        x: 0.15 + Math.random() * 0.7,
-        y: 0.92,
-        vx: (Math.random() - 0.5) * 0.45,
-        vy: -(0.55 + Math.random() * 0.75),
+        x: 0.16 + Math.random() * 0.68,
+        y: 0.90,
+        vx: (Math.random() - 0.5) * 0.36,
+        vy: -(0.50 + Math.random() * 0.65),
         life: 1.0,
-        size: 16 + Math.random() * 14,
-        emoji: emoji || '✨',
-        color: i % 3 === 0 ? '#ff2e97' : (i % 3 === 1 ? '#00f0ff' : '#ffd166'),
+        size: 16 + Math.random() * 12,
+        emoji: emoji || '🔥',
       });
     }
+  }
+
+  function hexToRgba(hex, alpha) {
+    var clean = String(hex || '').replace('#', '');
+    if (clean.length === 3) clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+    if (clean.length !== 6) return 'rgba(240,198,116,' + alpha + ')';
+    var r = parseInt(clean.slice(0, 2), 16) || 240;
+    var g = parseInt(clean.slice(2, 4), 16) || 198;
+    var b = parseInt(clean.slice(4, 6), 16) || 116;
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
   }
 
   function drawStageVisualizer(canvas, nowMs, singerColor, isChorus) {
     if (!canvas) return;
     var rect = canvas.getBoundingClientRect();
     var w = Math.max(320, Math.floor(rect.width || 640));
-    var h = Math.max(240, Math.floor(rect.height || 380));
+    var h = Math.max(240, Math.floor(rect.height || 420));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -1699,7 +2182,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (!ctx) return;
 
     var t = nowMs * 0.001;
-    var bass = 0.18;
+    var bass = 0.14;
     var bins = null;
     if (dsp.musicAnalyser && dsp.freqBins && stageState.playing && dsp.audioEl && !dsp.audioEl.paused) {
       dsp.musicAnalyser.getByteFrequencyData(dsp.freqBins);
@@ -1707,114 +2190,95 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var bSum = 0;
       for (var bi = 0; bi < 8; bi++) bSum += bins[bi];
       bass = (bSum / (8 * 255));
-    } else if (stageState.playing) {
-      // Organic synthetic pulse for YouTube or lyrics-only mode
-      bass = 0.22 + 0.16 * Math.abs(Math.sin(t * 4.2)) + 0.08 * Math.sin(t * 9.5);
+    } else if (stageState.playing && (stageState.rtPlaying || stageState.ytReady || !stageState.rtVideoId)) {
+      bass = 0.18 + 0.12 * Math.abs(Math.sin(t * 3.6)) + 0.06 * Math.sin(t * 7.8);
     }
-    stageState.beatEnergy = stageState.beatEnergy * 0.75 + bass * 0.25;
+    stageState.beatEnergy = stageState.beatEnergy * 0.78 + bass * 0.22;
 
-    // 1) Deep Tokyo Club Velvet Backdrop
-    var bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.35, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.85);
-    bgGrad.addColorStop(0, isChorus ? 'rgba(92,16,84,0.95)' : 'rgba(34,12,68,0.95)');
-    bgGrad.addColorStop(0.55, 'rgba(13,6,30,0.98)');
-    bgGrad.addColorStop(1, '#05020d');
+    // 1) Deep Obsidian Velvet Backdrop with Subtle Stage Wash
+    var bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.36, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.85);
+    bgGrad.addColorStop(0, isChorus ? 'rgba(66,22,38,0.92)' : 'rgba(30,20,38,0.94)');
+    bgGrad.addColorStop(0.55, 'rgba(14,10,20,0.98)');
+    bgGrad.addColorStop(1, '#08060d');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 2) Rotating Volumetric Disco Spotlight Cones
-    var spotColors = isChorus
-      ? ['rgba(255,46,151,0.24)', 'rgba(0,240,255,0.24)', 'rgba(255,209,102,0.22)']
-      : [singerColor ? hexToRgba(singerColor, 0.24) : 'rgba(255,46,151,0.22)', 'rgba(0,240,255,0.18)', 'rgba(168,85,247,0.18)'];
-
+    // 2) Soft Incandescent Velvet-Ruby & Champagne-Brass Lounge Spotlights
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (var s = 0; s < 3; s++) {
-      var originX = w * (0.18 + s * 0.32);
-      var sweep = Math.sin(t * (0.85 + s * 0.31) + s * 2.1) * 0.52;
-      var targetX = originX + Math.sin(sweep) * w * 0.65;
-      var coneW = (90 + stageState.beatEnergy * 110);
+    var spots = isChorus
+      ? ['rgba(240,198,116,0.13)', 'rgba(225,29,72,0.13)']
+      : [singerColor ? hexToRgba(singerColor, 0.10) : 'rgba(225,29,72,0.10)', 'rgba(240,198,116,0.09)'];
+
+    for (var s = 0; s < 2; s++) {
+      var originX = w * (s === 0 ? 0.24 : 0.76);
+      var sweep = Math.sin(t * (0.45 + s * 0.18) + s * 2.3) * 0.38;
+      var targetX = originX + Math.sin(sweep) * w * 0.42;
+      var coneW = 110 + stageState.beatEnergy * 80;
       var coneGrad = ctx.createLinearGradient(originX, 0, targetX, h);
-      coneGrad.addColorStop(0, spotColors[s]);
+      coneGrad.addColorStop(0, spots[s]);
       coneGrad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = coneGrad;
       ctx.beginPath();
-      ctx.moveTo(originX - 10, -10);
-      ctx.lineTo(originX + 10, -10);
+      ctx.moveTo(originX - 14, -10);
+      ctx.lineTo(originX + 14, -10);
       ctx.lineTo(targetX + coneW, h + 10);
       ctx.lineTo(targetX - coneW, h + 10);
       ctx.closePath();
       ctx.fill();
     }
 
-    // 3) Cyber Perspective Laser Horizon Grid at bottom
-    var horizonY = h * 0.72;
-    ctx.strokeStyle = isChorus ? 'rgba(255,209,102,0.16)' : 'rgba(0,240,255,0.14)';
-    ctx.lineWidth = 1;
-    for (var gy = 0; gy < 6; gy++) {
-      var yy = horizonY + Math.pow(gy / 5, 1.7) * (h - horizonY);
-      ctx.beginPath();
-      ctx.moveTo(0, yy);
-      ctx.lineTo(w, yy);
-      ctx.stroke();
-    }
-    for (var gx = -5; gx <= 5; gx++) {
-      ctx.beginPath();
-      ctx.moveTo(w * 0.5 + gx * 28, horizonY);
-      ctx.lineTo(w * 0.5 + gx * 130, h);
-      ctx.stroke();
-    }
-
-    // 4) Symmetrical 48-Bar Neon Spectrum Equalizer
-    var barCount = 48;
-    var barGap = 3;
-    var barW = Math.max(3, (w - 40 - barCount * barGap) / barCount);
+    // 3) Subtle Warm Champagne-Gold Analog VU Spectrum along Floor
+    var barCount = 56;
+    var barGap = 4;
+    var barW = Math.max(2, (w - 48 - barCount * barGap) / barCount);
     var startX = (w - (barCount * (barW + barGap))) * 0.5;
     for (var b = 0; b < barCount; b++) {
       var mirrorIdx = Math.abs(b - barCount / 2);
       var normIdx = mirrorIdx / (barCount / 2);
       var val;
       if (bins) {
-        var binPos = Math.min(bins.length - 1, Math.floor(normIdx * 42));
+        var binPos = Math.min(bins.length - 1, Math.floor(normIdx * 40));
         val = bins[binPos] / 255;
-      } else if (stageState.playing) {
-        val = Math.max(0.06, (0.35 + 0.45 * Math.abs(Math.sin(t * 5.2 + b * 0.35))) * (1 - normIdx * 0.55));
+      } else if (stageState.playing && (!stageState.rtVideoId || stageState.rtPlaying)) {
+        val = Math.max(0.05, (0.28 + 0.36 * Math.abs(Math.sin(t * 4.4 + b * 0.32))) * (1 - normIdx * 0.55));
       } else {
-        val = 0.05 + 0.04 * Math.sin(t * 2 + b * 0.4);
+        val = 0.04 + 0.03 * Math.sin(t * 1.8 + b * 0.35);
       }
-      var bh = Math.max(4, val * h * 0.42);
+      var bh = Math.max(3, val * h * 0.24);
       var bx = startX + b * (barW + barGap);
       var by = h - bh;
       var bGrad = ctx.createLinearGradient(bx, h, bx, by);
-      bGrad.addColorStop(0, 'rgba(255,46,151,0.55)');
-      bGrad.addColorStop(0.55, 'rgba(168,85,247,0.48)');
-      bGrad.addColorStop(1, isChorus ? 'rgba(255,209,102,0.85)' : 'rgba(0,240,255,0.82)');
+      bGrad.addColorStop(0, 'rgba(225,29,72,0.34)');
+      bGrad.addColorStop(0.58, 'rgba(240,198,116,0.32)');
+      bGrad.addColorStop(1, isChorus ? 'rgba(250,246,239,0.58)' : 'rgba(240,198,116,0.55)');
       ctx.fillStyle = bGrad;
       ctx.fillRect(bx, by, barW, bh);
     }
 
-    // 5) Floating Neon Disco Bokeh & Reaction Sparks
-    for (var p = 0; p < 18; p++) {
-      var px = ((p * 97.3 + t * (14 + (p % 5) * 6)) % (w + 40)) - 20;
-      var py = ((p * 53.7 - t * (10 + (p % 4) * 5)) % (h + 40) + (h + 40)) % (h + 40) - 20;
-      var rad = 2 + (p % 3) * 1.6 + stageState.beatEnergy * 2.5;
-      ctx.fillStyle = p % 3 === 0 ? 'rgba(255,46,151,0.42)' : (p % 3 === 1 ? 'rgba(0,240,255,0.42)' : 'rgba(255,209,102,0.38)');
+    // 4) Soft Champagne Dust Bokeh
+    for (var p = 0; p < 12; p++) {
+      var px = ((p * 113.7 + t * (9 + (p % 4) * 4)) % (w + 40)) - 20;
+      var py = ((p * 67.3 - t * (7 + (p % 3) * 4)) % (h + 40) + (h + 40)) % (h + 40) - 20;
+      var rad = 1.6 + (p % 3) * 1.2 + stageState.beatEnergy * 1.6;
+      ctx.fillStyle = p % 3 === 0 ? 'rgba(225,29,72,0.24)' : 'rgba(240,198,116,0.24)';
       ctx.beginPath();
       ctx.arc(px, py, rad, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Live Singer Mic Aura Ripple
+    // 5) Subtle Live Voice Halo Ripple
     if (rtc.localLevel > 0.06) {
-      var auraR = 45 + rtc.localLevel * 120;
-      ctx.strokeStyle = 'rgba(0,240,255,' + (rtc.localLevel * 0.45).toFixed(2) + ')';
-      ctx.lineWidth = 2.5;
+      var auraR = 54 + rtc.localLevel * 110;
+      ctx.strokeStyle = 'rgba(240,198,116,' + (rtc.localLevel * 0.32).toFixed(2) + ')';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(w * 0.5, h * 0.48, auraR, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();
 
-    // 6) Animated Cheer Sparks
+    // 6) Animated Audience Cheer Sparks
     if (stageState.sparks.length) {
       ctx.save();
       ctx.textAlign = 'center';
@@ -1824,7 +2288,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         var sp = stageState.sparks[si];
         sp.x += sp.vx * 0.016;
         sp.y += sp.vy * 0.016;
-        sp.vy += 0.32 * 0.016;
+        sp.vy += 0.30 * 0.016;
         sp.life -= 0.018;
         if (sp.life > 0) {
           ctx.globalAlpha = Math.max(0, sp.life);
@@ -1838,58 +2302,187 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
-  function hexToRgba(hex, alpha) {
-    var clean = String(hex || '').replace('#', '');
-    if (clean.length === 3) clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
-    if (clean.length !== 6) return 'rgba(255,46,151,' + alpha + ')';
-    var r = parseInt(clean.slice(0, 2), 16) || 255;
-    var g = parseInt(clean.slice(2, 4), 16) || 46;
-    var b = parseInt(clean.slice(4, 6), 16) || 151;
-    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  // ── 10. LOBBY RENDERER (Asymmetric Sticky Vinyl Deck + Editorial KTV Touchbook) ──
+  function sourceDisplayLabel(tr, ng) {
+    if (!tr) return '';
+    if (tr.audioSource === 'rutube') return 'Полный трек (Rutube)';
+    if (tr.audioSource === 'youtube') return 'Полный трек (YouTube)';
+    if (tr.audioSource === 'uploaded') return 'Свой аудиофайл';
+    if (tr.audioSource === 'preview') return '30с превью';
+    return 'Акапелла';
   }
 
-  // ── 10. LOBBY RENDERER (Tokyo Neon KTV Song Selector + Mode Deck) ──
-  function voiceTopControlHtml() {
-    return '<div class="kar-voice-bar">' +
-      '<button type="button" class="kar-mic-btn' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1">' +
-        '<span data-kar-mic-lbl="1">' + (!rtc.micEnabled ? '🎙️ Живой микрофон (WebRTC)' : (rtc.micMuted ? '🔇 Микрофон на паузе' : '🎙️ В эфире (WebRTC)')) + '</span>' +
-        '<span class="kar-mic-meter"><span class="kar-mic-meter-fill" data-kar-mic-fill="1"></span></span>' +
-      '</button>' +
-      '<button type="button" class="p-btn p-btn-ghost p-btn-sm' + (rtc.reverbOn ? ' active' : '') + '" data-kar-reverb-btn="1" title="Концертное караоке-эхо">✨ Эхо</button>' +
+  function buildDeckHtml(snap, ng, isHost) {
+    var tr = ng.track;
+    var hasTrack = Boolean(tr && (tr.lines.length > 0 || tr.audioUrl || tr.youtubeId || tr.youtubeMinusId || tr.rutubeId || tr.rutubeMinusId));
+    var meta = getTrackMediaMeta(tr);
+    var isSpinning = Boolean(tr && previewingTrackId === tr.id);
+    var canDeckPreview = Boolean(tr && (tr.previewUrl || (tr.audioUrl && tr.audioSource !== 'rutube' && tr.audioSource !== 'youtube')));
+
+    var displayDur = tr
+      ? (tr.audioSource === 'rutube'
+          ? (meta.rutubeDurationSec || ng.effectiveDurationSec || tr.durationSec)
+          : (tr.audioSource === 'youtube'
+              ? (meta.youtubeDurationSec || ng.effectiveDurationSec || tr.durationSec)
+              : (tr.audioSource === 'preview' ? (ng.effectiveDurationSec || 30) : (ng.effectiveDurationSec || tr.durationSec))))
+      : 0;
+
+    var metaParts = [];
+    if (tr) {
+      metaParts.push(fmtSec(displayDur));
+      if (tr.lines.length) metaParts.push(tr.lines.length + ' строк');
+      metaParts.push(sourceDisplayLabel(tr, ng));
+    }
+
+    var resolveHtml = '';
+    if (tr) {
+      if (meta.resolveStatus === 'loading') {
+        resolveHtml = '<div class="kar-resolve-line"><span class="kar-pulse-dot"></span><span>Ищем полный трек…</span></div>';
+      } else if (tr.audioSource === 'rutube' && meta.rutubeMinusId) {
+        resolveHtml = '<div class="kar-resolve-line"><span class="kar-pulse-dot ready"></span><span>Полный трек ' + fmtSec(displayDur) + ' · Минус готов</span></div>';
+      } else if (tr.audioSource === 'rutube') {
+        resolveHtml = '<div class="kar-resolve-line"><span class="kar-pulse-dot ready"></span><span>Полный трек ' + fmtSec(displayDur) + ' · Rutube</span></div>';
+      } else if (tr.audioSource === 'youtube') {
+        resolveHtml = '<div class="kar-resolve-line"><span class="kar-pulse-dot ready"></span><span>Полный трек ' + fmtSec(displayDur) + ' · YouTube</span></div>';
+      } else if (tr.audioSource === 'uploaded') {
+        resolveHtml = '<div class="kar-resolve-line"><span class="kar-pulse-dot ready"></span><span>Студийный Vocal Remover готов</span></div>';
+      } else if (meta.rutubeId || meta.youtubeId) {
+        resolveHtml = '<div class="kar-resolve-line dim"><span class="kar-pulse-dot ready"></span><span>Доступен полный трек (' + (meta.rutubeId ? 'Rutube' : 'YouTube') + ')</span></div>';
+      } else if (meta.resolveStatus === 'none') {
+        resolveHtml = '<div class="kar-resolve-line dim"><span>30с превью · доступен свой MP3/YouTube</span></div>';
+      }
+    }
+
+    var sourceStripHtml = '';
+    if (tr && tr.audioSource !== 'uploaded') {
+      var rtAvail = Boolean(meta.rutubeId || meta.rutubeMinusId);
+      var ytAvail = Boolean(meta.youtubeId || meta.youtubeMinusId);
+      var pvAvail = Boolean(tr.previewUrl);
+      sourceStripHtml =
+        '<div class="kar-src-strip" id="karSourceStrip">' +
+          '<button type="button" class="kar-src-btn' + (tr.audioSource === 'rutube' ? ' active' : '') + '" data-kar-src="rutube"' + ((isHost && rtAvail) ? '' : ' disabled') + ' title="' + (rtAvail ? 'Полный трек через Rutube' : 'Полный трек Rutube не найден') + '">Rutube · Полный</button>' +
+          '<button type="button" class="kar-src-btn' + (tr.audioSource === 'youtube' ? ' active' : '') + '" data-kar-src="youtube"' + ((isHost && ytAvail) ? '' : ' disabled') + ' title="' + (ytAvail ? 'Полный трек через YouTube' : 'YouTube-версия не найдена') + '">YouTube</button>' +
+          '<button type="button" class="kar-src-btn' + (tr.audioSource === 'preview' ? ' active' : '') + '" data-kar-src="preview"' + ((isHost && pvAvail) ? '' : ' disabled') + ' title="' + (pvAvail ? '30-секундное превью с Vocal Remover' : 'Превью недоступно') + '">30с Превью</button>' +
+        '</div>';
+    } else if (tr && tr.audioSource === 'uploaded') {
+      sourceStripHtml =
+        '<div class="kar-src-strip" style="grid-template-columns:1fr">' +
+          '<button type="button" class="kar-src-btn active" disabled>Свой аудиофайл · Real-Time Vocal Remover</button>' +
+        '</div>';
+    }
+
+    var hasStudioMinus = Boolean(
+      tr && (
+        (tr.audioSource === 'rutube' && meta.rutubeMinusId) ||
+        (tr.audioSource === 'youtube' && meta.youtubeMinusId)
+      )
+    );
+
+    return '<div class="kar-deck-top">' +
+      /* Vinyl Turntable Display */
+      '<div class="kar-vinyl-stage">' +
+        '<div class="kar-vinyl-wrap' + (hasTrack ? ' loaded' : '') + (isSpinning ? ' spinning' : '') + '" id="karVinylWrap" data-deck-tid="' + API.esc(tr ? tr.id : '') + '" title="' + (canDeckPreview ? 'Нажми, чтобы послушать превью' : 'Виниловая дека') + '">' +
+          '<div class="kar-vinyl-disc"><div class="kar-vinyl-disc-rotor"><span class="kar-vinyl-spindle"></span></div></div>' +
+          '<div class="kar-sleeve">' +
+            (tr && tr.artworkUrl
+              ? '<img src="' + API.esc(tr.artworkUrl) + '" alt="">'
+              : '<div class="kar-sleeve-ph">' + ICONS.vinyl + '<span>VIP DECK</span></div>') +
+            (canDeckPreview
+              ? '<span class="kar-sleeve-play" data-deck-play-ico="1">' + (isSpinning ? ICONS.stop : ICONS.play) + '</span>'
+              : '') +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      /* Track Identity & Metadata */
+      '<div class="kar-deck-id">' +
+        '<div class="kar-kicker">' + (hasTrack ? ('Раунд ' + ng.roundNumber + ' · На пульте') : ('Раунд ' + ng.roundNumber + ' · Каталог KTV')) + '</div>' +
+        '<h1 class="kar-deck-title">' + API.esc(tr ? tr.title : 'Выберите трек справа') + '</h1>' +
+        '<div class="kar-deck-artist">' + API.esc(tr ? tr.artist : 'Полный трек и субтитры подключатся автоматически') + '</div>' +
+        (metaParts.length ? '<div class="kar-deck-meta">' + API.esc(metaParts.join(' · ')) + '</div>' : '') +
+        resolveHtml +
+      '</div>' +
+
+      /* 1-Click Source Switcher */
+      sourceStripHtml +
+
+      /* Primary Sculpted Velvet-Ruby CTA */
+      (isHost
+        ? '<button type="button" class="kar-stage-cta" id="karStartStageBtn"' + (hasTrack ? '' : ' disabled') + '>' + ICONS.mic + '<span>Выйти на сцену</span></button>'
+        : '<div class="kar-wait-note"><span class="kar-pulse-dot"></span><span>Ожидаем запуск сцены от хоста</span></div>') +
+    '</div>' +
+
+    /* Studio Console Controls (Hairline Separated, Zero Nested Cards) */
+    '<div class="kar-con-sec">' +
+      '<div class="kar-con-head">' +
+        '<span class="kar-con-lbl">Режим</span>' +
+        '<span class="kar-mono-stat" style="font-size:10px">' + ((snap.players && snap.players.length) || 0) + ' в комнате</span>' +
+      '</div>' +
+      '<div class="kar-hw-seg" id="karDistSeg">' +
+        DIST_MODES.map(function (m) {
+          return '<button type="button" class="kar-hw-btn' + (ng.distributionMode === m.id ? ' active' : '') + '" data-kar-dist="' + m.id + '"' + (isHost ? '' : ' disabled') + '>' + m.label + '</button>';
+        }).join('') +
+      '</div>' +
+    '</div>' +
+
+    '<div class="kar-con-sec">' +
+      '<div class="kar-con-head">' +
+        '<span class="kar-con-lbl">Дорожка</span>' +
+        (hasStudioMinus
+          ? '<span class="kar-studio-tag">Студийный</span>'
+          : (tr && (tr.audioSource === 'uploaded' || tr.audioSource === 'preview') ? '<span class="kar-mono-stat" style="font-size:10px">DSP Vocal Remover</span>' : '')) +
+      '</div>' +
+      '<div class="kar-hw-seg" id="karVocalSeg">' +
+        VOCAL_MODES.map(function (m) {
+          return '<button type="button" class="kar-hw-btn' + (ng.vocalMode === m.id ? ' active' : '') + '" data-kar-vocal="' + m.id + '"' + (isHost ? '' : ' disabled') + '>' + m.label + '</button>';
+        }).join('') +
+      '</div>' +
+    '</div>' +
+
+    '<div class="kar-con-sec">' +
+      '<div class="kar-con-head">' +
+        '<span class="kar-con-lbl">Микрофон (WebRTC)</span>' +
+      '</div>' +
+      '<div class="kar-mic-strip">' +
+        '<button type="button" class="kar-mic-toggle' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1">' +
+          '<span class="kar-mic-left">' +
+            '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
+            '<span data-kar-mic-lbl="1">' + (!rtc.micEnabled ? 'Включить микрофон' : (rtc.micMuted ? 'Микрофон на паузе' : 'В эфире (WebRTC)')) + '</span>' +
+          '</span>' +
+          '<span class="kar-mic-meter"><span class="kar-mic-meter-fill" data-kar-mic-fill="1"></span></span>' +
+        '</button>' +
+        '<button type="button" class="kar-con-chip' + (rtc.reverbOn ? ' active' : '') + '" data-kar-reverb-btn="1" title="Концертный Hall Reverb">' + ICONS.wave + '<span>Эхо</span></button>' +
+      '</div>' +
     '</div>';
   }
 
-  function buildTrackCardHtml(tr, selectedId, isHost) {
+  function buildTrackRowHtml(tr, selectedId) {
     var isSel = selectedId === tr.id;
     var isPrev = previewingTrackId === tr.id;
-    var hasAudio = Boolean(tr.audioUrl || tr.youtubeId);
-    var syncBadge = tr.lyricsCount > 0
-      ? '<span class="kar-badge ok">✅ Синхронные субтитры (' + tr.lyricsCount + ' строк)</span>'
-      : '<span class="kar-badge">📝 Без субтитров</span>';
-    var audioBadge = tr.audioUrl
-      ? '<span class="kar-badge cyan">🎵 Превью готово</span>'
-      : (tr.youtubeId ? '<span class="kar-badge pink">📺 YouTube</span>' : '<span class="kar-badge">🎹 Только текст</span>');
+    var cached = resolvedFullByTrackId[tr.id] || null;
+    var hasPrevAudio = Boolean(tr.previewUrl || tr.audioUrl);
+    var hasFull = Boolean(tr.rutubeId || tr.youtubeId || (cached && (cached.rutubeId || cached.youtubeId)));
+    var hasMinus = Boolean(tr.rutubeMinusId || (cached && cached.rutubeMinusId));
+    var lrcTag = tr.lyricsCount > 0
+      ? '<span class="kar-tag-lrc">LRC ' + tr.lyricsCount + '</span>'
+      : '<span class="kar-tag-dur" style="min-width:auto">без LRC</span>';
 
-    return '<div class="kar-track-card' + (isSel ? ' selected' : '') + '">' +
-      '<div class="kar-tc-top">' +
+    return '<div class="kar-track-row' + (isSel ? ' selected' : '') + '" data-kar-row="' + API.esc(tr.id) + '">' +
+      '<button type="button" class="kar-row-art-btn' + (isPrev ? ' playing' : '') + '" data-kar-preview="' + API.esc(tr.id) + '"' + (hasPrevAudio ? '' : ' disabled') + ' title="' + (hasPrevAudio ? (isPrev ? 'Остановить превью' : 'Слушать превью') : 'Превью недоступно') + '">' +
         (tr.artworkUrl
-          ? '<img class="kar-tc-art" src="' + API.esc(tr.artworkUrl) + '" alt="" loading="lazy">'
-          : '<div class="kar-tc-art-ph">🎤</div>') +
-        '<div class="kar-tc-info">' +
-          '<div class="kar-tc-name" title="' + API.esc(tr.title) + '">' + API.esc(tr.title) + '</div>' +
-          '<div class="kar-tc-artname" title="' + API.esc(tr.artist) + '">' + API.esc(tr.artist) + ' · ' + fmtSec(tr.durationSec) + '</div>' +
-        '</div>' +
+          ? '<img src="' + API.esc(tr.artworkUrl) + '" alt="" loading="lazy">'
+          : '<span class="kar-row-art-ph">' + ICONS.music + '</span>') +
+        (hasPrevAudio ? '<span class="kar-row-play-ov">' + (isPrev ? ICONS.stop : ICONS.play) + '</span>' : '') +
+      '</button>' +
+      '<div class="kar-row-info">' +
+        '<div class="kar-row-title" title="' + API.esc(tr.title) + '">' + API.esc(tr.title) + '</div>' +
+        '<div class="kar-row-artist" title="' + API.esc(tr.artist) + '">' + API.esc(tr.artist) + '</div>' +
       '</div>' +
-      '<div class="kar-meta-badges" style="margin-top:0">' + syncBadge + audioBadge + '</div>' +
-      '<div class="kar-tc-actions">' +
-        (hasAudio && tr.audioUrl
-          ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-kar-preview="' + API.esc(tr.id) + '">' + (isPrev ? '⏹ Стоп' : '▶ Слушать') + '</button>'
-          : '<span></span>') +
-        (isHost
-          ? '<button type="button" class="p-btn ' + (isSel ? 'p-btn-gold' : 'p-btn-primary') + ' p-btn-sm" data-kar-pick="' + API.esc(tr.id) + '">' +
-              (isSel ? '✓ Выбран' : '🎤 Выбрать трек') +
-            '</button>'
-          : (isSel ? '<span class="kar-badge gold">★ Выбран хостом</span>' : '<span style="font-size:11px;color:#94a3b8">Выбирает хост</span>')) +
+      '<div class="kar-row-meta">' +
+        (hasMinus ? '<span class="kar-tag-hd">МИНУС</span>' : (hasFull ? '<span class="kar-tag-hd">FULL</span>' : '')) +
+        lrcTag +
+        '<span class="kar-tag-dur">' + fmtSec(tr.durationSec) + '</span>' +
+        (isSel ? '<span class="kar-row-check">' + ICONS.check + '</span>' : '') +
       '</div>' +
     '</div>';
   }
@@ -1897,68 +2490,118 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function buildAssignedLinesPreviewHtml(snap, ng) {
     var tr = ng.track;
     if (!tr || !tr.lines || !tr.lines.length) {
-      return '<div style="text-align:center;padding:18px;color:#94a3b8;font-size:12.5px">Выбери песню выше, чтобы увидеть распределение фраз и припевов!</div>';
+      return '<div class="kar-empty-state" style="padding:16px">Выберите песню выше, чтобы увидеть распределение строк и припевов.</div>';
     }
     return tr.lines.map(function (ln) {
       var isChorus = ln.isChorus || ln.singerId === 'ALL';
       var pl = !isChorus ? findPlayer(snap, ln.singerId) : null;
-      var tagHtml = isChorus
-        ? '<span class="kar-singer-tag" style="background:rgba(255,209,102,0.22);border:1px solid #ffd166;color:#fef08a">🔥 ВСЕ ХОРОМ</span>'
-        : (pl
-            ? '<span class="kar-singer-tag" style="background:' + hexToRgba(pl.color, 0.24) + ';border:1px solid ' + API.esc(pl.color) + ';color:#fff">' + API.esc(pl.avatar + ' ' + pl.name) + '</span>'
-            : '<span class="kar-singer-tag" style="background:rgba(0,240,255,0.16);border:1px solid #00f0ff;color:#cffafe">🎤 Соло</span>');
-      var chBadge = ln.challenge
-        ? '<span class="kar-badge gold" style="padding:1px 7px;font-size:10px">' + API.esc(ln.challenge) + '</span>'
-        : '';
+      var dotCol = isChorus ? '#f0c674' : (pl ? pl.color : '#a89eb0');
+      var whoName = isChorus ? 'Все хором' : (pl ? pl.name : 'Соло');
+      var chTag = ln.challenge ? '<span class="kar-chal-tag">' + API.esc(ln.challenge) + '</span>' : '';
+
       return '<div class="kar-line-row' + (isChorus ? ' chorus' : '') + '">' +
         '<span class="kar-line-tc">' + fmtSec(ln.startSec) + '</span>' +
-        tagHtml +
+        '<span class="kar-singer-dot-lbl">' +
+          '<span class="kar-singer-dot" style="background:' + API.esc(dotCol) + '"></span>' +
+          '<span>' + API.esc(whoName) + '</span>' +
+        '</span>' +
         '<span class="kar-line-txt">' + API.esc(ln.text) + '</span>' +
-        chBadge +
+        chTag +
       '</div>';
     }).join('');
   }
 
-  function buildHeroSummaryHtml(snap, ng, isHost) {
-    var tr = ng.track;
-    var hasTrack = Boolean(tr && (tr.lines.length > 0 || tr.audioUrl || tr.youtubeId));
-    var srcLabel = tr
-      ? (tr.audioSource === 'uploaded'
-          ? '📁 Свой трек (' + fmtSec(ng.effectiveDurationSec || tr.durationSec) + ')'
-          : (tr.audioSource === 'youtube'
-              ? '📺 YouTube + Субтитры'
-              : (tr.audioSource === 'preview' ? '🎵 Превью (' + fmtSec(ng.effectiveDurationSec || 30) + ')' : '🎤 Акапелла (' + fmtSec(tr.durationSec) + ')')))
-      : 'Трек не выбран';
-    var syncLabel = tr && tr.lines.length
-      ? '✅ ' + tr.lines.length + ' синхронных строк'
-      : '📝 Без субтитров';
+  function bindDeckEvents(deckEl, snap, ng, isHost) {
+    if (!deckEl) return;
+    bindCommonVoiceButtons(deckEl);
 
-    return '<div class="kar-hero">' +
-      '<div class="kar-hero-left">' +
-        '<div class="kar-cover-wrap">' +
-          (tr && tr.artworkUrl
-            ? '<img class="kar-cover-img" src="' + API.esc(tr.artworkUrl) + '" alt="">'
-            : '<div class="kar-cover-disc">🎤</div>') +
-        '</div>' +
-        '<div style="min-width:0;flex:1">' +
-          '<span class="kar-sign-pill" style="margin-bottom:6px"><span class="kar-live-dot"></span> ВЫБРАННЫЙ ТРЕК · РАУНД ' + ng.roundNumber + '</span>' +
-          '<h1 class="kar-track-title">' + API.esc(tr ? tr.title : 'Выбери хит для караоке!') + '</h1>' +
-          '<div class="kar-track-artist">' + API.esc(tr ? tr.artist : 'Найди трек, загрузи MP3 или вставь YouTube') + '</div>' +
-          '<div class="kar-meta-badges">' +
-            '<span class="kar-badge cyan">' + API.esc(srcLabel) + '</span>' +
-            '<span class="kar-badge ' + (tr && tr.lines.length ? 'ok' : '') + '">' + API.esc(syncLabel) + '</span>' +
-            '<span class="kar-badge pink">👥 Певцов: ' + ((snap.players && snap.players.length) || 0) + '</span>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">' +
-        (isHost
-          ? '<button type="button" class="kar-go-btn" id="karStartStageBtn"' + (hasTrack ? '' : ' disabled') + '>🎤 ВЫЙТИ НА СЦЕНУ</button>' +
-            '<span style="font-size:11px;color:#94a3b8">Запускает сцену синхронно у всех в комнате</span>'
-          : '<span class="kar-sign-pill cyan"><span class="kar-live-dot"></span> ЖДЁМ ХОСТА НА СЦЕНУ</span>' +
-            '<span style="font-size:11px;color:#94a3b8">Пока включи микрофон и проверь свои строчки!</span>') +
-      '</div>' +
-    '</div>';
+    var startBtn = deckEl.querySelector('#karStartStageBtn');
+    if (startBtn) {
+      startBtn.addEventListener('click', function () {
+        stopTrackAudio();
+        API.sfx.reveal();
+        API.act('start_singing', {});
+      });
+    }
+
+    var vinylWrap = deckEl.querySelector('#karVinylWrap');
+    if (vinylWrap && ng.track) {
+      vinylWrap.addEventListener('click', function () {
+        if (ng.track.previewUrl || (ng.track.audioUrl && ng.track.audioSource !== 'rutube' && ng.track.audioSource !== 'youtube')) {
+          toggleLobbyTrackPreview(ng.track);
+        }
+      });
+    }
+
+    // 1-Click Audio Source Switcher
+    deckEl.querySelectorAll('[data-kar-src]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!isHost || !ng.track) return;
+        var targetSrc = btn.getAttribute('data-kar-src');
+        var meta = getTrackMediaMeta(ng.track);
+        if (targetSrc === ng.track.audioSource) return;
+        API.sfx.click();
+        if (targetSrc === 'rutube' && (meta.rutubeId || meta.rutubeMinusId)) {
+          var rtDur = meta.rutubeDurationSec || meta.rutubeMinusDurationSec || ng.track.durationSec || 180;
+          API.act('set_audio_source', {
+            audioSource: 'rutube',
+            rutubeId: meta.rutubeId || undefined,
+            rutubeMinusId: meta.rutubeMinusId || undefined,
+            youtubeId: meta.youtubeId || undefined,
+            youtubeMinusId: meta.youtubeMinusId || undefined,
+            durationSec: rtDur,
+            lyricsOffsetSec: 0,
+          });
+        } else if (targetSrc === 'youtube' && (meta.youtubeId || meta.youtubeMinusId)) {
+          var ytDur = meta.youtubeDurationSec || ng.track.durationSec || 180;
+          API.act('set_audio_source', {
+            audioSource: 'youtube',
+            youtubeId: meta.youtubeId || undefined,
+            youtubeMinusId: meta.youtubeMinusId || undefined,
+            rutubeId: meta.rutubeId || undefined,
+            rutubeMinusId: meta.rutubeMinusId || undefined,
+            durationSec: ytDur,
+            lyricsOffsetSec: 0,
+          });
+        } else if (targetSrc === 'preview' && ng.track.previewUrl) {
+          API.act('set_audio_source', {
+            audioSource: 'preview',
+            rutubeId: meta.rutubeId || undefined,
+            rutubeMinusId: meta.rutubeMinusId || undefined,
+            youtubeId: meta.youtubeId || undefined,
+            youtubeMinusId: meta.youtubeMinusId || undefined,
+          });
+        }
+      });
+    });
+
+    // Mode selectors
+    deckEl.querySelectorAll('[data-kar-dist]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!isHost) return;
+        API.sfx.click();
+        API.act('set_config', { distributionMode: btn.getAttribute('data-kar-dist') });
+      });
+    });
+    deckEl.querySelectorAll('[data-kar-vocal]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var vm = btn.getAttribute('data-kar-vocal') || 'plus';
+        applyVocalModeDsp(vm, false);
+        API.sfx.click();
+        if (isHost) API.act('set_config', { vocalMode: vm });
+      });
+    });
+  }
+
+  function refreshLobbyDeckFromSnap() {
+    var deckEl = document.getElementById('karDeckPanel');
+    if (!deckEl) return;
+    var snap = API.getSnap();
+    if (!snap || !snap.game || snap.game.phase !== 'lobby') return;
+    var ng = normGame(snap.game);
+    var isHost = snap.hostId === API.me().playerId;
+    deckEl.innerHTML = buildDeckHtml(snap, ng, isHost);
+    bindDeckEvents(deckEl, snap, ng, isHost);
   }
 
   function updateSearchResultsDom() {
@@ -1969,37 +2612,30 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var isHost = Boolean(snap && snap.hostId === API.me().playerId);
     var selId = ng.track ? ng.track.id : '';
 
+    var countEl = document.getElementById('karBookCount');
+    if (countEl) {
+      countEl.textContent = searchLoading ? 'ПОИСК…' : (searchResults.length ? (searchResults.length + ' ТРЕКОВ') : '');
+    }
+
     if (searchLoading) {
-      box.innerHTML = '<div style="text-align:center;padding:26px;color:#7dd3fc;font-weight:700">🔍 Ищем треки и синхронные караоке-субтитры...</div>';
+      box.innerHTML = '<div class="kar-empty-state">Ищем композиции и синхронные LRC-субтитры…</div>';
       return;
     }
     var list = searchResults.length ? searchResults : [];
     if (!list.length) {
-      box.innerHTML = '<div style="text-align:center;padding:22px;color:#cbd5e1;font-size:13px">' +
-        API.esc(searchError || 'Нажми на любой хит-чип выше или введи название любимой песни!') +
+      box.innerHTML = '<div class="kar-empty-state">' +
+        API.esc(searchError || 'Выберите исполнителя выше или введите название песни.') +
       '</div>';
       return;
     }
-    box.innerHTML = '<div class="kar-results-grid">' +
-      list.map(function (tr) { return buildTrackCardHtml(tr, selId, isHost); }).join('') +
+
+    box.innerHTML = '<div class="kar-track-list">' +
+      list.map(function (tr) { return buildTrackRowHtml(tr, selId); }).join('') +
     '</div>';
 
-    box.querySelectorAll('[data-kar-pick]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var tid = btn.getAttribute('data-kar-pick');
-        var chosen = null;
-        for (var i = 0; i < list.length; i++) {
-          if (list[i].id === tid) { chosen = list[i]; break; }
-        }
-        if (!chosen) return;
-        stopTrackAudio();
-        API.sfx.pop();
-        API.act('select_track', buildSelectTrackPayload(chosen));
-      });
-    });
-
     box.querySelectorAll('[data-kar-preview]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
         var tid = btn.getAttribute('data-kar-preview');
         var chosen = null;
         for (var i = 0; i < list.length; i++) {
@@ -2008,11 +2644,34 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         if (chosen) toggleLobbyTrackPreview(chosen);
       });
     });
+
+    box.querySelectorAll('[data-kar-row]').forEach(function (row) {
+      row.addEventListener('click', function () {
+        var tid = row.getAttribute('data-kar-row');
+        var chosen = null;
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].id === tid) { chosen = list[i]; break; }
+        }
+        if (!chosen) return;
+        if (!isHost) {
+          if (chosen.previewUrl || chosen.audioUrl) {
+            toggleLobbyTrackPreview(chosen);
+          } else {
+            API.toast('Трек для сцены выбирает хост комнаты.');
+          }
+          return;
+        }
+        stopTrackAudio();
+        API.sfx.pop();
+        var selPromise = API.act('select_track', buildSelectTrackPayload(chosen, 0)).catch(function () {});
+        resolveFullTrackForHost(chosen, selPromise);
+      });
+    });
   }
 
   function updateUploadStatusDom() {
     var stEl = document.getElementById('karUploadStatus');
-    if (stEl) stEl.textContent = uploadStatus || 'Перетащи .mp3 / .wav (до 15 МБ) — полный 3–4 мин трек с реальным Vocal Remover!';
+    if (stEl) stEl.textContent = uploadStatus || 'Перетащите .mp3 / .wav (до 15 МБ) — полный трек с живым Mid-Side Vocal Remover';
     var tInp = document.getElementById('karUpTitle');
     if (tInp && !tInp.value && uploadedTitle) tInp.value = uploadedTitle;
     var aInp = document.getElementById('karUpArtist');
@@ -2024,15 +2683,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function updateCustomLyricsStatusDom() {
     var area = document.getElementById('karCustomLrcInput');
     if (area && document.activeElement !== area) area.value = customLyricsDraft;
+    var ytArea = document.getElementById('karYtLrcInput');
+    if (ytArea && document.activeElement !== ytArea) ytArea.value = customLyricsDraft;
     var btn = document.getElementById('karFetchLrcBtn');
     if (btn) {
       btn.disabled = customLyricsLoading;
-      btn.textContent = customLyricsLoading ? '⏳ Ищем LRCLIB...' : '🔍 Подтянуть субтитры LRCLIB';
+      btn.textContent = customLyricsLoading ? 'Ищем LRCLIB…' : 'Подтянуть субтитры LRCLIB';
     }
     var ytBtn = document.getElementById('karYtFetchLrcBtn');
     if (ytBtn) {
       ytBtn.disabled = customLyricsLoading;
-      ytBtn.textContent = customLyricsLoading ? '⏳ Ищем...' : '🔍 Подтянуть субтитры LRCLIB';
+      ytBtn.textContent = customLyricsLoading ? 'Ищем…' : 'Субтитры LRCLIB';
     }
   }
 
@@ -2060,7 +2721,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         rtc.reverbOn = !rtc.reverbOn;
         updateMicRoutingGains();
         API.sfx.click();
-        API.toast(rtc.reverbOn ? '✨ Караоке-Эхо (Hall Reverb) включено!' : '✨ Караоке-Эхо выключено');
+        API.toast(rtc.reverbOn ? 'Концертное эхо (Hall Reverb) включено' : 'Концертное эхо выключено');
         refreshVoiceUiBadges();
       });
     });
@@ -2071,7 +2732,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         rtc.monitorOn = !rtc.monitorOn;
         updateMicRoutingGains();
         API.sfx.click();
-        API.toast(rtc.monitorOn ? '🎧 Самопрослушивание включено (лучше в наушниках!)' : '🎧 Самопрослушивание выключено');
+        API.toast(rtc.monitorOn ? 'Мониторинг голоса включён (лучше в наушниках)' : 'Мониторинг выключен');
         refreshVoiceUiBadges();
       });
     });
@@ -2082,137 +2743,118 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         rtc.autoGateOn = !rtc.autoGateOn;
         updateMicRoutingGains();
         API.sfx.click();
-        API.toast(rtc.autoGateOn ? '🎯 Авто-Гейт: микрофон открывается только на твоих строчках и припевах!' : '📢 Открытый микрофон: все слышат друг друга постоянно!');
+        API.toast(rtc.autoGateOn ? 'Авто-гейт: микрофон открыт на ваших строках и припевах' : 'Открытый микрофон: эфир активен постоянно');
         refreshVoiceUiBadges();
       });
     });
   }
 
   function renderLobby(root, snap, ng, isHost) {
+    var lineCount = (ng.track && ng.track.lines && ng.track.lines.length) || 0;
+
     root.innerHTML =
       '<div class="kar-wrap">' +
-        /* Top Marquee */
-        '<div class="kar-marquee">' +
-          '<div class="p-row" style="gap:10px">' +
-            '<span class="kar-sign-pill"><span class="kar-live-dot"></span> TOKYO NEON KTV · VIP ROOM</span>' +
-            '<span class="kar-badge cyan">🎸 Real-Time Vocal Remover</span>' +
-          '</div>' +
-          voiceTopControlHtml() +
-        '</div>' +
+        '<div class="kar-lobby-grid">' +
+          /* LEFT COLUMN: Sticky VIP Vinyl Deck Console */
+          '<aside class="kar-deck-panel" id="karDeckPanel">' +
+            buildDeckHtml(snap, ng, isHost) +
+          '</aside>' +
 
-        API.inviteBarHtml() +
-
-        /* Selected Track Hero + Go On Stage CTA */
-        '<div class="kar-card neon-pink" id="karLobbyHero">' +
-          buildHeroSummaryHtml(snap, ng, isHost) +
-        '</div>' +
-
-        /* Track Source Selector Deck (Search / Upload MP3 / YouTube) */
-        '<div class="kar-card neon-cyan" style="display:flex;flex-direction:column;gap:12px">' +
-          '<div class="p-between">' +
-            '<span class="p-label" style="margin:0;color:#7dd3fc">🎵 Выбор трека и синхронных субтитров</span>' +
-            '<div class="kar-tabs">' +
-              '<button type="button" class="kar-tab' + (lobbyTab === 'search' ? ' active' : '') + '" data-kar-tab="search">🔍 Поиск песен</button>' +
-              '<button type="button" class="kar-tab' + (lobbyTab === 'upload' ? ' active' : '') + '" data-kar-tab="upload">📁 Свой .mp3 / .wav</button>' +
-              '<button type="button" class="kar-tab' + (lobbyTab === 'youtube' ? ' active' : '') + '" data-kar-tab="youtube">🔗 YouTube + LRCLIB</button>' +
-            '</div>' +
-          '</div>' +
-
-          /* TAB 1: Search + 8 Instant Hit Chips */
-          '<div id="karPaneSearch" class="' + (lobbyTab === 'search' ? '' : 'hidden') + '" style="display:flex;flex-direction:column;gap:10px">' +
-            '<form class="kar-search-form" id="karSearchForm">' +
-              '<input class="kar-search-input" id="karSearchInput" placeholder="Поиск песен и синхронных караоке-субтитров (артист или трек)..." value="' + API.esc(searchQuery) + '" maxlength="90" autocomplete="off">' +
-              '<button type="submit" class="p-btn p-btn-primary">🔍 Найти</button>' +
-            '</form>' +
-            '<div class="kar-chips">' +
-              INSTANT_HIT_CHIPS.map(function (c) {
-                return '<button type="button" class="kar-chip' + (searchQuery.toLowerCase() === c.q.toLowerCase() ? ' active' : '') + '" data-kar-chip="' + API.esc(c.q) + '">' + API.esc(c.label) + '</button>';
-              }).join('') +
-            '</div>' +
-            '<div id="karSearchResultsBox"></div>' +
-          '</div>' +
-
-          /* TAB 2: Full-Track MP3/WAV Upload */
-          '<div id="karPaneUpload" class="' + (lobbyTab === 'upload' ? '' : 'hidden') + '" style="display:flex;flex-direction:column;gap:10px">' +
-            '<div class="kar-dropzone" id="karDropzone">' +
-              '<input type="file" id="karFileInput" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm">' +
-              '<div style="font-size:30px">🎧📁</div>' +
-              '<div style="font-weight:800;font-size:14px;color:#fff">Загрузи свой полный .mp3 / .wav (3–4 мин)</div>' +
-              '<div id="karUploadStatus" style="font-size:12px;color:#7dd3fc">' + API.esc(uploadStatus || 'Перетащи файл сюда или нажми — работает живой Mid-Side Vocal Remover!') + '</div>' +
-            '</div>' +
-            '<div class="p-grid-2">' +
-              '<input class="p-input" id="karUpArtist" placeholder="Исполнитель (для поиска субтитров)" value="' + API.esc(uploadedArtist) + '" maxlength="70">' +
-              '<input class="p-input" id="karUpTitle" placeholder="Название песни" value="' + API.esc(uploadedTitle) + '" maxlength="80">' +
-            '</div>' +
-            '<div class="p-between">' +
-              '<span class="p-label" style="margin:0">Субтитры (.lrc с таймингами [00:12.50] или обычный текст)</span>' +
-              '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="karFetchLrcBtn">🔍 Подтянуть субтитры LRCLIB</button>' +
-            '</div>' +
-            '<textarea class="kar-lrc-area" id="karCustomLrcInput" placeholder="[00:12.00] Первая строчка песни...&#10;[00:16.50] Вторая строчка песни...">' + API.esc(customLyricsDraft) + '</textarea>' +
-            '<div class="p-between">' +
-              '<span style="font-size:11.5px;color:#94a3b8">Совет: после загрузки можно переключать Плюс / Бэки / Минус прямо во время пения!</span>' +
-              '<button type="button" class="p-btn p-btn-primary" id="karUseUploadBtn"' + (isHost && uploadedAudioUrl && !uploadBusy ? '' : ' disabled') + '>✅ Поставить загруженный трек</button>' +
-            '</div>' +
-          '</div>' +
-
-          /* TAB 3: YouTube URL + LRCLIB Synced Lyrics */
-          '<div id="karPaneYoutube" class="' + (lobbyTab === 'youtube' ? '' : 'hidden') + '" style="display:flex;flex-direction:column;gap:10px">' +
-            '<div class="p-grid-2">' +
-              '<input class="p-input" id="karYtUrlInput" placeholder="Ссылка YouTube (https://youtu.be/... или watch?v=...)" value="' + API.esc(ytUrlDraft) + '" maxlength="200">' +
-              '<div class="p-row" style="flex-wrap:nowrap">' +
-                '<input class="p-input" id="karYtQueryInput" placeholder="Песня для субтитров LRCLIB (напр. Кино — Группа крови)" value="' + API.esc((ytArtistDraft && ytTitleDraft) ? (ytArtistDraft + ' — ' + ytTitleDraft) : ytTitleDraft) + '" maxlength="100">' +
-                '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="karYtFetchLrcBtn" style="white-space:nowrap">🔍 Субтитры</button>' +
+          /* RIGHT COLUMN: Editorial KTV Touchbook Catalog */
+          '<section class="kar-book-panel">' +
+            '<div class="kar-book-head">' +
+              '<div class="kar-tabs">' +
+                '<button type="button" class="kar-tab' + (lobbyTab === 'search' ? ' active' : '') + '" data-kar-tab="search">Поиск треков</button>' +
+                '<button type="button" class="kar-tab' + (lobbyTab === 'upload' ? ' active' : '') + '" data-kar-tab="upload">Свой MP3/WAV</button>' +
+                '<button type="button" class="kar-tab' + (lobbyTab === 'youtube' ? ' active' : '') + '" data-kar-tab="youtube">YouTube</button>' +
               '</div>' +
+              '<span class="kar-book-count" id="karBookCount"></span>' +
             '</div>' +
-            '<textarea class="kar-lrc-area" id="karYtLrcInput" placeholder="Сюда подтянутся синхронные .lrc субтитры из LRCLIB (или вставь текст вручную)...">' + API.esc(customLyricsDraft) + '</textarea>' +
-            '<div class="p-between">' +
-              '<div class="kar-nudge-group">' +
-                '<span style="font-size:11px;color:#cbd5e1;padding:0 4px">Синхрон:</span>' +
-                '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="karYtOffMinus">-0.5с</button>' +
-                '<span class="kar-nudge-val" id="karYtOffVal">' + (ytOffsetDraft >= 0 ? '+' : '') + ytOffsetDraft.toFixed(1) + 'с</span>' +
-                '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="karYtOffPlus">+0.5с</button>' +
-              '</div>' +
-              '<button type="button" class="p-btn p-btn-primary" id="karUseYtBtn"' + (isHost ? '' : ' disabled') + '>📺 Привязать YouTube + субтитры</button>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
 
-        /* Modes & Assigned Lines Preview */
-        '<div class="kar-card" style="display:flex;flex-direction:column;gap:14px">' +
-          '<div class="kar-mode-grid">' +
-            '<div>' +
-              '<span class="p-label">🎭 Распределение фраз</span>' +
-              '<div class="kar-seg" id="karDistSeg">' +
-                DIST_MODES.map(function (m) {
-                  return '<button type="button" class="kar-seg-btn' + (ng.distributionMode === m.id ? ' active' : '') + '" data-kar-dist="' + m.id + '"' + (isHost ? '' : ' disabled') + '>' + m.label + '</button>';
+            /* TAB 1: Search & Scannable Track List */
+            '<div id="karPaneSearch" class="' + (lobbyTab === 'search' ? '' : 'hidden') + '">' +
+              '<form class="kar-search-bar" id="karSearchForm">' +
+                '<span class="kar-search-icon">' + ICONS.search + '</span>' +
+                '<input class="kar-search-input" id="karSearchInput" placeholder="Поиск исполнителя или названия песни…" value="' + API.esc(searchQuery) + '" maxlength="90" autocomplete="off">' +
+                '<button type="submit" class="kar-search-submit">Найти</button>' +
+              '</form>' +
+              '<div class="kar-chips">' +
+                ARTIST_FILTERS.map(function (artist) {
+                  var active = searchQuery.toLowerCase() === artist.toLowerCase();
+                  return '<button type="button" class="kar-chip' + (active ? ' active' : '') + '" data-kar-chip="' + API.esc(artist) + '">' + API.esc(artist) + '</button>';
                 }).join('') +
               '</div>' +
+              '<div id="karSearchResultsBox"></div>' +
             '</div>' +
-            '<div>' +
-              '<span class="p-label">🎛️ Звук трека (Real-Time WebAudio DSP)</span>' +
-              '<div class="kar-seg" id="karVocalSeg">' +
-                VOCAL_MODES.map(function (m) {
-                  return '<button type="button" class="kar-seg-btn cyan' + (ng.vocalMode === m.id ? ' active' : '') + '" data-kar-vocal="' + m.id + '"' + (isHost ? '' : ' disabled') + '>' + m.label + '</button>';
-                }).join('') +
+
+            /* TAB 2: Upload MP3/WAV */
+            '<div id="karPaneUpload" class="kar-pane-pad ' + (lobbyTab === 'upload' ? '' : 'hidden') + '">' +
+              '<div class="kar-dropzone" id="karDropzone">' +
+                '<input type="file" id="karFileInput" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm">' +
+                '<span style="color:var(--kar-brass,#f0c674)">' + ICONS.upload + '</span>' +
+                '<div style="font-weight:600;font-size:13.5px;color:var(--kar-ink,#faf6ef)">Загрузите .mp3 или .wav файл</div>' +
+                '<div id="karUploadStatus" style="font-size:12px;color:var(--kar-muted,#a89eb0)">' + API.esc(uploadStatus || 'Перетащите файл сюда или нажмите — работает живой Mid-Side Vocal Remover') + '</div>' +
+              '</div>' +
+              '<div class="p-grid-2">' +
+                '<input class="kar-field" id="karUpArtist" placeholder="Исполнитель" value="' + API.esc(uploadedArtist) + '" maxlength="70">' +
+                '<input class="kar-field" id="karUpTitle" placeholder="Название песни" value="' + API.esc(uploadedTitle) + '" maxlength="80">' +
+              '</div>' +
+              '<div class="p-between">' +
+                '<span class="kar-con-lbl">Субтитры (.lrc или обычный текст)</span>' +
+                '<button type="button" class="kar-con-chip" id="karFetchLrcBtn">Подтянуть субтитры LRCLIB</button>' +
+              '</div>' +
+              '<textarea class="kar-lrc-area" id="karCustomLrcInput" placeholder="[00:12.00] Первая строка песни…&#10;[00:16.50] Вторая строка песни…">' + API.esc(customLyricsDraft) + '</textarea>' +
+              '<div class="p-between">' +
+                '<span class="kar-mono-stat">Оригинал / Бэки / Минус переключаются в реальном времени</span>' +
+                '<button type="button" class="kar-btn-brass" id="karUseUploadBtn"' + (isHost && uploadedAudioUrl && !uploadBusy ? '' : ' disabled') + '>Поставить на пульт</button>' +
               '</div>' +
             '</div>' +
-          '</div>' +
 
-          '<div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:12px">' +
-            '<div class="p-between" style="margin-bottom:8px">' +
-              '<span class="p-label" style="margin:0">📜 Предпросмотр партий и ролей</span>' +
-              (isHost
-                ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="karShuffleRolesBtn">🎲 Перетасовать роли</button>'
-                : '<span class="kar-badge">👑 Роли настраивает хост</span>') +
+            /* TAB 3: Custom YouTube + LRCLIB */
+            '<div id="karPaneYoutube" class="kar-pane-pad ' + (lobbyTab === 'youtube' ? '' : 'hidden') + '">' +
+              '<div class="p-grid-2">' +
+                '<input class="kar-field" id="karYtUrlInput" placeholder="Ссылка YouTube (youtu.be/... или watch?v=...)" value="' + API.esc(ytUrlDraft) + '" maxlength="200">' +
+                '<div style="display:flex;gap:8px">' +
+                  '<input class="kar-field" id="karYtQueryInput" placeholder="Песня для субтитров LRCLIB" value="' + API.esc((ytArtistDraft && ytTitleDraft) ? (ytArtistDraft + ' — ' + ytTitleDraft) : ytTitleDraft) + '" maxlength="100">' +
+                  '<button type="button" class="kar-con-chip" id="karYtFetchLrcBtn">Субтитры LRCLIB</button>' +
+                '</div>' +
+              '</div>' +
+              '<textarea class="kar-lrc-area" id="karYtLrcInput" placeholder="Синхронные .lrc субтитры из LRCLIB или обычный текст…">' + API.esc(customLyricsDraft) + '</textarea>' +
+              '<div class="p-between">' +
+                '<div class="kar-nudge-group">' +
+                  '<span class="kar-nudge-lbl">Синхрон</span>' +
+                  '<button type="button" class="kar-nudge-btn" id="karYtOffMinus">-0.5</button>' +
+                  '<span class="kar-nudge-val" id="karYtOffVal">' + fmtOffset(ytOffsetDraft) + '</span>' +
+                  '<button type="button" class="kar-nudge-btn" id="karYtOffPlus">+0.5</button>' +
+                '</div>' +
+                '<button type="button" class="kar-btn-brass" id="karUseYtBtn"' + (isHost ? '' : ' disabled') + '>' + ICONS.link + '<span>Привязать YouTube</span></button>' +
+              '</div>' +
             '</div>' +
-            '<div class="kar-script-preview" id="karLobbyLinesPreview">' +
-              buildAssignedLinesPreviewHtml(snap, ng) +
-            '</div>' +
-          '</div>' +
+
+            /* Compact Expandable Hairline Roles Drawer */
+            '<details class="kar-roles-drawer" id="karRolesDrawer">' +
+              '<summary class="kar-roles-sum">' +
+                '<span class="kar-roles-sum-l">' +
+                  ICONS.sliders +
+                  '<span>Распределение строк</span>' +
+                  '<span class="kar-mono-stat" id="karRolesCount">' + (lineCount ? ('· ' + lineCount + ' строк') : '') + '</span>' +
+                '</span>' +
+                '<span style="display:inline-flex;align-items:center;gap:10px">' +
+                  (isHost
+                    ? '<button type="button" class="kar-con-chip" id="karShuffleRolesBtn" style="padding:4px 9px;font-size:11px">' + ICONS.shuffle + '<span>Перетасовать</span></button>'
+                    : '') +
+                  ICONS.chevron +
+                '</span>' +
+              '</summary>' +
+              '<div class="kar-roles-body" id="karLobbyLinesPreview">' +
+                buildAssignedLinesPreviewHtml(snap, ng) +
+              '</div>' +
+            '</details>' +
+          '</section>' +
         '</div>' +
       '</div>';
 
-    bindLobbyEvents(root, isHost);
+    bindLobbyEvents(root, snap, ng, isHost);
     updateSearchResultsDom();
     if (!searchAutoLoaded && !searchResults.length) {
       searchAutoLoaded = true;
@@ -2221,45 +2863,23 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function patchLobbyInPlace(root, snap, ng, isHost) {
-    var hero = root.querySelector('#karLobbyHero');
-    if (hero) {
-      hero.innerHTML = buildHeroSummaryHtml(snap, ng, isHost);
-      var startBtn = hero.querySelector('#karStartStageBtn');
-      if (startBtn) {
-        startBtn.addEventListener('click', function () {
-          stopTrackAudio();
-          API.sfx.reveal();
-          API.act('start_singing', {});
-        });
-      }
+    var deckEl = root.querySelector('#karDeckPanel');
+    if (deckEl) {
+      deckEl.innerHTML = buildDeckHtml(snap, ng, isHost);
+      bindDeckEvents(deckEl, snap, ng, isHost);
     }
     var linesEl = root.querySelector('#karLobbyLinesPreview');
     if (linesEl) linesEl.innerHTML = buildAssignedLinesPreviewHtml(snap, ng);
-
-    root.querySelectorAll('[data-kar-dist]').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-kar-dist') === ng.distributionMode);
-      b.disabled = !isHost;
-    });
-    root.querySelectorAll('[data-kar-vocal]').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-kar-vocal') === ng.vocalMode);
-      b.disabled = !isHost;
-    });
+    var cntEl = root.querySelector('#karRolesCount');
+    var lineCount = (ng.track && ng.track.lines && ng.track.lines.length) || 0;
+    if (cntEl) cntEl.textContent = lineCount ? ('· ' + lineCount + ' строк') : '';
     updateSearchResultsDom();
   }
 
-  function bindLobbyEvents(root, isHost) {
-    bindCommonVoiceButtons(root);
+  function bindLobbyEvents(root, snap, ng, isHost) {
+    bindDeckEvents(root.querySelector('#karDeckPanel'), snap, ng, isHost);
 
-    var startBtn = root.querySelector('#karStartStageBtn');
-    if (startBtn) {
-      startBtn.addEventListener('click', function () {
-        stopTrackAudio();
-        API.sfx.reveal();
-        API.act('start_singing', {});
-      });
-    }
-
-    // Source tabs
+    // Editorial underline tabs
     root.querySelectorAll('[data-kar-tab]').forEach(function (tabBtn) {
       tabBtn.addEventListener('click', function () {
         API.sfx.click();
@@ -2276,7 +2896,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       });
     });
 
-    // Search form & instant hit chips
+    // Search form & monochrome artist quick-filters
     var sForm = root.querySelector('#karSearchForm');
     var sInp = root.querySelector('#karSearchInput');
     if (sInp) {
@@ -2286,6 +2906,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       sForm.addEventListener('submit', function (e) {
         e.preventDefault();
         API.sfx.click();
+        root.querySelectorAll('[data-kar-chip]').forEach(function (c) {
+          c.classList.toggle('active', (c.getAttribute('data-kar-chip') || '').toLowerCase() === sInp.value.trim().toLowerCase());
+        });
         runTrackSearch(sInp.value);
       });
     }
@@ -2383,11 +3006,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var offP = root.querySelector('#karYtOffPlus');
     if (offM) offM.addEventListener('click', function () {
       ytOffsetDraft = Number((ytOffsetDraft - 0.5).toFixed(1));
-      if (offValEl) offValEl.textContent = (ytOffsetDraft >= 0 ? '+' : '') + ytOffsetDraft.toFixed(1) + 'с';
+      if (offValEl) offValEl.textContent = fmtOffset(ytOffsetDraft);
     });
     if (offP) offP.addEventListener('click', function () {
       ytOffsetDraft = Number((ytOffsetDraft + 0.5).toFixed(1));
-      if (offValEl) offValEl.textContent = (ytOffsetDraft >= 0 ? '+' : '') + ytOffsetDraft.toFixed(1) + 'с';
+      if (offValEl) offValEl.textContent = fmtOffset(ytOffsetDraft);
     });
 
     var useYtBtn = root.querySelector('#karUseYtBtn');
@@ -2397,7 +3020,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         var yid = extractYoutubeId(ytUrlInp ? ytUrlInp.value : ytUrlDraft);
         if (!yid) {
           API.sfx.buzz();
-          API.toast('Вставь корректную ссылку на YouTube (youtube.com/watch?v=... или youtu.be/...)!');
+          API.toast('Вставьте корректную ссылку на YouTube (youtube.com/watch?v=... или youtu.be/...).');
           return;
         }
         var curSnap = API.getSnap();
@@ -2428,26 +3051,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       });
     }
 
-    // Mode selectors & shuffle
-    root.querySelectorAll('[data-kar-dist]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (!isHost) return;
-        API.sfx.click();
-        API.act('set_config', { distributionMode: btn.getAttribute('data-kar-dist') });
-      });
-    });
-    root.querySelectorAll('[data-kar-vocal]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var vm = btn.getAttribute('data-kar-vocal') || 'plus';
-        applyVocalModeDsp(vm, false);
-        API.sfx.click();
-        if (isHost) API.act('set_config', { vocalMode: vm });
-      });
-    });
-
+    // Shuffle button inside summary without toggling drawer
     var shufBtn = root.querySelector('#karShuffleRolesBtn');
     if (shufBtn) {
-      shufBtn.addEventListener('click', function () {
+      shufBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
         if (!isHost) return;
         if (API.sfx.diceRattle) API.sfx.diceRattle();
         else API.sfx.pop();
@@ -2456,7 +3065,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
-  // ── 11. LIVE SINGING STAGE (60 FPS Teleprompter + Disco Canvas + Live DSP/WebRTC Deck) ──
+  // ── 11. CINEMA LIVE SINGING STAGE (Rutube + YouTube + WebAudio DSP + Exact Word Sweep) ──
   function stopSingingLoop(stopMedia) {
     if (stageState.rafId) {
       cancelAnimationFrame(stageState.rafId);
@@ -2472,6 +3081,20 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         stageState.ytReady = false;
         stageState.ytVideoId = '';
       }
+      var rtIfr = document.getElementById('karRutubeIframe');
+      if (rtIfr) {
+        try {
+          sendRutubeCmd('player:stop', {});
+          rtIfr.src = 'about:blank';
+        } catch (e) {}
+      }
+      stageState.rtReady = false;
+      stageState.rtVideoId = '';
+      stageState.rtPlaying = false;
+      stageState.rtLastTime = 0;
+      stageState.rtLastPerf = 0;
+      stageState.rtAdPlaying = false;
+      stageState.rtPendingSeekSec = 0;
     }
   }
 
@@ -2479,20 +3102,21 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var words = String(text || '').trim().split(/\s+/).filter(Boolean);
     if (!words.length) return '';
     return words.map(function (w, idx) {
-      return '<span class="kar-word" data-widx="' + idx + '">' + API.esc(w) + '</span>';
+      return '<span class="kar-word" data-widx="' + idx + '" style="--wfill:0%">' + API.esc(w) + '</span>';
     }).join(' ');
   }
 
   function computeWordRanges(text) {
     var words = String(text || '').trim().split(/\s+/).filter(Boolean);
-    var totalChars = 0;
-    words.forEach(function (w) { totalChars += Math.max(1, w.length) + 0.5; });
+    if (!words.length) return [];
+    var weights = words.map(function (w) { return Math.max(1.5, w.length) + 0.35; });
+    var total = 0;
+    for (var i = 0; i < weights.length; i++) total += weights[i];
     var acc = 0;
-    return words.map(function (w) {
-      var weight = Math.max(1, w.length) + 0.5;
-      var s = acc / Math.max(1, totalChars);
-      acc += weight;
-      var e = acc / Math.max(1, totalChars);
+    return weights.map(function (wt, idx) {
+      var s = acc / total;
+      acc += wt;
+      var e = idx === weights.length - 1 ? 1.0 : (acc / total);
       return { s: s, e: e };
     });
   }
@@ -2504,9 +3128,96 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         '<span class="kar-av-ring" data-kar-ring="' + API.esc(p.playerId) + '" style="background:' + API.esc(p.color) + ';--ring-col:' + API.esc(p.color) + '">' +
           API.esc(p.avatar) +
         '</span>' +
-        '<span class="kar-singer-name">' + (p.isHost ? '👑 ' : '') + API.esc(p.name) + '</span>' +
+        '<span class="kar-singer-name">' + API.esc(p.name) + '</span>' +
       '</div>';
     }).join('');
+  }
+
+  function pickActiveRutubeVideoId(tr, vocalMode) {
+    var meta = getTrackMediaMeta(tr);
+    if (vocalMode === 'minus' && meta.rutubeMinusId) return meta.rutubeMinusId;
+    return meta.rutubeId || meta.rutubeMinusId;
+  }
+
+  function pickActiveYoutubeVideoId(tr, vocalMode) {
+    var meta = getTrackMediaMeta(tr);
+    if (vocalMode === 'minus' && meta.youtubeMinusId) return meta.youtubeMinusId;
+    return meta.youtubeId || meta.youtubeMinusId;
+  }
+
+  function syncStageYoutubeVocalMode(ng, showToast) {
+    var tr = ng && ng.track;
+    if (!tr || tr.audioSource !== 'youtube') return;
+    var meta = getTrackMediaMeta(tr);
+    var desiredYt = pickActiveYoutubeVideoId(tr, stageState.vocalMode);
+    var srcPill = document.getElementById('karStageSrcPill');
+    if (srcPill) {
+      srcPill.textContent = (stageState.vocalMode === 'minus' && meta.youtubeMinusId)
+        ? 'YouTube · Студийный минус'
+        : (stageState.vocalMode === 'backing' ? 'YouTube · С бэками' : 'YouTube · Полный трек');
+    }
+    if (stageState.ytPlayer && stageState.ytReady && desiredYt && desiredYt !== stageState.ytVideoId) {
+      var resumeSec = Math.max(0, stageState.currentT || 0);
+      stageState.ytVideoId = desiredYt;
+      try {
+        stageState.ytPlayer.loadVideoById({ videoId: desiredYt, startSeconds: resumeSec });
+        stageState.ytPlayer.setVolume(Math.round(computeEffectiveIframeVolume(Boolean(meta.youtubeMinusId)) * 100));
+      } catch (e) {}
+      if (showToast) {
+        API.toast(stageState.vocalMode === 'minus'
+          ? ('YouTube минус · переход с ' + fmtSec(resumeSec))
+          : ('Оригинал YouTube · переход с ' + fmtSec(resumeSec)));
+      }
+      return;
+    }
+    setTrackMasterVolume(stageState.trackVolume);
+    if (showToast) {
+      API.toast(stageState.vocalMode === 'backing' ? 'С бэками · YouTube приглушён до 55%' : 'Дорожка: ' + (stageState.vocalMode === 'minus' ? 'Минус' : 'Оригинал'));
+    }
+  }
+
+  function syncStageRutubeVocalMode(ng, showToast) {
+    var tr = ng && ng.track;
+    if (!tr || tr.audioSource !== 'rutube') return;
+    var meta = getTrackMediaMeta(tr);
+    var desiredVid = pickActiveRutubeVideoId(tr, stageState.vocalMode);
+    var ifr = document.getElementById('karRutubeIframe');
+    var srcPill = document.getElementById('karStageSrcPill');
+    if (srcPill) {
+      srcPill.textContent = (stageState.vocalMode === 'minus' && meta.rutubeMinusId)
+        ? 'Rutube · Студийный минус'
+        : (stageState.vocalMode === 'backing' ? 'Rutube · С бэками' : 'Rutube · Полный трек');
+    }
+
+    if (ifr && desiredVid && desiredVid !== stageState.rtVideoId) {
+      var resumeSec = Math.max(0, stageState.currentT || 0);
+      stageState.rtPendingSeekSec = resumeSec;
+      stageState.rtReady = false;
+      stageState.rtPlaying = false;
+      stageState.rtLastTime = resumeSec;
+      stageState.rtLastPerf = 0;
+      stageState.rtAdPlaying = false;
+      stageState.rtVideoId = desiredVid;
+      ifr.src = 'https://rutube.ru/play/embed/' + encodeURIComponent(desiredVid) + '/';
+      updatePipHintDom();
+      if (showToast) {
+        API.toast(stageState.vocalMode === 'minus'
+          ? ('Студийный минус · переход с ' + fmtSec(resumeSec))
+          : ('Оригинальная дорожка · переход с ' + fmtSec(resumeSec)));
+      }
+      return;
+    }
+
+    applyRutubeVolume(Boolean(meta.rutubeMinusId));
+    if (showToast) {
+      if (stageState.vocalMode === 'backing') {
+        API.toast('С бэками · трек приглушён до 55%');
+      } else if (stageState.vocalMode === 'minus' && !meta.rutubeMinusId) {
+        API.toast('Отдельного минуса нет · оригинал приглушён');
+      } else {
+        API.toast('Оригинальная дорожка · 100%');
+      }
+    }
   }
 
   function launchActualMediaPlayback(ng, elapsedSec, forceUnlock) {
@@ -2517,15 +3228,46 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (seekPos > stageState.durationSec - 1) seekPos = 0;
     stageState.playStartPerfMs = performance.now() - seekPos * 1000;
 
-    if (tr.audioSource === 'youtube' && tr.youtubeId) {
+    if (tr.audioSource === 'rutube') {
+      stopTrackAudio();
+      var vid = pickActiveRutubeVideoId(tr, stageState.vocalMode);
+      if (!vid) return;
+      var ifr = document.getElementById('karRutubeIframe');
+      stageState.rtPendingSeekSec = seekPos > 0.5 ? seekPos : 0;
+      if (stageState.rtReady && stageState.rtVideoId === vid) {
+        applyRutubeVolume();
+        if (seekPos > 0.5) {
+          sendRutubeCmd('player:setCurrentTime', { time: seekPos });
+          stageState.rtPendingSeekSec = 0;
+        } else {
+          sendRutubeCmd('player:setCurrentTime', { time: 0 });
+        }
+        sendRutubeCmd('player:play', {});
+      } else if (ifr && stageState.rtVideoId !== vid) {
+        stageState.rtReady = false;
+        stageState.rtPlaying = false;
+        stageState.rtLastTime = 0;
+        stageState.rtLastPerf = 0;
+        stageState.rtVideoId = vid;
+        ifr.src = 'https://rutube.ru/play/embed/' + encodeURIComponent(vid) + '/';
+      }
+      updatePipHintDom();
+      return;
+    }
+
+    if (tr.audioSource === 'youtube') {
+      var activeYtId = pickActiveYoutubeVideoId(tr, stageState.vocalMode);
+      if (!activeYtId) return;
       stopTrackAudio();
       loadYoutubeApi(function () {
         var host = document.getElementById('karYtStageHost');
         if (!host || !window.YT || !window.YT.Player) return;
-        if (stageState.ytPlayer && stageState.ytVideoId === tr.youtubeId && stageState.ytReady) {
+        var metaYt = getTrackMediaMeta(tr);
+        var ytVol = Math.round(computeEffectiveIframeVolume(Boolean(metaYt.youtubeMinusId)) * 100);
+        if (stageState.ytPlayer && stageState.ytVideoId === activeYtId && stageState.ytReady) {
           try {
             stageState.ytPlayer.seekTo(seekPos, true);
-            stageState.ytPlayer.setVolume(Math.round(stageState.trackVolume * 100));
+            stageState.ytPlayer.setVolume(ytVol);
             stageState.ytPlayer.playVideo();
           } catch (e) {}
           return;
@@ -2533,10 +3275,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         if (stageState.ytPlayer) {
           try { stageState.ytPlayer.destroy(); } catch (e) {}
         }
-        stageState.ytVideoId = tr.youtubeId;
+        stageState.ytVideoId = activeYtId;
         stageState.ytReady = false;
         stageState.ytPlayer = new window.YT.Player('karYtStageHost', {
-          videoId: tr.youtubeId,
+          videoId: activeYtId,
           playerVars: {
             autoplay: 1,
             controls: 1,
@@ -2549,7 +3291,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
             onReady: function (ev) {
               stageState.ytReady = true;
               try {
-                ev.target.setVolume(Math.round(stageState.trackVolume * 100));
+                ev.target.setVolume(ytVol);
                 if (seekPos > 0.5) ev.target.seekTo(seekPos, true);
                 ev.target.playVideo();
               } catch (e) {}
@@ -2557,7 +3299,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           },
         });
       });
-    } else if (tr.audioUrl) {
+      return;
+    }
+
+    if (tr.audioUrl) {
       var src = resolveProxiedAudioUrl(tr.audioUrl);
       var el = ensurePersistentAudioEl();
       ensureVocalRemoverGraph();
@@ -2618,12 +3363,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.energyScore = 0;
     stageState.startedAtMs = ng.playStartedAtMs || (Date.now() + serverClockOffsetMs);
     stageState.playing = true;
+    stageState.rtLastTime = 0;
+    stageState.rtLastPerf = 0;
+    stageState.rtPlaying = false;
+    stageState.rtAdPlaying = false;
+    stageState.rtPendingSeekSec = 0;
 
     var unlockOv = document.getElementById('karUnlockOv');
     if (unlockOv) unlockOv.classList.add('hidden');
 
-    // Preload audio source during 3-2-1 lead-in so playback fires instantaneously at t=0!
-    if (tr.audioUrl && tr.audioSource !== 'youtube') {
+    // Preload HTML5 audio source during 3-2-1 lead-in
+    if (tr.audioUrl && tr.audioSource !== 'youtube' && tr.audioSource !== 'rutube') {
       var preSrc = resolveProxiedAudioUrl(tr.audioUrl);
       var preEl = ensurePersistentAudioEl();
       ensureVocalRemoverGraph();
@@ -2673,7 +3423,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var tr = ng.track;
     var meId = API.me().playerId;
 
-    // 1) Synchronized 3-2-1 Lead-In Countdown before startedAtMs, then live playback clock!
+    // 1) Synchronized 3-2-1 Lead-In Countdown before startedAtMs
     var serverNow = Date.now() + serverClockOffsetMs;
     var leadMs = stageState.startedAtMs ? (stageState.startedAtMs - serverNow) : 0;
     if (leadMs > 60 && !stageState.audioStarted) {
@@ -2684,15 +3434,15 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       }
       var spotCd = document.getElementById('karSpotlightPill');
       if (spotCd) {
-        spotCd.className = 'kar-spotlight-pill chorus';
-        spotCd.innerHTML = '🎤 ПРИГОТОВЬТЕСЬ К ВЫХОДУ НА СЦЕНУ!';
+        spotCd.className = 'kar-singer-cue chorus';
+        spotCd.innerHTML = 'Приготовьтесь к выходу на сцену';
       }
       var actCd = document.getElementById('karActiveLine');
       if (actCd) {
-        actCd.innerHTML = '<span style="font-size:clamp(42px,7vw,76px);color:#ffd166;text-shadow:0 0 36px rgba(255,46,151,0.85)">' + cdNum + '</span>';
+        actCd.innerHTML = '<span style="font-size:clamp(46px,7vw,76px);color:#f0c674;text-shadow:0 0 32px rgba(240,198,116,0.45)">' + cdNum + '</span>';
       }
       sampleVoiceLevels();
-      drawStageVisualizer(document.getElementById('karStageCanvas'), nowMs, '#ff2e97', true);
+      drawStageVisualizer(document.getElementById('karStageCanvas'), nowMs, '#f0c674', true);
       stageState.rafId = requestAnimationFrame(singingStageFrame);
       return;
     }
@@ -2702,8 +3452,21 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       launchActualMediaPlayback(ng, startElapsed, false);
     }
 
+    // 2) Master Playback Clock (Rutube 60 FPS interpolated / YouTube / HTML5 Audio / Fallback)
     var rawT = 0;
-    if (tr && tr.audioSource === 'youtube' && stageState.ytPlayer && stageState.ytReady && typeof stageState.ytPlayer.getCurrentTime === 'function') {
+    if (tr && tr.audioSource === 'rutube') {
+      if (stageState.rtAdPlaying) {
+        rawT = stageState.rtLastTime || 0;
+      } else if (stageState.rtPlaying && stageState.rtLastPerf > 0) {
+        rawT = stageState.rtLastTime + Math.min(0.45, (performance.now() - stageState.rtLastPerf) / 1000);
+      } else if (stageState.rtLastTime > 0) {
+        rawT = stageState.rtLastTime;
+      } else {
+        // Hold cleanly at 0.00 until Rutube audio actually begins (never run ahead!)
+        rawT = 0;
+      }
+      updatePipHintDom();
+    } else if (tr && tr.audioSource === 'youtube' && stageState.ytPlayer && stageState.ytReady && typeof stageState.ytPlayer.getCurrentTime === 'function') {
       try {
         var ytT = stageState.ytPlayer.getCurrentTime();
         if (isFinite(ytT) && ytT >= 0) rawT = ytT;
@@ -2723,7 +3486,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.currentT = rawT;
     var lyricT = rawT + stageState.syncOffsetSec;
 
-    // 2) Update Timecode & Progress Bar
+    // 3) Update Timecode & Hairline Gold Progress Bar
     var tcEl = document.getElementById('karStageTc');
     if (tcEl) tcEl.textContent = fmtSec(rawT) + ' / ' + fmtSec(stageState.durationSec);
     var barFill = document.getElementById('karStageBarFill');
@@ -2732,16 +3495,23 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       barFill.style.width = pct.toFixed(2) + '%';
     }
 
-    // 3) Find Active, Previous & Next Lyric Line
+    // 4) Strict Non-Overlapping Active, Previous & Next Line Selection (ZERO +0.15 bleed!)
     var lines = (tr && tr.lines) || [];
     var activeIdx = -1;
     var nextIdx = -1;
     for (var i = 0; i < lines.length; i++) {
-      if (lyricT >= lines[i].startSec && lyricT <= lines[i].endSec + 0.15) {
-        activeIdx = i;
+      var lineStart = lines[i].startSec;
+      var nextStart = (i + 1 < lines.length) ? lines[i + 1].startSec : Infinity;
+      var lineEnd = Math.min(lines[i].endSec, nextStart - 0.01);
+      if (lyricT >= lineStart && lyricT < nextStart) {
+        if (lyricT <= lineEnd) {
+          activeIdx = i;
+        } else {
+          nextIdx = i + 1 < lines.length ? i + 1 : -1;
+        }
         break;
       }
-      if (lyricT < lines[i].startSec) {
+      if (lyricT < lineStart) {
         nextIdx = i;
         break;
       }
@@ -2751,7 +3521,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var activeLine = activeIdx >= 0 ? lines[activeIdx] : null;
     var nextLine = nextIdx >= 0 ? lines[nextIdx] : null;
 
-    // 4) Spotlight Singer + Auto-Gate + Chaos Challenge Badge
+    // 5) Spotlight Singer + Auto-Gate + Chaos Challenge Badge
     var isChorus = Boolean(activeLine && (activeLine.isChorus || activeLine.singerId === 'ALL'));
     var activeSinger = activeLine && !isChorus ? findPlayer(snap, activeLine.singerId) : null;
     var isMyTurn = Boolean(activeLine && (isChorus || activeLine.singerId === meId));
@@ -2763,38 +3533,39 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       updateMicRoutingGains();
     }
 
-    var renderKey = activeIdx + ':' + nextIdx + ':' + (activeLine ? activeLine.singerId : '') + ':' + (nextLine ? nextLine.singerId : '');
+    var renderKey = activeIdx + ':' + nextIdx + ':' + (activeLine ? activeLine.singerId : '') + ':' + (nextLine ? nextLine.singerId : '') + ':' + (stageState.rtAdPlaying ? 'ad' : 'ok');
     if (stageState.activeLineRenderKey !== renderKey) {
       stageState.activeLineRenderKey = renderKey;
       stageState.activeLineIdx = activeIdx;
 
       var spotEl = document.getElementById('karSpotlightPill');
       if (spotEl) {
-        spotEl.classList.toggle('my-turn', Boolean(activeLine && !isChorus && activeLine.singerId === meId));
-        spotEl.classList.toggle('chorus', isChorus);
-        if (!activeLine && nextLine) {
+        spotEl.className = 'kar-singer-cue';
+        if (activeLine && !isChorus && activeLine.singerId === meId) spotEl.classList.add('my-turn');
+        if (isChorus) spotEl.classList.add('chorus');
+        if (stageState.rtAdPlaying) {
+          spotEl.classList.add('chorus');
+          spotEl.innerHTML = 'Реклама Rutube · старт сразу после';
+        } else if (!activeLine && nextLine) {
           var firstWait = Math.max(0, Math.ceil(nextLine.startSec - lyricT));
           var nextPl = (!nextLine.isChorus && nextLine.singerId !== 'ALL') ? findPlayer(snap, nextLine.singerId) : null;
-          spotEl.style.borderColor = '#00f0ff';
-          spotEl.innerHTML = '✨ ВСТУПЛЕНИЕ · ' + (firstWait > 0 ? ('СТАРТ ЧЕРЕЗ ' + firstWait + '…') : 'ПРИГОТОВЬТЕСЬ!') +
-            (nextPl ? (' · Первый: ' + API.esc(nextPl.avatar + ' ' + nextPl.name)) : '');
+          spotEl.innerHTML = 'Вступление' + (firstWait > 0 ? (' · ' + firstWait + 'с') : '') +
+            (nextPl ? (' · Первый: ' + API.esc(nextPl.name)) : '');
         } else if (isChorus) {
-          spotEl.style.borderColor = '#ffd166';
-          spotEl.innerHTML = '🔥 ПОЁМ ВСЕ ХОРОМ! 🔥';
+          spotEl.innerHTML = 'Поём хором';
         } else if (activeSinger) {
-          spotEl.style.borderColor = activeSinger.color || '#ff2e97';
-          spotEl.innerHTML = '🎤 СЕЙЧАС ПОЁТ: ' + API.esc(activeSinger.avatar + ' ' + activeSinger.name) +
-            (activeSinger.playerId === meId ? ' <span class="kar-badge pink" style="margin-left:4px">⚡ ТВОЙ ВЫХОД!</span>' : '');
+          spotEl.innerHTML = '<span class="kar-singer-dot" style="background:' + API.esc(activeSinger.color || '#f0c674') + '"></span>' +
+            '<span>Сейчас поёт · ' + API.esc(activeSinger.name) + '</span>' +
+            (activeSinger.playerId === meId ? '<span class="kar-cue-tag">Ваш выход</span>' : '');
         } else {
-          spotEl.style.borderColor = '#00f0ff';
-          spotEl.innerHTML = '🎶 ИНСТРУМЕНТАЛЬНАЯ ПАУЗА · ДЕРЖИМ РИТМ!';
+          spotEl.innerHTML = 'Инструментальная пауза';
         }
       }
 
       var chEl = document.getElementById('karChaosBadge');
       if (chEl) {
         if (activeLine && activeLine.challenge) {
-          chEl.textContent = '🎭 ' + activeLine.challenge;
+          chEl.textContent = activeLine.challenge;
           chEl.classList.remove('hidden');
         } else {
           chEl.classList.add('hidden');
@@ -2807,14 +3578,15 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var actEl = document.getElementById('karActiveLine');
       if (actEl) {
         if (activeLine) {
+          // Initialize every .kar-word strictly at --wfill: 0% with ZERO .done class!
           actEl.innerHTML = buildWordSpansHtml(activeLine.text);
           cachedWordRanges = computeWordRanges(activeLine.text);
         } else if (nextLine) {
           var secToFirst = Math.max(1, Math.ceil(nextLine.startSec - lyricT));
-          actEl.innerHTML = '<span style="color:#ffd166;text-shadow:0 0 24px rgba(255,209,102,0.75)">🎵 Вступление… ' + secToFirst + '</span>';
+          actEl.innerHTML = '<span style="color:rgba(240,198,116,0.85);font-size:clamp(20px,3vw,32px)">Вступление · ' + secToFirst + '</span>';
           cachedWordRanges = [];
         } else {
-          actEl.innerHTML = '<span style="color:#7dd3fc">✨ Финал трека! Аплодисменты! ✨</span>';
+          actEl.innerHTML = '<span style="color:#f0c674;font-size:clamp(22px,3vw,34px)">Финал композиции</span>';
           cachedWordRanges = [];
         }
       }
@@ -2826,9 +3598,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var nChorus = nextLine.isChorus || nextLine.singerId === 'ALL';
           var nPl = !nChorus ? findPlayer(snap, nextLine.singerId) : null;
           nextPillEl.classList.remove('hidden');
-          nextPillEl.innerHTML = nChorus
-            ? '🔥 Готовься: ВСЕ ХОРОМ!'
-            : (nPl ? ('⚡ Готовься: ' + API.esc(nPl.avatar + ' ' + nPl.name) + (nPl.playerId === meId ? ' (ЭТО ТЫ!)' : '!')) : '⚡ Следующая строка');
+          nextPillEl.textContent = nChorus
+            ? 'Готовься: Все хором'
+            : (nPl ? ('Готовься: ' + nPl.name + (nPl.playerId === meId ? ' (вы)' : '')) : 'Далее');
           nextLineEl.textContent = nextLine.text;
         } else {
           nextPillEl.classList.add('hidden');
@@ -2836,7 +3608,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         }
       }
 
-      // Highlight active singer(s) in dock
       document.querySelectorAll('[data-kar-singer]').forEach(function (chip) {
         var pid = chip.getAttribute('data-kar-singer');
         var lit = Boolean(activeLine && (isChorus || activeLine.singerId === pid));
@@ -2844,10 +3615,14 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       });
     }
 
-    // 5) 60 FPS Smooth Word-Fill Sweep across Active Lyric Line!
+    // 6) Exact 60 FPS Progressive Word Sweep Starting Strictly at 0.0% of Word #1!
     if (activeLine && cachedWordRanges.length) {
-      var lineDur = Math.max(0.5, activeLine.endSec - activeLine.startSec);
-      var lineProg = Math.max(0, Math.min(1, (lyricT - activeLine.startSec) / lineDur));
+      var effEnd = Math.min(activeLine.endSec, nextLine ? (nextLine.startSec - 0.04) : activeLine.endSec);
+      var lineDur = Math.max(0.45, effEnd - activeLine.startSec);
+      var attackMargin = Math.min(0.06, lineDur * 0.06);
+      var sweepSpan = Math.max(0.35, lineDur - attackMargin);
+      var clamped = Math.max(0, Math.min(1, (lyricT - activeLine.startSec - attackMargin) / sweepSpan));
+
       var actBox = document.getElementById('karActiveLine');
       if (actBox) {
         var spans = actBox.querySelectorAll('.kar-word');
@@ -2855,14 +3630,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var rng = cachedWordRanges[wi];
           var spEl = spans[wi];
           if (!rng) continue;
-          if (lineProg >= rng.e) {
+          if (clamped >= rng.e) {
             spEl.className = 'kar-word done';
-          } else if (lineProg > rng.s) {
-            var wPct = ((lineProg - rng.s) / Math.max(0.01, rng.e - rng.s)) * 100;
+            spEl.style.setProperty('--wfill', '100%');
+          } else if (clamped > rng.s) {
+            var wPct = Math.max(0, Math.min(100, ((clamped - rng.s) / Math.max(0.005, rng.e - rng.s)) * 100));
             spEl.className = 'kar-word sweeping';
-            spEl.style.setProperty('--wfill', wPct.toFixed(1) + '%');
+            spEl.style.setProperty('--wfill', wPct.toFixed(2) + '%');
           } else {
             spEl.className = 'kar-word';
+            spEl.style.setProperty('--wfill', '0%');
           }
         }
       }
@@ -2870,18 +3647,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var secLeft = Math.max(1, Math.ceil(nextLine.startSec - lyricT));
       var actIdle = document.getElementById('karActiveLine');
       if (actIdle && secLeft <= 5) {
-        actIdle.innerHTML = '<span style="color:#ffd166;text-shadow:0 0 28px rgba(255,209,102,0.85)">🎤 ' + secLeft + '…</span>';
+        actIdle.innerHTML = '<span style="color:#f0c674;font-size:clamp(32px,5vw,52px)">' + secLeft + '</span>';
       }
     }
 
-    // Pulse "Готовься!" warning badge during last 2.4s before handover
     var nextPillLive = document.getElementById('karNextPill');
     if (nextPillLive && nextLine) {
       var dtNext = nextLine.startSec - lyricT;
-      nextPillLive.classList.toggle('soon', dtNext > 0 && dtNext <= 2.4);
+      nextPillLive.classList.toggle('soon', dtNext > 0 && dtNext <= 2.2);
     }
 
-    // 6) Sample Voice Levels (WebRTC + Local Mic + Server liveEnergy fallback) & Update Rings + Pitch/Energy Meter
+    // 7) Voice Levels, Pitch/Drive Meter & Velvet Canvas Visualizer
     sampleVoiceLevels();
     var liveEnMap = ng.liveEnergy || {};
     document.querySelectorAll('[data-kar-ring]').forEach(function (ring) {
@@ -2914,132 +3690,167 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var scoreEl = document.getElementById('karMyEnergyScore');
     if (scoreEl) scoreEl.textContent = stageState.energyScore + '%';
 
-    // 7) Render 60 FPS Disco Spotlight & Reactive Visualizer Canvas
     var cv = document.getElementById('karStageCanvas');
-    drawStageVisualizer(cv, nowMs, activeSinger ? activeSinger.color : '#ff2e97', isChorus);
+    drawStageVisualizer(cv, nowMs, activeSinger ? activeSinger.color : '#e11d48', isChorus);
 
     stageState.rafId = requestAnimationFrame(singingStageFrame);
   }
 
   function mountSingingStage(root, snap, ng, isHost) {
     var tr = ng.track || normTrack({});
-    var isYt = Boolean(tr.sourceType === 'youtube' && tr.youtubeId);
+    var meta = getTrackMediaMeta(tr);
+    var isRt = Boolean(tr.audioSource === 'rutube' && (meta.rutubeId || meta.rutubeMinusId));
+    var isYt = Boolean(tr.audioSource === 'youtube' && (meta.youtubeId || meta.youtubeMinusId));
     stageState.activeLineRenderKey = '';
     stageState.syncOffsetSec = ng.offsetSec || 0;
     stageState.vocalMode = ng.vocalMode || 'plus';
+    stageState.rtReady = false;
+    stageState.rtPlaying = false;
+    stageState.rtLastTime = 0;
+    stageState.rtLastPerf = 0;
+    stageState.rtAdPlaying = false;
+    stageState.rtPendingSeekSec = 0;
+    stageState.rtVideoId = isRt ? pickActiveRutubeVideoId(tr, stageState.vocalMode) : '';
+
+    var stageSrcText = isRt
+      ? ((stageState.vocalMode === 'minus' && meta.rutubeMinusId) ? 'Rutube · Студийный минус' : 'Rutube · Полный трек')
+      : (isYt ? 'YouTube · Полный трек' : (tr.audioSource === 'uploaded' ? 'Студия · Vocal Remover' : 'Превью · Vocal Remover'));
+
+    var pipHtml = '';
+    if (isRt && stageState.rtVideoId) {
+      pipHtml =
+        '<div class="kar-pip-frame">' +
+          '<div class="kar-pip-box">' +
+            '<iframe id="karRutubeIframe" src="https://rutube.ru/play/embed/' + encodeURIComponent(stageState.rtVideoId) + '/" allow="autoplay; encrypted-media; clipboard-write; fullscreen" allowfullscreen></iframe>' +
+          '</div>' +
+          '<div class="kar-pip-hint hidden" id="karPipHint"></div>' +
+        '</div>';
+    } else if (isYt) {
+      pipHtml =
+        '<div class="kar-pip-frame">' +
+          '<div class="kar-pip-box"><div id="karYtStageHost"></div></div>' +
+          '<div class="kar-pip-hint hidden" id="karPipHint"></div>' +
+        '</div>';
+    }
+
+    var hasStudioMinus = Boolean((isRt && meta.rutubeMinusId) || (isYt && meta.youtubeMinusId));
 
     root.innerHTML =
       '<div class="kar-wrap">' +
-        /* Stage Header */
-        '<div class="kar-marquee">' +
-          '<div class="p-row" style="gap:10px;min-width:0">' +
-            '<span class="kar-sign-pill"><span class="kar-live-dot"></span> ON STAGE · LIVE</span>' +
-            '<div style="min-width:0">' +
-              '<div style="font-family:var(--display);font-size:14px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
-                API.esc(tr.artist + ' — ' + tr.title) +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="p-row">' +
-            '<span class="kar-badge cyan" id="karStageTc">0:00 / ' + fmtSec(ng.effectiveDurationSec || tr.durationSec) + '</span>' +
-            (isHost
-              ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="karRestartSongBtn">🔁 Сначала</button>' +
-                '<button type="button" class="p-btn p-btn-gold p-btn-sm" id="karFinishSingingBtn">🏆 Завершить → Голосование</button>'
-              : '') +
-          '</div>' +
-        '</div>' +
-
-        /* Main Neon KTV Theater Stage (60 FPS Canvas + Teleprompter) */
-        '<div class="kar-stage-box" id="karStageTheater">' +
+        /* Full-Bleed Dark Velvet Cinema Stage */
+        '<div class="kar-stage-theater" id="karStageTheater">' +
           '<canvas class="kar-stage-canvas" id="karStageCanvas"></canvas>' +
-          (isYt ? '<div class="kar-yt-corner"><div id="karYtStageHost"></div></div>' : '') +
+          pipHtml +
           '<div class="kar-unlock-ov hidden" id="karUnlockOv">' +
-            '<div style="font-size:44px">🔊🎤</div>' +
-            '<div style="font-family:var(--display);font-size:18px;font-weight:800;color:#fff">Нажми, чтобы включить звук сцены!</div>' +
-            '<button type="button" class="kar-go-btn" id="karUnlockAudioBtn">▶️ ВКЛЮЧИТЬ ЗВУК</button>' +
+            '<div style="color:var(--kar-brass,#f0c674)">' + ICONS.volume + '</div>' +
+            '<div style="font-family:var(--display);font-size:17px;font-weight:700;color:var(--kar-ink,#faf6ef)">Браузер запросил подтверждение звука</div>' +
+            '<button type="button" class="kar-stage-cta" id="karUnlockAudioBtn" style="width:auto;padding:12px 26px">' + ICONS.play + '<span>Включить звук сцены</span></button>' +
           '</div>' +
+
           '<div class="kar-stage-content">' +
-            '<div class="kar-stage-top">' +
+            '<div>' +
+              '<div class="kar-stage-bar">' +
+                '<div class="kar-stage-id">' +
+                  '<span class="kar-onair"><span class="kar-pulse-dot ruby"></span>ON AIR</span>' +
+                  '<span class="kar-stage-song">' + API.esc(tr.artist + ' — ' + tr.title) + '</span>' +
+                  '<span class="kar-stage-src-pill" id="karStageSrcPill">' + API.esc(stageSrcText) + '</span>' +
+                '</div>' +
+                '<div class="kar-stage-acts">' +
+                  '<span class="kar-stage-tc" id="karStageTc">0:00 / ' + fmtSec(ng.effectiveDurationSec || tr.durationSec) + '</span>' +
+                  (isHost
+                    ? '<button type="button" class="kar-con-chip" id="karRestartSongBtn">' + ICONS.repeat + '<span>Сначала</span></button>' +
+                      '<button type="button" class="kar-btn-brass" id="karFinishSingingBtn" style="padding:6px 12px;font-size:11.5px">' + ICONS.trophy + '<span>К голосованию</span></button>'
+                    : '') +
+                '</div>' +
+              '</div>' +
               '<div class="kar-progress-track" id="karProgressBar"><div class="kar-progress-fill" id="karStageBarFill"></div></div>' +
             '</div>' +
 
-            '<div class="kar-spot-area">' +
-              '<div class="kar-spotlight-pill" id="karSpotlightPill">🎤 НАСТРАИВАЕМ СЦЕНУ…</div>' +
-              '<div class="kar-chaos-badge hidden" id="karChaosBadge"></div>' +
-            '</div>' +
-
-            '<div class="kar-prompter" id="karPrompter">' +
-              '<div class="kar-lyric-prev" id="karPrevLine"></div>' +
-              '<div class="kar-lyric-active" id="karActiveLine">🎵 Приготовь микрофон…</div>' +
-              '<div class="kar-next-wrap">' +
-                '<div class="kar-next-pill hidden" id="karNextPill"></div>' +
-                '<div class="kar-lyric-next" id="karNextLine"></div>' +
+            '<div class="kar-stage-main">' +
+              '<div class="kar-spot-area">' +
+                '<div class="kar-singer-cue" id="karSpotlightPill">Настраиваем сцену…</div>' +
+                '<div class="kar-chaos-badge hidden" id="karChaosBadge"></div>' +
               '</div>' +
-            '</div>' +
 
-            '<div class="kar-singers-dock" id="karSingersDock">' +
-              buildSingersDockHtml(snap) +
+              '<div class="kar-prompter" id="karPrompter">' +
+                '<div class="kar-lyric-prev" id="karPrevLine"></div>' +
+                '<div class="kar-lyric-active" id="karActiveLine"><span style="color:rgba(250,246,239,0.5)">Приготовьте микрофон…</span></div>' +
+                '<div class="kar-next-wrap">' +
+                  '<div class="kar-next-pill hidden" id="karNextPill"></div>' +
+                  '<div class="kar-lyric-next" id="karNextLine"></div>' +
+                '</div>' +
+              '</div>' +
+
+              '<div class="kar-singers-dock" id="karSingersDock">' +
+                buildSingersDockHtml(snap) +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
 
-        /* Live KTV Control Deck (Vocal Remover + Offset + Volume + WebRTC Mic & Reverb) */
-        '<div class="kar-card neon-cyan kar-deck" id="karControlDeck">' +
-          '<div class="kar-deck-row">' +
-            /* Real-Time 3-Mode Vocal Remover Switch */
-            '<div class="kar-seg" style="flex:1;min-width:240px">' +
+        /* ONE Slim Brushed-Metal Studio Mixer Console */
+        '<div class="kar-mixer" id="karControlDeck">' +
+          /* Row 1: Track Vocal Mode | Fine Sync Nudge | Sliders */
+          '<div class="kar-mixer-row">' +
+            '<div class="kar-mixer-seg">' +
               VOCAL_MODES.map(function (m) {
-                return '<button type="button" class="kar-seg-btn cyan' + (stageState.vocalMode === m.id ? ' active' : '') + '" data-kar-live-vocal="' + m.id + '">' + m.shortLabel + '</button>';
+                var extraDot = (m.id === 'minus' && hasStudioMinus)
+                  ? '<span class="kar-pulse-dot ready" title="Студийный минус доступен"></span>'
+                  : '';
+                return '<button type="button" class="' + (stageState.vocalMode === m.id ? 'active' : '') + '" data-kar-live-vocal="' + m.id + '">' + m.shortLabel + extraDot + '</button>';
               }).join('') +
             '</div>' +
 
-            /* Lyrics Sync Offset Nudge */
             '<div class="kar-nudge-group">' +
-              '<span style="font-size:11px;color:#cbd5e1;padding:0 4px">Синхрон:</span>' +
-              '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="karLiveOffMinus">-0.5с</button>' +
-              '<span class="kar-nudge-val" id="karLiveOffVal" title="Нажми для сброса в 0.0с">' + (stageState.syncOffsetSec >= 0 ? '+' : '') + stageState.syncOffsetSec.toFixed(1) + 'с</span>' +
-              '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="karLiveOffPlus">+0.5с</button>' +
+              '<span class="kar-nudge-lbl">Синхрон</span>' +
+              '<button type="button" class="kar-nudge-btn" data-kar-off="-0.5">-0.5</button>' +
+              '<button type="button" class="kar-nudge-btn" data-kar-off="-0.2">-0.2</button>' +
+              '<span class="kar-nudge-val" id="karLiveOffVal" title="Нажмите для сброса в 0.0с">' + fmtOffset(stageState.syncOffsetSec) + '</span>' +
+              '<button type="button" class="kar-nudge-btn" data-kar-off="0.2">+0.2</button>' +
+              '<button type="button" class="kar-nudge-btn" data-kar-off="0.5">+0.5</button>' +
             '</div>' +
 
-            /* Track & Voices Volume Sliders */
-            '<div class="p-row" style="gap:12px">' +
-              '<label class="kar-slider-wrap" title="Громкость трека">🎵 <input type="range" class="kar-slider" id="karTrackVol" min="0" max="100" value="' + Math.round(stageState.trackVolume * 100) + '"><span class="kar-slider-val" id="karTrackVolVal">' + Math.round(stageState.trackVolume * 100) + '%</span></label>' +
-              '<label class="kar-slider-wrap" title="Громкость голосов друзей">🎤 <input type="range" class="kar-slider" id="karVoicesVol" min="0" max="100" value="' + Math.round(stageState.voicesVolume * 100) + '"><span class="kar-slider-val" id="karVoicesVolVal">' + Math.round(stageState.voicesVolume * 100) + '%</span></label>' +
+            '<div class="kar-sliders">' +
+              '<label class="kar-slider-wrap" title="Громкость трека"><span>Трек</span><input type="range" class="kar-slider" id="karTrackVol" min="0" max="100" value="' + Math.round(stageState.trackVolume * 100) + '"><span class="kar-slider-val" id="karTrackVolVal">' + Math.round(stageState.trackVolume * 100) + '%</span></label>' +
+              '<label class="kar-slider-wrap" title="Громкость голосов"><span>Голоса</span><input type="range" class="kar-slider" id="karVoicesVol" min="0" max="100" value="' + Math.round(stageState.voicesVolume * 100) + '"><span class="kar-slider-val" id="karVoicesVolVal">' + Math.round(stageState.voicesVolume * 100) + '%</span></label>' +
             '</div>' +
           '</div>' +
 
-          /* Live Voice & Reverb Controls + Pitch/Energy Meter */
-          '<div class="kar-deck-row">' +
-            '<div class="kar-voice-bar">' +
-              '<button type="button" class="kar-mic-btn' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1">' +
-                '<span data-kar-mic-lbl="1">' + (!rtc.micEnabled ? '🎙️ Живой микрофон (WebRTC)' : (rtc.micMuted ? '🔇 Микрофон на паузе' : '🎙️ В эфире (WebRTC)')) + '</span>' +
+          /* Row 2: WebRTC Mic Console | Analog Pitch & Drive Meter | Subtle Hype */
+          '<div class="kar-mixer-row">' +
+            '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">' +
+              '<button type="button" class="kar-mic-toggle' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1" style="flex:0 1 auto">' +
+                '<span class="kar-mic-left">' +
+                  '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
+                  '<span data-kar-mic-lbl="1">' + (!rtc.micEnabled ? 'Включить микрофон' : (rtc.micMuted ? 'Микрофон на паузе' : 'В эфире (WebRTC)')) + '</span>' +
+                '</span>' +
                 '<span class="kar-mic-meter"><span class="kar-mic-meter-fill" data-kar-mic-fill="1"></span></span>' +
               '</button>' +
-              '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-kar-mute-btn="1"' + (rtc.micEnabled ? '' : ' disabled') + '>' + (rtc.micMuted ? '🔊 Вкл. голос' : '🔇 Мьют') + '</button>' +
-              '<button type="button" class="p-btn p-btn-ghost p-btn-sm' + (rtc.reverbOn ? ' active' : '') + '" data-kar-reverb-btn="1">✨ Караоке-Эхо</button>' +
-              '<button type="button" class="p-btn p-btn-ghost p-btn-sm' + (rtc.monitorOn ? ' active' : '') + '" data-kar-monitor-btn="1" title="Слышать себя с эхом (в наушниках)">🎧 Монитор</button>' +
-              '<button type="button" class="p-btn p-btn-ghost p-btn-sm' + (rtc.autoGateOn ? ' active' : '') + '" data-kar-gate-btn="1">' + (rtc.autoGateOn ? '🎯 Авто-Гейт: ВКЛ' : '📢 Открытый микрофон') + '</button>' +
+              '<button type="button" class="kar-con-chip' + (rtc.micEnabled && rtc.micMuted ? ' active' : '') + '" data-kar-mute-btn="1"' + (rtc.micEnabled ? '' : ' disabled') + '>' + (rtc.micMuted ? 'Вкл. голос' : 'Мьют') + '</button>' +
+              '<button type="button" class="kar-con-chip' + (rtc.reverbOn ? ' active' : '') + '" data-kar-reverb-btn="1">' + ICONS.wave + '<span>Эхо</span></button>' +
+              '<button type="button" class="kar-con-chip' + (rtc.monitorOn ? ' active' : '') + '" data-kar-monitor-btn="1" title="Самопрослушивание (в наушниках)">' + ICONS.headphones + '<span>Монитор</span></button>' +
+              '<button type="button" class="kar-con-chip' + (rtc.autoGateOn ? ' active' : '') + '" data-kar-gate-btn="1">' + (rtc.autoGateOn ? 'Авто-гейт: ВКЛ' : 'Авто-гейт') + '</button>' +
             '</div>' +
 
-            '<div class="kar-pitch-strip" id="karPitchMeter">' +
-              '<span>🎵 Нота: <b style="color:#00f0ff" id="karMyNoteVal">—</b></span>' +
-              '<div class="kar-energy-track"><div class="kar-energy-fill" id="karMyEnergyFill"></div></div>' +
-              '<span>⚡ Драйв: <b style="color:#ffd166" id="karMyEnergyScore">0%</b></span>' +
+            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+              '<div class="kar-analog-meter">' +
+                '<span>Нота <b style="color:var(--kar-ink,#faf6ef)" id="karMyNoteVal">—</b></span>' +
+                '<div class="kar-energy-track"><div class="kar-energy-fill" id="karMyEnergyFill"></div></div>' +
+                '<span>Драйв <b style="color:var(--kar-brass,#f0c674)" id="karMyEnergyScore">0%</b></span>' +
+              '</div>' +
+              '<div class="kar-hype-strip">' +
+                CHEER_EMOJIS.map(function (em) {
+                  return '<button type="button" class="kar-cheer-btn" data-kar-cheer="' + em + '" title="Реакция зала">' + em + '</button>';
+                }).join('') +
+              '</div>' +
             '</div>' +
-          '</div>' +
-
-          /* Audience Hype Cheer Row */
-          '<div class="kar-cheer-row">' +
-            CHEER_EMOJIS.map(function (em) {
-              return '<button type="button" class="kar-cheer-btn" data-kar-cheer="' + em + '">' + em + '</button>';
-            }).join('') +
           '</div>' +
         '</div>' +
       '</div>';
 
     bindCommonVoiceButtons(root);
 
-    // Live 3-mode Vocal Remover buttons
+    // Live 3-mode Track Switch (Rutube Original ↔ Studio Minus / Backing Volume / WebAudio Mid-Side DSP)
     root.querySelectorAll('[data-kar-live-vocal]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var vm = btn.getAttribute('data-kar-live-vocal') || 'plus';
@@ -3048,23 +3859,34 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         root.querySelectorAll('[data-kar-live-vocal]').forEach(function (b) {
           b.classList.toggle('active', b.getAttribute('data-kar-live-vocal') === vm);
         });
-        var modeNames = { plus: '🎤 Под плюс', backing: '🎶 С бэками', minus: '🎸 Минус (Vocal Remover)' };
-        API.toast('Звук: ' + (modeNames[vm] || vm));
+        var curSnap = API.getSnap();
+        var curNg = curSnap && curSnap.game ? normGame(curSnap.game) : ng;
+        if (curNg.track && curNg.track.audioSource === 'rutube') {
+          syncStageRutubeVocalMode(curNg, true);
+        } else if (curNg.track && curNg.track.audioSource === 'youtube') {
+          syncStageYoutubeVocalMode(curNg, true);
+        } else {
+          var modeNames = { plus: 'Оригинал', backing: 'С бэками (DSP)', minus: 'Минус (Vocal Remover)' };
+          API.toast('Дорожка: ' + (modeNames[vm] || vm));
+        }
         if (isHost) API.act('set_config', { vocalMode: vm });
       });
     });
 
-    // Live Offset Nudge
+    // Fine Sync Nudge (±0.2с / ±0.5с + click to reset 0.0с)
     var syncValEl = root.querySelector('#karLiveOffVal');
     var applyOffset = function (nextOff) {
       stageState.syncOffsetSec = Number(Math.max(-10, Math.min(60, nextOff)).toFixed(1));
-      if (syncValEl) syncValEl.textContent = (stageState.syncOffsetSec >= 0 ? '+' : '') + stageState.syncOffsetSec.toFixed(1) + 'с';
+      if (syncValEl) syncValEl.textContent = fmtOffset(stageState.syncOffsetSec);
       if (isHost) API.act('set_config', { lyricsOffsetSec: stageState.syncOffsetSec });
     };
-    var lOffM = root.querySelector('#karLiveOffMinus');
-    var lOffP = root.querySelector('#karLiveOffPlus');
-    if (lOffM) lOffM.addEventListener('click', function () { API.sfx.click(); applyOffset(stageState.syncOffsetSec - 0.5); });
-    if (lOffP) lOffP.addEventListener('click', function () { API.sfx.click(); applyOffset(stageState.syncOffsetSec + 0.5); });
+    root.querySelectorAll('[data-kar-off]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var delta = Number(btn.getAttribute('data-kar-off') || 0);
+        API.sfx.click();
+        applyOffset(stageState.syncOffsetSec + delta);
+      });
+    });
     if (syncValEl) syncValEl.addEventListener('click', function () { API.sfx.click(); applyOffset(0); });
 
     // Volume sliders
@@ -3083,7 +3905,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       if (vVolVal) vVolVal.textContent = Math.round(v) + '%';
     });
 
-    // Unlock audio overlay button
+    // Autoplay unlock button (HTML5 audio only)
     var unlockBtn = root.querySelector('#karUnlockAudioBtn');
     if (unlockBtn) {
       unlockBtn.addEventListener('click', function () {
@@ -3111,12 +3933,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       });
     }
 
-    // Audience hype cheers -> room reaction + canvas sparks!
+    // Audience hype cheers
     root.querySelectorAll('[data-kar-cheer]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var em = btn.getAttribute('data-kar-cheer') || '🔥';
         API.sfx.pop();
-        spawnStageSparks(em, 12);
+        spawnStageSparks(em, 10);
         fetch('/api/games/karaoke/rooms/' + encodeURIComponent(API.boot.roomId) + '/react', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -3130,10 +3952,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     startSingingMedia(ng, false);
   }
 
-  // ── 12. VOTING & NEON KTV STAR PODIUM ──
+  // ── 12. VOTING & VELVET CHAMPAGNE GOLD PODIUM ──
   function timerPillHtml(endsAtMs) {
     if (!endsAtMs) return '';
-    return '<span class="p-timer" data-countdown-ms="' + endsAtMs + '">⏱ ' + API.fmtTimer(API.timeLeftSec(endsAtMs)) + '</span>';
+    return '<span class="p-timer" style="background:rgba(240,198,116,0.12);border-color:rgba(240,198,116,0.4);color:#f0c674" data-countdown-ms="' + endsAtMs + '">' + API.fmtTimer(API.timeLeftSec(endsAtMs)) + '</span>';
   }
 
   function buildCandidateList(snap, ng, meId) {
@@ -3167,49 +3989,53 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
     root.innerHTML =
       '<div class="kar-wrap">' +
-        '<div class="kar-marquee">' +
-          '<div>' +
-            '<span class="kar-sign-pill gold"><span class="kar-live-dot"></span> ГОЛОСОВАНИЕ КЛУБА · ЗВЕЗДА KTV</span>' +
-            '<h1 class="kar-track-title" style="margin-top:8px">⭐ Кто спел круче всех?</h1>' +
-            '<div style="font-size:12.5px;color:#cbd5e1;margin-top:3px">Проголосовали: <b>' + votedCount + ' / ' + totalPlayers + '</b> · Выбери звезду этого выступления!</div>' +
+        '<div class="kar-panel">' +
+          '<div class="kar-vote-head">' +
+            '<div>' +
+              '<div class="kar-kicker">Голосование клуба · Раунд ' + ng.roundNumber + '</div>' +
+              '<h1 class="kar-h1">Звезда выступления</h1>' +
+              '<div class="kar-sub">Проголосовали: <b style="color:var(--kar-ink,#faf6ef)">' + votedCount + ' / ' + totalPlayers + '</b> · Отдайте Золотой микрофон лучшему вокалисту</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+              timerPillHtml(ng.phaseEndsAtMs) +
+              '<button type="button" class="kar-mic-toggle' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1" style="flex:0 1 auto">' +
+                '<span class="kar-mic-left">' +
+                  '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
+                  '<span data-kar-mic-lbl="1">' + (!rtc.micEnabled ? 'Включить микрофон' : (rtc.micMuted ? 'Микрофон на паузе' : 'В эфире (WebRTC)')) + '</span>' +
+                '</span>' +
+                '<span class="kar-mic-meter"><span class="kar-mic-meter-fill" data-kar-mic-fill="1"></span></span>' +
+              '</button>' +
+            '</div>' +
           '</div>' +
-          '<div class="p-row">' +
-            timerPillHtml(ng.phaseEndsAtMs) +
-            voiceTopControlHtml() +
+
+          '<div class="kar-star-grid">' +
+            candidates.map(function (c) {
+              var picked = ng.myVote === c.playerId;
+              var canPick = c.canPick !== undefined ? c.canPick : (totalPlayers <= 1 || c.playerId !== meId);
+              var rawEn = c.peakEnergy || c.avgEnergy || c.energy || c.energyScore || 0;
+              var energyPct = Math.max(10, Math.min(100, Math.round(Number(rawEn) || 45)));
+              var linesNum = Number(c.assignedLines != null ? c.assignedLines : (c.linesCount || c.linesSung || 0));
+              return '<button type="button" class="kar-star-card' + (canPick ? ' clickable' : '') + (picked ? ' picked' : '') + '" data-kar-vote="' + API.esc(c.playerId) + '"' + (canPick ? '' : ' disabled') + '>' +
+                '<div class="p-between">' +
+                  '<span class="kar-av-ring" style="background:' + API.esc(c.color || '#e11d48') + ';width:42px;height:42px;font-size:21px">' + API.esc(c.avatar || '🎤') + '</span>' +
+                  '<span style="color:' + (picked ? '#f0c674' : 'var(--kar-dim,#746a7d)') + '">' + (picked ? ICONS.starFill : ICONS.star) + '</span>' +
+                '</div>' +
+                '<div style="font-family:var(--display);font-size:15.5px;font-weight:700;color:var(--kar-ink,#faf6ef)">' + API.esc(c.name) + '</div>' +
+                '<div class="kar-mono-stat">Строк: ' + linesNum + ' · Пик: ' + energyPct + '%' + (c.vocalPoints ? (' · +' + Number(c.vocalPoints)) : '') + '</div>' +
+                '<div class="kar-energy-track" style="width:100%"><div class="kar-energy-fill" style="width:' + energyPct + '%"></div></div>' +
+                '<div style="font-size:12px;font-weight:600;color:' + (picked ? '#f0c674' : 'var(--kar-muted,#a89eb0)') + '">' +
+                  (picked ? 'Голос отдан' : (canPick ? 'Отдать Золотой микрофон' : 'Ваше выступление')) +
+                '</div>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+
+          '<div style="display:flex;justify-content:center;margin-top:20px">' +
+            (isHost
+              ? '<button type="button" class="kar-stage-cta" id="karFinishVoteBtn" style="width:auto;padding:12px 28px">' + ICONS.trophy + '<span>Подвести итоги</span></button>'
+              : '<span class="kar-mono-stat">Итоги появятся, когда все проголосуют</span>') +
           '</div>' +
         '</div>' +
-
-        '<div class="kar-star-grid">' +
-          candidates.map(function (c) {
-            var picked = ng.myVote === c.playerId;
-            var canPick = c.canPick !== undefined ? c.canPick : (totalPlayers <= 1 || c.playerId !== meId);
-            var rawEn = c.peakEnergy || c.avgEnergy || c.energy || c.energyScore || 0;
-            var energyPct = Math.max(10, Math.min(100, Math.round(Number(rawEn) || 45)));
-            var linesNum = Number(c.assignedLines != null ? c.assignedLines : (c.linesCount || c.linesSung || 0));
-            return '<button type="button" class="kar-star-card' + (canPick ? ' clickable' : '') + (picked ? ' picked' : '') + '" data-kar-vote="' + API.esc(c.playerId) + '"' + (canPick ? '' : ' disabled') + '>' +
-              '<div class="p-between">' +
-                '<span class="kar-av-ring" style="background:' + API.esc(c.color || '#ff2e97') + ';width:46px;height:46px;font-size:24px">' + API.esc(c.avatar || '🎤') + '</span>' +
-                '<span style="font-size:28px">' + (picked ? '🌟' : '⭐') + '</span>' +
-              '</div>' +
-              '<div style="font-family:var(--display);font-size:16px;font-weight:800;color:#fff">' + API.esc(c.name) + '</div>' +
-              '<div class="kar-meta-badges" style="margin-top:0">' +
-                '<span class="kar-badge cyan">🎤 Строк: ' + linesNum + '</span>' +
-                '<span class="kar-badge gold">⚡ Пик: ' + energyPct + '%</span>' +
-                (c.vocalPoints ? '<span class="kar-badge pink">🎵 +' + Number(c.vocalPoints) + '</span>' : '') +
-              '</div>' +
-              '<div class="kar-energy-track" style="width:100%"><div class="kar-energy-fill" style="width:' + energyPct + '%"></div></div>' +
-              '<div style="font-size:12px;font-weight:800;color:' + (picked ? '#ffd166' : '#cbd5e1') + '">' +
-                (picked ? '★ Твой голос отдан!' : (canPick ? '✨ Отдать Золотой микрофон' : '🚫 Твоё выступление')) +
-              '</div>' +
-            '</button>';
-          }).join('') +
-        '</div>' +
-
-        (isHost
-          ? '<div style="display:flex;justify-content:center;gap:10px">' +
-              '<button type="button" class="kar-go-btn" id="karFinishVoteBtn">🏆 Подвести итоги шоу</button>' +
-            '</div>'
-          : '<div style="text-align:center"><span class="kar-badge">⏳ Итоги появятся, когда все проголосуют</span></div>') +
       '</div>';
 
     bindCommonVoiceButtons(root);
@@ -3236,26 +4062,23 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var tr = ng.track;
     var winners = results.filter(function (r) { return r.isStarWinner || r.isWinner || r.isStar || r.rank === 1; });
     if (!winners.length && results.length) winners = [results[0]];
-    var medals = ['👑', '🥈', '🥉'];
 
     var podiumList = (board.length ? board : results).slice(0, 3);
     var podiumOrdered = podiumList.length >= 2 ? [podiumList[1], podiumList[0], podiumList[2]].filter(Boolean) : podiumList;
 
     root.innerHTML =
       '<div class="kar-wrap">' +
-        '<div class="kar-card neon-pink" style="display:flex;flex-direction:column;gap:18px">' +
-          '<div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px">' +
-            '<span class="kar-sign-pill gold"><span class="kar-live-dot"></span> TOKYO NEON KTV · ПОДИУМ ЗВЁЗД</span>' +
-            '<div style="font-size:48px;filter:drop-shadow(0 0 22px rgba(255,209,102,0.75))">🎤🌟🏆</div>' +
-            '<h1 class="kar-track-title">Итоги выступления · Раунд ' + ng.roundNumber + '</h1>' +
+        '<div class="kar-panel" style="display:flex;flex-direction:column;gap:20px">' +
+          '<div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px">' +
+            '<div class="kar-kicker">Итоги выступления · Раунд ' + ng.roundNumber + '</div>' +
+            '<h1 class="kar-h1">Подиум зала</h1>' +
             (winners.length
-              ? '<div style="font-size:14px;color:#e2e8f0">Золотой микрофон за <b style="color:#7dd3fc">«' + API.esc(tr ? tr.title : 'хит') + '»</b> забирает <b style="color:#ffd166">' +
-                  API.esc(winners.map(function (w) { return (w.avatar || '🎤') + ' ' + w.name; }).join(', ')) +
-                '</b>!</div>'
-              : '<div style="font-size:14px;color:#cbd5e1">Зал в восторге! Всем певцам по громким аплодисментам!</div>') +
+              ? '<div class="kar-sub">Золотой микрофон за <span style="color:var(--kar-ink,#faf6ef)">«' + API.esc(tr ? tr.title : 'композицию') + '»</span> — <b style="color:var(--kar-brass,#f0c674)">' +
+                  API.esc(winners.map(function (w) { return w.name; }).join(', ')) +
+                '</b></div>'
+              : '<div class="kar-sub">Выступление завершено — аплодисменты всем участникам!</div>') +
           '</div>' +
 
-          /* Animated KTV Star Podium */
           (podiumOrdered.length
             ? '<div class="kar-podium">' +
                 podiumOrdered.map(function (p, idx) {
@@ -3267,46 +4090,44 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
                   }
                   var en = Math.max(15, Math.min(100, Number((matchedRes && (matchedRes.peakEnergy || matchedRes.avgEnergy)) || p.peakEnergy || p.energy || (92 - rank * 6))));
                   return '<div class="kar-pod ' + rCls + '">' +
-                    '<div style="font-size:28px">' + (medals[rank - 1] || '⭐') + '</div>' +
-                    '<div style="font-size:36px;margin:4px 0">' + API.esc(p.avatar || '🎤') + '</div>' +
-                    '<div style="font-family:var(--display);font-size:15px;font-weight:800;color:#fff">' + API.esc(p.name) + '</div>' +
-                    '<div style="font-family:var(--mono);font-size:20px;font-weight:800;color:#ffd166;margin-top:4px">' + Number(p.score != null ? p.score : (p.pointsEarned || 0)) + ' очк.</div>' +
-                    '<div style="font-size:11px;color:#7dd3fc;margin-top:4px">🌟 Звёзд: ' + Number(p.stars || 0) + ' · ⚡ ' + en + '%</div>' +
-                    '<div class="kar-energy-track" style="margin-top:6px"><div class="kar-energy-fill" style="width:' + en + '%"></div></div>' +
+                    '<div class="kar-rank-num">#' + rank + ' МЕСТО</div>' +
+                    '<div style="font-size:34px;margin:8px 0 4px">' + API.esc(p.avatar || '🎤') + '</div>' +
+                    '<div style="font-family:var(--display);font-size:15px;font-weight:700;color:var(--kar-ink,#faf6ef)">' + API.esc(p.name) + '</div>' +
+                    '<div style="font-family:var(--mono);font-size:19px;font-weight:700;color:var(--kar-brass,#f0c674);margin-top:4px">' + Number(p.score != null ? p.score : (p.pointsEarned || 0)) + ' очк.</div>' +
+                    '<div class="kar-mono-stat" style="margin-top:4px">Звёзд: ' + Number(p.stars || 0) + ' · Драйв ' + en + '%</div>' +
+                    '<div class="kar-energy-track" style="width:100%;margin-top:8px"><div class="kar-energy-fill" style="width:' + en + '%"></div></div>' +
                   '</div>';
                 }).join('') +
               '</div>'
             : '') +
 
-          /* Detailed Singer Star Cards */
           (results.length
-            ? '<div class="kar-star-grid">' +
+            ? '<div class="kar-star-grid" style="margin-top:0">' +
                 results.map(function (r) {
                   var isWin = Boolean(r.isStarWinner || r.isWinner || r.isStar || r.rank === 1);
                   var en = Math.max(12, Math.min(100, Number(r.peakEnergy || r.avgEnergy || r.energy || 72)));
                   return '<div class="kar-star-card' + (isWin ? ' winner' : '') + '">' +
                     '<div class="p-between">' +
-                      '<span style="font-size:30px">' + API.esc(r.avatar || '🎤') + '</span>' +
-                      '<span class="kar-badge ' + (isWin ? 'gold' : 'pink') + '">' + API.esc(r.award || r.badge || (isWin ? '🌟 Звезда KTV' : '🎤 Вокалист')) + '</span>' +
+                      '<span style="font-size:26px">' + API.esc(r.avatar || '🎤') + '</span>' +
+                      '<span class="kar-studio-tag">' + API.esc(r.award || r.badge || (isWin ? 'Звезда KTV' : 'Вокалист')) + '</span>' +
                     '</div>' +
-                    '<div style="font-family:var(--display);font-size:15px;font-weight:800;color:#fff">' + API.esc(r.name) + '</div>' +
+                    '<div style="font-family:var(--display);font-size:14.5px;font-weight:700;color:var(--kar-ink,#faf6ef)">' + API.esc(r.name) + '</div>' +
                     '<div class="kar-energy-track" style="width:100%"><div class="kar-energy-fill" style="width:' + en + '%"></div></div>' +
-                    '<div class="p-between" style="font-family:var(--mono);font-size:12px">' +
-                      '<span style="color:#ffd166">⭐ ' + Number(r.votes || 0) + ' голос. · ⚡ ' + en + '%</span>' +
-                      '<span style="color:#34d399;font-weight:800">+' + Number(r.pointsEarned || 0) + ' очк.</span>' +
+                    '<div class="p-between kar-mono-stat">' +
+                      '<span>Голосов: ' + Number(r.votes || 0) + ' · ' + en + '%</span>' +
+                      '<span style="color:var(--kar-sage,#6ee7b7);font-weight:700">+' + Number(r.pointsEarned || 0) + '</span>' +
                     '</div>' +
                   '</div>';
                 }).join('') +
               '</div>'
             : '') +
 
-          /* Actions */
-          '<div class="p-row" style="justify-content:center;padding-top:6px">' +
+          '<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--kar-hair,rgba(255,244,228,0.08))">' +
             (isHost
-              ? '<button type="button" class="kar-go-btn" id="karSingAgainBtn">🎤 Спеть ещё</button>' +
-                '<button type="button" class="p-btn p-btn-ghost p-btn-lg" id="karEncoreBtn">🔁 На бис (тот же трек)</button>'
-              : '<span class="kar-sign-pill cyan"><span class="kar-live-dot"></span> ЖДЁМ СЛЕДУЮЩИЙ ХИТ ОТ ХОСТА</span>') +
-            '<button type="button" class="p-btn p-btn-gold" id="karApplauseBtn">👏 Аплодисменты!</button>' +
+              ? '<button type="button" class="kar-stage-cta" id="karSingAgainBtn" style="width:auto;padding:12px 24px">' + ICONS.mic + '<span>Выбрать следующую</span></button>' +
+                '<button type="button" class="kar-con-chip" id="karEncoreBtn" style="padding:10px 15px">' + ICONS.repeat + '<span>На бис</span></button>'
+              : '<span class="kar-mono-stat">Ожидаем следующую песню от хоста</span>') +
+            '<button type="button" class="kar-btn-brass" id="karApplauseBtn">Аплодисменты</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -3385,21 +4206,25 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       lastSig = '';
     }
 
-    // SINGING PHASE: NEVER wipe active audio / YouTube / WebRTC / canvas on chat or peer joins!
+    // SINGING PHASE: NEVER wipe active audio / Rutube / YouTube / WebRTC / canvas on chat or peer joins!
     if (ng.phase === 'singing') {
-      var sKey = 'sing:' + ng.roundNumber + ':' + (ng.track ? ng.track.id : '') + ':' + (isHost ? 1 : 0);
+      var sKey = 'sing:' + ng.roundNumber + ':' + (ng.track ? (ng.track.id + ':' + ng.track.audioSource) : '') + ':' + (isHost ? 1 : 0);
       if (mountedPhaseKey === sKey && root.querySelector('#karStageTheater')) {
-        // Sync live vocalMode / offsetSec / playbackSeq in place without re-mounting!
         if (ng.vocalMode !== stageState.vocalMode) {
           applyVocalModeDsp(ng.vocalMode, false);
           root.querySelectorAll('[data-kar-live-vocal]').forEach(function (b) {
             b.classList.toggle('active', b.getAttribute('data-kar-live-vocal') === ng.vocalMode);
           });
+          if (ng.track && ng.track.audioSource === 'rutube') {
+            syncStageRutubeVocalMode(ng, false);
+          } else if (ng.track && ng.track.audioSource === 'youtube') {
+            syncStageYoutubeVocalMode(ng, false);
+          }
         }
         if (Math.abs((ng.offsetSec || 0) - stageState.syncOffsetSec) > 0.05) {
           stageState.syncOffsetSec = ng.offsetSec || 0;
           var oEl = root.querySelector('#karLiveOffVal');
-          if (oEl) oEl.textContent = (stageState.syncOffsetSec >= 0 ? '+' : '') + stageState.syncOffsetSec.toFixed(1) + 'с';
+          if (oEl) oEl.textContent = fmtOffset(stageState.syncOffsetSec);
         }
         if (ng.playbackSeq !== stageState.seq) {
           stageState.seq = ng.playbackSeq;
@@ -3416,7 +4241,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       return;
     }
 
-    // LOBBY PHASE: patch dynamic sections in place so #karSearchInput & drafts are NEVER wiped!
+    // LOBBY PHASE: patch dynamic sections in place so #karSearchInput, drafts & roles drawer are NEVER wiped!
     if (ng.phase === 'lobby') {
       var lobSig = JSON.stringify({
         h: isHost,
@@ -3425,15 +4250,21 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         dm: ng.distributionMode,
         vm: ng.vocalMode,
         off: ng.offsetSec,
+        ed: ng.effectiveDurationSec,
         tr: ng.track
-          ? (ng.track.id + ':' + ng.track.title + ':' + ng.track.audioSource + ':' + ng.track.lines.length + ':' + ng.track.lines.map(function (l) { return l.singerId + (l.challenge ? '!' : ''); }).join(','))
+          ? (
+              ng.track.id + ':' + ng.track.title + ':' + ng.track.audioSource + ':' +
+              ng.track.rutubeId + ':' + ng.track.rutubeMinusId + ':' + ng.track.youtubeId + ':' + ng.track.youtubeMinusId + ':' +
+              ng.track.durationSec + ':' + ng.track.lines.length + ':' +
+              ng.track.lines.map(function (l) { return l.singerId + (l.challenge ? '!' : ''); }).join(',')
+            )
           : '',
         pl: (snap.players || []).map(function (p) { return p.playerId + ':' + p.name + ':' + p.avatar; }),
       });
       if (lobSig === lastSig) return;
       lastSig = lobSig;
       var lobKey = 'lobby:' + ng.roundNumber + ':' + (isHost ? 1 : 0);
-      if (mountedPhaseKey === lobKey && root.querySelector('#karLobbyHero')) {
+      if (mountedPhaseKey === lobKey && root.querySelector('#karDeckPanel')) {
         patchLobbyInPlace(root, snap, ng, isHost);
         return;
       }
@@ -3473,7 +4304,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   API.registerRenderer('karaoke', {
     render: renderKaraoke,
     onTick: function () {
-      // Keep mic level meter alive even in lobby & voting phases
       if (rtc.micEnabled) {
         sampleVoiceLevels();
         document.querySelectorAll('[data-kar-mic-fill]').forEach(function (f) {

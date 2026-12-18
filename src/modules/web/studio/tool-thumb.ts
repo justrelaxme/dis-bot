@@ -1,11 +1,13 @@
 /**
  * GigaStudio Thumbnail/Banner Designer + 3D Model Viewer (`/studio/thumb`).
- * Tab 1: Interactive layered thumbnail & banner studio with Pollinations AI generator,
- *        YouTube neon rim outlines, 3D-extruded impact text, stamps, templates, palette extractor & HD export.
+ * Tab 1: Interactive layered thumbnail & banner studio with server-proxied AI generator,
+ *        8 instant 1280x720 procedural studio backdrops, rim outlines, 3D-extruded impact text,
+ *        graphic stamps, templates, palette extractor, JPEG/WebP/PNG + YouTube <2MB live size check.
  * Tab 2: Lazy-loaded Three.js 0.170.0 `.glb / .gltf / .obj` 3D viewer with lighting presets,
- *        auto-turntable, real poly/mesh readout, and transparent PNG snapshot handoff straight onto Tab 1.
+ *        auto-turntable, real poly/mesh readout, and transparent PNG snapshot handoff onto Tab 1.
  */
 
+import { studioIcon } from './studio-icons.js';
 import { renderStudioPage } from './studio-shell.js';
 
 const STUDIO_THUMB_EXTRA_HEAD =
@@ -14,15 +16,51 @@ const STUDIO_THUMB_EXTRA_HEAD =
 
 const STUDIO_THUMB_CSS = `
 .th-app {
+  --th-surface-0: #090a0d;
+  --th-surface-1: #101217;
+  --th-surface-2: #161921;
+  --th-surface-3: #1e222d;
+  --th-hairline: rgba(255, 255, 255, 0.08);
+  --th-hairline-hi: rgba(255, 255, 255, 0.16);
+  --th-amber: #f59e0b;
+  --th-amber-soft: rgba(245, 158, 11, 0.14);
+  --th-amber-border: rgba(245, 158, 11, 0.44);
+  --th-ruby: #e11d48;
+  --th-ruby-soft: rgba(225, 29, 72, 0.14);
+  --st-accent: #f59e0b;
+  --st-accent-ink: #140c02;
+  --st-accent-soft: rgba(245, 158, 11, 0.15);
+  --st-accent-border: rgba(245, 158, 11, 0.46);
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--st-bg);
+  background: var(--th-surface-0);
   color: var(--st-ink);
   user-select: none;
+}
+
+.th-app .st-ico {
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* Move toast to bottom-center above stage HUD so it NEVER covers right inspector */
+.st-toast {
+  left: 50%;
+  right: auto;
+  bottom: 62px;
+  transform: translate(-50%, 10px);
+  max-width: min(420px, calc(100vw - 32px));
+  background: #14171f;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+}
+.st-toast.show {
+  transform: translate(-50%, 0);
 }
 
 .th-subbar {
@@ -34,8 +72,8 @@ const STUDIO_THUMB_CSS = `
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  background: var(--st-panel);
-  border-bottom: 1px solid var(--st-line);
+  background: var(--th-surface-1);
+  border-bottom: 1px solid var(--th-hairline);
 }
 
 .th-subbar-l, .th-subbar-r {
@@ -45,29 +83,88 @@ const STUDIO_THUMB_CSS = `
   flex-wrap: wrap;
 }
 
+.th-main-tabs {
+  background: var(--th-surface-0);
+  border-color: var(--th-hairline);
+}
+
 .th-main-tabs .st-tab {
-  height: 30px;
-  padding: 0 13px;
+  height: 29px;
+  padding: 0 12px;
   font-size: 12px;
+  gap: 6px;
 }
 
 .th-main-tabs .st-tab.active {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(168, 85, 247, 0.18));
-  border-color: rgba(56, 189, 248, 0.56);
-  color: #ffffff;
-  box-shadow: 0 0 14px -4px rgba(56, 189, 248, 0.55);
+  background: var(--th-amber-soft);
+  border-color: var(--th-amber-border);
+  color: #fef3c7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.th-export-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--th-surface-0);
+  border: 1px solid var(--th-hairline);
+}
+
+.th-q-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px;
+}
+.th-q-wrap.is-hidden {
+  display: none;
+}
+.th-q-range {
+  width: 62px;
+  height: 14px;
+}
+.th-q-val {
+  font-family: var(--st-mono);
+  font-size: 10.5px;
+  color: var(--st-muted);
+  min-width: 28px;
+  text-align: right;
+}
+
+.th-size-badge {
+  font-family: var(--st-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--th-hairline);
+  background: var(--th-surface-2);
+  color: var(--st-muted);
+  white-space: nowrap;
+}
+.th-size-badge.is-ok {
+  border-color: rgba(34, 197, 94, 0.34);
+  background: rgba(34, 197, 94, 0.11);
+  color: #86efac;
+}
+.th-size-badge.is-over {
+  border-color: rgba(225, 29, 72, 0.45);
+  background: rgba(225, 29, 72, 0.14);
+  color: #fda4af;
 }
 
 .th-drop-btn {
-  background: rgba(245, 158, 11, 0.14);
-  border-color: rgba(245, 158, 11, 0.44);
-  color: #fcd34d;
+  background: var(--th-ruby-soft);
+  border-color: rgba(225, 29, 72, 0.44);
+  color: #fda4af;
   font-weight: 600;
 }
 .th-drop-btn:hover {
-  background: #f59e0b;
-  border-color: #fbbf24;
-  color: #140c02;
+  background: var(--th-ruby);
+  border-color: #fb7185;
+  color: #ffffff;
 }
 
 .th-panel {
@@ -80,13 +177,13 @@ const STUDIO_THUMB_CSS = `
   display: flex;
 }
 
-/* ── Designer 3-Column Studio Grid ── */
+/* ── Designer 3-Column Darkroom Grid ── */
 .th-designer-grid {
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
   display: grid;
-  grid-template-columns: 288px minmax(0, 1fr) 304px;
+  grid-template-columns: 292px minmax(0, 1fr) 304px;
   overflow: hidden;
 }
 
@@ -94,20 +191,20 @@ const STUDIO_THUMB_CSS = `
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--st-panel);
+  background: var(--th-surface-1);
   overflow: hidden;
 }
-.th-pane-left { border-right: 1px solid var(--st-line); }
-.th-pane-right { border-left: 1px solid var(--st-line); }
+.th-pane-left { border-right: 1px solid var(--th-hairline); }
+.th-pane-right { border-left: 1px solid var(--th-hairline); }
 
 .th-left-tabs {
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
-  padding: 7px 8px;
-  background: #0f1116;
-  border-bottom: 1px solid var(--st-line);
+  padding: 6px 8px;
+  background: var(--th-surface-0);
+  border-bottom: 1px solid var(--th-hairline);
 }
 
 .th-left-tab {
@@ -122,14 +219,14 @@ const STUDIO_THUMB_CSS = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   white-space: nowrap;
   transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
 .th-left-tab:hover { color: var(--st-ink); background: rgba(255, 255, 255, 0.04); }
 .th-left-tab.active {
-  background: var(--st-panel-2);
-  border-color: var(--st-accent-border);
+  background: var(--th-surface-2);
+  border-color: var(--th-amber-border);
   color: #ffffff;
 }
 
@@ -138,25 +235,26 @@ const STUDIO_THUMB_CSS = `
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 10px;
+  padding: 10px 10px 36px;
+  scroll-padding-bottom: 28px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .th-left-pane {
   display: none;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 .th-left-pane.is-active {
   display: flex;
 }
 
 .th-block {
-  background: #0f1117;
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius);
+  background: var(--th-surface-0);
+  border: 1px solid var(--th-hairline);
+  border-radius: 6px;
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -174,18 +272,24 @@ const STUDIO_THUMB_CSS = `
   text-transform: uppercase;
   color: var(--st-muted);
 }
+.th-block-head-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
 
-/* ── Presets & Templates ── */
+/* ── Presets, Backdrops & Templates ── */
 .th-preset-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
 }
 .th-preset-btn {
-  padding: 7px 8px;
-  border-radius: var(--st-radius-sm);
-  border: 1px solid var(--st-line);
-  background: var(--st-panel-2);
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--th-hairline);
+  background: var(--th-surface-2);
   color: var(--st-ink);
   text-align: left;
   cursor: pointer;
@@ -195,12 +299,12 @@ const STUDIO_THUMB_CSS = `
   transition: border-color 0.12s, background 0.12s;
 }
 .th-preset-btn:hover {
-  border-color: var(--st-line-hi);
-  background: var(--st-panel-3);
+  border-color: var(--th-hairline-hi);
+  background: var(--th-surface-3);
 }
 .th-preset-btn.active {
-  border-color: var(--st-accent);
-  background: var(--st-accent-soft);
+  border-color: var(--th-amber);
+  background: var(--th-amber-soft);
 }
 .th-preset-btn:last-child:nth-child(odd) {
   grid-column: span 2;
@@ -216,17 +320,58 @@ const STUDIO_THUMB_CSS = `
   color: var(--st-muted);
 }
 
+.th-backdrop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.th-backdrop-card {
+  padding: 5px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--th-hairline);
+  background: var(--th-surface-2);
+  color: var(--st-ink);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.12s, background 0.12s;
+}
+.th-backdrop-card:hover {
+  border-color: var(--th-amber-border);
+  background: var(--th-surface-3);
+}
+.th-backdrop-card.active {
+  border-color: var(--th-amber);
+  background: var(--th-amber-soft);
+}
+.th-backdrop-prev {
+  height: 22px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.th-backdrop-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .th-tpl-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+  padding-bottom: 4px;
 }
 .th-tpl-card {
   position: relative;
-  padding: 8px;
-  border-radius: var(--st-radius-sm);
-  border: 1px solid var(--st-line);
-  background: var(--st-panel-2);
+  padding: 7px;
+  border-radius: 5px;
+  border: 1px solid var(--th-hairline);
+  background: var(--th-surface-2);
   color: var(--st-ink);
   text-align: left;
   cursor: pointer;
@@ -234,16 +379,15 @@ const STUDIO_THUMB_CSS = `
   flex-direction: column;
   gap: 5px;
   overflow: hidden;
-  transition: border-color 0.14s, transform 0.12s, background 0.14s;
+  transition: border-color 0.14s, background 0.14s;
 }
 .th-tpl-card:hover {
-  border-color: var(--st-accent-border);
-  background: var(--st-panel-3);
-  transform: translateY(-1px);
+  border-color: var(--th-amber-border);
+  background: var(--th-surface-3);
 }
 .th-tpl-swatch {
-  height: 28px;
-  border-radius: 4px;
+  height: 26px;
+  border-radius: 3px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
   align-items: center;
@@ -269,9 +413,9 @@ const STUDIO_THUMB_CSS = `
 .th-chip {
   height: 24px;
   padding: 0 8px;
-  border-radius: 999px;
-  border: 1px solid var(--st-line);
-  background: var(--st-panel-2);
+  border-radius: 4px;
+  border: 1px solid var(--th-hairline);
+  background: var(--th-surface-2);
   color: var(--st-muted);
   font-size: 11px;
   font-weight: 500;
@@ -282,13 +426,13 @@ const STUDIO_THUMB_CSS = `
   transition: border-color 0.12s, background 0.12s, color 0.12s;
 }
 .th-chip:hover {
-  border-color: var(--st-line-hi);
+  border-color: var(--th-hairline-hi);
   color: var(--st-ink);
 }
 .th-chip.active {
-  background: var(--st-accent-soft);
-  border-color: var(--st-accent);
-  color: #ffffff;
+  background: var(--th-amber-soft);
+  border-color: var(--th-amber);
+  color: #fef3c7;
 }
 
 .th-ai-status {
@@ -303,8 +447,8 @@ const STUDIO_THUMB_CSS = `
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  border: 2px solid rgba(56, 189, 248, 0.25);
-  border-top-color: #38bdf8;
+  border: 2px solid rgba(245, 158, 11, 0.25);
+  border-top-color: var(--th-amber);
   animation: thSpin 0.7s linear infinite;
   flex-shrink: 0;
 }
@@ -317,25 +461,24 @@ const STUDIO_THUMB_CSS = `
   gap: 5px;
 }
 .th-stamp-btn {
-  height: 34px;
+  height: 32px;
   padding: 0 8px;
-  border-radius: var(--st-radius-sm);
-  border: 1px solid var(--st-line);
-  background: var(--st-panel-2);
+  border-radius: 5px;
+  border: 1px solid var(--th-hairline);
+  background: var(--th-surface-2);
   color: var(--st-ink);
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  transition: border-color 0.12s, background 0.12s, transform 0.1s;
+  transition: border-color 0.12s, background 0.12s;
 }
 .th-stamp-btn:hover {
-  border-color: var(--st-accent-border);
-  background: var(--st-panel-3);
-  transform: translateY(-1px);
+  border-color: var(--th-amber-border);
+  background: var(--th-surface-3);
 }
 
 /* ── Color Palette Extractor ── */
@@ -345,19 +488,18 @@ const STUDIO_THUMB_CSS = `
   gap: 5px;
 }
 .th-swatch {
-  border-radius: var(--st-radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: var(--st-panel-2);
+  border-radius: 5px;
+  border: 1px solid var(--th-hairline-hi);
+  background: var(--th-surface-2);
   padding: 4px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  transition: transform 0.1s, border-color 0.12s;
+  transition: border-color 0.12s;
 }
 .th-swatch:hover {
-  transform: translateY(-1px);
-  border-color: #ffffff;
+  border-color: var(--th-amber);
 }
 .th-swatch-box {
   height: 24px;
@@ -378,31 +520,34 @@ const STUDIO_THUMB_CSS = `
   gap: 4px;
 }
 .th-layer-item {
-  padding: 6px 7px;
-  border-radius: var(--st-radius-sm);
-  border: 1px solid var(--st-line);
-  background: var(--st-panel-2);
+  padding: 5px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--th-hairline);
+  background: var(--th-surface-2);
   display: flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
   transition: border-color 0.12s, background 0.12s;
 }
-.th-layer-item:hover { border-color: var(--st-line-hi); }
+.th-layer-item:hover { border-color: var(--th-hairline-hi); }
 .th-layer-item.active {
-  border-color: var(--st-accent);
-  background: var(--st-accent-soft);
+  border-color: var(--th-amber);
+  background: var(--th-amber-soft);
 }
 .th-layer-ic {
   width: 22px;
   height: 22px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.38);
+  color: var(--st-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
   flex-shrink: 0;
+}
+.th-layer-item.active .th-layer-ic {
+  color: #fde68a;
 }
 .th-layer-name {
   flex: 1 1 auto;
@@ -426,7 +571,6 @@ const STUDIO_THUMB_CSS = `
   border-radius: 4px;
   background: transparent;
   color: var(--st-muted);
-  font-size: 11px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -436,7 +580,7 @@ const STUDIO_THUMB_CSS = `
   background: rgba(255, 255, 255, 0.08);
   color: var(--st-ink);
 }
-.th-mini-btn.off { opacity: 0.38; }
+.th-mini-btn.off { opacity: 0.36; }
 
 /* ── Center Canvas Stage ── */
 .th-stage-wrap {
@@ -447,7 +591,7 @@ const STUDIO_THUMB_CSS = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #0a0c10;
+  background: #08090c;
 }
 
 .th-stage {
@@ -463,8 +607,8 @@ const STUDIO_THUMB_CSS = `
 
 .th-canvas-shell {
   position: relative;
-  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.14);
-  border-radius: 4px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
   overflow: hidden;
   background: #000000;
 }
@@ -479,25 +623,30 @@ const STUDIO_THUMB_CSS = `
   position: absolute;
   inset: 12px;
   z-index: 30;
-  border-radius: var(--st-radius-lg);
-  border: 2px dashed var(--st-accent);
-  background: rgba(11, 14, 22, 0.88);
+  border-radius: 8px;
+  border: 1.5px dashed var(--th-amber);
+  background: rgba(9, 10, 14, 0.9);
   backdrop-filter: blur(6px);
   display: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
   color: #ffffff;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
 }
 .th-stage-wrap.is-drag .th-stage-drop-overlay {
   display: flex;
 }
 
 /* ── Inspector Controls ── */
+.th-insp-head-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .th-color-row {
   display: flex;
   align-items: center;
@@ -507,9 +656,9 @@ const STUDIO_THUMB_CSS = `
   width: 34px;
   height: 28px;
   padding: 2px;
-  border-radius: 5px;
-  border: 1px solid var(--st-line-hi);
-  background: #0d0f14;
+  border-radius: 4px;
+  border: 1px solid var(--th-hairline-hi);
+  background: var(--th-surface-0);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -517,17 +666,18 @@ const STUDIO_THUMB_CSS = `
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+  align-items: center;
 }
 .th-rim-dot {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.25);
   cursor: pointer;
   transition: transform 0.1s, border-color 0.12s;
 }
-.th-rim-dot:hover { transform: scale(1.12); border-color: #ffffff; }
-.th-rim-dot.active { border-color: #ffffff; box-shadow: 0 0 0 2px var(--st-accent); }
+.th-rim-dot:hover { transform: scale(1.1); border-color: #ffffff; }
+.th-rim-dot.active { border-color: #ffffff; box-shadow: 0 0 0 2px var(--th-amber); }
 
 .th-toggle-row {
   display: flex;
@@ -540,7 +690,7 @@ const STUDIO_THUMB_CSS = `
 .th-toggle-row input[type="checkbox"] {
   width: 15px;
   height: 15px;
-  accent-color: var(--st-accent);
+  accent-color: var(--th-amber);
   cursor: pointer;
 }
 
@@ -567,7 +717,7 @@ const STUDIO_THUMB_CSS = `
   min-height: 0;
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
+  grid-template-columns: minmax(0, 1fr) 312px;
   overflow: hidden;
 }
 
@@ -579,7 +729,7 @@ const STUDIO_THUMB_CSS = `
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 42%, #192030 0%, #0b0d13 72%);
+  background: radial-gradient(circle at 50% 42%, #181c24 0%, #090b0f 72%);
 }
 .th-3d-stage.is-transparent-bg {
   background-color: #0e1015;
@@ -603,7 +753,7 @@ const STUDIO_THUMB_CSS = `
   position: absolute;
   inset: 0;
   z-index: 20;
-  background: rgba(10, 12, 18, 0.84);
+  background: rgba(9, 10, 14, 0.86);
   backdrop-filter: blur(6px);
   display: flex;
   flex-direction: column;
@@ -635,32 +785,32 @@ const STUDIO_THUMB_CSS = `
   align-items: center;
   gap: 8px;
   padding: 5px 10px;
-  border-radius: var(--st-radius);
-  background: rgba(15, 17, 23, 0.84);
-  border: 1px solid var(--st-line-hi);
+  border-radius: 6px;
+  background: rgba(14, 16, 22, 0.88);
+  border: 1px solid var(--th-hairline-hi);
   backdrop-filter: blur(8px);
   font-family: var(--st-mono);
   font-size: 11px;
   color: #cbd5e1;
 }
-.th-3d-telemetry b { color: #38bdf8; }
+.th-3d-telemetry b { color: #fbbf24; }
 
 .th-3d-drop-overlay {
   position: absolute;
   inset: 14px;
   z-index: 25;
-  border-radius: var(--st-radius-lg);
-  border: 2px dashed #38bdf8;
-  background: rgba(11, 14, 22, 0.88);
+  border-radius: 8px;
+  border: 1.5px dashed var(--th-amber);
+  background: rgba(9, 10, 14, 0.9);
   display: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
   color: #ffffff;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
 }
 .th-3d-stage.is-drag .th-3d-drop-overlay { display: flex; }
 
@@ -671,9 +821,9 @@ const STUDIO_THUMB_CSS = `
 }
 .th-3d-stat {
   padding: 7px 8px;
-  border-radius: var(--st-radius-sm);
-  background: var(--st-panel-2);
-  border: 1px solid var(--st-line);
+  border-radius: 5px;
+  background: var(--th-surface-2);
+  border: 1px solid var(--th-hairline);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -699,17 +849,20 @@ const STUDIO_THUMB_CSS = `
 
 .th-capture-cta {
   width: 100%;
-  height: 40px;
+  height: 36px;
+  padding: 0 12px;
   font-size: 12.5px;
   font-weight: 700;
-  background: linear-gradient(135deg, #38bdf8, #818cf8);
-  border-color: rgba(255, 255, 255, 0.35);
-  color: #051018;
-  box-shadow: 0 6px 20px -4px rgba(56, 189, 248, 0.5);
+  white-space: nowrap;
+  background: var(--th-amber);
+  border-color: #fbbf24;
+  color: #140c02;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 .th-capture-cta:hover {
-  background: linear-gradient(135deg, #7dd3fc, #a5b4fc);
-  color: #040b12;
+  background: #fbbf24;
+  border-color: #fde68a;
+  color: #0b0702;
 }
 
 /* ── Drop Handoff Modal Preview ── */
@@ -717,14 +870,14 @@ const STUDIO_THUMB_CSS = `
   width: 100%;
   max-height: 220px;
   object-fit: contain;
-  border-radius: var(--st-radius-sm);
-  border: 1px solid var(--st-line-hi);
-  background: #090b10;
+  border-radius: 5px;
+  border: 1px solid var(--th-hairline-hi);
+  background: #08090c;
 }
 
 @media (max-width: 1120px) {
   .th-designer-grid {
-    grid-template-columns: 256px minmax(0, 1fr) 272px;
+    grid-template-columns: 260px minmax(0, 1fr) 276px;
   }
 }
 
@@ -737,7 +890,7 @@ const STUDIO_THUMB_CSS = `
   .th-pane-left, .th-pane-right {
     border-left: 0;
     border-right: 0;
-    border-top: 1px solid var(--st-line);
+    border-top: 1px solid var(--th-hairline);
     overflow: visible;
   }
   .th-stage-wrap {
@@ -755,22 +908,30 @@ function renderThumbBodyHtml(): string {
   <div class="th-subbar">
     <div class="th-subbar-l">
       <div class="st-tabs th-main-tabs" role="tablist" aria-label="Режимы конструктора">
-        <button type="button" class="st-tab active" role="tab" aria-selected="true" data-th-tab="designer" id="thTabBtnDesigner">🖼️ Конструктор Превью &amp; Баннеров</button>
-        <button type="button" class="st-tab" role="tab" aria-selected="false" data-th-tab="viewer3d" id="thTabBtn3d">🧊 3D-Просмотрщик (.glb / .gltf / .obj)</button>
+        <button type="button" class="st-tab active" role="tab" aria-selected="true" data-th-tab="designer" id="thTabBtnDesigner">${studioIcon('image', 14)}<span>Конструктор превью</span></button>
+        <button type="button" class="st-tab" role="tab" aria-selected="false" data-th-tab="viewer3d" id="thTabBtn3d">${studioIcon('box3d', 14)}<span>3D-сцена (.glb / .obj)</span></button>
       </div>
       <span class="st-badge st-badge-accent" id="thDimBadge">1280×720 · YouTube</span>
     </div>
     <div class="th-subbar-r">
-      <button type="button" class="st-btn st-btn-sm" id="thBtnUndo" title="Отменить (Ctrl+Z)" disabled>↶</button>
-      <button type="button" class="st-btn st-btn-sm" id="thBtnRedo" title="Повторить (Ctrl+Y)" disabled>↷</button>
+      <button type="button" class="st-btn st-btn-sm" id="thBtnUndo" title="Отменить (Ctrl+Z)" aria-label="Отменить" disabled>${studioIcon('undo', 14)}</button>
+      <button type="button" class="st-btn st-btn-sm" id="thBtnRedo" title="Повторить (Ctrl+Y)" aria-label="Повторить" disabled>${studioIcon('redo', 14)}</button>
       <span class="st-vdiv" aria-hidden="true"></span>
-      <select class="st-select" id="thExportFmt" style="width:auto;min-height:28px;padding:2px 8px;font-size:11.5px" title="Формат экспорта">
-        <option value="image/png" selected>PNG (HD)</option>
-        <option value="image/webp">WebP (92%)</option>
-      </select>
-      <button type="button" class="st-btn st-btn-sm" id="thBtnCopy" title="Копировать изображение в буфер">📋 Копировать</button>
-      <button type="button" class="st-btn st-btn-accent st-btn-sm" id="thBtnDownload" title="Скачать готовое изображение">⬇️ Скачать HD</button>
-      <button type="button" class="st-btn st-btn-sm th-drop-btn" id="thBtnP2pDrop" title="Передать в GigaStudio P2P Drop">⚡ В P2P Drop</button>
+      <div class="th-export-group">
+        <select class="st-select" id="thExportFmt" style="width:auto;min-height:24px;padding:1px 7px;font-size:11.5px;border:0;background:transparent" title="Формат экспорта">
+          <option value="image/jpeg" selected>JPEG</option>
+          <option value="image/png">PNG</option>
+          <option value="image/webp">WebP</option>
+        </select>
+        <div class="th-q-wrap" id="thExportQWrap" title="Качество сжатия JPEG / WebP">
+          <input type="range" class="st-range th-q-range" id="thExportQuality" min="0.60" max="0.95" step="0.05" value="0.90" data-default="0.90">
+          <span class="th-q-val" id="thExportQVal">90%</span>
+        </div>
+        <span class="th-size-badge" id="thSizeBadge" title="Размер итогового файла (лимит YouTube — 2 МБ)">—</span>
+      </div>
+      <button type="button" class="st-btn st-btn-sm" id="thBtnCopy" title="Копировать изображение в буфер">${studioIcon('copy', 13)}<span>Копировать</span></button>
+      <button type="button" class="st-btn st-btn-accent st-btn-sm" id="thBtnDownload" title="Скачать готовое изображение">${studioIcon('download', 13)}<span>Скачать</span></button>
+      <button type="button" class="st-btn st-btn-sm th-drop-btn" id="thBtnP2pDrop" title="Передать в GigaStudio P2P Drop">${studioIcon('send', 13)}<span>P2P Drop</span></button>
     </div>
   </div>
 
@@ -780,56 +941,70 @@ function renderThumbBodyHtml(): string {
       <!-- Left Creation Sidebar -->
       <aside class="th-pane-left" aria-label="Инструменты создания">
         <div class="th-left-tabs" role="tablist">
-          <button type="button" class="th-left-tab active" data-left-tab="studio">📐 Холст &amp; AI</button>
-          <button type="button" class="th-left-tab" data-left-tab="elements">✨ Элементы</button>
-          <button type="button" class="th-left-tab" data-left-tab="layers">🎨 Слои</button>
+          <button type="button" class="th-left-tab active" data-left-tab="studio">${studioIcon('sliders', 13)}<span>Холст и фон</span></button>
+          <button type="button" class="th-left-tab" data-left-tab="elements">${studioIcon('type', 13)}<span>Элементы</span></button>
+          <button type="button" class="th-left-tab" data-left-tab="layers">${studioIcon('layers', 13)}<span>Слои</span></button>
         </div>
 
         <div class="th-scroll">
-          <!-- Left Sub-Tab 1: Canvas Presets, Templates, AI Generator, Background -->
+          <!-- Left Sub-Tab 1: Canvas Presets, Studio Backdrops, AI Generator, Templates -->
           <div class="th-left-pane is-active" data-left-pane="studio">
             <div class="th-block">
-              <div class="th-block-head"><span>📐 Формат холста</span><span class="st-mono" id="thAspectLbl">16:9</span></div>
+              <div class="th-block-head"><span class="th-block-head-l">${studioIcon('maximize', 13)}<span>Формат холста</span></span><span class="st-mono" id="thAspectLbl">16:9</span></div>
               <div class="th-preset-grid" id="thPresetGrid">
                 <button type="button" class="th-preset-btn active" data-preset="yt"><span class="th-preset-name">YouTube Превью</span><span class="th-preset-dim">1280×720</span></button>
                 <button type="button" class="th-preset-btn" data-preset="stream"><span class="th-preset-name">Стрим HD</span><span class="th-preset-dim">1920×1080</span></button>
                 <button type="button" class="th-preset-btn" data-preset="discord"><span class="th-preset-name">Discord Баннер</span><span class="th-preset-dim">1100×440</span></button>
-                <button type="button" class="th-preset-btn" data-preset="shorts"><span class="th-preset-name">Shorts / TikTok</span><span class="th-preset-dim">1080×1920</span></button>
+                <button type="button" class="th-preset-btn" data-preset="shorts"><span class="th-preset-name">Shorts / Reels</span><span class="th-preset-dim">1080×1920</span></button>
                 <button type="button" class="th-preset-btn" data-preset="avatar"><span class="th-preset-name">Аватар / Иконка</span><span class="th-preset-dim">512×512</span></button>
               </div>
             </div>
 
             <div class="th-block">
-              <div class="th-block-head"><span>🤖 AI Генератор (0₽ · без ключа)</span><span class="st-badge st-badge-ok">FREE</span></div>
-              <textarea class="st-textarea" id="thAiPrompt" rows="2" style="min-height:54px;font-size:12px" placeholder="Опишите фон или стикер (например: эпическая киберпанк арена, неон, взрыв энергии)..."></textarea>
+              <div class="th-block-head"><span class="th-block-head-l">${studioIcon('sun', 13)}<span>Студийные фоны</span></span><span class="st-mono">1280×720</span></div>
+              <div class="th-backdrop-grid" id="thBackdropGrid">
+                <button type="button" class="th-backdrop-card" data-backdrop="cinema"><div class="th-backdrop-prev" style="background:radial-gradient(circle at 26% 14%,rgba(245,158,11,0.58),#14171f 55%,#07080b)"></div><span class="th-backdrop-name">Кино-прожектор</span></button>
+                <button type="button" class="th-backdrop-card" data-backdrop="tokyo"><div class="th-backdrop-prev" style="background:linear-gradient(135deg,#080c17,#e11d48 52%,#f59e0b)"></div><span class="th-backdrop-name">Неон Токио</span></button>
+                <button type="button" class="th-backdrop-card" data-backdrop="volcanic"><div class="th-backdrop-prev" style="background:linear-gradient(180deg,#120d0e,#7f1d1d 58%,#ea580c)"></div><span class="th-backdrop-name">Вулканический дым</span></button>
+                <button type="button" class="th-backdrop-card" data-backdrop="aurora"><div class="th-backdrop-prev" style="background:linear-gradient(135deg,#060b14,#0f766e 50%,#10b981)"></div><span class="th-backdrop-name">Северное сияние</span></button>
+                <button type="button" class="th-backdrop-card" data-backdrop="cybergrid"><div class="th-backdrop-prev" style="background:linear-gradient(180deg,#090c14 45%,#78350f 62%,#0b0d13)"></div><span class="th-backdrop-name">Кибер-сетка</span></button>
+                <button type="button" class="th-backdrop-card" data-backdrop="editorial"><div class="th-backdrop-prev" style="background:linear-gradient(135deg,#3b2b20,#78553a 52%,#1c1613)"></div><span class="th-backdrop-name">Тёплый editorial</span></button>
+                <button type="button" class="th-backdrop-card" data-backdrop="emerald"><div class="th-backdrop-prev" style="background:linear-gradient(135deg,#041310,#065f46 52%,#34d399)"></div><span class="th-backdrop-name">Изумрудное стекло</span></button>
+                <button type="button" class="th-backdrop-card" data-backdrop="comic"><div class="th-backdrop-prev" style="background:linear-gradient(135deg,#7f1d1d,#dc2626 52%,#f59e0b)"></div><span class="th-backdrop-name">Комикс-экшн</span></button>
+              </div>
+            </div>
+
+            <div class="th-block">
+              <div class="th-block-head"><span class="th-block-head-l">${studioIcon('sparkles', 13)}<span>AI Генератор фона</span></span><span class="st-badge st-badge-ok">PROXY</span></div>
+              <textarea class="st-textarea" id="thAiPrompt" rows="2" style="min-height:52px;font-size:12px" placeholder="Опишите сцену (например: тёмная кибер-арена, контровой свет, дым)..."></textarea>
               <div class="th-chip-wrap" id="thAiStyles">
-                <button type="button" class="th-chip active" data-style="cyberpunk">Киберпанк</button>
+                <button type="button" class="th-chip active" data-style="cinematic">Кино</button>
+                <button type="button" class="th-chip" data-style="cyberpunk">Киберпанк</button>
+                <button type="button" class="th-chip" data-style="arena">Арена</button>
                 <button type="button" class="th-chip" data-style="anime">Аниме</button>
-                <button type="button" class="th-chip" data-style="arena">Игровая арена</button>
-                <button type="button" class="th-chip" data-style="neon">Неон</button>
-                <button type="button" class="th-chip" data-style="realism">Реализм</button>
+                <button type="button" class="th-chip" data-style="editorial">Editorial</button>
                 <button type="button" class="th-chip" data-style="comic">Комикс</button>
               </div>
               <div class="st-row">
                 <select class="st-select" id="thAiTarget" style="min-height:28px;font-size:11.5px">
-                  <option value="bg" selected>🖼️ Поставить как фон</option>
-                  <option value="layer">✨ Добавить как слой</option>
+                  <option value="bg" selected>Поставить как фон</option>
+                  <option value="layer">Добавить как слой</option>
                 </select>
-                <button type="button" class="st-btn st-btn-sm" id="thAiRandSeed" title="Случайный seed">🎲</button>
+                <button type="button" class="st-btn st-btn-sm" id="thAiRandSeed" title="Новый случайный seed" aria-label="Случайный seed">${studioIcon('rotateCw', 13)}</button>
               </div>
-              <button type="button" class="st-btn st-btn-accent st-btn-sm st-btn-block" id="thAiGenBtn">✨ Сгенерировать AI-картинку</button>
-              <div class="th-ai-status" id="thAiStatus">Pollinations AI · моментально и бесплатно</div>
+              <button type="button" class="st-btn st-btn-accent st-btn-sm st-btn-block" id="thAiGenBtn">${studioIcon('wand', 13)}<span>Сгенерировать фон</span></button>
+              <div class="th-ai-status" id="thAiStatus">Серверный AI-прокси с мгновенным локальным fallback</div>
             </div>
 
             <div class="th-block">
-              <div class="th-block-head"><span>⚡ 6 Pro-шаблонов в 1 клик</span></div>
+              <div class="th-block-head"><span class="th-block-head-l">${studioIcon('grid', 13)}<span>6 Pro-шаблонов</span></span><span class="st-mono">1-CLICK</span></div>
               <div class="th-tpl-grid" id="thTplGrid">
-                <button type="button" class="th-tpl-card" data-tpl="gaming"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#0f172a,#1d4ed8 55%,#f43f5e)">РЕКОРД!</div><span class="th-tpl-name">🎮 Гейминг YouTube</span></button>
-                <button type="button" class="th-tpl-card" data-tpl="tierlist"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#1c1917,#dc2626 52%,#f59e0b)">S / A / B</div><span class="th-tpl-name">📊 Тир-лист / Разбор</span></button>
-                <button type="button" class="th-tpl-card" data-tpl="stream"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#1e1b4b,#7c3aed 55%,#06b6d4)">LIVE 20:00</div><span class="th-tpl-name">🔴 Стрим-анонс</span></button>
-                <button type="button" class="th-tpl-card" data-tpl="discord"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#090d16,#4f46e5 55%,#38bdf8)">GIGA SQUAD</div><span class="th-tpl-name">🛡️ Discord-баннер</span></button>
-                <button type="button" class="th-tpl-card" data-tpl="shorts"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#18181b,#e11d48 55%,#fbbf24)">9:16 СЕКРЕТ</div><span class="th-tpl-name">📱 Shorts-обложка</span></button>
-                <button type="button" class="th-tpl-card" data-tpl="meme"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#7e22ce,#eab308 60%,#ef4444)">КОГДА...</div><span class="th-tpl-name">😂 Мем-постер</span></button>
+                <button type="button" class="th-tpl-card" data-tpl="gaming"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#0f172a,#1d4ed8 55%,#e11d48)">РЕКОРД!</div><span class="th-tpl-name">Гейминг YouTube</span></button>
+                <button type="button" class="th-tpl-card" data-tpl="tierlist"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#1c1917,#dc2626 52%,#f59e0b)">S / A / B</div><span class="th-tpl-name">Тир-лист / Разбор</span></button>
+                <button type="button" class="th-tpl-card" data-tpl="stream"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#141724,#b91c1c 54%,#f59e0b)">LIVE 20:00</div><span class="th-tpl-name">Стрим-анонс</span></button>
+                <button type="button" class="th-tpl-card" data-tpl="discord"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#0b0f19,#1e3a5f 55%,#f59e0b)">GIGA SQUAD</div><span class="th-tpl-name">Discord-баннер</span></button>
+                <button type="button" class="th-tpl-card" data-tpl="shorts"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#18181b,#be123c 55%,#f59e0b)">9:16 СЕКРЕТ</div><span class="th-tpl-name">Shorts-обложка</span></button>
+                <button type="button" class="th-tpl-card" data-tpl="meme"><div class="th-tpl-swatch" style="background:linear-gradient(135deg,#27201a,#d97706 60%,#dc2626)">КОГДА...</div><span class="th-tpl-name">Мем-постер</span></button>
               </div>
             </div>
           </div>
@@ -837,35 +1012,35 @@ function renderThumbBodyHtml(): string {
           <!-- Left Sub-Tab 2: Cutouts, 3D Text, Graphic Stamps -->
           <div class="th-left-pane" data-left-pane="elements">
             <div class="th-block">
-              <div class="th-block-head"><span>✂️ Персонаж / PNG-вырезка</span><span class="st-mono">Ctrl+V</span></div>
+              <div class="th-block-head"><span class="th-block-head-l">${studioIcon('scissors', 13)}<span>Персонаж / PNG-вырезка</span></span><span class="st-mono">Ctrl+V</span></div>
               <input type="file" id="thCutoutFile" accept="image/*" hidden>
-              <button type="button" class="st-btn st-btn-accent st-btn-sm st-btn-block" id="thBtnAddCutout">📁 Загрузить PNG / фото</button>
-              <button type="button" class="st-btn st-btn-sm st-btn-block" id="thBtnFrom3d">🧊 Снять 3D-модель без фона</button>
-              <div style="font-size:11px;color:var(--st-muted)">Совет: вставьте картинку из буфера (<b>Ctrl+V</b>) или перетащите файл на холст — затем включите <b>YouTube-обводку</b> справа!</div>
+              <button type="button" class="st-btn st-btn-accent st-btn-sm st-btn-block" id="thBtnAddCutout">${studioIcon('upload', 13)}<span>Загрузить PNG / фото</span></button>
+              <button type="button" class="st-btn st-btn-sm st-btn-block" id="thBtnFrom3d">${studioIcon('box3d', 13)}<span>Снять 3D-модель без фона</span></button>
+              <div style="font-size:11px;color:var(--st-muted)">Вставьте картинку из буфера (<b>Ctrl+V</b>) или перетащите файл на холст, затем включите <b>Rim Outline</b> справа.</div>
               <div class="th-chip-wrap" id="thDemoCutouts">
-                <button type="button" class="th-chip" data-demo-cutout="trophy">🏆 Кубок</button>
-                <button type="button" class="th-chip" data-demo-cutout="gamepad">🎮 Геймпад</button>
-                <button type="button" class="th-chip" data-demo-cutout="crystal">💎 Кристалл</button>
+                <button type="button" class="th-chip" data-demo-cutout="trophy">Кубок</button>
+                <button type="button" class="th-chip" data-demo-cutout="gamepad">Геймпад</button>
+                <button type="button" class="th-chip" data-demo-cutout="crystal">Кристалл</button>
               </div>
             </div>
 
             <div class="th-block">
-              <div class="th-block-head"><span>🔤 3D Impact Заголовки</span></div>
-              <button type="button" class="st-btn st-btn-sm st-btn-block" id="thBtnAddTitle">🔥 Добавить 3D Заголовок</button>
-              <button type="button" class="st-btn st-btn-sm st-btn-block" id="thBtnAddSubtitle">🏷️ Добавить плашку-подзаголовок</button>
-              <button type="button" class="st-btn st-btn-sm st-btn-block" id="thBtnAddComicText">💥 Добавить комикс-надпись</button>
+              <div class="th-block-head"><span class="th-block-head-l">${studioIcon('type', 13)}<span>3D Impact Заголовки</span></span></div>
+              <button type="button" class="st-btn st-btn-sm st-btn-block" id="thBtnAddTitle">${studioIcon('plus', 13)}<span>3D Заголовок</span></button>
+              <button type="button" class="st-btn st-btn-sm st-btn-block" id="thBtnAddSubtitle">${studioIcon('subtitles', 13)}<span>Плашка-подзаголовок</span></button>
+              <button type="button" class="st-btn st-btn-sm st-btn-block" id="thBtnAddComicText">${studioIcon('zap', 13)}<span>Комикс-надпись</span></button>
             </div>
 
             <div class="th-block">
-              <div class="th-block-head"><span>⭐ Стикеры и штампы</span></div>
+              <div class="th-block-head"><span class="th-block-head-l">${studioIcon('sparkles', 13)}<span>Стикеры и штампы</span></span></div>
               <div class="th-stamp-grid" id="thStampButtons">
-                <button type="button" class="th-stamp-btn" data-stamp="hit">🔥 ХИТ</button>
-                <button type="button" class="th-stamp-btn" data-stamp="new">✨ NEW!</button>
-                <button type="button" class="th-stamp-btn" data-stamp="top1">👑 TOP 1</button>
-                <button type="button" class="th-stamp-btn" data-stamp="100">💯 100%</button>
-                <button type="button" class="th-stamp-btn" data-stamp="guide">⚡ ГАЙД</button>
-                <button type="button" class="th-stamp-btn" data-stamp="arrow">↪️ Стрелка</button>
-                <button type="button" class="th-stamp-btn" data-stamp="circle" style="grid-column:span 2">⭕ Неоновый круг-выделение</button>
+                <button type="button" class="th-stamp-btn" data-stamp="hit">ХИТ</button>
+                <button type="button" class="th-stamp-btn" data-stamp="new">NEW!</button>
+                <button type="button" class="th-stamp-btn" data-stamp="top1">TOP 1</button>
+                <button type="button" class="th-stamp-btn" data-stamp="100">100%</button>
+                <button type="button" class="th-stamp-btn" data-stamp="guide">ГАЙД</button>
+                <button type="button" class="th-stamp-btn" data-stamp="arrow">${studioIcon('arrowRight', 13)}<span>Стрелка</span></button>
+                <button type="button" class="th-stamp-btn" data-stamp="circle" style="grid-column:span 2">${studioIcon('circleDot', 13)}<span>Акцентный круг-выделение</span></button>
               </div>
             </div>
           </div>
@@ -873,13 +1048,13 @@ function renderThumbBodyHtml(): string {
           <!-- Left Sub-Tab 3: Palette Extractor & Layers -->
           <div class="th-left-pane" data-left-pane="layers">
             <div class="th-block">
-              <div class="th-block-head"><span>🎯 Палитра холста</span><button type="button" class="st-btn st-btn-sm" id="thBtnExtractPalette" style="height:22px;padding:0 7px;font-size:10.5px">Обновить</button></div>
+              <div class="th-block-head"><span class="th-block-head-l">${studioIcon('palette', 13)}<span>Палитра холста</span></span><button type="button" class="st-btn st-btn-sm" id="thBtnExtractPalette" style="height:22px;padding:0 7px;font-size:10.5px">Обновить</button></div>
               <div class="th-palette-grid" id="thPaletteGrid"></div>
               <div style="font-size:10.5px;color:var(--st-muted)">Клик по цвету копирует <b>#HEX</b> и применяет к активному тексту / контуру.</div>
             </div>
 
             <div class="th-block">
-              <div class="th-block-head"><span>🗂️ Слои (<span id="thLayerCount">0</span>)</span><button type="button" class="st-btn st-btn-ghost st-btn-sm" id="thBtnClearLayers" style="height:22px;padding:0 6px;font-size:10.5px">Очистить</button></div>
+              <div class="th-block-head"><span class="th-block-head-l">${studioIcon('layers', 13)}<span>Слои (<span id="thLayerCount">0</span>)</span></span><button type="button" class="st-btn st-btn-ghost st-btn-sm" id="thBtnClearLayers" style="height:22px;padding:0 6px;font-size:10.5px">Очистить</button></div>
               <div class="th-layer-list" id="thLayerList"></div>
             </div>
           </div>
@@ -893,26 +1068,26 @@ function renderThumbBodyHtml(): string {
             <canvas id="thMainCanvas" width="1280" height="720"></canvas>
           </div>
           <div class="th-stage-drop-overlay">
-            <div style="font-size:34px">🖼️</div>
-            <div>Отпустите PNG / JPG / WebP — добавим вырезку слоем!</div>
+            ${studioIcon('upload', 30)}
+            <div>Отпустите PNG / JPG / WebP — добавим вырезку слоем</div>
           </div>
         </div>
 
         <div class="st-stage-hud">
-          <button type="button" class="st-btn st-btn-sm" id="thZoomOut" title="Уменьшить">−</button>
+          <button type="button" class="st-btn st-btn-sm" id="thZoomOut" title="Уменьшить" aria-label="Уменьшить">${studioIcon('minus', 13)}</button>
           <span class="st-mono" id="thZoomVal" style="min-width:44px;text-align:center;font-size:11px">Fit</span>
-          <button type="button" class="st-btn st-btn-sm" id="thZoomIn" title="Увеличить">+</button>
+          <button type="button" class="st-btn st-btn-sm" id="thZoomIn" title="Увеличить" aria-label="Увеличить">${studioIcon('plus', 13)}</button>
           <button type="button" class="st-btn st-btn-sm" id="thZoomFit" title="Вписать в экран">Вписать</button>
           <span class="st-vdiv" aria-hidden="true"></span>
-          <button type="button" class="st-btn st-btn-sm" id="thToggleSafeZone" title="Показать безопасные зоны YouTube (таймкод 12:34)">📐 Safe Zone</button>
-          <button type="button" class="st-btn st-btn-sm" id="thSelectBgBtn" title="Настройки фона">🎨 Фон</button>
+          <button type="button" class="st-btn st-btn-sm" id="thToggleSafeZone" title="Показать безопасные зоны YouTube (таймкод 12:34)">${studioIcon('crop', 13)}<span>Safe Zone</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="thSelectBgBtn" title="Настройки фона">${studioIcon('sliders', 13)}<span>Фон</span></button>
         </div>
       </main>
 
       <!-- Right Contextual Inspector -->
       <aside class="th-pane-right" aria-label="Инспектор свойств">
         <div class="st-sidebar-head">
-          <span id="thInspTitle">🎨 НАСТРОЙКИ ФОНА</span>
+          <span class="th-insp-head-l" id="thInspTitle">${studioIcon('sliders', 13)}<span>НАСТРОЙКИ ФОНА</span></span>
           <span class="st-badge" id="thInspType">BG</span>
         </div>
         <div class="th-scroll" id="thInspBody"></div>
@@ -928,25 +1103,25 @@ function renderThumbBodyHtml(): string {
 
         <div class="th-3d-hud-top">
           <div class="th-3d-telemetry" id="th3dHudBadge">
-            <span>🔺 <b id="th3dHudTris">0</b> tris</span>
+            <span><b id="th3dHudTris">0</b> tris</span>
             <span>·</span>
-            <span>🧊 <b id="th3dHudMeshes">0</b> meshes</span>
+            <span><b id="th3dHudMeshes">0</b> meshes</span>
             <span>·</span>
-            <span id="th3dHudName">Меха-Кристалл (Demo)</span>
+            <span id="th3dHudName">Кибер-Кристалл (Demo)</span>
           </div>
           <div class="st-row">
-            <button type="button" class="st-btn st-btn-sm" id="th3dBtnResetCam" title="Сбросить камеру">🎯 Камера</button>
-            <button type="button" class="st-btn st-btn-sm active" id="th3dBtnTurntable" title="Авто-вращение подиума">🔄 Подиум</button>
+            <button type="button" class="st-btn st-btn-sm" id="th3dBtnResetCam" title="Сбросить камеру">${studioIcon('maximize', 13)}<span>Камера</span></button>
+            <button type="button" class="st-btn st-btn-sm active" id="th3dBtnTurntable" title="Авто-вращение подиума">${studioIcon('rotateCw', 13)}<span>Подиум</span></button>
           </div>
         </div>
 
         <div class="th-3d-loader" id="th3dLoader">
-          <div class="th-spinner" style="width:24px;height:24px;border-width:3px"></div>
+          <div class="th-spinner" style="width:24px;height:24px;border-width:2.5px"></div>
           <div id="th3dLoaderMsg">Загрузка Three.js WebGL движка...</div>
         </div>
 
         <div class="th-3d-drop-overlay">
-          <div style="font-size:36px">🧊</div>
+          ${studioIcon('box3d', 32)}
           <div>Отпустите .GLB / .GLTF / .OBJ для просмотра в 3D</div>
         </div>
 
@@ -957,36 +1132,36 @@ function renderThumbBodyHtml(): string {
 
       <aside class="th-pane-right" aria-label="Управление 3D-сценой">
         <div class="st-sidebar-head">
-          <span>🧊 3D СТУДИЯ</span>
+          <span class="th-insp-head-l">${studioIcon('box3d', 13)}<span>3D СТУДИЯ</span></span>
           <span class="st-badge st-badge-accent">THREE.JS</span>
         </div>
         <div class="th-scroll">
           <div class="th-block">
-            <div class="th-block-head"><span>📸 Рендер на превью</span><span class="st-badge st-badge-ok">ALPHA PNG</span></div>
-            <button type="button" class="st-btn th-capture-cta" id="th3dBtnSnapToThumb">📸 Снять рендер (PNG без фона) → на превью</button>
-            <button type="button" class="st-btn st-btn-sm st-btn-block" id="th3dBtnDownloadPng">⬇️ Скачать прозрачный PNG</button>
+            <div class="th-block-head"><span class="th-block-head-l">${studioIcon('camera', 13)}<span>Рендер без фона</span></span><span class="st-badge st-badge-ok">ALPHA PNG</span></div>
+            <button type="button" class="st-btn th-capture-cta" id="th3dBtnSnapToThumb" title="Снять прозрачный 3D-рендер (PNG без фона) и добавить на превью">${studioIcon('camera', 14)}<span>На превью</span></button>
+            <button type="button" class="st-btn st-btn-sm st-btn-block" id="th3dBtnDownloadPng">${studioIcon('download', 13)}<span>Скачать PNG без фона</span></button>
           </div>
 
           <div class="th-block">
-            <div class="th-block-head"><span>📂 Модель (.glb / .gltf / .obj)</span></div>
+            <div class="th-block-head"><span class="th-block-head-l">${studioIcon('folder', 13)}<span>Модель (.glb / .gltf / .obj)</span></span></div>
             <input type="file" id="th3dFileInput" accept=".glb,.gltf,.obj" hidden>
-            <button type="button" class="st-btn st-btn-accent st-btn-sm st-btn-block" id="th3dBtnUpload">📂 Открыть .glb / .gltf / .obj</button>
+            <button type="button" class="st-btn st-btn-accent st-btn-sm st-btn-block" id="th3dBtnUpload">${studioIcon('upload', 13)}<span>Открыть .glb / .gltf / .obj</span></button>
             <div class="st-grid-2">
-              <button type="button" class="st-btn st-btn-sm active" data-demo-3d="crystal">💎 Кристалл</button>
-              <button type="button" class="st-btn st-btn-sm" data-demo-3d="mecha">🤖 Меха-ядро</button>
+              <button type="button" class="st-btn st-btn-sm active" data-demo-3d="crystal">Кристалл</button>
+              <button type="button" class="st-btn st-btn-sm" data-demo-3d="mecha">Меха-ядро</button>
             </div>
             <div id="th3dAnimWrap" style="display:none">
-              <button type="button" class="st-btn st-btn-sm st-btn-block active" id="th3dBtnAnimToggle">⏯️ Анимация модели</button>
+              <button type="button" class="st-btn st-btn-sm st-btn-block active" id="th3dBtnAnimToggle">${studioIcon('play', 12)}<span>Анимация модели</span></button>
             </div>
           </div>
 
           <div class="th-block">
-            <div class="th-block-head"><span>💡 Пресеты освещения</span></div>
+            <div class="th-block-head"><span class="th-block-head-l">${studioIcon('sun', 13)}<span>Освещение сцены</span></span></div>
             <div class="th-light-grid" id="th3dLightPresets">
-              <button type="button" class="st-btn st-btn-sm active" data-light="studio">💡 Студия</button>
-              <button type="button" class="st-btn st-btn-sm" data-light="cyberpunk">🌆 Киберпанк</button>
-              <button type="button" class="st-btn st-btn-sm" data-light="golden">🌅 Золотой час</button>
-              <button type="button" class="st-btn st-btn-sm" data-light="wireframe">🕸️ Wireframe</button>
+              <button type="button" class="st-btn st-btn-sm active" data-light="studio">Студия</button>
+              <button type="button" class="st-btn st-btn-sm" data-light="cyberpunk">Неон</button>
+              <button type="button" class="st-btn st-btn-sm" data-light="golden">Золотой час</button>
+              <button type="button" class="st-btn st-btn-sm" data-light="wireframe">Wireframe</button>
             </div>
             <div class="st-slider-row">
               <div class="st-slider-head"><span class="st-slider-label">Экспозиция света</span><span class="st-slider-val" id="th3dExpVal">1.15</span></div>
@@ -1001,7 +1176,7 @@ function renderThumbBodyHtml(): string {
           </div>
 
           <div class="th-block">
-            <div class="th-block-head"><span>📊 Геометрия модели</span></div>
+            <div class="th-block-head"><span class="th-block-head-l">${studioIcon('cpu', 13)}<span>Геометрия модели</span></span></div>
             <div class="th-3d-stat-grid">
               <div class="th-3d-stat"><span class="th-3d-stat-k">Треугольники</span><span class="th-3d-stat-v" id="th3dStatTris">0</span></div>
               <div class="th-3d-stat"><span class="th-3d-stat-k">Вершины</span><span class="th-3d-stat-v" id="th3dStatVerts">0</span></div>
@@ -1019,25 +1194,25 @@ function renderThumbBodyHtml(): string {
   <div class="st-modal-backdrop" id="thDropModal" role="dialog" aria-modal="true" aria-labelledby="thDropModalTitle">
     <div class="st-modal st-modal-sm">
       <div class="st-modal-head">
-        <h2 class="st-modal-title" id="thDropModalTitle">⚡ Передача в P2P Drop</h2>
-        <button type="button" class="st-icon-btn" id="thDropModalClose" aria-label="Закрыть">✕</button>
+        <h2 class="st-modal-title" id="thDropModalTitle" style="display:inline-flex;align-items:center;gap:6px">${studioIcon('send', 15)}<span>Передача в P2P Drop</span></h2>
+        <button type="button" class="st-icon-btn" id="thDropModalClose" aria-label="Закрыть">${studioIcon('close', 15)}</button>
       </div>
       <div class="st-modal-body">
         <img id="thDropPreview" class="th-handoff-prev" alt="Превью экспорта">
         <div class="st-between">
-          <span class="st-mono" id="thDropFileName" style="font-size:11.5px">gigastudio-thumb.png</span>
+          <span class="st-mono" id="thDropFileName" style="font-size:11.5px">gigastudio-thumb.jpg</span>
           <span class="st-badge st-badge-ok" id="thDropFileSize">0 KB</span>
         </div>
         <div style="font-size:12px;color:var(--st-muted)">
-          Файл сохранён в локальном буфере передачи и готов к отправке по WebRTC P2P без ограничений и серверов.
+          Файл сохранён в STUDIO_HANDOFF и готов к прямой отправке по WebRTC P2P без серверов хранения.
         </div>
         <div class="st-row">
           <input type="text" class="st-input st-mono" id="thDropRoomInput" placeholder="Код комнаты (необяз., напр. DROP-7X4K)" maxlength="24">
         </div>
       </div>
       <div class="st-modal-foot">
-        <button type="button" class="st-btn st-btn-sm" id="thDropModalDl">⬇️ Скачать</button>
-        <a class="st-btn st-btn-accent st-btn-sm" id="thDropModalOpen" href="/studio/drop" target="_blank" rel="noopener">⚡ Открыть P2P Drop →</a>
+        <button type="button" class="st-btn st-btn-sm" id="thDropModalDl">${studioIcon('download', 13)}<span>Скачать</span></button>
+        <a class="st-btn st-btn-accent st-btn-sm" id="thDropModalOpen" href="/studio/drop" target="_blank" rel="noopener"><span>Открыть P2P Drop</span>${studioIcon('arrowRight', 13)}</a>
       </div>
     </div>
   </div>
@@ -1073,6 +1248,50 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   function degToRad(d) { return (d * Math.PI) / 180; }
   function radToDeg(r) { return (r * 180) / Math.PI; }
 
+  // Crisp 1.75px inline SVG icons for dynamically rendered inspector/layer UI
+  var SVG_ICONS = {
+    type: '<path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M8.5 20h7"/>',
+    scissors: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.1 7.8 20 19"/><path d="M8.1 16.2 20 5"/>',
+    sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>',
+    sliders: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/><circle cx="9" cy="6" r="2" fill="#0d0e12"/><circle cx="15" cy="12" r="2" fill="#0d0e12"/><circle cx="11" cy="18" r="2" fill="#0d0e12"/>',
+    upload: '<path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M4 19h16"/>',
+    close: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
+    chevUp: '<path d="M6 15l6-6 6 6"/>',
+    chevDown: '<path d="M6 9l6 6 6-6"/>',
+    eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.8"/>',
+    eyeOff: '<path d="M10.6 6.2A10.7 10.7 0 0 1 12 6c6.5 0 10 6 10 6a17.6 17.6 0 0 1-3.1 3.9"/><path d="M6.6 6.6A17.7 17.7 0 0 0 2 12s3.5 6 10 6a10.4 10.4 0 0 0 5.4-1.5"/><path d="M3 3l18 18"/>',
+    target: '<circle cx="12" cy="12" r="8"/><path d="M12 2v4"/><path d="M12 18v4"/><path d="M2 12h4"/><path d="M18 12h4"/>',
+    flip: '<path d="M12 3v18"/><path d="M8 7 3 12l5 5"/><path d="M16 7l5 5-5 5"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>'
+  };
+
+  function svgIco(name, size) {
+    var s = size || 13;
+    return '<svg class="st-ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (SVG_ICONS[name] || '') + '</svg>';
+  }
+
+  // Deterministic PRNG for procedural studio backdrops
+  function mulberry32(seed) {
+    var a = (seed >>> 0) || 1;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function hashString(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
   // ── Canvas Presets ─────────────────────────────────────────────────────────
   var PRESETS = {
     yt: { id: 'yt', name: 'YouTube', aspect: '16:9', w: 1280, h: 720 },
@@ -1082,25 +1301,37 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     avatar: { id: 'avatar', name: 'Аватар', aspect: '1:1', w: 512, h: 512 }
   };
 
+  var BACKDROP_META = {
+    cinema: { name: 'Кино-прожектор' },
+    tokyo: { name: 'Неон Токио' },
+    volcanic: { name: 'Вулканический дым' },
+    aurora: { name: 'Северное сияние' },
+    cybergrid: { name: 'Кибер-сетка' },
+    editorial: { name: 'Тёплый editorial' },
+    emerald: { name: 'Изумрудное стекло' },
+    comic: { name: 'Комикс-экшн' }
+  };
+
   var AI_STYLES = {
-    cyberpunk: 'cyberpunk neon lighting, futuristic city atmosphere, vibrant cyan and magenta rim lights, ultra sharp, dramatic contrast',
-    anime: 'high-budget anime key visual art, vibrant cel shading, dynamic energy particles, epic lighting, crisp composition',
-    arena: 'esports gaming battle arena, glowing energy rays, volumetric spotlight, intense cinematic atmosphere, 8k',
-    neon: 'synthwave neon dark obsidian backdrop, glowing laser grid, electric cyan violet glow, sleek modern background',
-    realism: 'cinematic photorealistic studio scene, unreal engine 5 volumetric light, shallow depth of field, ultra detailed',
-    comic: 'vibrant comic book pop art background, dynamic halftone dots, dramatic radial speed lines, punchy bold colors'
+    cinematic: 'dramatic darkroom cinema studio spotlight, volumetric tungsten haze, high contrast editorial photography, 8k',
+    cyberpunk: 'tokyo night rain reflections, subtle amber and crimson rim lights, dark architectural bokeh, ultra sharp',
+    arena: 'esports gaming battle stage, volumetric amber and ruby stadium beams, atmospheric smoke, dramatic lighting',
+    anime: 'high-budget anime key visual background, crisp cel lighting, atmospheric energy particles, wide shot',
+    editorial: 'minimalist warm architectural studio plaster wall, soft golden hour window shadow blinds, film grain',
+    comic: 'bold graphic comic book action backdrop, dynamic halftone bands, dramatic red gold sunburst lighting'
   };
 
   var TEXT_GRADIENTS = [
-    { name: 'Золото', c1: '#fff3a1', c2: '#f59e0b' },
-    { name: 'Неон', c1: '#67e8f9', c2: '#3b82f6' },
-    { name: 'Огонь', c1: '#fde047', c2: '#ef4444' },
-    { name: 'Токсик', c1: '#bef264', c2: '#10b981' },
-    { name: 'Розовый', c1: '#f9a8d4', c2: '#a855f7' },
-    { name: 'Белый', c1: '#ffffff', c2: '#cbd5e1' }
+    { name: 'Золото', c1: '#fef3c7', c2: '#f59e0b' },
+    { name: 'Сталь', c1: '#f8fafc', c2: '#94a3b8' },
+    { name: 'Огонь', c1: '#fde047', c2: '#e11d48' },
+    { name: 'Изумруд', c1: '#a7f3d0', c2: '#10b981' },
+    { name: 'Рубин', c1: '#fda4af', c2: '#be123c' },
+    { name: 'Лёд', c1: '#e0f2fe', c2: '#0284c7' }
   ];
 
-  var RIM_PRESETS = ['#ffffff', '#00f0ff', '#ffd000', '#ff2a4b', '#c026d3', '#22c55e'];
+  var RIM_PRESETS = ['#ffffff', '#f59e0b', '#e11d48', '#38bdf8', '#22c55e', '#e2e8f0'];
+  var YT_LIMIT_BYTES = 2 * 1024 * 1024;
 
   // ── Runtime State ──────────────────────────────────────────────────────────
   var imageStore = {};
@@ -1112,20 +1343,21 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     height: 720,
     bg: {
       mode: 'gradient',
-      colorA: '#0b1026',
-      colorB: '#1e1b4b',
-      colorC: '#be123c',
+      colorA: '#0b0e14',
+      colorB: '#1a1f2c',
+      colorC: '#b91c1c',
       angle: 135,
       imageId: null,
+      backdropId: null,
       blur: 0,
       brightness: 100,
-      contrast: 108,
-      vignette: 42,
-      fx: 'burst'
+      contrast: 106,
+      vignette: 40,
+      fx: 'none'
     },
     layers: [],
     selectedId: null,
-    palette: ['#0f172a', '#1d4ed8', '#f43f5e', '#facc15', '#38bdf8', '#ffffff']
+    palette: ['#0b0e14', '#1e293b', '#e11d48', '#f59e0b', '#cbd5e1', '#ffffff']
   };
 
   var undoStack = [];
@@ -1141,9 +1373,11 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   };
 
   var activeMainTab = 'designer';
-  var selectedAiStyle = 'cyberpunk';
-  var aiSeed = Math.floor(Math.random() * 999999);
+  var selectedAiStyle = 'cinematic';
+  var aiSeed = Math.floor(Math.random() * 999999) + 1;
   var aiGenerating = false;
+  var sizeMeasureTimer = null;
+  var sizeMeasureSeq = 0;
 
   // ── DOM Elements ───────────────────────────────────────────────────────────
   var canvas = document.getElementById('thMainCanvas');
@@ -1162,6 +1396,10 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   var layerCountEl = document.getElementById('thLayerCount');
   var paletteGridEl = document.getElementById('thPaletteGrid');
   var exportFmtEl = document.getElementById('thExportFmt');
+  var exportQWrapEl = document.getElementById('thExportQWrap');
+  var exportQualityEl = document.getElementById('thExportQuality');
+  var exportQValEl = document.getElementById('thExportQVal');
+  var sizeBadgeEl = document.getElementById('thSizeBadge');
 
   // ── History Helpers ────────────────────────────────────────────────────────
   function snapshotState() {
@@ -1195,9 +1433,11 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       state.selectedId = parsed.selectedId || null;
       syncCanvasSize(false);
       syncPresetButtons();
+      syncBackdropButtons();
       renderLayerList();
       renderInspector();
       renderCanvas();
+      scheduleSizeCheck();
     } catch (_e) {
       // ignore corrupted history entry
     }
@@ -1224,7 +1464,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     if (btnRedo) btnRedo.disabled = redoStack.length === 0;
   }
 
-  // ── Image Registration & Procedural Demo Cutouts ───────────────────────────
+  // ── Image Registration & 8 Procedural 1280x720 Studio Backdrops ────────────
   function registerImage(img, name) {
     var id = uid('img');
     imageStore[id] = {
@@ -1252,6 +1492,537 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     g.closePath();
   }
 
+  function drawStarPath(g, cx, cy, spikes, outerR, innerR) {
+    var rot = -Math.PI / 2;
+    var step = Math.PI / spikes;
+    g.beginPath();
+    for (var i = 0; i < spikes * 2; i++) {
+      var r = i % 2 === 0 ? outerR : innerR;
+      var px = cx + Math.cos(rot + i * step) * r;
+      var py = cy + Math.sin(rot + i * step) * r;
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.closePath();
+  }
+
+  function renderProceduralBackdropCanvas(kind, seedVal) {
+    var W = 1280;
+    var H = 720;
+    var c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    var g = c.getContext('2d');
+    if (!g) return c;
+    var rand = mulberry32(seedVal || 4219);
+
+    if (kind === 'cinema') {
+      // 1. Кино-прожектор: volumetric darkroom spotlight & studio floor
+      var bgC = g.createRadialGradient(W * 0.34, H * 0.2, 30, W * 0.5, H * 0.52, W * 0.85);
+      bgC.addColorStop(0, '#222630');
+      bgC.addColorStop(0.45, '#11141c');
+      bgC.addColorStop(1, '#06070a');
+      g.fillStyle = bgC;
+      g.fillRect(0, 0, W, H);
+
+      // Studio floor cyclorama seam
+      var floorG = g.createLinearGradient(0, H * 0.68, 0, H);
+      floorG.addColorStop(0, 'rgba(245, 158, 11, 0.04)');
+      floorG.addColorStop(0.25, 'rgba(255, 255, 255, 0.03)');
+      floorG.addColorStop(1, 'rgba(0, 0, 0, 0.72)');
+      g.fillStyle = floorG;
+      g.fillRect(0, H * 0.68, W, H * 0.32);
+
+      // Volumetric spotlight cone
+      var lampX = W * (0.2 + rand() * 0.14);
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      for (var b = 0; b < 3; b++) {
+        var coneG = g.createLinearGradient(lampX, -40, lampX + 260 + b * 90, H * 0.95);
+        coneG.addColorStop(0, b === 0 ? 'rgba(254, 243, 199, 0.36)' : 'rgba(245, 158, 11, 0.16)');
+        coneG.addColorStop(0.55, 'rgba(245, 158, 11, 0.09)');
+        coneG.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        g.fillStyle = coneG;
+        g.beginPath();
+        g.moveTo(lampX - 24 - b * 14, -20);
+        g.lineTo(lampX + 46 + b * 18, -20);
+        g.lineTo(lampX + 560 + b * 150, H + 30);
+        g.lineTo(lampX - 180 - b * 90, H + 30);
+        g.closePath();
+        g.fill();
+      }
+      // Subtle floor pool reflection
+      var poolG = g.createRadialGradient(lampX + 210, H * 0.84, 15, lampX + 210, H * 0.84, 340);
+      poolG.addColorStop(0, 'rgba(251, 191, 36, 0.24)');
+      poolG.addColorStop(0.5, 'rgba(245, 158, 11, 0.08)');
+      poolG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      g.fillStyle = poolG;
+      g.fillRect(0, H * 0.62, W, H * 0.38);
+
+      // Subtle ruby rim backlight on far right
+      var rimG = g.createRadialGradient(W * 0.92, H * 0.38, 10, W * 0.92, H * 0.38, 380);
+      rimG.addColorStop(0, 'rgba(225, 29, 72, 0.22)');
+      rimG.addColorStop(1, 'rgba(225, 29, 72, 0)');
+      g.fillStyle = rimG;
+      g.fillRect(0, 0, W, H);
+      g.restore();
+
+      // Atmospheric light dust motes inside beam
+      for (var d = 0; d < 95; d++) {
+        var dx = lampX - 80 + rand() * 760;
+        var dy = rand() * H * 0.88;
+        var dr = 0.8 + rand() * 2.2;
+        g.fillStyle = 'rgba(254, 243, 199,' + (0.06 + rand() * 0.24).toFixed(3) + ')';
+        g.beginPath();
+        g.arc(dx, dy, dr, 0, Math.PI * 2);
+        g.fill();
+      }
+    } else if (kind === 'tokyo') {
+      // 2. Неон Токио: midnight rainy reflections & bokeh
+      var skyT = g.createLinearGradient(0, 0, 0, H);
+      skyT.addColorStop(0, '#06080f');
+      skyT.addColorStop(0.55, '#111626');
+      skyT.addColorStop(0.66, '#1a1120');
+      skyT.addColorStop(1, '#07080d');
+      g.fillStyle = skyT;
+      g.fillRect(0, 0, W, H);
+
+      // Distant city silhouette blocks
+      g.fillStyle = '#090b12';
+      var bx = 0;
+      while (bx < W) {
+        var bw = 38 + Math.floor(rand() * 74);
+        var bh = 110 + Math.floor(rand() * 240);
+        g.fillRect(bx, H * 0.64 - bh, bw - 3, bh + 12);
+        // Tiny warm/amber window specks
+        for (var wy = H * 0.62 - bh + 14; wy < H * 0.62; wy += 16) {
+          for (var wx = bx + 8; wx < bx + bw - 12; wx += 12) {
+            if (rand() > 0.62) {
+              g.fillStyle = rand() > 0.35 ? 'rgba(251, 191, 36, 0.32)' : 'rgba(244, 63, 94, 0.34)';
+              g.fillRect(wx, wy, 5, 7);
+            }
+          }
+        }
+        g.fillStyle = '#090b12';
+        bx += bw;
+      }
+
+      // Glowing horizon mist
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      var hGlow1 = g.createRadialGradient(W * 0.28, H * 0.62, 20, W * 0.28, H * 0.62, 420);
+      hGlow1.addColorStop(0, 'rgba(225, 29, 72, 0.55)');
+      hGlow1.addColorStop(1, 'rgba(225, 29, 72, 0)');
+      g.fillStyle = hGlow1;
+      g.fillRect(0, 0, W, H);
+
+      var hGlow2 = g.createRadialGradient(W * 0.76, H * 0.58, 20, W * 0.76, H * 0.58, 440);
+      hGlow2.addColorStop(0, 'rgba(14, 165, 233, 0.42)');
+      hGlow2.addColorStop(1, 'rgba(14, 165, 233, 0)');
+      g.fillStyle = hGlow2;
+      g.fillRect(0, 0, W, H);
+
+      var hGlow3 = g.createRadialGradient(W * 0.52, H * 0.64, 10, W * 0.52, H * 0.64, 300);
+      hGlow3.addColorStop(0, 'rgba(245, 158, 11, 0.36)');
+      hGlow3.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      g.fillStyle = hGlow3;
+      g.fillRect(0, 0, W, H);
+
+      // Wet street vertical reflection streaks
+      var streakCols = ['rgba(244,63,94,', 'rgba(245,158,11,', 'rgba(56,189,248,', 'rgba(255,255,255,'];
+      for (var st = 0; st < 70; st++) {
+        var sx = rand() * W;
+        var sy = H * 0.64 + rand() * 36;
+        var sh = 50 + rand() * 210;
+        var sw = 2 + rand() * 14;
+        var colBase = streakCols[Math.floor(rand() * streakCols.length)];
+        var sg = g.createLinearGradient(0, sy, 0, sy + sh);
+        sg.addColorStop(0, colBase + (0.14 + rand() * 0.25).toFixed(2) + ')');
+        sg.addColorStop(1, colBase + '0)');
+        g.fillStyle = sg;
+        g.fillRect(sx, sy, sw, sh);
+      }
+
+      // Soft cinematic bokeh circles
+      for (var bk = 0; bk < 38; bk++) {
+        var bkx = rand() * W;
+        var bky = H * 0.14 + rand() * H * 0.58;
+        var bkr = 10 + rand() * 44;
+        var bCol = streakCols[Math.floor(rand() * streakCols.length)];
+        var bgk = g.createRadialGradient(bkx, bky, bkr * 0.2, bkx, bky, bkr);
+        bgk.addColorStop(0, bCol + '0.16)');
+        bgk.addColorStop(0.8, bCol + '0.09)');
+        bgk.addColorStop(1, bCol + '0)');
+        g.fillStyle = bgk;
+        g.beginPath();
+        g.arc(bkx, bky, bkr, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    } else if (kind === 'volcanic') {
+      // 3. Вулканический дым: obsidian basalt, crimson ember clouds & drifting sparks
+      var vBg = g.createLinearGradient(0, 0, 0, H);
+      vBg.addColorStop(0, '#080708');
+      vBg.addColorStop(0.52, '#170d0e');
+      vBg.addColorStop(1, '#2b0d09');
+      g.fillStyle = vBg;
+      g.fillRect(0, 0, W, H);
+
+      // Molten floor glow
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      var magma = g.createRadialGradient(W * 0.5, H * 1.05, 40, W * 0.5, H * 0.95, W * 0.72);
+      magma.addColorStop(0, 'rgba(251, 146, 60, 0.78)');
+      magma.addColorStop(0.32, 'rgba(220, 38, 38, 0.45)');
+      magma.addColorStop(0.7, 'rgba(127, 29, 29, 0.16)');
+      magma.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      g.fillStyle = magma;
+      g.fillRect(0, 0, W, H);
+      g.restore();
+
+      // Layered smoke plumes
+      for (var sm = 0; sm < 28; sm++) {
+        var smx = rand() * W;
+        var smy = H * 0.12 + rand() * H * 0.82;
+        var smr = 120 + rand() * 240;
+        var warm = smy > H * 0.52;
+        var smG = g.createRadialGradient(smx, smy, smr * 0.1, smx, smy, smr);
+        smG.addColorStop(0, warm ? 'rgba(180, 48, 22, 0.18)' : 'rgba(28, 24, 28, 0.48)');
+        smG.addColorStop(0.6, warm ? 'rgba(80, 20, 16, 0.1)' : 'rgba(15, 13, 16, 0.24)');
+        smG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        g.fillStyle = smG;
+        g.beginPath();
+        g.arc(smx, smy, smr, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Glowing drifting embers
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      for (var em = 0; em < 110; em++) {
+        var ex = rand() * W;
+        var ey = rand() * H;
+        var er = 0.9 + rand() * 3.1;
+        var bright = rand() > 0.4;
+        g.fillStyle = bright ? 'rgba(254, 215, 170, 0.85)' : 'rgba(249, 115, 22, 0.75)';
+        g.beginPath();
+        g.ellipse(ex, ey, er * 1.9, er * 0.75, -0.45 + rand() * 0.3, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    } else if (kind === 'aurora') {
+      // 4. Северное сияние: deep polar slate sky, crisp stars & layered emerald/teal ribbons
+      var aSky = g.createLinearGradient(0, 0, 0, H);
+      aSky.addColorStop(0, '#04070e');
+      aSky.addColorStop(0.58, '#091522');
+      aSky.addColorStop(1, '#07131a');
+      g.fillStyle = aSky;
+      g.fillRect(0, 0, W, H);
+
+      // Starfield
+      for (var sr = 0; sr < 150; sr++) {
+        var srx = rand() * W;
+        var sry = rand() * H * 0.76;
+        var srr = 0.5 + rand() * 1.5;
+        g.fillStyle = 'rgba(226, 232, 240,' + (0.18 + rand() * 0.62).toFixed(2) + ')';
+        g.beginPath();
+        g.arc(srx, sry, srr, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Flowing aurora vertical curtains
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      var bands = [
+        { y0: H * 0.36, amp: 85, freq: 2.1, col1: 'rgba(16, 185, 129, 0.44)', col2: 'rgba(20, 184, 166, 0.14)', h: 250 },
+        { y0: H * 0.28, amp: 65, freq: 2.8, col1: 'rgba(52, 211, 153, 0.32)', col2: 'rgba(56, 189, 248, 0.12)', h: 220 },
+        { y0: H * 0.44, amp: 55, freq: 1.7, col1: 'rgba(245, 158, 11, 0.16)', col2: 'rgba(16, 185, 129, 0.08)', h: 190 }
+      ];
+      var phase = rand() * Math.PI * 2;
+      for (var bi = 0; bi < bands.length; bi++) {
+        var bd = bands[bi];
+        for (var x = 0; x < W; x += 6) {
+          var t = x / W;
+          var waveY = bd.y0 + Math.sin(t * Math.PI * bd.freq + phase + bi) * bd.amp + Math.cos(t * 9 + bi) * 18;
+          var rayH = bd.h * (0.65 + 0.35 * Math.sin(t * 14 + bi * 2));
+          var ag = g.createLinearGradient(0, waveY - rayH, 0, waveY + 40);
+          ag.addColorStop(0, 'rgba(0,0,0,0)');
+          ag.addColorStop(0.45, bd.col2);
+          ag.addColorStop(0.82, bd.col1);
+          ag.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = ag;
+          g.fillRect(x, waveY - rayH, 8, rayH + 40);
+        }
+      }
+      g.restore();
+
+      // Low horizon ridge silhouette
+      g.fillStyle = '#05080f';
+      g.beginPath();
+      g.moveTo(0, H);
+      for (var mx = 0; mx <= W; mx += 64) {
+        var mh = H * 0.84 - Math.sin(mx * 0.006 + phase) * 34 - Math.cos(mx * 0.017) * 16;
+        g.lineTo(mx, mh);
+      }
+      g.lineTo(W, H);
+      g.closePath();
+      g.fill();
+    } else if (kind === 'cybergrid') {
+      // 5. Кибер-сетка: precision darkroom perspective grid & amber horizon
+      var horizonY = Math.round(H * 0.56);
+      var cgSky = g.createLinearGradient(0, 0, 0, horizonY);
+      cgSky.addColorStop(0, '#07090e');
+      cgSky.addColorStop(0.75, '#111521');
+      cgSky.addColorStop(1, '#261712');
+      g.fillStyle = cgSky;
+      g.fillRect(0, 0, W, horizonY);
+
+      var cgFloor = g.createLinearGradient(0, horizonY, 0, H);
+      cgFloor.addColorStop(0, '#181113');
+      cgFloor.addColorStop(0.35, '#0c0e14');
+      cgFloor.addColorStop(1, '#050609');
+      g.fillStyle = cgFloor;
+      g.fillRect(0, horizonY, W, H - horizonY);
+
+      // Architectural sunset disc / glow
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      var disc = g.createRadialGradient(W * 0.5, horizonY, 10, W * 0.5, horizonY, 360);
+      disc.addColorStop(0, 'rgba(245, 158, 11, 0.55)');
+      disc.addColorStop(0.45, 'rgba(225, 29, 72, 0.24)');
+      disc.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      g.fillStyle = disc;
+      g.fillRect(0, 0, W, H);
+      g.restore();
+
+      // Horizon hairline
+      g.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(0, horizonY);
+      g.lineTo(W, horizonY);
+      g.stroke();
+
+      // Perspective radiating grid lines
+      g.save();
+      g.beginPath();
+      g.rect(0, horizonY, W, H - horizonY);
+      g.clip();
+      var vpX = W * 0.5;
+      for (var gx = -16; gx <= 16; gx++) {
+        var bottomX = vpX + gx * 128;
+        g.strokeStyle = gx === 0 ? 'rgba(251, 191, 36, 0.42)' : 'rgba(245, 158, 11, 0.22)';
+        g.lineWidth = gx % 4 === 0 ? 1.6 : 1;
+        g.beginPath();
+        g.moveTo(vpX + gx * 14, horizonY);
+        g.lineTo(bottomX, H + 40);
+        g.stroke();
+      }
+      // Horizontal depth lines (quadratic spacing)
+      for (var row = 1; row <= 18; row++) {
+        var t2 = row / 18;
+        var py = horizonY + Math.pow(t2, 2.05) * (H - horizonY);
+        g.strokeStyle = 'rgba(245, 158, 11,' + (0.12 + t2 * 0.28).toFixed(2) + ')';
+        g.lineWidth = 1 + t2 * 0.8;
+        g.beginPath();
+        g.moveTo(0, py);
+        g.lineTo(W, py);
+        g.stroke();
+      }
+      g.restore();
+
+      // Subtle architectural vertical light pillars in sky
+      for (var pil = 0; pil < 7; pil++) {
+        var px = W * (0.1 + pil * 0.13 + (rand() - 0.5) * 0.04);
+        var pw = 24 + rand() * 54;
+        var pg = g.createLinearGradient(0, 0, 0, horizonY);
+        pg.addColorStop(0, 'rgba(255,255,255,0)');
+        pg.addColorStop(1, 'rgba(245, 158, 11, 0.07)');
+        g.fillStyle = pg;
+        g.fillRect(px, 0, pw, horizonY);
+      }
+    } else if (kind === 'editorial') {
+      // 6. Тёплый editorial: architectural plaster & sunlit window blind shadows
+      var edBg = g.createLinearGradient(0, 0, W, H);
+      edBg.addColorStop(0, '#36271d');
+      edBg.addColorStop(0.52, '#211914');
+      edBg.addColorStop(1, '#110d0b');
+      g.fillStyle = edBg;
+      g.fillRect(0, 0, W, H);
+
+      // Warm golden-hour key light from upper right
+      var keyL = g.createRadialGradient(W * 0.78, H * 0.22, 30, W * 0.72, H * 0.34, W * 0.76);
+      keyL.addColorStop(0, 'rgba(253, 224, 171, 0.42)');
+      keyL.addColorStop(0.45, 'rgba(217, 119, 6, 0.16)');
+      keyL.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      g.fillStyle = keyL;
+      g.fillRect(0, 0, W, H);
+
+      // Angled window blind shadow bands
+      g.save();
+      g.translate(W * 0.5, H * 0.5);
+      g.rotate(-0.34);
+      for (var bl = -8; bl <= 8; bl++) {
+        var by = bl * 92;
+        var shG = g.createLinearGradient(0, by, 0, by + 48);
+        shG.addColorStop(0, 'rgba(8, 6, 5, 0)');
+        shG.addColorStop(0.2, 'rgba(8, 6, 5, 0.36)');
+        shG.addColorStop(0.8, 'rgba(8, 6, 5, 0.36)');
+        shG.addColorStop(1, 'rgba(8, 6, 5, 0)');
+        g.fillStyle = shG;
+        g.fillRect(-W, by, W * 2, 48);
+      }
+      g.restore();
+
+      // Subtle architectural frame hairlines + warm grain
+      g.strokeStyle = 'rgba(253, 230, 138, 0.12)';
+      g.lineWidth = 1.5;
+      g.strokeRect(36, 36, W - 72, H - 72);
+      for (var gr = 0; gr < 420; gr++) {
+        g.fillStyle = rand() > 0.5 ? 'rgba(255,244,224,0.04)' : 'rgba(0,0,0,0.08)';
+        g.fillRect(rand() * W, rand() * H, 2, 2);
+      }
+    } else if (kind === 'emerald') {
+      // 7. Изумрудное стекло: refractive jade prism facets & specular edges
+      var emBg = g.createLinearGradient(0, 0, W, H);
+      emBg.addColorStop(0, '#04110f');
+      emBg.addColorStop(0.48, '#082821');
+      emBg.addColorStop(1, '#040a09');
+      g.fillStyle = emBg;
+      g.fillRect(0, 0, W, H);
+
+      // Deep emerald caustic glow
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      var eGlow = g.createRadialGradient(W * 0.62, H * 0.42, 30, W * 0.62, H * 0.42, 540);
+      eGlow.addColorStop(0, 'rgba(16, 185, 129, 0.44)');
+      eGlow.addColorStop(0.55, 'rgba(6, 95, 70, 0.22)');
+      eGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      g.fillStyle = eGlow;
+      g.fillRect(0, 0, W, H);
+      g.restore();
+
+      // Overlapping glass prism planes
+      for (var pr = 0; pr < 12; pr++) {
+        var px1 = -120 + pr * 135 + (rand() - 0.5) * 40;
+        var tilt = 160 + rand() * 140;
+        var pw1 = 110 + rand() * 150;
+        var pGrad = g.createLinearGradient(px1, 0, px1 + pw1 + tilt, H);
+        pGrad.addColorStop(0, 'rgba(167, 243, 208,' + (0.04 + rand() * 0.09).toFixed(3) + ')');
+        pGrad.addColorStop(0.5, 'rgba(16, 185, 129,' + (0.08 + rand() * 0.1).toFixed(3) + ')');
+        pGrad.addColorStop(1, 'rgba(4, 24, 20, 0.04)');
+        g.fillStyle = pGrad;
+        g.beginPath();
+        g.moveTo(px1, -20);
+        g.lineTo(px1 + pw1, -20);
+        g.lineTo(px1 + pw1 - tilt, H + 20);
+        g.lineTo(px1 - tilt, H + 20);
+        g.closePath();
+        g.fill();
+
+        g.strokeStyle = 'rgba(167, 243, 208,' + (0.08 + rand() * 0.16).toFixed(3) + ')';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(px1, -20);
+        g.lineTo(px1 - tilt, H + 20);
+        g.stroke();
+      }
+    } else {
+      // 8. Комикс-экшн: high-impact crimson/gold radial wedges & halftone corners
+      var cmBg = g.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, W * 0.72);
+      cmBg.addColorStop(0, '#f59e0b');
+      cmBg.addColorStop(0.36, '#dc2626');
+      cmBg.addColorStop(0.78, '#7f1d1d');
+      cmBg.addColorStop(1, '#1a090c');
+      g.fillStyle = cmBg;
+      g.fillRect(0, 0, W, H);
+
+      // Bold graphic sunburst rays
+      g.save();
+      g.translate(W * 0.5, H * 0.5);
+      var wedgeCount = 24;
+      var maxRad = Math.hypot(W, H) * 0.7;
+      for (var wIdx = 0; wIdx < wedgeCount; wIdx++) {
+        var wa0 = (wIdx / wedgeCount) * Math.PI * 2;
+        var wa1 = wa0 + (Math.PI / wedgeCount) * (wIdx % 2 === 0 ? 0.85 : 0.45);
+        g.fillStyle = wIdx % 2 === 0 ? 'rgba(254, 240, 138, 0.16)' : 'rgba(12, 6, 8, 0.24)';
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.arc(0, 0, maxRad, wa0, wa1);
+        g.closePath();
+        g.fill();
+      }
+      g.restore();
+
+      // Halftone dot gradient along outer perimeter
+      g.fillStyle = 'rgba(14, 7, 10, 0.42)';
+      var stepH = 22;
+      for (var hy = stepH / 2; hy < H; hy += stepH) {
+        for (var hx = stepH / 2; hx < W; hx += stepH) {
+          var distN = Math.hypot((hx - W * 0.5) / (W * 0.5), (hy - H * 0.5) / (H * 0.5));
+          if (distN > 0.56) {
+            var rDot = clamp((distN - 0.56) * 11, 1.5, 8.5);
+            g.beginPath();
+            g.arc(hx, hy, rDot, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+      }
+    }
+
+    // Subtle universal darkroom frame polish
+    var edgeV = g.createRadialGradient(W * 0.5, H * 0.5, W * 0.26, W * 0.5, H * 0.5, W * 0.66);
+    edgeV.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    edgeV.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
+    g.fillStyle = edgeV;
+    g.fillRect(0, 0, W, H);
+
+    return c;
+  }
+
+  function applyProceduralBackdrop(kind, customSeed, silentToast) {
+    var meta = BACKDROP_META[kind] || BACKDROP_META.cinema;
+    var usedSeed = customSeed != null ? customSeed : (aiSeed + hashString(kind));
+    var c = renderProceduralBackdropCanvas(kind, usedSeed);
+    var imgId = registerImage(c, 'Фон: ' + meta.name);
+    state.bg.imageId = imgId;
+    state.bg.backdropId = kind;
+    state.bg.fx = 'none';
+    pushHistory();
+    syncBackdropButtons();
+    renderAll();
+    extractPaletteFromCanvas(true);
+    if (!silentToast) {
+      toast('Студийный фон установлен: ' + meta.name, 'ok');
+    }
+  }
+
+  function syncBackdropButtons() {
+    document.querySelectorAll('#thBackdropGrid [data-backdrop]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-backdrop') === state.bg.backdropId);
+    });
+  }
+
+  function pickBackdropForPrompt(prompt, styleId) {
+    var p = String(prompt || '').toLowerCase();
+    if (/токио|tokyo|город|улиц|дожд|неон|neon|cyber/.test(p)) return 'tokyo';
+    if (/огон|вулкан|дым|лав|взрыв|fire|lava|smoke|flame/.test(p)) return 'volcanic';
+    if (/север|сиян|космос|ноч|aurora|star|space/.test(p)) return 'aurora';
+    if (/сетк|кибер|матриц|grid|synth|retro/.test(p)) return 'cybergrid';
+    if (/тёпл|тепл|интерьер|минимал|warm|paper|editorial|wood/.test(p)) return 'editorial';
+    if (/изумруд|стекл|зелен|кристалл|emerald|glass|jade/.test(p)) return 'emerald';
+    if (/комикс|экшн|поп|comic|burst|action/.test(p)) return 'comic';
+    var styleMap = {
+      cinematic: 'cinema',
+      cyberpunk: 'tokyo',
+      arena: 'volcanic',
+      anime: 'aurora',
+      editorial: 'editorial',
+      comic: 'comic'
+    };
+    return styleMap[styleId] || 'cinema';
+  }
+
   function createDemoCutoutCanvas(kind) {
     var c = document.createElement('canvas');
     c.width = 480;
@@ -1265,9 +2036,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       grad.addColorStop(0, '#fef08a');
       grad.addColorStop(0.5, '#f59e0b');
       grad.addColorStop(1, '#b45309');
-      g.strokeStyle = '#78350f';
-      g.lineWidth = 10;
-      // Handles
       g.beginPath();
       g.arc(135, 175, 58, Math.PI * 0.5, Math.PI * 1.5);
       g.strokeStyle = '#f59e0b';
@@ -1276,7 +2044,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.beginPath();
       g.arc(345, 175, 58, -Math.PI * 0.5, Math.PI * 0.5);
       g.stroke();
-      // Cup body
       g.fillStyle = grad;
       g.beginPath();
       g.moveTo(130, 86);
@@ -1288,7 +2055,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.strokeStyle = '#fef9c3';
       g.lineWidth = 6;
       g.stroke();
-      // Stem & base
       g.fillStyle = '#d97706';
       g.fillRect(218, 272, 44, 72);
       g.fillStyle = '#1e293b';
@@ -1297,12 +2063,9 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.strokeStyle = '#fbbf24';
       g.lineWidth = 5;
       g.stroke();
-      // Star
       g.fillStyle = '#ffffff';
-      g.font = '900 72px sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('★', 240, 174);
+      drawStarPath(g, 240, 170, 5, 36, 16);
+      g.fill();
     } else if (kind === 'gamepad') {
       var gpGrad = g.createLinearGradient(60, 110, 420, 360);
       gpGrad.addColorStop(0, '#334155');
@@ -1321,19 +2084,17 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.quadraticCurveTo(52, 152, 132, 140);
       g.closePath();
       g.fill();
-      g.strokeStyle = '#38bdf8';
+      g.strokeStyle = '#f59e0b';
       g.lineWidth = 8;
       g.stroke();
-      // D-Pad
       g.fillStyle = '#e2e8f0';
       g.fillRect(126, 196, 24, 70);
       g.fillRect(103, 219, 70, 24);
-      // Action buttons
       var btns = [
         { x: 344, y: 194, c: '#22c55e' },
-        { x: 376, y: 226, c: '#ef4444' },
+        { x: 376, y: 226, c: '#e11d48' },
         { x: 344, y: 258, c: '#38bdf8' },
-        { x: 312, y: 226, c: '#f472b6' }
+        { x: 312, y: 226, c: '#f59e0b' }
       ];
       btns.forEach(function (b) {
         g.beginPath();
@@ -1341,16 +2102,14 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
         g.fillStyle = b.c;
         g.fill();
       });
-      // Center neon bar
-      g.fillStyle = '#38bdf8';
+      g.fillStyle = '#f59e0b';
       g.fillRect(204, 178, 72, 12);
     } else {
-      // Crystal diamond
       var cGrad = g.createLinearGradient(110, 40, 370, 440);
-      cGrad.addColorStop(0, '#a5f3fc');
-      cGrad.addColorStop(0.45, '#38bdf8');
-      cGrad.addColorStop(0.8, '#6366f1');
-      cGrad.addColorStop(1, '#c026d3');
+      cGrad.addColorStop(0, '#fef3c7');
+      cGrad.addColorStop(0.45, '#f59e0b');
+      cGrad.addColorStop(0.85, '#b91c1c');
+      cGrad.addColorStop(1, '#450a0a');
       g.fillStyle = cGrad;
       g.beginPath();
       g.moveTo(240, 34);
@@ -1360,7 +2119,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.lineTo(88, 166);
       g.closePath();
       g.fill();
-      // Facets
       g.fillStyle = 'rgba(255,255,255,0.28)';
       g.beginPath();
       g.moveTo(240, 34);
@@ -1385,9 +2143,9 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
 
   function addDemoCutout(kind, opts) {
     var c = createDemoCutoutCanvas(kind);
-    var names = { trophy: '🏆 Кубок', gamepad: '🎮 Геймпад', crystal: '💎 Кристалл' };
+    var names = { trophy: 'Кубок', gamepad: 'Геймпад', crystal: 'Кристалл' };
     var id = registerImage(c, names[kind] || 'Стикер');
-    var merged = Object.assign({ rimEnabled: true, rimColor: '#00f0ff', rimWidth: 12 }, opts || {});
+    var merged = Object.assign({ rimEnabled: true, rimColor: '#f59e0b', rimWidth: 12 }, opts || {});
     return addCutoutLayer(id, names[kind] || 'Вырезка', merged);
   }
 
@@ -1422,7 +2180,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       align: o.align || 'center',
       uppercase: o.uppercase !== false,
       useGradient: o.useGradient !== false,
-      fillColor: o.fillColor || '#fff3a1',
+      fillColor: o.fillColor || '#fef3c7',
       fillColor2: o.fillColor2 || '#f59e0b',
       strokeWidth: o.strokeWidth != null ? o.strokeWidth : 14,
       strokeColor: o.strokeColor || '#090b10',
@@ -1488,13 +2246,13 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   function addStampLayer(kind, opts) {
     var o = opts || {};
     var defs = {
-      hit: { name: '🔥 ХИТ', label: '🔥 ХИТ', color1: '#ff3b30', color2: '#f97316', stroke: '#ffffff', w: 230, h: 92, rot: -10 },
-      new: { name: '✨ NEW!', label: 'NEW!', color1: '#22c55e', color2: '#06b6d4', stroke: '#05140c', w: 210, h: 90, rot: 8 },
-      top1: { name: '👑 TOP 1', label: '👑 TOP 1', color1: '#facc15', color2: '#ea580c', stroke: '#1c0f02', w: 256, h: 94, rot: -6 },
-      '100': { name: '💯 100%', label: '100%', color1: '#ef4444', color2: '#facc15', stroke: '#0b0c0f', w: 210, h: 100, rot: -8 },
-      guide: { name: '⚡ ГАЙД', label: '⚡ ГАЙД', color1: '#38bdf8', color2: '#6366f1', stroke: '#ffffff', w: 244, h: 90, rot: -4 },
-      arrow: { name: '↪️ Стрелка', label: '', color1: '#ff1f3d', color2: '#ff7b00', stroke: '#ffffff', w: 260, h: 170, rot: -8 },
-      circle: { name: '⭕ Неон-круг', label: '', color1: '#ff2a4b', color2: '#00f0ff', stroke: '#ffffff', w: 220, h: 220, rot: 0 }
+      hit: { name: 'Штамп: ХИТ', label: 'ХИТ', color1: '#e11d48', color2: '#f97316', stroke: '#ffffff', w: 220, h: 88, rot: -10 },
+      new: { name: 'Штамп: NEW!', label: 'NEW!', color1: '#10b981', color2: '#0284c7', stroke: '#05140c', w: 210, h: 90, rot: 8 },
+      top1: { name: 'Штамп: TOP 1', label: 'TOP 1', color1: '#f59e0b', color2: '#ea580c', stroke: '#1c0f02', w: 244, h: 92, rot: -6 },
+      '100': { name: 'Штамп: 100%', label: '100%', color1: '#e11d48', color2: '#f59e0b', stroke: '#0b0c0f', w: 210, h: 100, rot: -8 },
+      guide: { name: 'Штамп: ГАЙД', label: 'ГАЙД', color1: '#0284c7', color2: '#1d4ed8', stroke: '#ffffff', w: 236, h: 88, rot: -4 },
+      arrow: { name: 'Стрелка', label: '', color1: '#e11d48', color2: '#f97316', stroke: '#ffffff', w: 260, h: 170, rot: -8 },
+      circle: { name: 'Круг-выделение', label: '', color1: '#e11d48', color2: '#f59e0b', stroke: '#ffffff', w: 220, h: 220, rot: 0 }
     };
     var d = defs[kind] || defs.hit;
     var baseScale = clamp(Math.min(state.width, state.height) / 720, 0.55, 1.5);
@@ -1517,7 +2275,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       color2: o.color2 || d.color2,
       strokeColor: o.strokeColor || d.stroke,
       strokeWidth: o.strokeWidth != null ? o.strokeWidth : 7,
-      glow: o.glow != null ? o.glow : 18,
+      glow: o.glow != null ? o.glow : 16,
       baseW: d.w,
       baseH: d.h
     };
@@ -1573,7 +2331,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     var g = out.getContext('2d');
     if (!g) return null;
 
-    // Build tinted silhouette for sharp rim & clean shadow
     var sil = null;
     if (layer.rimEnabled || layer.shadowEnabled) {
       sil = document.createElement('canvas');
@@ -1588,7 +2345,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       }
     }
 
-    // 1. Drop shadow behind everything
     if (layer.shadowEnabled && sil) {
       g.save();
       g.shadowColor = 'rgba(0, 0, 0, 0.82)';
@@ -1599,7 +2355,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.restore();
     }
 
-    // 2. Smooth multi-ring neon rim contour
     if (layer.rimEnabled && sil && rimW > 0) {
       g.save();
       if (rimGlow > 0) {
@@ -1618,7 +2373,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.restore();
     }
 
-    // 3. Original crisp image with subtle pop adjustments
     g.save();
     g.filter = 'brightness(' + (layer.brightness || 100) + '%) contrast(' + (layer.contrast || 100) + '%) saturate(' + (layer.saturate || 100) + '%)';
     g.drawImage(rec.img, pad, pad, w, h);
@@ -1629,7 +2383,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     return entry;
   }
 
-  // ── Layer Bounding Box Measurement (Local Unrotated Space) ─────────────────
+  // ── Layer Bounding Box Measurement ─────────────────────────────────────────
   function measureTextLayer(g, layer) {
     var raw = String(layer.text || '');
     var lines = (layer.uppercase ? raw.toUpperCase() : raw).split(/\r?\n/);
@@ -1683,9 +2437,9 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.fillRect(0, 0, W, H);
     } else if (bg.mode === 'radial') {
       var rg = g.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.05, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
-      rg.addColorStop(0, bg.colorC || '#f43f5e');
-      rg.addColorStop(0.48, bg.colorB || '#1e1b4b');
-      rg.addColorStop(1, bg.colorA || '#090b12');
+      rg.addColorStop(0, bg.colorC || '#e11d48');
+      rg.addColorStop(0.48, bg.colorB || '#1e2433');
+      rg.addColorStop(1, bg.colorA || '#090b10');
       g.fillStyle = rg;
       g.fillRect(0, 0, W, H);
     } else {
@@ -1699,14 +2453,13 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
         cx + Math.cos(rad) * diag,
         cy + Math.sin(rad) * diag
       );
-      lg.addColorStop(0, bg.colorA || '#0b1026');
-      lg.addColorStop(0.54, bg.colorB || '#1e1b4b');
-      lg.addColorStop(1, bg.colorC || '#be123c');
+      lg.addColorStop(0, bg.colorA || '#0b0e14');
+      lg.addColorStop(0.54, bg.colorB || '#1a1f2c');
+      lg.addColorStop(1, bg.colorC || '#b91c1c');
       g.fillStyle = lg;
       g.fillRect(0, 0, W, H);
     }
 
-    // Optional background photo / AI generated background
     if (bg.imageId && imageStore[bg.imageId]) {
       var rec = imageStore[bg.imageId];
       var sc = Math.max(W / rec.width, H / rec.height);
@@ -1724,13 +2477,12 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.restore();
     }
 
-    // Stylistic background graphic FX overlays
     if (bg.fx === 'burst') {
       g.save();
       g.translate(W * 0.5, H * 0.5);
       var rays = 20;
       var maxR = Math.hypot(W, H) * 0.65;
-      g.fillStyle = 'rgba(255, 255, 255, 0.055)';
+      g.fillStyle = 'rgba(255, 255, 255, 0.05)';
       for (var r = 0; r < rays; r++) {
         var a0 = (r / rays) * Math.PI * 2;
         var a1 = a0 + (Math.PI / rays) * 0.72;
@@ -1743,7 +2495,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.restore();
     } else if (bg.fx === 'grid') {
       g.save();
-      g.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      g.strokeStyle = 'rgba(245, 158, 11, 0.14)';
       g.lineWidth = 1.5;
       var step = Math.max(32, Math.round(Math.min(W, H) / 14));
       for (var gx = 0; gx < W; gx += step) {
@@ -1756,7 +2508,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     } else if (bg.fx === 'speed') {
       g.save();
       g.translate(W * 0.5, H * 0.5);
-      g.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      g.strokeStyle = 'rgba(255, 255, 255, 0.12)';
       for (var sp = 0; sp < 48; sp++) {
         var sa = (sp / 48) * Math.PI * 2;
         var rInner = Math.min(W, H) * (0.34 + (sp % 3) * 0.06);
@@ -1784,7 +2536,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.restore();
     }
 
-    // Vignette
     var vig = clamp(Number(bg.vignette) || 0, 0, 100) / 100;
     if (vig > 0.01) {
       var vg = g.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.22, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.56);
@@ -1833,7 +2584,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     var skewYRad = Math.tan(degToRad(Number(layer.skewY) || 0));
     g.transform(1, skewYRad, skewXRad, 1, 0, 0);
 
-    // Optional banner backing plate
     if (layer.plateEnabled) {
       g.save();
       g.shadowColor = 'rgba(0,0,0,0.55)';
@@ -1860,7 +2610,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     var depth = clamp(Math.round(Number(layer.extrudeDepth) || 0), 0, 28);
     var sw = clamp(Number(layer.strokeWidth) || 0, 0, 32);
 
-    // 1. Ambient Drop Shadow
     if (layer.shadowBlur > 0) {
       g.save();
       g.shadowColor = 'rgba(0, 0, 0, 0.85)';
@@ -1874,7 +2623,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       g.restore();
     }
 
-    // 2. 3D Extruded Depth Stack
     if (depth > 0) {
       g.fillStyle = layer.extrudeColor || '#000000';
       g.strokeStyle = layer.extrudeColor || '#000000';
@@ -1889,7 +2637,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       }
     }
 
-    // 3. Thick Outer Stroke
     if (sw > 0) {
       g.strokeStyle = layer.strokeColor || '#090b10';
       g.lineWidth = sw;
@@ -1898,12 +2645,11 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       }
     }
 
-    // 4. Crisp Foreground Gradient or Solid Fill
     for (var fi = 0; fi < lines.length; fi++) {
       var ly = startY + fi * lh;
       if (layer.useGradient) {
         var tg = g.createLinearGradient(0, ly - fs * 0.52, 0, ly + fs * 0.52);
-        tg.addColorStop(0, layer.fillColor || '#fff3a1');
+        tg.addColorStop(0, layer.fillColor || '#fef3c7');
         tg.addColorStop(1, layer.fillColor2 || '#f59e0b');
         g.fillStyle = tg;
       } else {
@@ -1938,10 +2684,9 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     if (layer.flipY) g.scale(1, -1);
 
     if (kind === 'arrow') {
-      // Bold curved YouTube red arrow
       g.save();
       if (glow > 0) {
-        g.shadowColor = layer.color1 || '#ff1f3d';
+        g.shadowColor = layer.color1 || '#e11d48';
         g.shadowBlur = glow;
       }
       g.beginPath();
@@ -1961,8 +2706,8 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
         g.stroke();
       }
       var ag = g.createLinearGradient(-w * 0.4, -h * 0.3, w * 0.4, h * 0.3);
-      ag.addColorStop(0, layer.color2 || '#ff7b00');
-      ag.addColorStop(1, layer.color1 || '#ff1f3d');
+      ag.addColorStop(0, layer.color2 || '#f97316');
+      ag.addColorStop(1, layer.color1 || '#e11d48');
       g.fillStyle = ag;
       g.fill();
       g.restore();
@@ -1971,17 +2716,16 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (kind === 'circle') {
-      // Glowing highlight ring
       var rad = Math.min(w, h) * 0.44;
       g.save();
       if (glow > 0) {
-        g.shadowColor = layer.color1 || '#ff2a4b';
+        g.shadowColor = layer.color1 || '#e11d48';
         g.shadowBlur = glow * 1.4;
       }
       g.beginPath();
       g.arc(0, 0, rad, 0, Math.PI * 2);
       g.lineWidth = Math.max(8, sw * 2.1);
-      g.strokeStyle = layer.color1 || '#ff2a4b';
+      g.strokeStyle = layer.color1 || '#e11d48';
       g.stroke();
 
       g.shadowBlur = 0;
@@ -1995,18 +2739,16 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       return;
     }
 
-    // Pill / starburst / comic graphic badges
     g.save();
     if (glow > 0) {
-      g.shadowColor = layer.color1 || '#ff3b30';
+      g.shadowColor = layer.color1 || '#e11d48';
       g.shadowBlur = glow;
     }
     var bgGrad = g.createLinearGradient(-w * 0.5, -h * 0.5, w * 0.5, h * 0.5);
-    bgGrad.addColorStop(0, layer.color1 || '#ff3b30');
+    bgGrad.addColorStop(0, layer.color1 || '#e11d48');
     bgGrad.addColorStop(1, layer.color2 || '#f97316');
 
     if (kind === 'new') {
-      // Spiky starburst badge
       var spikes = 16;
       g.beginPath();
       for (var i = 0; i < spikes * 2; i++) {
@@ -2027,7 +2769,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
         g.stroke();
       }
     } else if (kind === '100') {
-      // Bold double-underlined 100% stamp
       g.font = '900 72px "Russo One", Impact, sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -2039,26 +2780,23 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       }
       g.fillStyle = bgGrad;
       g.fillText(layer.label || '100%', 0, -10);
-      // Double swooshes
-      g.fillStyle = layer.color1 || '#ef4444';
+      g.fillStyle = layer.color1 || '#e11d48';
       g.fillRect(-w * 0.36, 26, w * 0.72, 9);
-      g.fillStyle = layer.color2 || '#facc15';
+      g.fillStyle = layer.color2 || '#f59e0b';
       g.fillRect(-w * 0.28, 39, w * 0.56, 7);
       g.restore();
       g.restore();
       return;
     } else {
-      // Skewed glossy pro badge (hit / top1 / guide)
       g.transform(1, 0, -0.14, 1, 0, 0);
-      drawRoundRect(g, -w * 0.5, -h * 0.5, w, h, 18);
+      drawRoundRect(g, -w * 0.5, -h * 0.5, w, h, 16);
       g.fillStyle = bgGrad;
       g.fill();
-      // Top glossy highlight
-      g.fillStyle = 'rgba(255,255,255,0.22)';
-      drawRoundRect(g, -w * 0.46, -h * 0.44, w * 0.92, h * 0.36, 12);
+      g.fillStyle = 'rgba(255,255,255,0.18)';
+      drawRoundRect(g, -w * 0.46, -h * 0.44, w * 0.92, h * 0.34, 10);
       g.fill();
       if (sw > 0) {
-        drawRoundRect(g, -w * 0.5, -h * 0.5, w, h, 18);
+        drawRoundRect(g, -w * 0.5, -h * 0.5, w, h, 16);
         g.lineWidth = sw;
         g.strokeStyle = layer.strokeColor || '#ffffff';
         g.stroke();
@@ -2101,19 +2839,17 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (includeOverlays) {
-      // YouTube Safe Zone Overlay
       if (viewState.showSafeZone) {
         g.save();
-        g.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        g.strokeStyle = 'rgba(245, 158, 11, 0.5)';
         g.setLineDash([10, 8]);
         g.lineWidth = Math.max(2, W / 500);
         var mX = W * 0.05;
         var mY = H * 0.06;
         g.strokeRect(mX, mY, W - mX * 2, H - mY * 2);
-        // YouTube duration badge area bottom-right
         var bw = Math.round(W * 0.13);
         var bh = Math.round(H * 0.085);
-        g.fillStyle = 'rgba(0, 0, 0, 0.72)';
+        g.fillStyle = 'rgba(0, 0, 0, 0.78)';
         g.fillRect(W - bw - 18, H - bh - 16, bw, bh);
         g.strokeStyle = '#f59e0b';
         g.setLineDash([]);
@@ -2126,10 +2862,9 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
         g.restore();
       }
 
-      // Snap center guide lines while dragging
       if (viewState.snapX || viewState.snapY) {
         g.save();
-        g.strokeStyle = '#38bdf8';
+        g.strokeStyle = '#f59e0b';
         g.lineWidth = Math.max(2, W / 640);
         g.setLineDash([8, 6]);
         if (viewState.snapX) {
@@ -2141,7 +2876,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
         g.restore();
       }
 
-      // Active layer selection handles
       var sel = getSelectedLayer();
       if (sel && sel.visible) {
         var box = getLayerLocalBox(sel);
@@ -2156,25 +2890,21 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
         g.translate(sel.x, sel.y);
         g.rotate(degToRad(Number(sel.rotation) || 0));
 
-        g.strokeStyle = '#38bdf8';
+        g.strokeStyle = '#f59e0b';
         g.lineWidth = clamp(2 * invScale, 2, 5);
         g.setLineDash([8 * invScale, 5 * invScale]);
         g.strokeRect(-hw, -hh, hw * 2, hh * 2);
         g.setLineDash([]);
 
-        // Rotation lollipop
         g.beginPath();
         g.moveTo(0, -hh);
         g.lineTo(0, -hh - rotStem);
         g.stroke();
 
-        // Corner scale handles
-        var pts = [
-          [-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]
-        ];
+        var pts = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
         for (var p = 0; p < pts.length; p++) {
-          g.fillStyle = '#0b0c0f';
-          g.strokeStyle = '#38bdf8';
+          g.fillStyle = '#090a0d';
+          g.strokeStyle = '#f59e0b';
           g.lineWidth = clamp(2.2 * invScale, 2, 5);
           g.beginPath();
           g.rect(pts[p][0] - handleR, pts[p][1] - handleR, handleR * 2, handleR * 2);
@@ -2182,9 +2912,8 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
           g.stroke();
         }
 
-        // Rotation handle circle
-        g.fillStyle = '#38bdf8';
-        g.strokeStyle = '#0b0c0f';
+        g.fillStyle = '#f59e0b';
+        g.strokeStyle = '#090a0d';
         g.beginPath();
         g.arc(0, -hh - rotStem, handleR * 1.15, 0, Math.PI * 2);
         g.fill();
@@ -2200,6 +2929,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   function renderCanvas() {
     if (!ctx || !canvas) return;
     renderSceneToContext(ctx, state.width, state.height, true);
+    scheduleSizeCheck();
   }
 
   function syncCanvasSize(doFit) {
@@ -2221,10 +2951,8 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     var fitScale = Math.min(padW / state.width, padH / state.height, 1.15);
     if (viewState.zoomMode === 'fit') {
       viewState.zoom = Math.max(0.15, fitScale);
-      if (zoomValEl) zoomValEl.textContent = Math.round(viewState.zoom * 100) + '%';
-    } else {
-      if (zoomValEl) zoomValEl.textContent = Math.round(viewState.zoom * 100) + '%';
     }
+    if (zoomValEl) zoomValEl.textContent = Math.round(viewState.zoom * 100) + '%';
     canvas.style.width = Math.round(state.width * viewState.zoom) + 'px';
     canvas.style.height = Math.round(state.height * viewState.zoom) + 'px';
     renderCanvas();
@@ -2403,7 +3131,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   }
 
   function extractPaletteFromCanvas(silent) {
-    var fallback = [state.bg.colorA || '#0f172a', state.bg.colorB || '#1d4ed8', state.bg.colorC || '#f43f5e', '#facc15', '#38bdf8', '#ffffff'];
+    var fallback = [state.bg.colorA || '#0b0e14', state.bg.colorB || '#1e293b', state.bg.colorC || '#e11d48', '#f59e0b', '#cbd5e1', '#ffffff'];
     try {
       var sw = 72;
       var sh = Math.max(24, Math.round((state.height / Math.max(1, state.width)) * sw));
@@ -2464,14 +3192,14 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       state.palette = fallback;
     }
     renderPaletteUi();
-    if (!silent) toast('🎯 Палитра из 6 цветов извлечена с холста!', 'ok');
+    if (!silent) toast('Палитра из 6 цветов извлечена с холста', 'ok');
   }
 
   function renderPaletteUi() {
     if (!paletteGridEl) return;
     paletteGridEl.innerHTML = state.palette.map(function (hex) {
       var safeHex = esc(hex);
-      return '<button type="button" class="th-swatch" data-hex="' + safeHex + '" title="Копировать ' + safeHex + ' и применить к активному тексту">' +
+      return '<button type="button" class="th-swatch" data-hex="' + safeHex + '" title="Копировать ' + safeHex + ' и применить к активному слою">' +
         '<span class="th-swatch-box" style="background:' + safeHex + '"></span>' +
         '<span class="th-swatch-hex">' + safeHex.toUpperCase() + '</span>' +
       '</button>';
@@ -2493,28 +3221,28 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
         pushHistory();
         renderInspector();
         renderCanvas();
-        toast('🎨 ' + hex.toUpperCase() + ' скопирован и применён к тексту!', 'ok');
+        toast(hex.toUpperCase() + ' скопирован и применён к тексту', 'ok');
       } else if (sel && sel.type === 'cutout') {
         sel.rimEnabled = true;
         sel.rimColor = hex;
         pushHistory();
         renderInspector();
         renderCanvas();
-        toast('🎨 ' + hex.toUpperCase() + ' скопирован и применён к контуру вырезки!', 'ok');
+        toast(hex.toUpperCase() + ' скопирован и применён к контуру', 'ok');
       } else if (sel && sel.type === 'stamp') {
         sel.color1 = hex;
         pushHistory();
         renderInspector();
         renderCanvas();
-        toast('🎨 ' + hex.toUpperCase() + ' скопирован и применён к стикеру!', 'ok');
+        toast(hex.toUpperCase() + ' скопирован и применён к стикеру', 'ok');
       } else {
-        toast('📋 Цвет ' + hex.toUpperCase() + ' скопирован в буфер!', 'ok');
+        toast('Цвет ' + hex.toUpperCase() + ' скопирован в буфер', 'ok');
       }
     });
   }
 
   // ── 6 Instant Pro Templates ────────────────────────────────────────────────
-  function applyTemplate(tplId) {
+  function applyTemplate(tplId, isBoot) {
     cutoutCache = {};
     state.layers = [];
     state.selectedId = null;
@@ -2530,53 +3258,62 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
 
     if (tplId === 'gaming') {
       setPreset('yt');
-      state.bg = { mode: 'radial', colorA: '#070a14', colorB: '#1d4ed8', colorC: '#e11d48', angle: 135, imageId: null, blur: 0, brightness: 100, contrast: 112, vignette: 46, fx: 'speed' };
-      addDemoCutout('gamepad', { silent: true, x: 965, y: 405, scale: 0.98, rotation: -8, rimColor: '#00f0ff', rimWidth: 14, rimGlow: 28 });
-      addTextLayer({ silent: true, name: 'Заголовок 1', text: 'НОВЫЙ\nРЕКОРД', x: 370, y: 270, fontSize: 126, rotation: -6, skewX: -12, fillColor: '#ffffff', fillColor2: '#bae6fd', strokeWidth: 16, extrudeDepth: 14 });
-      addTextLayer({ silent: true, name: 'Акцент', text: '100% ИМБА!', x: 405, y: 520, fontSize: 96, rotation: -5, skewX: -12, fillColor: '#fef08a', fillColor2: '#f97316', strokeWidth: 14, extrudeDepth: 12 });
+      var gmBg = renderProceduralBackdropCanvas('cinema', 701);
+      var gmId = registerImage(gmBg, 'Фон: Кино-прожектор');
+      state.bg = { mode: 'radial', colorA: '#08090d', colorB: '#181c26', colorC: '#e11d48', angle: 135, imageId: gmId, backdropId: 'cinema', blur: 0, brightness: 100, contrast: 110, vignette: 42, fx: 'none' };
+      addDemoCutout('gamepad', { silent: true, x: 965, y: 405, scale: 0.98, rotation: -8, rimColor: '#f59e0b', rimWidth: 14, rimGlow: 26 });
+      addTextLayer({ silent: true, name: 'Заголовок 1', text: 'НОВЫЙ\nРЕКОРД', x: 370, y: 270, fontSize: 126, rotation: -6, skewX: -12, fillColor: '#ffffff', fillColor2: '#cbd5e1', strokeWidth: 16, extrudeDepth: 14 });
+      addTextLayer({ silent: true, name: 'Акцент', text: '100% ИМБА!', x: 405, y: 520, fontSize: 96, rotation: -5, skewX: -12, fillColor: '#fef3c7', fillColor2: '#f59e0b', strokeWidth: 14, extrudeDepth: 12 });
       addStampLayer('hit', { silent: true, x: 1055, y: 122, rotation: 10, scale: 1.02 });
       addStampLayer('arrow', { silent: true, x: 745, y: 495, rotation: -20, scale: 0.96 });
       state.selectedId = state.layers[1].id;
     } else if (tplId === 'tierlist') {
       setPreset('yt');
-      state.bg = { mode: 'gradient', colorA: '#09090b', colorB: '#292524', colorC: '#7f1d1d', angle: 125, imageId: null, blur: 0, brightness: 100, contrast: 110, vignette: 50, fx: 'grid' };
-      addStampLayer('circle', { silent: true, x: 1005, y: 435, scale: 1.55, color1: '#facc15' });
-      addDemoCutout('trophy', { silent: true, x: 1005, y: 435, scale: 0.84, rotation: 6, rimColor: '#ffd000', rimWidth: 12, rimGlow: 24 });
-      addTextLayer({ silent: true, name: 'Тир-лист', text: 'ТИР-ЛИСТ\nМЕТА 2026', x: 430, y: 280, fontSize: 110, rotation: -3, skewX: -8, fontFamily: 'Unbounded', fillColor: '#fef08a', fillColor2: '#ef4444', strokeWidth: 15, extrudeDepth: 13 });
+      var tlBg = renderProceduralBackdropCanvas('volcanic', 804);
+      var tlId = registerImage(tlBg, 'Фон: Вулканический дым');
+      state.bg = { mode: 'gradient', colorA: '#09090b', colorB: '#292524', colorC: '#7f1d1d', angle: 125, imageId: tlId, backdropId: 'volcanic', blur: 0, brightness: 100, contrast: 108, vignette: 46, fx: 'none' };
+      addStampLayer('circle', { silent: true, x: 1005, y: 435, scale: 1.55, color1: '#f59e0b' });
+      addDemoCutout('trophy', { silent: true, x: 1005, y: 435, scale: 0.84, rotation: 6, rimColor: '#f59e0b', rimWidth: 12, rimGlow: 22 });
+      addTextLayer({ silent: true, name: 'Тир-лист', text: 'ТИР-ЛИСТ\nМЕТА 2026', x: 430, y: 280, fontSize: 110, rotation: -3, skewX: -8, fontFamily: 'Unbounded', fillColor: '#fef3c7', fillColor2: '#e11d48', strokeWidth: 15, extrudeDepth: 13 });
       addTextLayer({ silent: true, name: 'Подпись', text: 'ЧТО БРАТЬ В РЕЙТИНГ?', x: 420, y: 525, fontSize: 44, rotation: -2, skewX: -6, fillColor: '#ffffff', fillColor2: '#e2e8f0', strokeWidth: 6, extrudeDepth: 0, plateEnabled: true, plateColor: '#dc2626' });
       addStampLayer('top1', { silent: true, x: 1030, y: 132, rotation: 7, scale: 1.08 });
       state.selectedId = state.layers[2].id;
     } else if (tplId === 'stream') {
       setPreset('stream');
-      state.bg = { mode: 'gradient', colorA: '#090418', colorB: '#4c1d95', colorC: '#0891b2', angle: 145, imageId: null, blur: 0, brightness: 100, contrast: 112, vignette: 48, fx: 'grid' };
-      addDemoCutout('crystal', { silent: true, x: 1510, y: 580, scale: 1.5, rotation: 8, rimColor: '#ffffff', rimWidth: 14, rimGlow: 32 });
-      addTextLayer({ silent: true, name: 'LIVE плашка', text: '● LIVE · СТАРТ В 20:00', x: 560, y: 230, fontSize: 56, rotation: 0, skewX: -8, fillColor: '#ffffff', fillColor2: '#ffffff', strokeWidth: 4, extrudeDepth: 0, plateEnabled: true, plateColor: '#e11d48', platePadX: 38, platePadY: 18 });
-      addTextLayer({ silent: true, name: 'Стрим', text: 'БОЛЬШОЙ\nСТРИМ', x: 630, y: 545, fontSize: 184, rotation: -4, skewX: -12, fontFamily: 'Russo One', fillColor: '#67e8f9', fillColor2: '#3b82f6', strokeWidth: 20, extrudeDepth: 18 });
-      addTextLayer({ silent: true, name: 'Призыв', text: 'ЗАЛЕТАЙ В ЧАТ И РОЗЫГРЫШ!', x: 645, y: 835, fontSize: 64, rotation: -2, skewX: -6, fillColor: '#fde047', fillColor2: '#f97316', strokeWidth: 11, extrudeDepth: 8 });
+      var stBg = renderProceduralBackdropCanvas('tokyo', 912);
+      var stId = registerImage(stBg, 'Фон: Неон Токио');
+      state.bg = { mode: 'gradient', colorA: '#090b10', colorB: '#181c28', colorC: '#e11d48', angle: 145, imageId: stId, backdropId: 'tokyo', blur: 0, brightness: 100, contrast: 110, vignette: 44, fx: 'none' };
+      addDemoCutout('crystal', { silent: true, x: 1510, y: 580, scale: 1.5, rotation: 8, rimColor: '#ffffff', rimWidth: 14, rimGlow: 28 });
+      addTextLayer({ silent: true, name: 'LIVE плашка', text: 'LIVE · СТАРТ В 20:00', x: 560, y: 230, fontSize: 56, rotation: 0, skewX: -8, fillColor: '#ffffff', fillColor2: '#ffffff', strokeWidth: 4, extrudeDepth: 0, plateEnabled: true, plateColor: '#e11d48', platePadX: 38, platePadY: 18 });
+      addTextLayer({ silent: true, name: 'Стрим', text: 'БОЛЬШОЙ\nСТРИМ', x: 630, y: 545, fontSize: 184, rotation: -4, skewX: -12, fontFamily: 'Russo One', fillColor: '#fef3c7', fillColor2: '#f59e0b', strokeWidth: 20, extrudeDepth: 18 });
+      addTextLayer({ silent: true, name: 'Призыв', text: 'ЗАЛЕТАЙ В ЧАТ И РОЗЫГРЫШ!', x: 645, y: 835, fontSize: 64, rotation: -2, skewX: -6, fillColor: '#ffffff', fillColor2: '#cbd5e1', strokeWidth: 11, extrudeDepth: 8 });
       addStampLayer('new', { silent: true, x: 1640, y: 205, rotation: 11, scale: 1.4 });
       state.selectedId = state.layers[2].id;
     } else if (tplId === 'discord') {
       setPreset('discord');
-      state.bg = { mode: 'gradient', colorA: '#070b18', colorB: '#312e81', colorC: '#0284c7', angle: 115, imageId: null, blur: 0, brightness: 100, contrast: 110, vignette: 38, fx: 'grid' };
-      addStampLayer('circle', { silent: true, x: 925, y: 255, scale: 0.82, color1: '#38bdf8' });
-      addDemoCutout('crystal', { silent: true, x: 925, y: 255, scale: 0.48, rotation: -6, rimColor: '#00f0ff', rimWidth: 10, rimGlow: 20 });
-      addTextLayer({ silent: true, name: 'Сервер', text: 'GIGA SQUAD', x: 435, y: 185, fontSize: 96, rotation: 0, skewX: -10, fontFamily: 'Unbounded', fillColor: '#ffffff', fillColor2: '#7dd3fc', strokeWidth: 12, extrudeDepth: 10 });
-      addTextLayer({ silent: true, name: 'Теги', text: 'ИГРЫ · ВОЙС · ТУРНИРЫ 24/7', x: 435, y: 320, fontSize: 32, rotation: 0, skewX: -4, fillColor: '#e0f2fe', fillColor2: '#38bdf8', strokeWidth: 5, extrudeDepth: 0, plateEnabled: true, plateColor: '#1e1b4b', platePadX: 28, platePadY: 12 });
-      addStampLayer('guide', { silent: true, label: '⚡ JOIN', x: 935, y: 92, rotation: 8, scale: 0.68 });
+      var dsBg = renderProceduralBackdropCanvas('cybergrid', 405);
+      var dsId = registerImage(dsBg, 'Фон: Кибер-сетка');
+      state.bg = { mode: 'gradient', colorA: '#080b12', colorB: '#182234', colorC: '#d97706', angle: 115, imageId: dsId, backdropId: 'cybergrid', blur: 0, brightness: 100, contrast: 108, vignette: 36, fx: 'none' };
+      addStampLayer('circle', { silent: true, x: 925, y: 255, scale: 0.82, color1: '#f59e0b' });
+      addDemoCutout('crystal', { silent: true, x: 925, y: 255, scale: 0.48, rotation: -6, rimColor: '#f59e0b', rimWidth: 10, rimGlow: 18 });
+      addTextLayer({ silent: true, name: 'Сервер', text: 'GIGA SQUAD', x: 435, y: 185, fontSize: 96, rotation: 0, skewX: -10, fontFamily: 'Unbounded', fillColor: '#ffffff', fillColor2: '#fde68a', strokeWidth: 12, extrudeDepth: 10 });
+      addTextLayer({ silent: true, name: 'Теги', text: 'ИГРЫ · ВОЙС · ТУРНИРЫ 24/7', x: 435, y: 320, fontSize: 32, rotation: 0, skewX: -4, fillColor: '#fef3c7', fillColor2: '#f59e0b', strokeWidth: 5, extrudeDepth: 0, plateEnabled: true, plateColor: '#181c24', platePadX: 28, platePadY: 12 });
+      addStampLayer('guide', { silent: true, label: 'JOIN', x: 935, y: 92, rotation: 8, scale: 0.68 });
       state.selectedId = state.layers[2].id;
     } else if (tplId === 'shorts') {
       setPreset('shorts');
-      state.bg = { mode: 'radial', colorA: '#09090b', colorB: '#881337', colorC: '#f43f5e', angle: 135, imageId: null, blur: 0, brightness: 100, contrast: 114, vignette: 52, fx: 'speed' };
+      state.bg = { mode: 'radial', colorA: '#09090b', colorB: '#4c0519', colorC: '#e11d48', angle: 135, imageId: null, backdropId: null, blur: 0, brightness: 100, contrast: 112, vignette: 52, fx: 'speed' };
       addStampLayer('guide', { silent: true, x: 540, y: 235, rotation: -5, scale: 1.5 });
-      addTextLayer({ silent: true, name: 'Заголовок', text: 'СЕКРЕТ\nПРО-ИГРОКОВ', x: 540, y: 610, fontSize: 132, rotation: -4, skewX: -10, fillColor: '#ffffff', fillColor2: '#fde047', strokeWidth: 18, extrudeDepth: 16 });
-      addDemoCutout('trophy', { silent: true, x: 540, y: 1160, scale: 1.12, rotation: 5, rimColor: '#ffffff', rimWidth: 14, rimGlow: 28 });
+      addTextLayer({ silent: true, name: 'Заголовок', text: 'СЕКРЕТ\nПРО-ИГРОКОВ', x: 540, y: 610, fontSize: 132, rotation: -4, skewX: -10, fillColor: '#ffffff', fillColor2: '#fde68a', strokeWidth: 18, extrudeDepth: 16 });
+      addDemoCutout('trophy', { silent: true, x: 540, y: 1160, scale: 1.12, rotation: 5, rimColor: '#ffffff', rimWidth: 14, rimGlow: 26 });
       addStampLayer('arrow', { silent: true, x: 265, y: 955, rotation: 48, scale: 1.35 });
       addTextLayer({ silent: true, name: 'Финал', text: 'СМОТРИ ДО КОНЦА!', x: 540, y: 1620, fontSize: 74, rotation: 0, skewX: -6, fillColor: '#ffffff', fillColor2: '#ffffff', strokeWidth: 8, extrudeDepth: 6, plateEnabled: true, plateColor: '#e11d48', platePadX: 40, platePadY: 22 });
       state.selectedId = state.layers[1].id;
     } else {
-      // Meme poster
       setPreset('yt');
-      state.bg = { mode: 'radial', colorA: '#3b0764', colorB: '#9333ea', colorC: '#eab308', angle: 135, imageId: null, blur: 0, brightness: 100, contrast: 115, vignette: 35, fx: 'burst' };
+      var cmBg = renderProceduralBackdropCanvas('comic', 518);
+      var cmId = registerImage(cmBg, 'Фон: Комикс-экшн');
+      state.bg = { mode: 'radial', colorA: '#1c0a0a', colorB: '#7f1d1d', colorC: '#f59e0b', angle: 135, imageId: cmId, backdropId: 'comic', blur: 0, brightness: 100, contrast: 110, vignette: 32, fx: 'none' };
       addDemoCutout('gamepad', { silent: true, x: 640, y: 365, scale: 0.85, rotation: 10, rimColor: '#ffffff', rimWidth: 14, rimGlow: 16 });
       addTextLayer({ silent: true, name: 'Верх мема', text: 'КОГДА ЗАШЁЛ', x: 640, y: 130, fontSize: 102, rotation: -2, skewX: -6, fontFamily: 'Rubik', fillColor: '#ffffff', fillColor2: '#fef08a', strokeWidth: 16, extrudeDepth: 10 });
       addTextLayer({ silent: true, name: 'Низ мема', text: 'НА 5 МИНУТ...', x: 640, y: 595, fontSize: 108, rotation: 2, skewX: -6, fontFamily: 'Rubik', fillColor: '#fde047', fillColor2: '#ef4444', strokeWidth: 16, extrudeDepth: 12 });
@@ -2584,44 +3321,59 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       state.selectedId = state.layers[1].id;
     }
 
+    syncBackdropButtons();
     pushHistory();
     renderAll();
     extractPaletteFromCanvas(true);
-    toast('⚡ Шаблон загружен! Двигайте и редактируйте любой слой.', 'ok');
+    if (!isBoot) toast('Шаблон загружен — редактируйте любой слой на холсте', 'ok');
   }
 
-  // ── Pollinations Keyless Free AI Image Generator ───────────────────────────
-  function loadImageFromUrlSafe(url, onSuccess, onError) {
+  // ── Server-Proxied AI Image Generator + Guaranteed Procedural Studio Fallback ─
+  function fetchProxyImageBlob(url, timeoutMs) {
     var controller = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = setTimeout(function () {
       if (controller) controller.abort();
-    }, 48000);
+    }, timeoutMs || 18000);
 
-    fetch(url, { mode: 'cors', signal: controller ? controller.signal : undefined })
-      .then(function (resp) {
-        clearTimeout(timer);
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        return resp.blob();
-      })
-      .then(function (blob) {
+    return fetch(url, {
+      method: 'GET',
+      credentials: 'same-origin',
+      signal: controller ? controller.signal : undefined
+    }).then(function (resp) {
+      clearTimeout(timer);
+      if (!resp.ok) {
+        throw new Error('HTTP ' + resp.status);
+      }
+      var ct = (resp.headers && resp.headers.get('content-type')) || '';
+      if (ct && ct.toLowerCase().indexOf('image/') !== 0) {
+        throw new Error('Некорректный формат ответа');
+      }
+      return resp.blob();
+    }).then(function (blob) {
+      if (!blob || blob.size < 512) {
+        throw new Error('Пустой ответ изображения');
+      }
+      return new Promise(function (resolve, reject) {
         var objUrl = URL.createObjectURL(blob);
         var img = new Image();
-        img.onload = function () { onSuccess(img, objUrl); };
+        img.onload = function () {
+          if (!img.naturalWidth || !img.naturalHeight) {
+            URL.revokeObjectURL(objUrl);
+            reject(new Error('Повреждённое изображение'));
+            return;
+          }
+          resolve({ img: img, objUrl: objUrl });
+        };
         img.onerror = function () {
           URL.revokeObjectURL(objUrl);
-          onError('Не удалось декодировать AI-изображение');
+          reject(new Error('Не удалось декодировать изображение'));
         };
         img.src = objUrl;
-      })
-      .catch(function () {
-        clearTimeout(timer);
-        // Fallback: direct crossOrigin Image load
-        var img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = function () { onSuccess(img, null); };
-        img.onerror = function () { onError('Сервис Pollinations AI временно недоступен — попробуйте ещё раз'); };
-        img.src = url;
       });
+    }).catch(function (err) {
+      clearTimeout(timer);
+      throw err;
+    });
   }
 
   function generateAiImage() {
@@ -2633,60 +3385,92 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
 
     var rawPrompt = promptEl ? promptEl.value.trim() : '';
     if (!rawPrompt) {
-      rawPrompt = 'epic gaming background, glowing energy crystals, dramatic rim lighting';
+      rawPrompt = 'dramatic darkroom studio scene, volumetric spotlight, crisp contrast';
       if (promptEl) promptEl.value = rawPrompt;
     }
 
     var target = targetEl ? targetEl.value : 'bg';
-    var styleBoost = AI_STYLES[selectedAiStyle] || AI_STYLES.cyberpunk;
-    var extra = target === 'layer' ? ', centered hero object, clean silhouette, high contrast' : ', wide cinematic backdrop, no text, no watermark';
+    var styleBoost = AI_STYLES[selectedAiStyle] || AI_STYLES.cinematic;
+    var extra = target === 'layer'
+      ? ', centered hero object, clean silhouette, high contrast'
+      : ', wide cinematic backdrop, no text, no watermark';
     var fullPrompt = rawPrompt + ', ' + styleBoost + extra;
 
-    // Match aspect ratio nicely, keeping generation crisp and quick
-    var maxSide = target === 'layer' ? 768 : 1024;
     var ratio = state.width / Math.max(1, state.height);
-    var gw = ratio >= 1 ? maxSide : Math.max(384, Math.round((maxSide * ratio) / 64) * 64);
-    var gh = ratio >= 1 ? Math.max(384, Math.round((maxSide / ratio) / 64) * 64) : maxSide;
+    var gw = 1280;
+    var gh = 720;
+    if (target === 'layer') {
+      gw = 768;
+      gh = 768;
+    } else if (Math.abs(ratio - 16 / 9) > 0.05) {
+      var maxSide = 1280;
+      gw = ratio >= 1 ? maxSide : Math.max(384, Math.round((maxSide * ratio) / 32) * 32);
+      gh = ratio >= 1 ? Math.max(384, Math.round((maxSide / ratio) / 32) * 32) : maxSide;
+    }
 
-    aiSeed = Math.floor(Math.random() * 999999);
-    var url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(fullPrompt) +
-      '?width=' + gw + '&height=' + gh + '&seed=' + aiSeed + '&nologo=true';
+    aiSeed = Math.floor(Math.random() * 999999) + 1;
+    var proxyUrl = '/api/studio/ai/image?prompt=' + encodeURIComponent(fullPrompt) + '&w=' + gw + '&h=' + gh;
 
     aiGenerating = true;
     if (btn) btn.disabled = true;
-    if (statusEl) statusEl.innerHTML = '<span class="th-spinner"></span><span>Генерация AI (' + gw + '×' + gh + ')...</span>';
+    if (statusEl) {
+      statusEl.innerHTML = '<span class="th-spinner"></span><span>Запрос к AI-прокси (' + gw + '×' + gh + ')...</span>';
+    }
 
-    loadImageFromUrlSafe(
-      url,
-      function (img) {
+    fetchProxyImageBlob(proxyUrl, 16000)
+      .then(function (res) {
         aiGenerating = false;
         if (btn) btn.disabled = false;
-        if (statusEl) statusEl.textContent = '✅ Готово · seed #' + aiSeed;
-        var imgId = registerImage(img, 'AI: ' + rawPrompt.slice(0, 18));
+        if (statusEl) statusEl.textContent = 'AI-изображение готово · ' + res.img.naturalWidth + '×' + res.img.naturalHeight;
+        var imgId = registerImage(res.img, 'AI: ' + rawPrompt.slice(0, 18));
         if (target === 'bg') {
           state.bg.imageId = imgId;
+          state.bg.backdropId = null;
+          syncBackdropButtons();
           pushHistory();
           renderAll();
           extractPaletteFromCanvas(true);
-          toast('✨ AI-фон сгенерирован и установлен!', 'ok');
+          toast('AI-фон сгенерирован и установлен', 'ok');
         } else {
           addCutoutLayer(imgId, 'AI: ' + rawPrompt.slice(0, 18), {
             x: Math.round(state.width * 0.5),
             y: Math.round(state.height * 0.52),
             rimEnabled: true,
-            rimColor: '#00f0ff',
+            rimColor: '#f59e0b',
             rimWidth: 10
           });
-          toast('✨ AI-слой добавлен на холст!', 'ok');
+          toast('AI-слой добавлен на холст', 'ok');
         }
-      },
-      function (errMsg) {
+      })
+      .catch(function () {
         aiGenerating = false;
         if (btn) btn.disabled = false;
-        if (statusEl) statusEl.textContent = '⚠️ ' + errMsg;
-        toast(errMsg, 'err');
-      }
-    );
+        // Graceful fallback to instant local 1280x720 procedural studio backdrop (NEVER false-positive AI toast!)
+        var fbKind = pickBackdropForPrompt(rawPrompt, selectedAiStyle);
+        var fbMeta = BACKDROP_META[fbKind] || BACKDROP_META.cinema;
+        var fbCanvas = renderProceduralBackdropCanvas(fbKind, aiSeed ^ hashString(rawPrompt));
+        var fbId = registerImage(fbCanvas, 'Студия: ' + fbMeta.name);
+        if (statusEl) {
+          statusEl.textContent = 'AI-прокси недоступен — применён локальный фон: ' + fbMeta.name;
+        }
+        if (target === 'bg') {
+          state.bg.imageId = fbId;
+          state.bg.backdropId = fbKind;
+          syncBackdropButtons();
+          pushHistory();
+          renderAll();
+          extractPaletteFromCanvas(true);
+        } else {
+          addCutoutLayer(fbId, 'Студия: ' + fbMeta.name, {
+            x: Math.round(state.width * 0.5),
+            y: Math.round(state.height * 0.52),
+            rimEnabled: true,
+            rimColor: '#f59e0b',
+            rimWidth: 8
+          });
+        }
+        toast('Сгенерирован локальный студийный фон', 'warn');
+      });
   }
 
   // ── File Upload & Clipboard Paste (Ctrl+V) ─────────────────────────────────
@@ -2701,10 +3485,12 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       var id = registerImage(img, file.name || 'Вставка');
       if (asBg) {
         state.bg.imageId = id;
+        state.bg.backdropId = null;
+        syncBackdropButtons();
         pushHistory();
         renderAll();
         extractPaletteFromCanvas(true);
-        toast('🖼️ Фоновое изображение загружено!', 'ok');
+        toast('Фоновое изображение загружено', 'ok');
       } else {
         addCutoutLayer(id, (file.name || 'Вырезка').replace(/\.[^.]+$/, ''), {
           x: Math.round(state.width * 0.65),
@@ -2714,7 +3500,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
           rimWidth: 12,
           rimGlow: 20
         });
-        toast('✂️ Вырезка добавлена! Настройте YouTube-обводку справа.', 'ok');
+        toast('Вырезка добавлена — настройте Rim Outline справа', 'ok');
       }
     };
     img.onerror = function () {
@@ -2769,17 +3555,17 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     var html = [];
     for (var i = state.layers.length - 1; i >= 0; i--) {
       var l = state.layers[i];
-      var ic = l.type === 'text' ? '🔤' : (l.type === 'cutout' ? '✂️' : '⭐');
+      var ic = l.type === 'text' ? svgIco('type', 12) : (l.type === 'cutout' ? svgIco('scissors', 12) : svgIco('sparkles', 12));
       var activeCls = l.id === state.selectedId ? ' active' : '';
       html.push(
         '<div class="th-layer-item' + activeCls + '" data-layer-id="' + esc(l.id) + '">' +
           '<span class="th-layer-ic">' + ic + '</span>' +
           '<span class="th-layer-name">' + esc(l.name || l.text || 'Слой') + '</span>' +
           '<span class="th-layer-acts">' +
-            '<button type="button" class="th-mini-btn" data-lact="up" title="Выше">▲</button>' +
-            '<button type="button" class="th-mini-btn" data-lact="down" title="Ниже">▼</button>' +
-            '<button type="button" class="th-mini-btn' + (l.visible ? '' : ' off') + '" data-lact="vis" title="Видимость">👁</button>' +
-            '<button type="button" class="th-mini-btn" data-lact="del" title="Удалить">✕</button>' +
+            '<button type="button" class="th-mini-btn" data-lact="up" title="Выше">' + svgIco('chevUp', 12) + '</button>' +
+            '<button type="button" class="th-mini-btn" data-lact="down" title="Ниже">' + svgIco('chevDown', 12) + '</button>' +
+            '<button type="button" class="th-mini-btn' + (l.visible ? '' : ' off') + '" data-lact="vis" title="Видимость">' + svgIco(l.visible ? 'eye' : 'eyeOff', 12) + '</button>' +
+            '<button type="button" class="th-mini-btn" data-lact="del" title="Удалить">' + svgIco('close', 12) + '</button>' +
           '</span>' +
         '</div>'
       );
@@ -2840,13 +3626,17 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     '</div>';
   }
 
+  function setInspHead(iconName, titleText, badgeText) {
+    if (inspTitleEl) inspTitleEl.innerHTML = svgIco(iconName, 13) + '<span>' + esc(titleText) + '</span>';
+    if (inspTypeEl) inspTypeEl.textContent = badgeText;
+  }
+
   function renderInspector() {
     if (!inspBodyEl) return;
     var sel = getSelectedLayer();
 
     if (!sel) {
-      if (inspTitleEl) inspTitleEl.textContent = '🎨 НАСТРОЙКИ ФОНА';
-      if (inspTypeEl) inspTypeEl.textContent = 'BG';
+      setInspHead('sliders', 'НАСТРОЙКИ ФОНА', 'BG');
       var bg = state.bg;
       var hasBgImg = !!(bg.imageId && imageStore[bg.imageId]);
       inspBodyEl.innerHTML =
@@ -2868,15 +3658,15 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
           '<div class="th-block-head"><span>Фоновое фото / FX</span></div>' +
           '<input type="file" id="thBgFile" accept="image/*" hidden>' +
           '<div class="st-grid-2">' +
-            '<button type="button" class="st-btn st-btn-sm" id="thBtnUploadBg">📁 Фото фона</button>' +
-            '<button type="button" class="st-btn st-btn-sm" id="thBtnClearBgImg"' + (hasBgImg ? '' : ' disabled') + '>✕ Убрать фото</button>' +
+            '<button type="button" class="st-btn st-btn-sm" id="thBtnUploadBg">' + svgIco('upload', 12) + '<span>Фото фона</span></button>' +
+            '<button type="button" class="st-btn st-btn-sm" id="thBtnClearBgImg"' + (hasBgImg ? '' : ' disabled') + '>' + svgIco('close', 12) + '<span>Убрать фото</span></button>' +
           '</div>' +
           '<select class="st-select" id="thBgFx">' +
             '<option value="none"' + (bg.fx === 'none' ? ' selected' : '') + '>Без эффекта</option>' +
-            '<option value="burst"' + (bg.fx === 'burst' ? ' selected' : '') + '>💥 Комикс-лучи</option>' +
-            '<option value="speed"' + (bg.fx === 'speed' ? ' selected' : '') + '>⚡ Линии скорости</option>' +
-            '<option value="grid"' + (bg.fx === 'grid' ? ' selected' : '') + '>🕸️ Кибер-сетка</option>' +
-            '<option value="halftone"' + (bg.fx === 'halftone' ? ' selected' : '') + '>⚪ Полутон (Halftone)</option>' +
+            '<option value="burst"' + (bg.fx === 'burst' ? ' selected' : '') + '>Комикс-лучи</option>' +
+            '<option value="speed"' + (bg.fx === 'speed' ? ' selected' : '') + '>Линии скорости</option>' +
+            '<option value="grid"' + (bg.fx === 'grid' ? ' selected' : '') + '>Сетка darkroom</option>' +
+            '<option value="halftone"' + (bg.fx === 'halftone' ? ' selected' : '') + '>Полутон (Halftone)</option>' +
           '</select>' +
           sliderHtml('thBgBlur', 'Размытие фона', 0, 24, 1, bg.blur, 'px') +
           sliderHtml('thBgBright', 'Яркость фона', 40, 160, 2, bg.brightness, '%') +
@@ -2891,10 +3681,10 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       '<div class="th-block">' +
         '<div class="th-block-head"><span>Трансформация</span>' +
           '<div class="st-row">' +
-            '<button type="button" class="st-btn st-btn-sm" id="thActCenter" style="height:22px;padding:0 6px" title="По центру">⌖</button>' +
-            '<button type="button" class="st-btn st-btn-sm" id="thActFlipX" style="height:22px;padding:0 6px" title="Отразить горизонтально">↔</button>' +
-            '<button type="button" class="st-btn st-btn-sm" id="thActDup" style="height:22px;padding:0 6px" title="Дублировать (Ctrl+D)">⧉</button>' +
-            '<button type="button" class="st-btn st-btn-danger st-btn-sm" id="thActDel" style="height:22px;padding:0 6px" title="Удалить (Del)">✕</button>' +
+            '<button type="button" class="st-btn st-btn-sm" id="thActCenter" style="height:22px;padding:0 6px" title="По центру">' + svgIco('target', 12) + '</button>' +
+            '<button type="button" class="st-btn st-btn-sm" id="thActFlipX" style="height:22px;padding:0 6px" title="Отразить горизонтально">' + svgIco('flip', 12) + '</button>' +
+            '<button type="button" class="st-btn st-btn-sm" id="thActDup" style="height:22px;padding:0 6px" title="Дублировать (Ctrl+D)">' + svgIco('copy', 12) + '</button>' +
+            '<button type="button" class="st-btn st-btn-danger st-btn-sm" id="thActDel" style="height:22px;padding:0 6px" title="Удалить (Del)">' + svgIco('trash', 12) + '</button>' +
           '</div>' +
         '</div>' +
         sliderHtml('thTrScale', 'Масштаб', 0.15, 3.2, 0.02, Number(sel.scale).toFixed(2), '×') +
@@ -2903,8 +3693,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       '</div>';
 
     if (sel.type === 'text') {
-      if (inspTitleEl) inspTitleEl.textContent = '🔤 3D IMPACT ТЕКСТ';
-      if (inspTypeEl) inspTypeEl.textContent = 'TEXT';
+      setInspHead('type', '3D IMPACT ТЕКСТ', 'TEXT');
       var gradChips = TEXT_GRADIENTS.map(function (gr, gi) {
         return '<button type="button" class="th-grad-chip" data-tgrad="' + gi + '" style="background:linear-gradient(135deg,' + gr.c1 + ',' + gr.c2 + ')">' + esc(gr.name) + '</button>';
       }).join('');
@@ -2914,7 +3703,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
           '<textarea class="st-textarea" id="thInspText" rows="2" style="min-height:60px;font-weight:700">' + esc(sel.text) + '</textarea>' +
           '<select class="st-select" id="thTxtFont">' +
             '<option value="Russo One"' + (sel.fontFamily === 'Russo One' ? ' selected' : '') + '>Russo One (YouTube Hit)</option>' +
-            '<option value="Unbounded"' + (sel.fontFamily === 'Unbounded' ? ' selected' : '') + '>Unbounded (Киберпанк)</option>' +
+            '<option value="Unbounded"' + (sel.fontFamily === 'Unbounded' ? ' selected' : '') + '>Unbounded (Geometric)</option>' +
             '<option value="Montserrat"' + (sel.fontFamily === 'Montserrat' ? ' selected' : '') + '>Montserrat Black</option>' +
             '<option value="Oswald"' + (sel.fontFamily === 'Oswald' ? ' selected' : '') + '>Oswald Condensed</option>' +
             '<option value="Rubik"' + (sel.fontFamily === 'Rubik' ? ' selected' : '') + '>Rubik Heavy (Мем)</option>' +
@@ -2947,26 +3736,25 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (sel.type === 'cutout') {
-      if (inspTitleEl) inspTitleEl.textContent = '✂️ ВЫРЕЗКА + NEON RIM';
-      if (inspTypeEl) inspTypeEl.textContent = 'PNG';
+      setInspHead('scissors', 'ВЫРЕЗКА + RIM', 'PNG');
       var rimDots = RIM_PRESETS.map(function (c) {
         var ac = String(sel.rimColor || '').toLowerCase() === c ? ' active' : '';
         return '<button type="button" class="th-rim-dot' + ac + '" data-rim-preset="' + c + '" style="background:' + c + '" title="Контур ' + c + '"></button>';
       }).join('');
       inspBodyEl.innerHTML =
         '<div class="th-block">' +
-          '<div class="th-block-head"><span>✨ YouTube Neon Rim Outline</span><span class="st-badge st-badge-accent">1-CLICK</span></div>' +
+          '<div class="th-block-head"><span>YouTube Rim Outline</span><span class="st-badge st-badge-accent">1-CLICK</span></div>' +
           '<label class="th-toggle-row"><span><b>Внешний контур-обводка</b></span><input type="checkbox" id="thCutRimOn"' + (sel.rimEnabled ? ' checked' : '') + '></label>' +
           '<div class="th-rim-pills">' + rimDots + '<input type="color" class="th-color-input" id="thCutRimColor" value="' + esc(sel.rimColor) + '" style="width:28px;height:24px;border-radius:999px"></div>' +
           sliderHtml('thCutRimW', 'Толщина контура', 2, 36, 1, sel.rimWidth, 'px') +
-          sliderHtml('thCutRimGlow', 'Неоновое свечение', 0, 50, 1, sel.rimGlow, 'px') +
+          sliderHtml('thCutRimGlow', 'Свечение контура', 0, 50, 1, sel.rimGlow, 'px') +
           '<div class="st-divider"></div>' +
           '<label class="th-toggle-row"><span>Глубокая тень (Drop Shadow)</span><input type="checkbox" id="thCutShOn"' + (sel.shadowEnabled ? ' checked' : '') + '></label>' +
           sliderHtml('thCutShBlur', 'Размытие тени', 0, 56, 2, sel.shadowBlur, 'px') +
           sliderHtml('thCutShY', 'Смещение тени Y', -20, 40, 2, sel.shadowY, 'px') +
         '</div>' +
         '<div class="th-block">' +
-          '<div class="th-block-head"><span>🎨 Цветокоррекция вырезки</span></div>' +
+          '<div class="th-block-head"><span>Цветокоррекция вырезки</span></div>' +
           sliderHtml('thCutBright', 'Яркость', 60, 150, 2, sel.brightness || 100, '%') +
           sliderHtml('thCutCont', 'Контраст', 60, 160, 2, sel.contrast || 100, '%') +
           sliderHtml('thCutSat', 'Насыщенность', 0, 180, 2, sel.saturate || 100, '%') +
@@ -2978,8 +3766,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (sel.type === 'stamp') {
-      if (inspTitleEl) inspTitleEl.textContent = '⭐ СТИКЕР / ШТАМП';
-      if (inspTypeEl) inspTypeEl.textContent = 'STAMP';
+      setInspHead('sparkles', 'СТИКЕР / ШТАМП', 'STAMP');
       var hasLabel = sel.stampKind !== 'arrow' && sel.stampKind !== 'circle';
       inspBodyEl.innerHTML =
         '<div class="th-block">' +
@@ -3047,6 +3834,8 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     if (btnClr) {
       btnClr.addEventListener('click', function () {
         bg.imageId = null;
+        bg.backdropId = null;
+        syncBackdropButtons();
         pushHistory();
         renderAll();
       });
@@ -3208,47 +3997,97 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     });
   }
 
-  // ── HD Export, Clipboard & P2P Drop Handoff ────────────────────────────────
-  function renderExportBlob(cb) {
+  // ── HD Export (PNG / JPEG / WebP), Live YouTube < 2 МБ Check & STUDIO_HANDOFF ─
+  function getExportSettings() {
+    var mime = exportFmtEl ? exportFmtEl.value : 'image/jpeg';
+    if (mime !== 'image/png' && mime !== 'image/jpeg' && mime !== 'image/webp') {
+      mime = 'image/jpeg';
+    }
+    var q = exportQualityEl ? clamp(Number(exportQualityEl.value) || 0.9, 0.6, 0.95) : 0.9;
+    var ext = mime === 'image/jpeg' ? 'jpg' : (mime === 'image/webp' ? 'webp' : 'png');
+    return { mime: mime, quality: mime === 'image/png' ? undefined : q, ext: ext };
+  }
+
+  function syncExportControlsUi() {
+    var s = getExportSettings();
+    if (exportQWrapEl) {
+      exportQWrapEl.classList.toggle('is-hidden', s.mime === 'image/png');
+    }
+    if (exportQValEl && exportQualityEl) {
+      exportQValEl.textContent = Math.round(Number(exportQualityEl.value) * 100) + '%';
+    }
+  }
+
+  function formatMbRu(bytes) {
+    if (!bytes || bytes <= 0) return '0 КБ';
+    if (bytes < 1024 * 1024) {
+      return Math.round(bytes / 1024) + ' КБ';
+    }
+    return (bytes / (1024 * 1024)).toFixed(2) + ' МБ';
+  }
+
+  function updateSizeBadgeFromBytes(bytes) {
+    if (!sizeBadgeEl) return;
+    if (!bytes || bytes <= 0) {
+      sizeBadgeEl.className = 'th-size-badge';
+      sizeBadgeEl.textContent = '—';
+      return;
+    }
+    var ok = bytes <= YT_LIMIT_BYTES;
+    sizeBadgeEl.className = 'th-size-badge ' + (ok ? 'is-ok' : 'is-over');
+    sizeBadgeEl.textContent = formatMbRu(bytes) + (ok ? ' · YouTube OK' : ' · > 2 МБ');
+  }
+
+  function renderExportBlob(cb, silentError) {
     var out = document.createElement('canvas');
     out.width = state.width;
     out.height = state.height;
     var og = out.getContext('2d');
     if (!og) { cb(null, null); return; }
+    var settings = getExportSettings();
+    if (settings.mime === 'image/jpeg') {
+      og.fillStyle = '#090a0d';
+      og.fillRect(0, 0, state.width, state.height);
+    }
     renderSceneToContext(og, state.width, state.height, false);
-    var mime = exportFmtEl ? exportFmtEl.value : 'image/png';
-    var ext = mime === 'image/webp' ? 'webp' : 'png';
-    var filename = 'gigastudio-thumb-' + state.width + 'x' + state.height + '.' + ext;
-    var quality = mime === 'image/webp' ? 0.92 : undefined;
+    var filename = 'gigastudio-thumb-' + state.width + 'x' + state.height + '.' + settings.ext;
     try {
       out.toBlob(function (blob) {
         cb(blob, filename);
-      }, mime, quality);
+      }, settings.mime, settings.quality);
     } catch (_e) {
-      toast('Ошибка экспорта (возможно, внешний CORS-ресурс).', 'err');
+      if (!silentError) toast('Ошибка экспорта изображения.', 'err');
       cb(null, filename);
     }
   }
 
-  function saveDropHandoffIdb(blob, filename) {
-    try {
-      var req = indexedDB.open('gigastudio_drop_handoff_v1', 1);
-      req.onupgradeneeded = function () {
-        var db = req.result;
-        if (!db.objectStoreNames.contains('pending')) db.createObjectStore('pending');
-      };
-      req.onsuccess = function () {
-        try {
-          var db = req.result;
-          var tx = db.transaction('pending', 'readwrite');
-          tx.objectStore('pending').put({ blob: blob, name: filename, type: blob.type, ts: Date.now() }, 'latest');
-        } catch (_e) {}
-      };
-    } catch (_e) {}
+  function scheduleSizeCheck() {
+    if (sizeMeasureTimer) clearTimeout(sizeMeasureTimer);
+    sizeMeasureTimer = setTimeout(function () {
+      if (activeMainTab !== 'designer') return;
+      var seq = ++sizeMeasureSeq;
+      renderExportBlob(function (blob) {
+        if (seq !== sizeMeasureSeq) return;
+        updateSizeBadgeFromBytes(blob ? blob.size : 0);
+      }, true);
+    }, 240);
+  }
+
+  if (exportFmtEl) {
+    exportFmtEl.addEventListener('change', function () {
+      syncExportControlsUi();
+      scheduleSizeCheck();
+    });
+  }
+  if (exportQualityEl) {
+    exportQualityEl.addEventListener('input', function () {
+      syncExportControlsUi();
+      scheduleSizeCheck();
+    });
   }
 
   var lastDropBlob = null;
-  var lastDropName = 'gigastudio-thumb.png';
+  var lastDropName = 'gigastudio-thumb.jpg';
   var lastDropPrevUrl = null;
   var dropModal = document.getElementById('thDropModal');
   var dropPreviewImg = document.getElementById('thDropPreview');
@@ -3260,7 +4099,9 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   function updateDropHref() {
     if (!dropOpenLink) return;
     var raw = dropRoomInput ? dropRoomInput.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) : '';
-    dropOpenLink.href = raw.length >= 3 ? '/studio/drop?room=' + encodeURIComponent(raw) + '&from=thumb' : '/studio/drop?from=thumb';
+    dropOpenLink.href = raw.length >= 3
+      ? '/studio/drop?room=' + encodeURIComponent(raw) + '&from=thumb&handoff=1'
+      : '/studio/drop?from=thumb&handoff=1';
   }
   if (dropRoomInput) dropRoomInput.addEventListener('input', updateDropHref);
 
@@ -3269,23 +4110,31 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       if (!blob) return;
       lastDropBlob = blob;
       lastDropName = filename;
-      saveDropHandoffIdb(blob, filename);
 
-      // Copy PNG to clipboard best-effort for instant paste
-      if (navigator.clipboard && window.ClipboardItem && blob.type === 'image/png') {
-        try {
-          navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]).catch(function () {});
-        } catch (_e) {}
-      }
+      var fileObj = typeof File === 'function'
+        ? new File([blob], filename, { type: blob.type || 'image/jpeg' })
+        : blob;
 
-      if (lastDropPrevUrl) URL.revokeObjectURL(lastDropPrevUrl);
-      lastDropPrevUrl = URL.createObjectURL(blob);
-      if (dropPreviewImg) dropPreviewImg.src = lastDropPrevUrl;
-      if (dropFileNameEl) dropFileNameEl.textContent = filename;
-      if (dropFileSizeEl) dropFileSizeEl.textContent = API.fmtBytes(blob.size);
-      updateDropHref();
-      if (dropModal) dropModal.classList.add('open');
-      toast('⚡ Файл подготовлен для P2P Drop (' + API.fmtBytes(blob.size) + ')', 'ok');
+      var savePromise = (window.STUDIO_HANDOFF && typeof window.STUDIO_HANDOFF.save === 'function')
+        ? Promise.resolve(window.STUDIO_HANDOFF.save('drop', fileObj, {
+            name: filename,
+            type: blob.type || 'image/jpeg',
+            mimeType: blob.type || 'image/jpeg',
+            size: blob.size,
+            source: 'studio-thumb'
+          })).catch(function () { return false; })
+        : Promise.resolve(false);
+
+      savePromise.then(function () {
+        if (lastDropPrevUrl) URL.revokeObjectURL(lastDropPrevUrl);
+        lastDropPrevUrl = URL.createObjectURL(blob);
+        if (dropPreviewImg) dropPreviewImg.src = lastDropPrevUrl;
+        if (dropFileNameEl) dropFileNameEl.textContent = filename;
+        if (dropFileSizeEl) dropFileSizeEl.textContent = API.fmtBytes(blob.size);
+        updateDropHref();
+        if (dropModal) dropModal.classList.add('open');
+        toast('Файл сохранён для P2P Drop (' + API.fmtBytes(blob.size) + ')', 'ok');
+      });
     });
   }
 
@@ -3295,32 +4144,45 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     renderExportBlob(function (blob, filename) {
       if (!blob) return;
       API.downloadBlob(blob, filename);
-      toast('⬇️ Скачано: ' + filename + ' (' + API.fmtBytes(blob.size) + ')', 'ok');
+      updateSizeBadgeFromBytes(blob.size);
+      toast('Скачано: ' + filename + ' (' + API.fmtBytes(blob.size) + ')', 'ok');
     });
   });
 
   var btnCopy = document.getElementById('thBtnCopy');
   if (btnCopy) btnCopy.addEventListener('click', function () {
-    var out = document.createElement('canvas');
-    out.width = state.width;
-    out.height = state.height;
-    var og = out.getContext('2d');
-    if (!og) return;
-    renderSceneToContext(og, state.width, state.height, false);
-    out.toBlob(function (blob) {
-      if (!blob) return;
-      if (navigator.clipboard && window.ClipboardItem) {
-        navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]).then(function () {
-          toast('📋 Превью скопировано в буфер обмена!', 'ok');
-        }).catch(function () {
-          API.downloadBlob(blob, 'gigastudio-thumb.png');
-          toast('Буфер заблокирован — скачали PNG.', 'warn');
-        });
-      } else {
-        API.downloadBlob(blob, 'gigastudio-thumb.png');
-        toast('Clipboard API недоступен — скачали PNG.', 'warn');
+    try {
+      var out = document.createElement('canvas');
+      out.width = state.width;
+      out.height = state.height;
+      var og = out.getContext('2d');
+      if (!og) {
+        toast('Контекст Canvas недоступен для копирования.', 'err');
+        return;
       }
-    }, 'image/png');
+      renderSceneToContext(og, state.width, state.height, false);
+      out.toBlob(function (blob) {
+        if (!blob) {
+          toast('Не удалось сформировать PNG для буфера обмена.', 'err');
+          return;
+        }
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {
+            navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]).then(function () {
+              toast('Превью скопировано в буфер обмена', 'ok');
+            }).catch(function () {
+              toast('Доступ к буферу обмена запрещён браузером (используйте HTTPS или кнопку Скачать).', 'err');
+            });
+          } else {
+            toast('Clipboard API недоступен в этом контексте — нажмите «Скачать».', 'warn');
+          }
+        } catch (_clipErr) {
+          toast('Не удалось записать изображение в буфер обмена.', 'err');
+        }
+      }, 'image/png');
+    } catch (_err) {
+      toast('Ошибка копирования изображения в буфер обмена.', 'err');
+    }
   });
 
   var btnDrop = document.getElementById('thBtnP2pDrop');
@@ -3373,21 +4235,30 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       syncPresetButtons();
       pushHistory();
       renderAll();
-      toast('📐 Формат холста: ' + p.w + '×' + p.h + ' (' + p.name + ')', 'ok');
+      toast('Формат холста: ' + p.w + '×' + p.h + ' (' + p.name + ')', 'ok');
+    });
+  });
+
+  // 8 Procedural Studio Backdrops (1-click)
+  document.querySelectorAll('#thBackdropGrid [data-backdrop]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var kind = btn.getAttribute('data-backdrop') || 'cinema';
+      aiSeed = Math.floor(Math.random() * 999999) + 1;
+      applyProceduralBackdrop(kind, aiSeed, false);
     });
   });
 
   // Templates
   document.querySelectorAll('#thTplGrid [data-tpl]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      applyTemplate(btn.getAttribute('data-tpl'));
+      applyTemplate(btn.getAttribute('data-tpl'), false);
     });
   });
 
   // AI style chips & generate
   document.querySelectorAll('#thAiStyles [data-style]').forEach(function (chip) {
     chip.addEventListener('click', function () {
-      selectedAiStyle = chip.getAttribute('data-style') || 'cyberpunk';
+      selectedAiStyle = chip.getAttribute('data-style') || 'cinematic';
       document.querySelectorAll('#thAiStyles [data-style]').forEach(function (c) {
         c.classList.toggle('active', c === chip);
       });
@@ -3397,8 +4268,13 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   if (aiGenBtn) aiGenBtn.addEventListener('click', generateAiImage);
   var aiSeedBtn = document.getElementById('thAiRandSeed');
   if (aiSeedBtn) aiSeedBtn.addEventListener('click', function () {
-    aiSeed = Math.floor(Math.random() * 999999);
-    toast('🎲 Новый AI seed: #' + aiSeed);
+    aiSeed = Math.floor(Math.random() * 999999) + 1;
+    if (state.bg.backdropId) {
+      applyProceduralBackdrop(state.bg.backdropId, aiSeed, true);
+      toast('Вариация фона обновлена (seed #' + aiSeed + ')', 'ok');
+    } else {
+      toast('Новый seed генерации: #' + aiSeed);
+    }
   });
 
   // Element creation buttons
@@ -3423,7 +4299,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   if (btnAddSub) btnAddSub.addEventListener('click', function () {
     addTextLayer({
       name: 'Плашка',
-      text: '⚡ БЕЗ ПРАВИЛ · ЧАСТЬ 2',
+      text: 'БЕЗ ПРАВИЛ · ЧАСТЬ 2',
       fontSize: Math.round(Math.min(state.width, state.height) * 0.068),
       rotation: -2,
       skewX: -6,
@@ -3446,7 +4322,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       rotation: -7,
       skewX: -14,
       fillColor: '#fde047',
-      fillColor2: '#ef4444',
+      fillColor2: '#e11d48',
       strokeWidth: 16,
       extrudeDepth: 14
     });
@@ -3466,7 +4342,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     cutoutCache = {};
     pushHistory();
     renderAll();
-    toast('Все слои очищены.');
+    toast('Все слои очищены');
   });
 
   // Zoom & Safe Zone HUD
@@ -3546,7 +4422,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     origMaterials: [],
     wireMat: null,
     currentDemo: 'crystal',
-    currentName: 'Меха-Кристалл (Demo)',
+    currentName: 'Кристалл (Demo)',
     resizeObserver: null
   };
 
@@ -3625,7 +4501,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       disposeObject3D(v3d.modelGroup);
     }
 
-    // Center & normalize scale to fit nicely in 3.0-unit studio frame
     var wrapper = new THREE.Group();
     wrapper.add(rootObj);
     wrapper.updateMatrixWorld(true);
@@ -3652,7 +4527,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     v3d.currentName = name || '3D Модель';
     v3d.scene.add(wrapper);
 
-    // Optional glTF animations
     var animWrap = document.getElementById('th3dAnimWrap');
     if (animations && animations.length) {
       v3d.mixer = new THREE.AnimationMixer(rootObj);
@@ -3675,11 +4549,10 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     var root = new THREE.Group();
 
     if (kind === 'mecha') {
-      // Sleek Armored Mecha Core / Sci-Fi Drone
-      var armorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.28 });
+      var armorMat = new THREE.MeshStandardMaterial({ color: 0x1e2430, metalness: 0.8, roughness: 0.26 });
       var trimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.2 });
-      var visorMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 2.2, metalness: 0.2, roughness: 0.1 });
-      var accentMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 1.4, metalness: 0.3, roughness: 0.25 });
+      var visorMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 2.0, metalness: 0.2, roughness: 0.12 });
+      var accentMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0xbe123c, emissiveIntensity: 1.5, metalness: 0.3, roughness: 0.25 });
 
       var head = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 1), armorMat);
       head.scale.set(1.05, 1.15, 0.95);
@@ -3713,27 +4586,27 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       return;
     }
 
-    // Default: Cyber Crystal Energy Core
+    // Default: Darkroom Amber & Titanium Crystal Core
     var coreMat = new THREE.MeshPhysicalMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.75,
-      metalness: 0.25,
-      roughness: 0.12,
+      color: 0xf59e0b,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.72,
+      metalness: 0.3,
+      roughness: 0.14,
       clearcoat: 1.0,
       clearcoatRoughness: 0.08,
       flatShading: true
     });
     var shardMat = new THREE.MeshStandardMaterial({
-      color: 0xc084fc,
-      emissive: 0x7e22ce,
-      emissiveIntensity: 0.65,
+      color: 0xe11d48,
+      emissive: 0x881337,
+      emissiveIntensity: 0.58,
       metalness: 0.45,
       roughness: 0.18,
       flatShading: true
     });
     var ringMat = new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
+      color: 0xdbe2ec,
       metalness: 0.92,
       roughness: 0.18
     });
@@ -3759,7 +4632,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       root.add(shard);
     }
 
-    setActive3dModel(root, 'Кибер-Кристалл (Demo)', []);
+    setActive3dModel(root, 'Кристалл-ядро (Demo)', []);
   }
 
   function apply3dLightingPreset(preset) {
@@ -3771,59 +4644,57 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       v3d.lightsGroup.remove(v3d.lightsGroup.children[0]);
     }
 
-    // Restore original materials first
     v3d.origMaterials.forEach(function (entry) {
       entry.mesh.material = entry.mat;
     });
 
     if (preset === 'cyberpunk') {
-      var ambC = new THREE.HemisphereLight(0x38bdf8, 0x3b0764, 0.75);
-      var keyC = new THREE.DirectionalLight(0x00f0ff, 2.8);
+      var ambC = new THREE.HemisphereLight(0x94a3b8, 0x1c1018, 0.75);
+      var keyC = new THREE.DirectionalLight(0x38bdf8, 2.5);
       keyC.position.set(4, 5, 4);
-      var rimC = new THREE.DirectionalLight(0xff0080, 2.9);
+      var rimC = new THREE.DirectionalLight(0xe11d48, 2.9);
       rimC.position.set(-4.5, 2.5, -3.5);
-      var ptC = new THREE.PointLight(0xa855f7, 3.2, 14);
+      var ptC = new THREE.PointLight(0xf59e0b, 2.8, 14);
       ptC.position.set(0, -2.5, 3);
       v3d.lightsGroup.add(ambC, keyC, rimC, ptC);
       if (stage3dEl && !stage3dEl.classList.contains('is-transparent-bg')) {
-        stage3dEl.style.background = 'radial-gradient(circle at 50% 45%, #23103a 0%, #090c17 72%)';
+        stage3dEl.style.background = 'radial-gradient(circle at 50% 45%, #1d121a 0%, #090b10 72%)';
       }
     } else if (preset === 'golden') {
-      var ambG = new THREE.HemisphereLight(0xfde68a, 0x312e81, 0.85);
+      var ambG = new THREE.HemisphereLight(0xfde68a, 0x1f1916, 0.85);
       var keyG = new THREE.DirectionalLight(0xff9f43, 3.2);
       keyG.position.set(5, 3.5, 4);
-      var rimG = new THREE.DirectionalLight(0xfacc15, 2.2);
+      var rimG = new THREE.DirectionalLight(0xf59e0b, 2.2);
       rimG.position.set(-4, 4, -4);
-      var fillG = new THREE.DirectionalLight(0x818cf8, 0.85);
+      var fillG = new THREE.DirectionalLight(0x94a3b8, 0.85);
       fillG.position.set(-3, -2, 3);
       v3d.lightsGroup.add(ambG, keyG, rimG, fillG);
       if (stage3dEl && !stage3dEl.classList.contains('is-transparent-bg')) {
-        stage3dEl.style.background = 'radial-gradient(circle at 50% 45%, #2b1d12 0%, #0c0b10 72%)';
+        stage3dEl.style.background = 'radial-gradient(circle at 50% 45%, #271b12 0%, #0b0a0e 72%)';
       }
     } else if (preset === 'wireframe') {
       var ambW = new THREE.AmbientLight(0xffffff, 1.4);
       v3d.lightsGroup.add(ambW);
       if (!v3d.wireMat) {
-        v3d.wireMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true });
+        v3d.wireMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true });
       }
       v3d.origMaterials.forEach(function (entry) {
         entry.mesh.material = v3d.wireMat;
       });
       if (stage3dEl && !stage3dEl.classList.contains('is-transparent-bg')) {
-        stage3dEl.style.background = 'radial-gradient(circle at 50% 45%, #0c1d2c 0%, #06090f 75%)';
+        stage3dEl.style.background = 'radial-gradient(circle at 50% 45%, #181410 0%, #07080b 75%)';
       }
     } else {
-      // Studio 3-point softbox
-      var ambS = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.95);
+      var ambS = new THREE.HemisphereLight(0xf8fafc, 0x1e2430, 0.95);
       var keyS = new THREE.DirectionalLight(0xffffff, 2.6);
       keyS.position.set(4.5, 6, 5);
-      var fillS = new THREE.DirectionalLight(0xbae6fd, 1.35);
+      var fillS = new THREE.DirectionalLight(0xfef3c7, 1.25);
       fillS.position.set(-5, 2.5, 3);
-      var rimS = new THREE.DirectionalLight(0x93c5fd, 1.85);
+      var rimS = new THREE.DirectionalLight(0xcbd5e1, 1.75);
       rimS.position.set(0, 4, -5);
       v3d.lightsGroup.add(ambS, keyS, fillS, rimS);
       if (stage3dEl && !stage3dEl.classList.contains('is-transparent-bg')) {
-        stage3dEl.style.background = 'radial-gradient(circle at 50% 42%, #1a2130 0%, #0b0d13 72%)';
+        stage3dEl.style.background = 'radial-gradient(circle at 50% 42%, #181c24 0%, #090b0f 72%)';
       }
     }
 
@@ -3924,7 +4795,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       var lightsGroup = new THREE.Group();
       scene.add(lightsGroup);
 
-      var gridHelper = new THREE.GridHelper(10, 20, 0x38bdf8, 0x222938);
+      var gridHelper = new THREE.GridHelper(10, 20, 0x946a24, 0x20242e);
       gridHelper.position.y = -1.55;
       scene.add(gridHelper);
 
@@ -3950,10 +4821,10 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       }
 
       if (activeMainTab === 'viewer3d') start3dLoop();
-      toast('🧊 3D-движок Three.js готов! Перетащите .glb, .gltf или .obj.', 'ok');
+      toast('3D-движок Three.js готов — перетащите .glb, .gltf или .obj', 'ok');
     }).catch(function (err) {
       v3d.loading = false;
-      set3dLoader(true, '⚠️ Не удалось загрузить Three.js CDN (' + String(err && err.message ? err.message : err) + ')');
+      set3dLoader(true, 'Не удалось загрузить Three.js CDN (' + String(err && err.message ? err.message : err) + ')');
       toast('Ошибка загрузки Three.js CDN.', 'err');
     });
   }
@@ -3979,14 +4850,14 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
             function (gltf) {
               set3dLoader(false);
               setActive3dModel(gltf.scene, name, gltf.animations || []);
-              toast('🧊 Модель загружена: ' + name, 'ok');
+              toast('Модель загружена: ' + name, 'ok');
             },
             function (e) {
               set3dLoader(false);
               toast('Ошибка парсинга GLTF/GLB: ' + String(e && e.message ? e.message : 'проверьте файл'), 'err');
             }
           );
-        } catch (e) {
+        } catch (_e) {
           set3dLoader(false);
           toast('Не удалось открыть GLB/GLTF.', 'err');
         }
@@ -4006,7 +4877,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
           });
           set3dLoader(false);
           setActive3dModel(obj, name, []);
-          toast('🧊 OBJ-модель загружена: ' + name, 'ok');
+          toast('OBJ-модель загружена: ' + name, 'ok');
         } catch (_e) {
           set3dLoader(false);
           toast('Ошибка парсинга .obj файла.', 'err');
@@ -4065,7 +4936,6 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     v3d.renderer.setClearColor(0x000000, 0);
     v3d.renderer.render(v3d.scene, v3d.camera);
 
-    // Copy WebGL canvas into 2D canvas so we can tightly crop alpha bounds
     var snap = document.createElement('canvas');
     snap.width = v3d.renderer.domElement.width;
     snap.height = v3d.renderer.domElement.height;
@@ -4080,7 +4950,7 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
       cropped.toBlob(function (blob) {
         if (!blob) return;
         API.downloadBlob(blob, 'gigastudio-3d-render.png');
-        toast('⬇️ Прозрачный 3D-рендер скачан!', 'ok');
+        toast('Прозрачный 3D-рендер скачан', 'ok');
       }, 'image/png');
       return;
     }
@@ -4090,15 +4960,15 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     img.onload = function () {
       var imgId = registerImage(img, '3D: ' + v3d.currentName.slice(0, 18));
       switchMainTab('designer');
-      addCutoutLayer(imgId, '🧊 ' + v3d.currentName.slice(0, 18), {
+      addCutoutLayer(imgId, '3D: ' + v3d.currentName.slice(0, 18), {
         x: Math.round(state.width * 0.72),
         y: Math.round(state.height * 0.52),
         rimEnabled: true,
-        rimColor: '#00f0ff',
+        rimColor: '#f59e0b',
         rimWidth: 10,
-        rimGlow: 24
+        rimGlow: 22
       });
-      toast('📸 3D-рендер без фона добавлен слоем на превью!', 'ok');
+      toast('3D-рендер без фона добавлен слоем на превью', 'ok');
     };
     img.src = dataUrl;
   }
@@ -4227,17 +5097,18 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     }).catch(function () {});
   }
 
-  // ── Boot with Signature Gaming YouTube Template ────────────────────────────
+  // ── Boot with Signature Darkroom YouTube Template ──────────────────────────
+  syncExportControlsUi();
   syncCanvasSize(true);
-  applyTemplate('gaming');
+  applyTemplate('gaming', true);
 })();`;
 
 export function renderStudioThumbPage(options?: { publicBaseUrl?: string | null }): string {
   return renderStudioPage({
-    activeTool: 'photo',
+    activeTool: 'thumb',
     title: 'GigaStudio Превью & 3D — Конструктор Баннеров и 3D-Просмотрщик',
     subtitle:
-      'Конструктор YouTube превью, баннеров Discord и Shorts с бесплатным AI-генератором, YouTube-обводкой вырезок, 3D-текстом и встроенным 3D-просмотрщиком .glb/.gltf/.obj.',
+      'Конструктор YouTube превью, баннеров Discord и Shorts со студийными фонами, серверным AI-прокси, YouTube-обводкой вырезок, 3D-текстом, проверкой 2 МБ и встроенным 3D-просмотрщиком .glb/.gltf/.obj.',
     extraHead: STUDIO_THUMB_EXTRA_HEAD,
     extraCss: STUDIO_THUMB_CSS,
     bodyHtml: renderThumbBodyHtml(),

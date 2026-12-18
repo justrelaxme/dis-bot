@@ -1,8 +1,18 @@
+import { promisify } from 'node:util';
+import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import type { Config } from '../config.js';
 import { describeForUser } from '../errors.js';
 import type { Logger } from '../logger.js';
 import type { Metrics } from '../metrics.js';
+
+const brotliAsync = promisify(brotliCompress);
+const gzipAsync = promisify(gzip);
+
+const COMPRESSIBLE_CT_RE =
+  /^(?:text\/(?:html|css|plain|javascript|xml)|application\/(?:javascript|json|xml|wasm)|image\/svg\+xml)/i;
+const MIN_COMPRESS_BYTES = 1_024;
+const MAX_SYNC_BUFFER_COMPRESS_BYTES = 4 * 1024 * 1024;
 
 export interface HealthChecks {
   database(): Promise<void>;
@@ -47,7 +57,69 @@ async function runCheck(check: () => Promise<void>): Promise<CheckResult> {
  * Steam OAuth-колбэк, этап 6 — веб-дашборд. Пока что только здоровье и метрики.
  */
 export function createHttpServer(deps: HttpServerDeps): FastifyInstance {
-  const server = Fastify({ logger: false });
+  const server = Fastify({
+    logger: false,
+    trustProxy: true,
+    keepAliveTimeout: 65_000,
+    requestTimeout: 60_000,
+  });
+
+  // Встроенное Brotli/Gzip сжатие без лишних зависимостей: уменьшает тяжёлые HTML/JS/CSS/JSON/WASM
+  // страницы GigaStudio и Игрового клуба в ~4–5 раз (200 КБ → ~40 КБ) и ускоряет открытие на мобильных сетях.
+  server.addHook('onSend', async (request, reply, payload) => {
+    if (request.method === 'HEAD' || reply.statusCode < 200 || reply.statusCode === 204 || reply.statusCode === 304) {
+      return payload;
+    }
+    if (reply.getHeader('content-encoding')) return payload;
+
+    const rawCt = String(reply.getHeader('content-type') ?? '');
+    if (!rawCt || rawCt.includes('text/event-stream') || !COMPRESSIBLE_CT_RE.test(rawCt)) {
+      return payload;
+    }
+
+    const acceptEnc = String(request.headers['accept-encoding'] ?? '');
+    const useBr = /\bbr\b/i.test(acceptEnc);
+    const useGzip = !useBr && /\bgzip\b/i.test(acceptEnc);
+    if (!useBr && !useGzip) return payload;
+
+    let rawBuf: Buffer;
+    if (typeof payload === 'string') {
+      rawBuf = Buffer.from(payload, 'utf8');
+    } else if (Buffer.isBuffer(payload)) {
+      rawBuf = payload;
+    } else {
+      return payload;
+    }
+
+    if (rawBuf.length < MIN_COMPRESS_BYTES || rawBuf.length > MAX_SYNC_BUFFER_COMPRESS_BYTES) {
+      return payload;
+    }
+
+    try {
+      const compressed = useBr
+        ? await brotliAsync(rawBuf, {
+            params: {
+              [zlibConstants.BROTLI_PARAM_QUALITY]: 4,
+              [zlibConstants.BROTLI_PARAM_MODE]: zlibConstants.BROTLI_MODE_TEXT,
+            },
+          })
+        : await gzipAsync(rawBuf, { level: 6 });
+
+      if (compressed.length >= rawBuf.length) return payload;
+
+      reply.header('content-encoding', useBr ? 'br' : 'gzip');
+      const existingVary = reply.getHeader('vary');
+      if (!existingVary) {
+        reply.header('vary', 'Accept-Encoding');
+      } else if (!String(existingVary).toLowerCase().includes('accept-encoding')) {
+        reply.header('vary', `${String(existingVary)}, Accept-Encoding`);
+      }
+      reply.removeHeader('content-length');
+      return compressed;
+    } catch {
+      return payload;
+    }
+  });
 
   server.get('/healthz', async (_request, reply) => {
     const [database, cache] = await Promise.all([runCheck(deps.checks.database), runCheck(deps.checks.cache)]);

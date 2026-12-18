@@ -2,6 +2,7 @@ import {
   BUILTIN_KARAOKE_PRESETS,
   isAllowedKaraokePreviewUrl,
   isValidKaraokeAudioId,
+  parseKaraokeRutubeId,
   parseKaraokeYoutubeId,
   parseLrcLyrics,
   parsePlainLyricsToLines,
@@ -19,14 +20,14 @@ import { shuffleArray, type PartyGameEngine, type PartyGameId, type PartyPlayer 
  * - `random`: 🔀 Рандом-Эстафета (случайное сбалансированное распределение строк).
  * - `chaos`: ⚡ Хаос-Фразы (случайные прыжки + угарные вокальные челленджи на каждой строке!).
  *
- * Режимы звука (`vocalMode`): `'plus'` (100%), `'backing'` (бэки 35%), `'minus'` (Vocal Remover).
- * Источники (`audioSource`): `'preview'` (30с iTunes через CORS-чистый прокси), `'uploaded'` (`.mp3`/`.wav`), `'youtube'` (синхр. YouTube), `'metronome'` (акапелла/метроном).
+ * Режимы звука (`vocalMode`): `'plus'` (100%), `'backing'` (бэки 35%), `'minus'` (Студийный минус / Vocal Remover).
+ * Источники (`audioSource`): `'rutube'` (полный трек + студийный минус Rutube), `'youtube'` (полный трек + минус YouTube), `'uploaded'` (`.mp3`/`.wav`), `'preview'` (30с iTunes через CORS-чистый прокси), `'metronome'` (акапелла/метроном).
  */
 
 export type KaraokePhase = 'lobby' | 'singing' | 'voting' | 'results';
 export type KaraokeDistributionMode = 'roles' | 'random' | 'chaos';
 export type KaraokeVocalMode = 'plus' | 'backing' | 'minus';
-export type KaraokeAudioSource = 'preview' | 'uploaded' | 'youtube' | 'metronome';
+export type KaraokeAudioSource = 'rutube' | 'youtube' | 'uploaded' | 'preview' | 'metronome';
 
 export interface KaraokeConfig {
   distributionMode: KaraokeDistributionMode;
@@ -45,7 +46,10 @@ export interface KaraokeTrack {
   audioSource: KaraokeAudioSource;
   previewUrl: string;
   audioUrl: string;
+  rutubeId?: string;
+  rutubeMinusId?: string;
   youtubeId?: string;
+  youtubeMinusId?: string;
   durationSec: number;
   hasSynced: boolean;
   lines: KaraokeLine[];
@@ -185,7 +189,7 @@ function sanitizeTrackLines(raw: unknown): KaraokeLine[] {
         : i * 3;
     const rawEnd =
       typeof item.endSec === 'number' && Number.isFinite(item.endSec) ? item.endSec : startSec + 3.2;
-    const endSec = Math.round(Math.max(startSec + 1.2, Math.min(startSec + 12, rawEnd)) * 100) / 100;
+    const endSec = Math.round(Math.max(startSec + 0.3, Math.min(startSec + 12, rawEnd)) * 100) / 100;
     const rawSec = typeof item.section === 'string' ? item.section : 'verse';
     const section: KaraokeLineSection = VALID_SECTIONS.has(rawSec as KaraokeLineSection)
       ? (rawSec as KaraokeLineSection)
@@ -197,6 +201,16 @@ function sanitizeTrackLines(raw: unknown): KaraokeLine[] {
   }
 
   out.sort((a, b) => a.startSec - b.startSec);
+
+  for (let i = 0; i < out.length - 1; i++) {
+    const curr = out[i]!;
+    const next = out[i + 1]!;
+    const maxEnd = Math.round(Math.max(curr.startSec + 0.3, next.startSec - 0.02) * 100) / 100;
+    if (curr.endSec > maxEnd) {
+      curr.endSec = maxEnd;
+    }
+  }
+
   return out;
 }
 
@@ -794,21 +808,35 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
           hasSynced = false;
         }
 
-        // Resolve audio source: youtube > uploaded > preview > metronome
-        const rawYoutube = typeof payload.youtubeId === 'string' ? payload.youtubeId.trim() : '';
-        const parsedYoutubeId = rawYoutube ? parseKaraokeYoutubeId(rawYoutube) : null;
+        // Resolve audio source: rutube > youtube > uploaded > preview > metronome (respecting requestedSource)
+        const parsedRutubeId = parseKaraokeRutubeId(payload.rutubeId);
+        const parsedRutubeMinusId = parseKaraokeRutubeId(payload.rutubeMinusId);
+        const parsedYoutubeId = parseKaraokeYoutubeId(payload.youtubeId);
+        const parsedYoutubeMinusId = parseKaraokeYoutubeId(payload.youtubeMinusId);
         const localAudioUrl = sanitizeLocalAudioUrl(payload.audioUrl);
         const rawPreview = typeof payload.previewUrl === 'string' ? payload.previewUrl.trim() : '';
         const validPreviewUrl = rawPreview && isAllowedKaraokePreviewUrl(rawPreview) ? rawPreview : '';
 
         let audioSource: KaraokeAudioSource;
         let audioUrl = '';
-        let youtubeId: string | undefined;
 
         const requestedSource = payload.audioSource;
-        if (parsedYoutubeId && (requestedSource === 'youtube' || !localAudioUrl)) {
+        if (requestedSource === 'rutube' && (parsedRutubeId || parsedRutubeMinusId)) {
+          audioSource = 'rutube';
+        } else if (requestedSource === 'youtube' && (parsedYoutubeId || parsedYoutubeMinusId)) {
           audioSource = 'youtube';
-          youtubeId = parsedYoutubeId;
+        } else if (requestedSource === 'uploaded' && localAudioUrl) {
+          audioSource = 'uploaded';
+          audioUrl = localAudioUrl;
+        } else if (requestedSource === 'preview' && validPreviewUrl) {
+          audioSource = 'preview';
+          audioUrl = `/api/games/karaoke/proxy-audio?url=${encodeURIComponent(validPreviewUrl)}`;
+        } else if (requestedSource === 'metronome') {
+          audioSource = 'metronome';
+        } else if (parsedRutubeId || parsedRutubeMinusId) {
+          audioSource = 'rutube';
+        } else if (parsedYoutubeId || parsedYoutubeMinusId) {
+          audioSource = 'youtube';
         } else if (localAudioUrl) {
           audioSource = 'uploaded';
           audioUrl = localAudioUrl;
@@ -835,7 +863,10 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
           audioSource,
           previewUrl: validPreviewUrl,
           audioUrl,
-          ...(youtubeId ? { youtubeId } : {}),
+          ...(parsedRutubeId ? { rutubeId: parsedRutubeId } : {}),
+          ...(parsedRutubeMinusId ? { rutubeMinusId: parsedRutubeMinusId } : {}),
+          ...(parsedYoutubeId ? { youtubeId: parsedYoutubeId } : {}),
+          ...(parsedYoutubeMinusId ? { youtubeMinusId: parsedYoutubeMinusId } : {}),
           durationSec,
           hasSynced,
           lines: assignedLines,
@@ -850,9 +881,18 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         state.votes = {};
         state.energyByPlayer = {};
 
-        // Set lyricsOffsetSec explicitly if provided, otherwise smart auto-offset for iTunes preview
+        const isFullTrackSource = audioSource === 'rutube' || audioSource === 'youtube' || audioSource === 'uploaded';
+        if (isFullTrackSource) {
+          state.config.expressMode = false;
+        } else if (audioSource === 'preview') {
+          state.config.expressMode = payload.expressMode !== false;
+        }
+
+        // Set lyricsOffsetSec explicitly if provided; full tracks default to 0, previews get smart auto-offset
         if (typeof payload.lyricsOffsetSec === 'number' && Number.isFinite(payload.lyricsOffsetSec)) {
           state.config.lyricsOffsetSec = clampOffset(payload.lyricsOffsetSec);
+        } else if (isFullTrackSource) {
+          state.config.lyricsOffsetSec = 0;
         } else {
           state.config.lyricsOffsetSec = suggestPreviewOffsetSec(
             assignedLines,
@@ -865,13 +905,15 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         state.effectiveDurationSec = computeEffectiveDurationSec(track, state.config.expressMode);
 
         const sourceBadge =
-          audioSource === 'preview'
-            ? '30с превью'
-            : audioSource === 'uploaded'
-              ? 'свой файл'
-              : audioSource === 'youtube'
-                ? 'YouTube'
-                : 'без минуса';
+          audioSource === 'rutube'
+            ? 'полный трек · Rutube'
+            : audioSource === 'youtube'
+              ? 'полный трек · YouTube'
+              : audioSource === 'uploaded'
+                ? 'свой файл'
+                : audioSource === 'preview'
+                  ? '30с превью'
+                  : 'без минуса';
         pushSystemChat(
           `🎵 Хост выбрал трек: «${track.artist} — ${track.title}» (${assignedLines.length} строк · ${sourceBadge})!`,
         );
@@ -880,71 +922,121 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
 
       case 'set_audio_source': {
         if (!isHost) return { ok: false, error: 'Только хост может менять аудиодорожку.' };
-        if (state.phase !== 'lobby') {
-          return { ok: false, error: 'Аудиоисточник меняется только в лобби.' };
+        if (state.phase !== 'lobby' && state.phase !== 'results') {
+          return { ok: false, error: 'Аудиоисточник меняется только в лобби или между раундами.' };
         }
         if (!state.track) {
           return { ok: false, error: 'Сначала выбери песню.' };
         }
 
         const mode = payload.audioSource;
+        const hasRawRutube = typeof payload.rutubeId === 'string' && payload.rutubeId.trim().length > 0;
+        const hasRawYoutube = typeof payload.youtubeId === 'string' && payload.youtubeId.trim().length > 0;
+        const incomingRutubeId = parseKaraokeRutubeId(payload.rutubeId);
+        const incomingRutubeMinusId = parseKaraokeRutubeId(payload.rutubeMinusId);
+        const incomingYoutubeId = parseKaraokeYoutubeId(payload.youtubeId);
+        const incomingYoutubeMinusId = parseKaraokeYoutubeId(payload.youtubeMinusId);
+        const incomingDurationSec =
+          typeof payload.durationSec === 'number' && Number.isFinite(payload.durationSec) && payload.durationSec >= 15
+            ? Math.max(15, Math.min(900, Math.round(payload.durationSec)))
+            : null;
+        const explicitOffset =
+          typeof payload.lyricsOffsetSec === 'number' && Number.isFinite(payload.lyricsOffsetSec)
+            ? clampOffset(payload.lyricsOffsetSec)
+            : null;
+        const silent = payload.silent === true;
+
+        const applyMediaMetadata = (track: KaraokeTrack): void => {
+          if (incomingRutubeId) track.rutubeId = incomingRutubeId;
+          if (incomingRutubeMinusId) track.rutubeMinusId = incomingRutubeMinusId;
+          if (incomingYoutubeId) track.youtubeId = incomingYoutubeId;
+          if (incomingYoutubeMinusId) track.youtubeMinusId = incomingYoutubeMinusId;
+          if (incomingDurationSec !== null) track.durationSec = incomingDurationSec;
+        };
+
+        if (mode === 'rutube') {
+          if (hasRawRutube && !incomingRutubeId) {
+            return { ok: false, error: 'Вставь корректную ссылку на Rutube.' };
+          }
+          const effectiveRutubeId = incomingRutubeId ?? state.track.rutubeId ?? null;
+          const effectiveRutubeMinusId = incomingRutubeMinusId ?? state.track.rutubeMinusId ?? null;
+          if (!effectiveRutubeId && !effectiveRutubeMinusId) {
+            return { ok: false, error: 'Не найден Rutube-источник для этого трека.' };
+          }
+          applyMediaMetadata(state.track);
+          state.track.audioSource = 'rutube';
+          state.config.expressMode = false;
+          state.config.lyricsOffsetSec = explicitOffset ?? 0;
+          state.effectiveDurationSec = computeEffectiveDurationSec(state.track, false);
+          if (!silent) {
+            const minusNote = state.track.rutubeMinusId ? ' (+ студийный минус)' : '';
+            pushSystemChat(`🎬 Подключён полный трек Rutube${minusNote} для «${state.track.title}»!`);
+          }
+          return { ok: true };
+        }
+
         if (mode === 'youtube') {
-          const rawYt = typeof payload.youtubeId === 'string' ? payload.youtubeId : '';
-          const parsedId = parseKaraokeYoutubeId(rawYt);
-          if (!parsedId) {
+          if (hasRawYoutube && !incomingYoutubeId) {
             return { ok: false, error: 'Вставь корректную ссылку на YouTube.' };
           }
-          state.track.audioSource = 'youtube';
-          state.track.youtubeId = parsedId;
-          state.track.audioUrl = '';
-          state.config.expressMode = false;
-          if (typeof payload.lyricsOffsetSec === 'number' && Number.isFinite(payload.lyricsOffsetSec)) {
-            state.config.lyricsOffsetSec = clampOffset(payload.lyricsOffsetSec);
-          } else {
-            state.config.lyricsOffsetSec = 0;
+          const effectiveYoutubeId = incomingYoutubeId ?? state.track.youtubeId ?? null;
+          const effectiveYoutubeMinusId = incomingYoutubeMinusId ?? state.track.youtubeMinusId ?? null;
+          if (!effectiveYoutubeId && !effectiveYoutubeMinusId) {
+            return { ok: false, error: 'Вставь корректную ссылку на YouTube.' };
           }
+          applyMediaMetadata(state.track);
+          state.track.audioSource = 'youtube';
+          state.config.expressMode = false;
+          state.config.lyricsOffsetSec = explicitOffset ?? 0;
           state.effectiveDurationSec = computeEffectiveDurationSec(state.track, false);
-          pushSystemChat(`▶️ Подключён YouTube-клип к треку «${state.track.title}»!`);
+          if (!silent) {
+            pushSystemChat(`▶️ Подключён полный трек YouTube к «${state.track.title}»!`);
+          }
           return { ok: true };
         }
 
         if (mode === 'uploaded') {
-          const localUrl = sanitizeLocalAudioUrl(payload.audioUrl);
+          const localUrl = sanitizeLocalAudioUrl(payload.audioUrl) || sanitizeLocalAudioUrl(state.track.audioUrl);
           if (!localUrl) {
             return { ok: false, error: 'Сначала загрузи аудиофайл (.mp3/.wav/.ogg).' };
           }
+          applyMediaMetadata(state.track);
           state.track.audioSource = 'uploaded';
           state.track.audioUrl = localUrl;
-          delete state.track.youtubeId;
           state.config.expressMode = false;
-          state.config.lyricsOffsetSec =
-            typeof payload.lyricsOffsetSec === 'number' && Number.isFinite(payload.lyricsOffsetSec)
-              ? clampOffset(payload.lyricsOffsetSec)
-              : 0;
+          state.config.lyricsOffsetSec = explicitOffset ?? 0;
           state.effectiveDurationSec = computeEffectiveDurationSec(state.track, false);
-          pushSystemChat(`📁 Загружен полный трек для «${state.track.title}»!`);
+          if (!silent) {
+            pushSystemChat(`📁 Загружен полный трек для «${state.track.title}»!`);
+          }
           return { ok: true };
         }
 
         if (mode === 'preview') {
           if (!state.track.previewUrl) {
-            return { ok: false, error: 'У этого трека нет iTunes-превью — используй YouTube или загрузи MP3.' };
+            return { ok: false, error: 'У этого трека нет iTunes-превью — используй Rutube, YouTube или загрузи MP3.' };
           }
+          applyMediaMetadata(state.track);
           state.track.audioSource = 'preview';
           state.track.audioUrl = `/api/games/karaoke/proxy-audio?url=${encodeURIComponent(state.track.previewUrl)}`;
-          delete state.track.youtubeId;
           state.config.expressMode = true;
-          state.config.lyricsOffsetSec = suggestPreviewOffsetSec(
-            state.track.lines,
-            true,
-            'preview',
-            state.track.durationSec,
-          );
+          state.config.lyricsOffsetSec =
+            explicitOffset ??
+            suggestPreviewOffsetSec(state.track.lines, true, 'preview', state.track.durationSec);
           state.effectiveDurationSec = computeEffectiveDurationSec(state.track, true);
           return { ok: true };
         }
 
-        return { ok: false, error: 'Укажи корректный источник аудио (preview / uploaded / youtube).' };
+        if (mode === 'metronome') {
+          applyMediaMetadata(state.track);
+          state.track.audioSource = 'metronome';
+          state.config.expressMode = false;
+          state.config.lyricsOffsetSec = explicitOffset ?? 0;
+          state.effectiveDurationSec = computeEffectiveDurationSec(state.track, false);
+          return { ok: true };
+        }
+
+        return { ok: false, error: 'Укажи корректный источник аудио (rutube / youtube / uploaded / preview / metronome).' };
       }
 
       case 'reroll_assignments': {

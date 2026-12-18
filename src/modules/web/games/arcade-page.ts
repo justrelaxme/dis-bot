@@ -66,6 +66,30 @@ const LOCAL_FALLBACK_CONSOLE: ArcadeConsoleMeta = {
   icon: '💾',
 };
 
+const ARC_SVG_PATHS: Record<string, string> = {
+  gamepad: '<rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/>',
+  tv: '<rect x="2" y="5" width="20" height="14" rx="2"/><polyline points="17 2 12 5 7 2"/>',
+  dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/>',
+  search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  cart: '<path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><rect x="7" y="7" width="10" height="6" rx="1"/><line x1="8" y1="17" x2="16" y2="17"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  fullscreen: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  play: '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/>',
+  volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+  mute: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>',
+  keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6.01" y2="10"/><line x1="10" y1="10" x2="10.01" y2="10"/><line x1="14" y1="10" x2="14.01" y2="10"/><line x1="18" y1="10" x2="18.01" y2="10"/><line x1="8" y1="14" x2="16" y2="14"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+  spark: '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>',
+  chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><line x1="9" y1="2" x2="9" y2="6"/><line x1="15" y1="2" x2="15" y2="6"/><line x1="9" y1="18" x2="9" y2="22"/><line x1="15" y1="18" x2="15" y2="22"/><line x1="2" y1="9" x2="6" y2="9"/><line x1="2" y1="15" x2="6" y2="15"/><line x1="18" y1="9" x2="22" y2="9"/><line x1="18" y1="15" x2="22" y2="15"/>',
+};
+
+function arcSvg(name: keyof typeof ARC_SVG_PATHS, size = 14): string {
+  return `<svg class="arc-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ARC_SVG_PATHS[name]}</svg>`;
+}
+
 function safeJsonForHtml(data: unknown): string {
   return JSON.stringify(data)
     .replaceAll('<', '\\u003c')
@@ -122,8 +146,8 @@ function buildClassicScreenSvg(classic: FeaturedArcadeClassic): string {
         <rect x="34" y="34" width="6" height="6" fill="#22d3ee"/>
       </g>
       <rect x="0" y="130" width="320" height="20" fill="rgba(6,12,24,0.82)"/>
-      <text x="12" y="143" fill="#a3e635" font-family="JetBrains Mono, monospace" font-size="9" font-weight="800">CLASSIC 0.30 · 10P CO-OP LINK</text>
-      <text x="308" y="143" text-anchor="end" fill="#fde047" font-family="JetBrains Mono, monospace" font-size="9" font-weight="800">WEBGL</text>
+      <text x="12" y="143" fill="#a3e635" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800">CLASSIC 0.30 · 10P CO-OP LINK</text>
+      <text x="308" y="143" text-anchor="end" fill="#fde047" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800">WEBGL</text>
     </svg>`;
   }
 
@@ -143,9 +167,9 @@ function buildClassicScreenSvg(classic: FeaturedArcadeClassic): string {
       <circle cx="266" cy="96" r="24" fill="#1e3a8a" stroke="#f59e0b" stroke-width="2.5"/>
       <path d="M248 102 A20 20 0 0 0 284 102 Z" fill="#3b82f6"/>
       <rect x="0" y="130" width="320" height="20" fill="#14080b"/>
-      <text x="54" y="143" text-anchor="middle" fill="#fca5a5" font-family="JetBrains Mono, monospace" font-size="9" font-weight="800">LIFE</text>
-      <text x="160" y="143" text-anchor="middle" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="9" font-weight="800">TRISTRAM · WASM</text>
-      <text x="266" y="143" text-anchor="middle" fill="#93c5fd" font-family="JetBrains Mono, monospace" font-size="9" font-weight="800">MANA</text>
+      <text x="54" y="143" text-anchor="middle" fill="#fca5a5" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800">LIFE</text>
+      <text x="160" y="143" text-anchor="middle" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800">TRISTRAM · WASM</text>
+      <text x="266" y="143" text-anchor="middle" fill="#93c5fd" font-family="JetBrains Mono, monospace" font-size="10" font-weight="800">MANA</text>
     </svg>`;
   }
 
@@ -308,21 +332,33 @@ button, input, select { font: inherit; color: inherit; }
   to { background-position: 0 48px; }
 }
 
-/* ── Global Optional CRT Scanline Glass Overlay ── */
+/* ── Scoped Optional CRT Scanlines (Background Stage & Screen Viewports ONLY — Hall Typography Stays Razor-Sharp) ── */
+.arc-ico { flex-shrink: 0; display: inline-block; vertical-align: -2px; }
 .arc-crt-overlay {
-  position: fixed; inset: 0; z-index: 90; pointer-events: none;
+  position: fixed; inset: 0; z-index: 1; pointer-events: none;
   opacity: 0; transition: opacity 0.22s ease;
   background:
     repeating-linear-gradient(
       to bottom,
       rgba(0, 0, 0, 0) 0px,
       rgba(0, 0, 0, 0) 2px,
-      rgba(0, 0, 0, 0.26) 3px,
-      rgba(0, 0, 0, 0.26) 4px
-    ),
-    radial-gradient(ellipse at center, transparent 58%, rgba(4, 2, 12, 0.54) 100%);
+      rgba(0, 0, 0, 0.22) 3px,
+      rgba(0, 0, 0, 0.22) 4px
+    );
 }
 body.crt-on .arc-crt-overlay { opacity: 1; }
+body.crt-on .cab-screen::after {
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.28) 2px 4px),
+    radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.44) 100%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, transparent 32%, transparent 100%);
+}
+body.crt-on .arc-local-player::after {
+  content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.26) 2px 4px),
+    radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, 0.48) 100%);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .arc-grid-plane { animation: none; }
@@ -447,7 +483,7 @@ body.crt-on .arc-crt-overlay { opacity: 1; }
   background: #140824;
   border: 1.5px solid var(--arc-gold);
   color: var(--arc-gold);
-  font-family: var(--font-px); font-size: 9.5px; letter-spacing: 0.08em;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
   box-shadow: 0 0 16px rgba(255, 208, 38, 0.32);
   animation: arcBlink 1.55s steps(2, start) infinite;
 }
@@ -492,7 +528,7 @@ body.crt-on .arc-crt-overlay { opacity: 1; }
 .arc-counter.green strong { color: var(--arc-green); text-shadow: 0 0 12px rgba(57, 255, 136, 0.72); }
 .arc-counter span {
   display: block; margin-top: 4px;
-  font-size: 9px; font-weight: 800; letter-spacing: 0.09em; color: #9c93c2; text-transform: uppercase;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; color: #b7afd6; text-transform: uppercase;
 }
 
 /* ── Section Headers ── */
@@ -501,9 +537,9 @@ body.crt-on .arc-crt-overlay { opacity: 1; }
   margin: 34px 0 16px;
 }
 .arc-sec-kicker {
-  display: inline-block; padding: 3px 9px; border-radius: 5px;
+  display: inline-block; padding: 4px 10px; border-radius: 5px;
   background: rgba(255, 42, 133, 0.18); border: 1px solid rgba(255, 42, 133, 0.55);
-  font-family: var(--font-px); font-size: 8.5px; color: #ff8bc0; letter-spacing: 0.08em;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: #ff8bc0; letter-spacing: 0.06em;
 }
 .arc-sec-kicker.cyan {
   background: rgba(0, 240, 255, 0.14); border-color: rgba(0, 240, 255, 0.52); color: #8cf8ff;
@@ -562,10 +598,10 @@ body.crt-on .arc-crt-overlay { opacity: 1; }
   color: #ffffff; text-shadow: 0 0 14px color-mix(in srgb, var(--cab-ac) 75%, transparent);
 }
 .cab-stamp {
-  flex-shrink: 0; padding: 3px 7px; border-radius: 5px;
+  flex-shrink: 0; padding: 3px 8px; border-radius: 5px;
   background: rgba(6, 4, 15, 0.85);
   border: 1.5px solid var(--cab-ac);
-  font-family: var(--font-px); font-size: 7.5px; color: #ffffff; letter-spacing: 0.04em;
+  font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; color: #ffffff; letter-spacing: 0.04em;
 }
 .cab-bezel {
   padding: 12px 14px 8px;
@@ -617,11 +653,11 @@ body.crt-on .arc-crt-overlay { opacity: 1; }
   font-size: 10.5px; font-weight: 700; color: #d8d3f2;
 }
 .cab-coin-btn {
-  display: flex; align-items: center; justify-content: center; gap: 9px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
   width: 100%; padding: 12px 14px; border-radius: 10px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--cab-ac) 92%, #ffffff) 0%, var(--cab-ac) 56%, color-mix(in srgb, var(--cab-ac) 68%, #000) 100%);
   color: #080412;
-  font-family: var(--font-px); font-size: 10.5px; letter-spacing: 0.04em;
+  font-family: var(--font-mono); font-size: 12px; font-weight: 800; letter-spacing: 0.06em;
   border: 2px solid color-mix(in srgb, var(--cab-ac) 60%, #ffffff);
   box-shadow:
     0 5px 0 color-mix(in srgb, var(--cab-ac) 42%, #000),
@@ -743,8 +779,8 @@ body.crt-on .arc-crt-overlay { opacity: 1; }
   margin-bottom: 8px; min-height: 22px; position: relative; z-index: 2;
 }
 .cart-mold {
-  font-family: var(--font-px); font-size: 7.5px; letter-spacing: 0.04em;
-  opacity: 0.85; text-transform: uppercase;
+  font-family: var(--font-mono); font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
+  opacity: 0.92; text-transform: uppercase;
 }
 .cart-label {
   flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
@@ -757,17 +793,17 @@ body.crt-on .arc-crt-overlay { opacity: 1; }
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .cart-author {
-  font-size: 10.5px; font-weight: 700; opacity: 0.85;
+  font-size: 11px; font-weight: 700; opacity: 0.88;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cart-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   margin-top: auto; padding-top: 6px;
-  font-size: 9.5px; font-weight: 800; letter-spacing: 0.05em;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em;
 }
 .cart-play-tag {
-  padding: 3px 7px; border-radius: 4px;
-  font-family: var(--font-px); font-size: 7px; letter-spacing: 0.04em;
+  padding: 3px 8px; border-radius: 4px;
+  font-family: var(--font-mono); font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
   transition: transform 0.14s;
 }
 .cart:hover .cart-play-tag { transform: scale(1.06); }
@@ -980,10 +1016,10 @@ body.crt-on .arc-crt-overlay { opacity: 1; }
   margin-top: 22px; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
 }
 .shelf-more-btn {
-  padding: 12px 24px; border-radius: 10px;
+  padding: 11px 22px; border-radius: 10px;
   border: 2px solid var(--arc-cyan);
   background: rgba(0, 240, 255, 0.14);
-  color: #e6fdff; font-family: var(--font-px); font-size: 10px; letter-spacing: 0.05em;
+  color: #e6fdff; font-family: var(--font-mono); font-size: 11.5px; font-weight: 800; letter-spacing: 0.05em;
   cursor: pointer; transition: transform 0.12s, background 0.15s, box-shadow 0.15s;
 }
 .shelf-more-btn:hover {
@@ -1079,7 +1115,8 @@ export const ARCADE_HALL_CLIENT_SCRIPT = `(function () {
   'use strict';
 
   var PAGE_SIZE = 48;
-  var CRT_KEY = 'arcade_crt_mode';
+  var HALL_CRT_KEY = 'arcade_hall_crt_mode';
+  var TV_ICO = '<svg class="arc-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><polyline points="17 2 12 5 7 2"/></svg>';
 
   var bootEl = document.getElementById('arcBootData');
   var boot = { consoles: [], classics: [], initialGames: [] };
@@ -1178,24 +1215,24 @@ export const ARCADE_HALL_CLIENT_SCRIPT = `(function () {
     return Math.max(1, Math.round(bytes / 1024)) + ' KB';
   }
 
-  /* ── CRT Mode Toggle (Persisted in localStorage) ── */
+  /* ── CRT Mode Toggle (Hall Defaults OFF so Typography Stays Razor-Sharp) ── */
   function applyCrt(on) {
     document.body.classList.toggle('crt-on', !!on);
     if (crtBtn) {
       crtBtn.classList.toggle('active', !!on);
-      crtBtn.textContent = on ? '📺 CRT: ВКЛ' : '📺 CRT: ВЫКЛ';
+      crtBtn.innerHTML = TV_ICO + (on ? ' CRT: ВКЛ' : ' CRT: ВЫКЛ');
     }
     try {
-      localStorage.setItem(CRT_KEY, on ? '1' : '0');
+      localStorage.setItem(HALL_CRT_KEY, on ? '1' : '0');
     } catch (_err) {
       /* ignore storage block */
     }
   }
-  var initialCrt = true;
+  var initialCrt = false;
   try {
-    if (localStorage.getItem(CRT_KEY) === '0') initialCrt = false;
+    if (localStorage.getItem(HALL_CRT_KEY) === '1') initialCrt = true;
   } catch (_err) {
-    initialCrt = true;
+    initialCrt = false;
   }
   applyCrt(initialCrt);
   if (crtBtn) {
@@ -1502,9 +1539,7 @@ export const ARCADE_HALL_CLIENT_SCRIPT = `(function () {
 
   function bootLocalRom(file) {
     if (!file || !localWrap) return;
-    if (state.localBlobUrl) {
-      try { URL.revokeObjectURL(state.localBlobUrl); } catch (_err) { /* ignore */ }
-    }
+    var prevBlobUrl = state.localBlobUrl;
     var blobUrl = URL.createObjectURL(file);
     state.localBlobUrl = blobUrl;
 
@@ -1512,43 +1547,54 @@ export const ARCADE_HALL_CLIENT_SCRIPT = `(function () {
     var chosenCore = (coreSelect && coreSelect.value && coreSelect.value !== 'auto')
       ? coreSelect.value
       : (autoCore || 'nes');
-    if (coreSelect && autoCore && coreSelect.value === 'auto') {
-      coreSelect.value = autoCore;
-    }
 
+    var ejsBase = window.location.origin + '/api/arcade/ejs/';
     var cfg = JSON.stringify({
       core: chosenCore,
       url: blobUrl,
       name: file.name,
+      ejsBase: ejsBase,
     }).replace(/</g, '\\\\u003c');
 
     var frameHtml =
       '<!doctype html><html><head><meta charset="utf-8"><style>' +
-      'html,body,#g{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}' +
+      'html,body,#g{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;color:#e5e7eb;font-family:monospace}' +
       '</style></head><body><div id="g"></div><' + 'script>' +
       'var c=' + cfg + ';' +
       'window.EJS_player="#g";' +
       'window.EJS_core=c.core;' +
       'window.EJS_gameUrl=c.url;' +
       'window.EJS_gameName=c.name;' +
-      'window.EJS_pathtodata="https://cdn.emulatorjs.org/stable/data/";' +
+      'window.EJS_pathtodata=c.ejsBase;' +
       'window.EJS_language="ru-RU";' +
       'window.EJS_color="#ff2a85";' +
       'window.EJS_startOnLoaded=true;' +
-      '<' + '/script><' + 'script src="https://cdn.emulatorjs.org/stable/data/loader.js"><' + '/script>' +
+      '<' + '/script><' + 'script src="' + ejsBase + 'loader.js"><' + '/script>' +
       '</body></html>';
 
     localWrap.innerHTML = '';
     var iframe = document.createElement('iframe');
     iframe.setAttribute('allow', 'fullscreen; gamepad; autoplay');
     iframe.setAttribute('allowfullscreen', 'true');
+    if (prevBlobUrl) {
+      (function (oldUrl) {
+        var revoked = false;
+        function revokeOld() {
+          if (revoked) return;
+          revoked = true;
+          try { URL.revokeObjectURL(oldUrl); } catch (_err) { /* ignore */ }
+        }
+        iframe.addEventListener('load', revokeOld, { once: true });
+        setTimeout(revokeOld, 15000);
+      })(prevBlobUrl);
+    }
     iframe.srcdoc = frameHtml;
     localWrap.appendChild(iframe);
     localWrap.classList.add('on');
     if (localLabel) {
       localLabel.textContent = '▶ Запущено локально: ' + file.name + ' (ядро: ' + chosenCore + ')';
     }
-    showToast('💾 Локальный картридж вставлен: ' + file.name);
+    showToast('Локальный картридж вставлен: ' + file.name);
   }
 
   if (dropZone && fileInput) {
@@ -1568,6 +1614,7 @@ export const ARCADE_HALL_CLIENT_SCRIPT = `(function () {
     });
     fileInput.addEventListener('change', function () {
       if (fileInput.files && fileInput.files[0]) bootLocalRom(fileInput.files[0]);
+      fileInput.value = '';
     });
   }
 })();`;
@@ -1609,21 +1656,21 @@ export function renderArcadeHallPage(options?: ArcadeHallPageOptions): string {
           <div class="cab-sub">${escape(c.genre)} · ${escape(c.year)}</div>
           <p class="cab-desc">${escape(c.description)}</p>
         </div>
-        <div class="cab-ctrl-hint">⌨️ ${escape(c.controls)}</div>
+        <div class="cab-ctrl-hint">${arcSvg('keyboard', 13)} ${escape(c.controls)}</div>
         <div class="cab-meta">
           <span class="cab-pill">${escape(c.badge)}</span>
-          <span class="cab-pill">📺 CRT Ready</span>
+          <span class="cab-pill">CRT Ready</span>
         </div>
-        <a class="cab-coin-btn" href="/arcade/classic/${encodeURIComponent(c.slug)}">▶ ВСТАВИТЬ ЖЕТОН</a>
+        <a class="cab-coin-btn" href="/arcade/classic/${encodeURIComponent(c.slug)}">${arcSvg('play', 13)} ВСТАВИТЬ ЖЕТОН</a>
       </div>
     </article>`;
   }).join('\n');
 
   const consoleTabsHtml = [
-    `<button type="button" class="shelf-tab active" data-console-tab="all" style="--tab-ac:#00f0ff">★ Все <span class="shelf-tab-cnt" data-count-for="all">…</span></button>`,
+    `<button type="button" class="shelf-tab active" data-console-tab="all" style="--tab-ac:#00f0ff">${arcSvg('spark', 13)} Все <span class="shelf-tab-cnt" data-count-for="all">…</span></button>`,
     ...ARCADE_CONSOLES.map(
       (c) =>
-        `<button type="button" class="shelf-tab" data-console-tab="${escape(c.id)}" style="--tab-ac:${escape(c.accent)}">${c.icon} ${escape(c.name)} <span class="shelf-tab-cnt" data-count-for="${escape(c.id)}">0</span></button>`,
+        `<button type="button" class="shelf-tab" data-console-tab="${escape(c.id)}" style="--tab-ac:${escape(c.accent)}">${arcSvg('chip', 13)} ${escape(c.name)} <span class="shelf-tab-cnt" data-count-for="${escape(c.id)}">0</span></button>`,
     ),
   ].join('\n');
 
@@ -1649,7 +1696,7 @@ ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/arcade`)}">` 
 ${ARCADE_FONT_LINKS}
 <style>${ARCADE_HALL_STYLE}</style>
 </head>
-<body class="crt-on">
+<body>
 <div class="arc-stage" aria-hidden="true">
   <div class="arc-horizon-glow"></div>
   <div class="arc-grid-viewport"><div class="arc-grid-plane"></div></div>
@@ -1658,13 +1705,13 @@ ${ARCADE_FONT_LINKS}
 
 <header class="arc-hud">
   <div class="arc-hud-left">
-    <a class="hud-btn" href="/games">← Все игры</a>
-    <a class="arc-hud-brand" href="/arcade">🕹️ ARCADE HALL</a>
+    <a class="hud-btn" href="/games">${arcSvg('arrowLeft', 14)} Все игры</a>
+    <a class="arc-hud-brand" href="/arcade">${arcSvg('gamepad', 15)} ARCADE HALL</a>
   </div>
   <div class="arc-hud-right">
     <span class="hud-pad" id="arcPadStatus" title="Подключите геймпад"><i></i><span id="arcPadText">Геймпад: готов к подключению</span></span>
-    <button type="button" class="hud-btn active" id="arcCrtBtn">📺 CRT: ВКЛ</button>
-    <button type="button" class="hud-btn rnd" id="arcHudRandom">🎲 Случайная игра</button>
+    <button type="button" class="hud-btn" id="arcCrtBtn">${arcSvg('tv', 14)} CRT: ВЫКЛ</button>
+    <button type="button" class="hud-btn rnd" id="arcHudRandom">${arcSvg('dice', 14)} Случайная игра</button>
   </div>
 </header>
 
@@ -1713,11 +1760,11 @@ ${ARCADE_FONT_LINKS}
       </div>
       <div class="shelf-search-row">
         <div class="shelf-search-box">
-          <span class="shelf-search-ico" aria-hidden="true">🔎</span>
+          <span class="shelf-search-ico" aria-hidden="true">${arcSvg('search', 15)}</span>
           <input id="arcSearch" type="search" placeholder="Мгновенный поиск по всем 320+ картриджам (название, автор, консоль)..." autocomplete="off">
           <button type="button" class="shelf-search-clr" id="arcSearchClear" aria-label="Очистить поиск">×</button>
         </div>
-        <button type="button" class="shelf-rnd-btn" id="arcShelfRandom">🎲 Случайный картридж</button>
+        <button type="button" class="shelf-rnd-btn" id="arcShelfRandom">${arcSvg('dice', 14)} Случайный картридж</button>
       </div>
       <div class="shelf-status-line">
         <span id="arcShelfStatus">Загружаем каталог картриджей...</span>
@@ -1735,8 +1782,8 @@ ${ARCADE_FONT_LINKS}
 
   <details class="arc-local-drawer" id="arcLocalDrawer">
     <summary>
-      <span>💾 Свой ROM-картридж с ПК (.nes, .sfc, .md, .gba, .gbc, .n64, .nds, .iso, .chd, .zip) — 100% локально</span>
-      <a class="hud-btn" href="/arcade/local">⛶ Открыть в полном CRT-кабинете</a>
+      <span style="display:inline-flex;align-items:center;gap:8px">${arcSvg('cart', 16)} Свой ROM-картридж с ПК (.nes, .sfc, .md, .gba, .gbc, .n64, .nds, .iso, .chd, .zip) — 100% локально</span>
+      <a class="hud-btn" href="/arcade/local">${arcSvg('fullscreen', 14)} Открыть в полном CRT-кабинете</a>
     </summary>
     <div class="arc-local-body">
       <div class="arc-local-row">
@@ -1822,6 +1869,7 @@ button, select { font: inherit; color: inherit; }
   z-index: 30;
 }
 .cab-bar-l, .cab-bar-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.arc-ico { flex-shrink: 0; display: inline-block; vertical-align: -2px; }
 .cab-btn {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 7px 11px; border-radius: 8px;
@@ -1840,7 +1888,36 @@ button, select { font: inherit; color: inherit; }
   background: rgba(57, 255, 136, 0.16);
   color: #dcffe9;
 }
+.cab-btn.muted {
+  border-color: var(--cab-pink);
+  background: rgba(255, 42, 133, 0.18);
+  color: #ffd6e8;
+}
+.cab-core-dock {
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.cab-core-select {
+  padding: 6px 9px; border-radius: 8px;
+  border: 1.5px solid rgba(0, 240, 255, 0.36);
+  background: rgba(10, 6, 24, 0.92);
+  color: #e9e6ff; font-size: 11px; font-weight: 700; cursor: pointer;
+  max-width: 175px;
+}
+.cab-core-select:focus { outline: none; border-color: var(--ac); }
+.cab-kbd-hint {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 9px; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.36);
+  font-size: 10.5px; font-weight: 700; color: #b7afd6; white-space: nowrap;
+}
+.cab-kbd-hint kbd {
+  padding: 1px 5px; border-radius: 4px;
+  background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(0, 240, 255, 0.38);
+  color: #e6fdff; font-family: var(--font-mono); font-size: 10px; font-weight: 800;
+}
 .cab-console-badge {
+  display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 9px; border-radius: 7px;
   background: color-mix(in srgb, var(--ac) 24%, #090517);
   border: 1.5px solid var(--ac);
@@ -1849,9 +1926,9 @@ button, select { font: inherit; color: inherit; }
 .cab-title-box { display: flex; flex-direction: column; min-width: 0; }
 .cab-game-title {
   font-family: var(--font-disp); font-size: 13px; font-weight: 800; color: #fff;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34vw;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw;
 }
-.cab-game-author { font-size: 10px; color: var(--cab-muted); }
+.cab-game-author { font-size: 11px; color: var(--cab-muted); }
 .cab-pad-pill {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 6px 10px; border-radius: 8px;
@@ -1938,7 +2015,7 @@ body.crt-on .crt-glass { opacity: 1; }
 }
 .crt-power {
   display: inline-flex; align-items: center; gap: 6px;
-  font-family: var(--font-px); font-size: 8px; letter-spacing: 0.06em; color: #d8d3f2;
+  font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; color: #d8d3f2;
 }
 .crt-power i {
   width: 8px; height: 8px; border-radius: 50%;
@@ -1977,9 +2054,10 @@ body.crt-on .crt-glass { opacity: 1; }
   background: #100a24; border: 1.5px solid var(--cab-cyan); color: #fff; font-weight: 700;
 }
 .crt-pick-btn {
+  display: inline-flex; align-items: center; gap: 7px;
   padding: 11px 18px; border-radius: 10px; border: 0; cursor: pointer;
   background: linear-gradient(180deg, #ff5ea5 0%, #ff2a85 100%);
-  color: #fff; font-family: var(--font-px); font-size: 10px;
+  color: #fff; font-family: var(--font-mono); font-size: 12px; font-weight: 800; letter-spacing: 0.04em;
   box-shadow: 0 4px 0 #8a0e44, 0 0 22px rgba(255, 42, 133, 0.45);
 }
 
@@ -2000,7 +2078,8 @@ body.crt-on .crt-glass { opacity: 1; }
   margin-bottom: 14px;
 }
 .arc-modal-head h3 {
-  margin: 0; font-family: var(--font-px); font-size: 11.5px; color: var(--cab-cyan);
+  margin: 0; display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono); font-size: 13px; font-weight: 800; color: var(--cab-cyan);
 }
 .arc-key-grid {
   display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
@@ -2032,6 +2111,11 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
   'use strict';
 
   var CRT_KEY = 'arcade_crt_mode';
+  var ICO_TV = '<svg class="arc-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><polyline points="17 2 12 5 7 2"/></svg>';
+  var ICO_LINK = '<svg class="arc-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+  var ICO_CHECK = '<svg class="arc-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+  var ICO_VOL = '<svg class="arc-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+  var ICO_MUTE = '<svg class="arc-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
   var bootEl = document.getElementById('arcPlayBoot');
   var cfg = { localOnly: true, consoleId: '', fileName: '', core: 'nes', romUrl: '', accent: '#00f0ff', title: '' };
   if (bootEl && bootEl.textContent) {
@@ -2039,6 +2123,7 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
   }
 
   var crtBtn = document.getElementById('playCrtBtn');
+  var muteBtn = document.getElementById('playMuteBtn');
   var ctrlBtn = document.getElementById('playCtrlBtn');
   var modalBg = document.getElementById('playCtrlModal');
   var modalClose = document.getElementById('playCtrlClose');
@@ -2046,6 +2131,7 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
   var fsBtn = document.getElementById('playFsBtn');
   var swapBtn = document.getElementById('playSwapBtn');
   var swapInput = document.getElementById('playSwapFile');
+  var coreDock = document.getElementById('cabCoreDock');
   var shellEl = document.getElementById('crtShell');
   var stageEl = document.getElementById('cabStage');
   var viewportEl = document.getElementById('crtViewport');
@@ -2059,13 +2145,15 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
 
   var bootedNative = false;
   var activeBlobUrl = null;
+  var lastLocalFile = null;
+  var isMuted = false;
 
   /* ── CRT Scanlines Toggle ── */
   function setCrt(on) {
     document.body.classList.toggle('crt-on', !!on);
     if (crtBtn) {
       crtBtn.classList.toggle('active', !!on);
-      crtBtn.textContent = on ? '📺 CRT: ВКЛ' : '📺 CRT: ВЫКЛ';
+      crtBtn.innerHTML = ICO_TV + (on ? ' CRT: ВКЛ' : ' CRT: ВЫКЛ');
     }
     try { localStorage.setItem(CRT_KEY, on ? '1' : '0'); } catch (_err) { /* ignore */ }
   }
@@ -2075,6 +2163,33 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
   if (crtBtn) {
     crtBtn.addEventListener('click', function () {
       setCrt(!document.body.classList.contains('crt-on'));
+    });
+  }
+
+  /* ── Quick Mute Toggle (Button & M Key) ── */
+  function applyEmulatorMute(muted) {
+    isMuted = !!muted;
+    if (muteBtn) {
+      muteBtn.classList.toggle('muted', isMuted);
+      muteBtn.innerHTML = isMuted ? (ICO_MUTE + ' Без звука') : (ICO_VOL + ' Звук');
+    }
+    try {
+      var emu = window.EJS_emulator;
+      if (emu && typeof emu.setVolume === 'function') {
+        emu.setVolume(isMuted ? 0 : 1);
+      } else if (emu && typeof emu.toggleMuted === 'function') {
+        emu.toggleMuted();
+      }
+      var swapIframe = viewportEl && viewportEl.querySelector('.swap-frame');
+      if (swapIframe && swapIframe.contentWindow && swapIframe.contentWindow.EJS_emulator) {
+        var sEmu = swapIframe.contentWindow.EJS_emulator;
+        if (typeof sEmu.setVolume === 'function') sEmu.setVolume(isMuted ? 0 : 1);
+      }
+    } catch (_err) { /* ignore cross-context audio block */ }
+  }
+  if (muteBtn) {
+    muteBtn.addEventListener('click', function () {
+      applyEmulatorMute(!isMuted);
     });
   }
 
@@ -2093,7 +2208,7 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
     });
   }
 
-  /* ── Controls Modal ── */
+  /* ── Controls Modal & Shortcuts (Esc / M) ── */
   function toggleModal(open) {
     if (modalBg) modalBg.classList.toggle('open', !!open);
   }
@@ -2105,15 +2220,24 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
     });
   }
   window.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape') toggleModal(false);
+    if (ev.key === 'Escape') {
+      toggleModal(false);
+      return;
+    }
+    var ae = document.activeElement;
+    var tag = ae && ae.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if ((ev.key === 'm' || ev.key === 'M' || ev.code === 'KeyM') && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      applyEmulatorMute(!isMuted);
+    }
   });
 
   /* ── Copy Invite Link & Fullscreen ── */
   if (copyBtn) {
     copyBtn.addEventListener('click', function () {
       if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(function () {});
-      copyBtn.textContent = '✓ Ссылка скопирована';
-      setTimeout(function () { copyBtn.textContent = '🔗 Позвать друга'; }, 1800);
+      copyBtn.innerHTML = ICO_CHECK + ' Ссылка скопирована';
+      setTimeout(function () { copyBtn.innerHTML = ICO_LINK + ' Позвать друга'; }, 1800);
     });
   }
   if (fsBtn && shellEl) {
@@ -2144,22 +2268,58 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
   pollGamepad();
   setInterval(pollGamepad, 2500);
 
-  /* ── EmulatorJS Native Boot ── */
+  /* ── EmulatorJS Native Boot (Same-Origin Proxy + jsDelivr Mirror + Visible Loader) ── */
   function loadEmulatorNative(coreName, gameUrl, gameName, accentColor) {
     bootedNative = true;
     if (promptEl) promptEl.style.display = 'none';
-    window.EJS_player = '#ejsGame';
-    window.EJS_core = coreName;
-    window.EJS_gameUrl = gameUrl;
-    window.EJS_gameName = gameName;
-    window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
-    window.EJS_language = 'ru-RU';
-    window.EJS_color = accentColor || '#00f0ff';
-    window.EJS_startOnLoaded = true;
+    var ejsHost = document.getElementById('ejsGame');
+    if (ejsHost) {
+      ejsHost.innerHTML =
+        '<div id="ejsBootSplash" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#070511;color:#e2e8f0;font-family:JetBrains Mono,monospace;font-size:13px;z-index:2;text-align:center;padding:20px">' +
+          '<div style="width:28px;height:28px;border:2.5px solid rgba(0,240,255,.25);border-top-color:#00f0ff;border-radius:50%;animation:ejsSpin .8s linear infinite"></div>' +
+          '<div style="font-weight:700;color:#fff">Загружаем ядро ' + String(coreName || '').toUpperCase() + ' и картридж…</div>' +
+          '<div id="ejsBootSub" style="font-size:11.5px;color:#94a3b8">Через прокси сайта (без блокировок CDN)</div>' +
+        '</div>' +
+        '<style>@keyframes ejsSpin{to{transform:rotate(360deg)}}</style>';
+    }
 
-    var script = document.createElement('script');
-    script.src = 'https://cdn.emulatorjs.org/stable/data/loader.js';
-    document.body.appendChild(script);
+    var mirrors = [
+      window.location.origin + '/api/arcade/ejs/',
+      'https://cdn.jsdelivr.net/gh/EmulatorJS/EmulatorJS@latest/data/',
+      'https://cdn.emulatorjs.org/stable/data/',
+    ];
+
+    function bootWithMirror(idx) {
+      var base = mirrors[idx];
+      if (!base) {
+        var sub = document.getElementById('ejsBootSub');
+        if (sub) {
+          sub.style.color = '#fb7185';
+          sub.textContent = 'Не удалось загрузить эмулятор. Попробуйте обновить страницу.';
+        }
+        return;
+      }
+      window.EJS_player = '#ejsGame';
+      window.EJS_core = coreName;
+      window.EJS_gameUrl = gameUrl;
+      window.EJS_gameName = gameName;
+      window.EJS_pathtodata = base;
+      window.EJS_language = 'ru-RU';
+      window.EJS_color = accentColor || '#00f0ff';
+      window.EJS_startOnLoaded = true;
+
+      var script = document.createElement('script');
+      script.src = base + 'loader.js';
+      script.onerror = function () {
+        script.remove();
+        var sub = document.getElementById('ejsBootSub');
+        if (sub) sub.textContent = 'Переключаемся на резервное зеркало эмулятора…';
+        bootWithMirror(idx + 1);
+      };
+      document.body.appendChild(script);
+    }
+
+    bootWithMirror(0);
   }
 
   function detectCore(fileName) {
@@ -2180,11 +2340,19 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
     return map[ext] || '';
   }
 
+  function dockCoreSelectorInHeader() {
+    if (!coreSel || !coreDock) return;
+    if (coreSel.parentNode !== coreDock) {
+      coreSel.className = 'cab-core-select';
+      coreDock.appendChild(coreSel);
+    }
+    coreDock.style.display = 'inline-flex';
+  }
+
   function bootLocalFile(file) {
     if (!file) return;
-    if (activeBlobUrl) {
-      try { URL.revokeObjectURL(activeBlobUrl); } catch (_err) { /* ignore */ }
-    }
+    lastLocalFile = file;
+    var prevBlobUrl = activeBlobUrl;
     var blobUrl = URL.createObjectURL(file);
     activeBlobUrl = blobUrl;
 
@@ -2195,6 +2363,9 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
 
     if (titleEl) titleEl.textContent = file.name.replace(/\\.[a-z0-9]{2,5}$/i, '');
     if (authorEl) authorEl.textContent = 'Локальный картридж (' + selectedCore + ')';
+
+    // Always keep #crtLocalCore visible in header bar for subsequent «Свой ROM» swaps!
+    dockCoreSelectorInHeader();
 
     if (!bootedNative) {
       loadEmulatorNative(selectedCore, blobUrl, file.name, cfg.accent);
@@ -2208,40 +2379,58 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
     var oldSwap = viewportEl.querySelector('.swap-frame');
     if (oldSwap) oldSwap.remove();
 
+    var swapEjsBase = window.location.origin + '/api/arcade/ejs/';
     var swapCfg = JSON.stringify({
       core: selectedCore,
       url: blobUrl,
       name: file.name,
       color: cfg.accent || '#00f0ff',
+      ejsBase: swapEjsBase,
     }).replace(/</g, '\\\\u003c');
 
     var frameDoc =
       '<!doctype html><html><head><meta charset="utf-8"><style>' +
-      'html,body,#g{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}' +
+      'html,body,#g{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;color:#e5e7eb;font-family:monospace}' +
       '</style></head><body><div id="g"></div><' + 'script>' +
       'var c=' + swapCfg + ';' +
       'window.EJS_player="#g";' +
       'window.EJS_core=c.core;' +
       'window.EJS_gameUrl=c.url;' +
       'window.EJS_gameName=c.name;' +
-      'window.EJS_pathtodata="https://cdn.emulatorjs.org/stable/data/";' +
+      'window.EJS_pathtodata=c.ejsBase;' +
       'window.EJS_language="ru-RU";' +
       'window.EJS_color=c.color;' +
       'window.EJS_startOnLoaded=true;' +
-      '<' + '/script><' + 'script src="https://cdn.emulatorjs.org/stable/data/loader.js"><' + '/script>' +
+      '<' + '/script><' + 'script src="' + swapEjsBase + 'loader.js"><' + '/script>' +
       '</body></html>';
 
     var iframe = document.createElement('iframe');
     iframe.className = 'swap-frame';
     iframe.setAttribute('allow', 'fullscreen; gamepad; autoplay');
     iframe.setAttribute('allowfullscreen', 'true');
+    // Defer URL.revokeObjectURL until the new iframe fires load
+    if (prevBlobUrl) {
+      (function (oldUrl) {
+        var revoked = false;
+        function revokeOld() {
+          if (revoked) return;
+          revoked = true;
+          try { URL.revokeObjectURL(oldUrl); } catch (_err) { /* ignore */ }
+        }
+        iframe.addEventListener('load', revokeOld, { once: true });
+        setTimeout(revokeOld, 15000);
+      })(prevBlobUrl);
+    }
     iframe.srcdoc = frameDoc;
     viewportEl.insertBefore(iframe, viewportEl.firstChild);
   }
 
   /* ── Local File Swap & Drag-and-Drop Anywhere in Cabinet ── */
   if (swapBtn && swapInput) {
-    swapBtn.addEventListener('click', function () { swapInput.click(); });
+    swapBtn.addEventListener('click', function () {
+      dockCoreSelectorInHeader();
+      swapInput.click();
+    });
   }
   if (pickBtn && swapInput) {
     pickBtn.addEventListener('click', function () { swapInput.click(); });
@@ -2249,6 +2438,12 @@ export const ARCADE_PLAY_CLIENT_SCRIPT = `(function () {
   if (swapInput) {
     swapInput.addEventListener('change', function () {
       if (swapInput.files && swapInput.files[0]) bootLocalFile(swapInput.files[0]);
+      swapInput.value = '';
+    });
+  }
+  if (coreSel) {
+    coreSel.addEventListener('change', function () {
+      if (lastLocalFile) bootLocalFile(lastLocalFile);
     });
   }
   if (stageEl) {
@@ -2328,20 +2523,38 @@ ${ARCADE_FONT_LINKS}
 <body class="crt-on" style="--ac:${escape(consoleMeta.accent)}">
 <header class="cab-bar">
   <div class="cab-bar-l">
-    <a class="cab-btn" href="/arcade">← Назад в Аркаду</a>
-    <span class="cab-console-badge">${consoleMeta.icon} ${escape(localOnly ? 'LOCAL SLOT' : consoleMeta.name)}</span>
+    <a class="cab-btn" href="/arcade">${arcSvg('arrowLeft', 14)} Назад в Аркаду</a>
+    <span class="cab-console-badge">${arcSvg('chip', 13)} ${escape(localOnly ? 'LOCAL SLOT' : consoleMeta.name)}</span>
     <div class="cab-title-box">
       <span class="cab-game-title" id="cabGameTitle">${escape(displayTitle)}</span>
       <span class="cab-game-author" id="cabGameAuthor">${escape(displayAuthor)}</span>
     </div>
   </div>
   <div class="cab-bar-r">
+    <span class="cab-kbd-hint" title="M — переключить звук · Esc — выход из полного экрана / закрыть окно"><kbd>M</kbd> Звук · <kbd>Esc</kbd> Выход</span>
     <span class="cab-pad-pill" id="playPadPill"><i></i><span id="playPadLbl">Геймпад</span></span>
-    <button type="button" class="cab-btn active" id="playCrtBtn">📺 CRT: ВКЛ</button>
-    <button type="button" class="cab-btn" id="playCtrlBtn">🎮 Управление</button>
-    <button type="button" class="cab-btn" id="playSwapBtn">💾 Свой ROM</button>
-    <button type="button" class="cab-btn" id="playCopyBtn">🔗 Позвать друга</button>
-    <button type="button" class="cab-btn" id="playFsBtn">⛶ Полный экран</button>
+    <button type="button" class="cab-btn" id="playMuteBtn" title="Включить / выключить звук (M)">${arcSvg('volume', 14)} Звук</button>
+    <button type="button" class="cab-btn active" id="playCrtBtn">${arcSvg('tv', 14)} CRT: ВКЛ</button>
+    <button type="button" class="cab-btn" id="playCtrlBtn">${arcSvg('gamepad', 14)} Управление</button>
+    <span class="cab-core-dock" id="cabCoreDock" style="display:${localOnly ? 'none' : 'inline-flex'}">${
+      localOnly
+        ? ''
+        : `<select id="crtLocalCore" class="cab-core-select" aria-label="Ядро консоли для своего ROM" title="Консоль для «Свой ROM» (.zip/.bin)">
+            <option value="auto">Ядро: Авто</option>
+            <option value="nes">NES / Денди</option>
+            <option value="segaMD">Sega Mega Drive</option>
+            <option value="snes">Super Nintendo</option>
+            <option value="gba">Game Boy Advance</option>
+            <option value="gb">Game Boy / Color</option>
+            <option value="segaMS">Sega Master System</option>
+            <option value="n64">Nintendo 64</option>
+            <option value="nds">Nintendo DS</option>
+            <option value="psx">PlayStation 1</option>
+          </select>`
+    }</span>
+    <button type="button" class="cab-btn" id="playSwapBtn">${arcSvg('cart', 14)} Свой ROM</button>
+    <button type="button" class="cab-btn" id="playCopyBtn">${arcSvg('link', 14)} Позвать друга</button>
+    <button type="button" class="cab-btn" id="playFsBtn">${arcSvg('fullscreen', 14)} Полный экран</button>
   </div>
 </header>
 
@@ -2352,7 +2565,7 @@ ${ARCADE_FONT_LINKS}
       ${
         localOnly
           ? `<div class="crt-local-prompt" id="crtLocalPrompt">
-              <div style="font-size:44px">💾</div>
+              <div style="color:#00f0ff">${arcSvg('cart', 44)}</div>
               <h2>ВСТАВЬ СВОЙ ROM-КАРТРИДЖ</h2>
               <p>Перетащи файл (.nes, .sfc, .md, .gba, .gbc, .sms, .n64, .nds, .iso, .chd, .zip) прямо на этот экран CRT или выбери с компьютера — игра запустится 100% локально.</p>
               <div class="crt-local-controls">
@@ -2368,7 +2581,7 @@ ${ARCADE_FONT_LINKS}
                   <option value="nds">Nintendo DS</option>
                   <option value="psx">PlayStation 1</option>
                 </select>
-                <button type="button" class="crt-pick-btn" id="crtLocalPickBtn">📂 ВЫБРАТЬ ROM</button>
+                <button type="button" class="crt-pick-btn" id="crtLocalPickBtn">${arcSvg('folder', 15)} ВЫБРАТЬ ROM</button>
               </div>
             </div>`
           : ''
@@ -2391,8 +2604,8 @@ ${ARCADE_FONT_LINKS}
 <div class="arc-modal-bg" id="playCtrlModal" role="dialog" aria-modal="true" aria-labelledby="playCtrlTitle">
   <div class="arc-modal">
     <div class="arc-modal-head">
-      <h3 id="playCtrlTitle">🎮 УПРАВЛЕНИЕ В КАБИНЕТЕ</h3>
-      <button type="button" class="cab-btn" id="playCtrlClose">✕ Закрыть</button>
+      <h3 id="playCtrlTitle">${arcSvg('gamepad', 16)} УПРАВЛЕНИЕ В КАБИНЕТЕ</h3>
+      <button type="button" class="cab-btn" id="playCtrlClose">${arcSvg('close', 14)} Закрыть</button>
     </div>
     <div class="arc-key-grid">
       <div class="arc-key-row"><span>Крестовина / Движение</span><kbd>↑↓←→ / WASD</kbd></div>
@@ -2422,6 +2635,9 @@ export const ARCADE_CLASSIC_CLIENT_SCRIPT = `(function () {
   'use strict';
 
   var CRT_KEY = 'arcade_crt_mode';
+  var ICO_TV = '<svg class="arc-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><polyline points="17 2 12 5 7 2"/></svg>';
+  var ICO_LINK = '<svg class="arc-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+  var ICO_CHECK = '<svg class="arc-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
   var crtBtn = document.getElementById('clsCrtBtn');
   var copyBtn = document.getElementById('clsCopyBtn');
   var fsBtn = document.getElementById('clsFsBtn');
@@ -2433,7 +2649,7 @@ export const ARCADE_CLASSIC_CLIENT_SCRIPT = `(function () {
     document.body.classList.toggle('crt-on', !!on);
     if (crtBtn) {
       crtBtn.classList.toggle('active', !!on);
-      crtBtn.textContent = on ? '📺 CRT: ВКЛ' : '📺 CRT: ВЫКЛ';
+      crtBtn.innerHTML = ICO_TV + (on ? ' CRT: ВКЛ' : ' CRT: ВЫКЛ');
     }
     try { localStorage.setItem(CRT_KEY, on ? '1' : '0'); } catch (_err) { /* ignore */ }
   }
@@ -2449,8 +2665,8 @@ export const ARCADE_CLASSIC_CLIENT_SCRIPT = `(function () {
   if (copyBtn) {
     copyBtn.addEventListener('click', function () {
       if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(function () {});
-      copyBtn.textContent = '✓ Ссылка скопирована';
-      setTimeout(function () { copyBtn.textContent = '🔗 Скопировать ссылку'; }, 1800);
+      copyBtn.innerHTML = ICO_CHECK + ' Ссылка скопирована';
+      setTimeout(function () { copyBtn.innerHTML = ICO_LINK + ' Скопировать ссылку'; }, 1800);
     });
   }
   if (fsBtn && shellEl) {
@@ -2495,18 +2711,19 @@ ${ARCADE_FONT_LINKS}
 <body style="--ac:${escape(classic.accent)}">
 <header class="cab-bar">
   <div class="cab-bar-l">
-    <a class="cab-btn" href="/arcade">← В Аркадный зал</a>
-    <span class="cab-console-badge">${classic.icon} ${escape(classic.badge)}</span>
+    <a class="cab-btn" href="/arcade">${arcSvg('arrowLeft', 14)} В Аркадный зал</a>
+    <span class="cab-console-badge">${arcSvg('gamepad', 13)} ${escape(classic.badge)}</span>
     <div class="cab-title-box">
       <span class="cab-game-title">${escape(classic.title)}</span>
       <span class="cab-game-author">${escape(classic.year)} · ${escape(classic.genre)}</span>
     </div>
   </div>
   <div class="cab-bar-r">
+    <span class="cab-kbd-hint" title="Esc — освободить курсор или выйти из полного экрана; M — звук внутри игры"><kbd>M</kbd> Звук · <kbd>Esc</kbd> Выход</span>
     <span class="cab-pad-pill" id="clsPadPill"><i></i><span id="clsPadLbl">Геймпад</span></span>
-    <button type="button" class="cab-btn" id="clsCrtBtn">📺 CRT: ВЫКЛ</button>
-    <button type="button" class="cab-btn" id="clsCopyBtn">🔗 Скопировать ссылку</button>
-    <button type="button" class="cab-btn" id="clsFsBtn">⛶ Полный экран</button>
+    <button type="button" class="cab-btn" id="clsCrtBtn">${arcSvg('tv', 14)} CRT: ВЫКЛ</button>
+    <button type="button" class="cab-btn" id="clsCopyBtn">${arcSvg('link', 14)} Скопировать ссылку</button>
+    <button type="button" class="cab-btn" id="clsFsBtn">${arcSvg('fullscreen', 14)} Полный экран</button>
   </div>
 </header>
 

@@ -173,42 +173,192 @@ async function callGroqTextAssist(
   }
 }
 
+const POLLINATIONS_MODELS = ['openai', 'mistral', 'llama', 'deepseek'] as const;
+
 async function callPollinationsTextAssist(
   systemPrompt: string,
   userText: string,
-): Promise<string> {
-  const seed = Math.floor(Math.random() * 1_000_000) + 1;
-  const response = await fetchWithTimeout(
-    POLLINATIONS_TEXT_ENDPOINT,
-    {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'text/plain, application/json',
+): Promise<string | null> {
+  for (const model of POLLINATIONS_MODELS) {
+    try {
+      const seed = Math.floor(Math.random() * 1_000_000) + 1;
+      const response = await fetchWithTimeout(
+        POLLINATIONS_TEXT_ENDPOINT,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            accept: 'text/plain, application/json',
+          },
+          body: JSON.stringify({
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userText },
+            ],
+            model,
+            seed,
+          }),
+        },
+        POLLINATIONS_TIMEOUT_MS,
+      );
+
+      if (!response.ok) continue;
+      const rawBody = await response.text();
+      const contentType = response.headers.get('content-type') ?? '';
+      const extracted = extractPollinationsText(rawBody, contentType);
+      if (extracted && !/^error\b|payment required|rate limit/i.test(extracted)) {
+        return extracted;
+      }
+    } catch {
+      // try next free model
+    }
+  }
+  return null;
+}
+
+async function callGoogleTranslateGtx(text: string, targetLang: 'en' | 'ru'): Promise<string | null> {
+  try {
+    const chunks = text.split(/\n{2,}/);
+    const outChunks: string[] = [];
+    for (const chunk of chunks) {
+      const trimmed = chunk.trim();
+      if (!trimmed) continue;
+      const url =
+        `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(trimmed.slice(0, 2800))}`;
+      const res = await fetchWithTimeout(url, { method: 'GET' }, 8_000);
+      if (!res.ok) return null;
+      const data: unknown = await res.json();
+      if (!Array.isArray(data) || !Array.isArray(data[0])) return null;
+      const translated = (data[0] as unknown[])
+        .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+        .join('')
+        .trim();
+      if (translated) outChunks.push(translated);
+    }
+    return outChunks.length > 0 ? outChunks.join('\n\n') : null;
+  } catch {
+    return null;
+  }
+}
+
+async function callMyMemoryTranslate(text: string, targetLang: 'en' | 'ru'): Promise<string | null> {
+  try {
+    const pair = targetLang === 'en' ? 'ru|en' : 'en|ru';
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 480))}&langpair=${pair}`;
+    const res = await fetchWithTimeout(url, { method: 'GET' }, 7_000);
+    if (!res.ok) return null;
+    const data: unknown = await res.json();
+    if (!isRecord(data) || !isRecord(data['responseData'])) return null;
+    const translated = data['responseData']['translatedText'];
+    return typeof translated === 'string' && translated.trim() ? translated.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+interface YandexSpellHint {
+  pos?: number;
+  len?: number;
+  s?: string[];
+}
+
+async function callYandexSpeller(text: string): Promise<string | null> {
+  try {
+    const res = await fetchWithTimeout(
+      'https://speller.yandex.net/services/spellservice.json/checkText',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded; charset=utf-8' },
+        body: `lang=ru,en&options=518&text=${encodeURIComponent(text.slice(0, 4500))}`,
       },
-      body: JSON.stringify({
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userText },
-        ],
-        model: 'openai',
-        seed,
-      }),
-    },
-    POLLINATIONS_TIMEOUT_MS,
-  );
+      7_000,
+    );
+    if (!res.ok) return null;
+    const hints: unknown = await res.json();
+    if (!Array.isArray(hints)) return null;
+    if (hints.length === 0) return text;
 
-  const rawBody = await response.text();
-  if (!response.ok) {
-    throw new Error(`Бесплатный ИИ-провайдер вернул HTTP ${response.status}.`);
+    // Apply replacements from end to start so offsets stay exact
+    const sorted = (hints as YandexSpellHint[])
+      .filter((h) => typeof h.pos === 'number' && typeof h.len === 'number' && Array.isArray(h.s) && typeof h.s[0] === 'string')
+      .sort((a, b) => (b.pos ?? 0) - (a.pos ?? 0));
+
+    let fixed = text;
+    for (const h of sorted) {
+      const pos = h.pos!;
+      const len = h.len!;
+      const rep = h.s![0]!;
+      if (pos >= 0 && pos + len <= fixed.length) {
+        fixed = fixed.slice(0, pos) + rep + fixed.slice(pos + len);
+      }
+    }
+    return fixed;
+  } catch {
+    return null;
+  }
+}
+
+function runLocalSmartFallback(text: string, mode: AiTextMode): string {
+  const cleanTypography = (s: string): string =>
+    s
+      .replace(/[ \t]+/g, ' ')
+      .replace(/ +([,.;:!?])/g, '$1')
+      .replace(/([,.;:!?])([^\s\n.,;:!?)»"'\d])/g, '$1 $2')
+      .replace(/ - /g, ' — ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+  if (mode === 'improve' || mode === 'fix_grammar') {
+    return cleanTypography(text);
   }
 
-  const contentType = response.headers.get('content-type') ?? '';
-  const extracted = extractPollinationsText(rawBody, contentType);
-  if (!extracted) {
-    throw new Error('ИИ-провайдер вернул пустой ответ. Попробуйте ещё раз.');
+  const sentences = text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+
+  if (mode === 'shorten') {
+    if (sentences.length <= 2) return cleanTypography(text);
+    const keepCount = Math.max(1, Math.ceil(sentences.length * 0.5));
+    const scored = sentences.map((s, idx) => {
+      const words = s.toLowerCase().match(/[a-zа-яё0-9]{4,}/gi) ?? [];
+      const hasNum = /\d/.test(s) ? 2 : 0;
+      const leadBonus = idx === 0 ? 3 : 0;
+      return { idx, s, score: words.length + hasNum + leadBonus };
+    });
+    const picked = scored
+      .sort((a, b) => b.score - a.score)
+      .slice(0, keepCount)
+      .sort((a, b) => a.idx - b.idx)
+      .map((x) => x.s);
+    return cleanTypography(picked.join(' '));
   }
-  return extracted;
+
+  if (mode === 'outline') {
+    const top = sentences.slice(0, 8);
+    const lines = ['# План материала', ''];
+    top.forEach((s, i) => {
+      const head = s.length > 96 ? `${s.slice(0, 93).trim()}…` : s;
+      lines.push(`## ${i + 1}. ${head}`);
+      lines.push(`- Ключевой тезис и детализация пункта ${i + 1}`);
+    });
+    return lines.join('\n');
+  }
+
+  if (mode === 'titles_youtube') {
+    const topic = (sentences[0] ?? text).replace(/[.!?]+$/, '').slice(0, 56).trim();
+    return [
+      `1. ${topic}: полный разбор за 5 минут`,
+      `2. Почему про «${topic}» говорят все в 2026`,
+      `3. Как на самом деле работает ${topic} — тестируем вживую`,
+      `4. 5 главных фишек: ${topic}`,
+      `5. Я проверил «${topic}» — честный итог без воды`,
+      `6. Главная ошибка новичков в теме «${topic}»`,
+      `7. ${topic} — от нуля до про-результата`,
+    ].join('\n');
+  }
+
+  return cleanTypography(text);
 }
 
 export async function runFreeAiTextAssist(
@@ -228,9 +378,26 @@ export async function runFreeAiTextAssist(
     throw new Error('Текст для ИИ-обработки не может быть пустым.');
   }
 
+  // 1) Fast dedicated zero-402 paths for Translation & Russian/English Spellcheck
+  if (mode === 'translate_en' || mode === 'translate_ru') {
+    const tl = mode === 'translate_en' ? 'en' : 'ru';
+    const gtx = await callGoogleTranslateGtx(normalized, tl);
+    if (gtx) return { result: gtx, provider: 'google-translate' };
+    const mm = await callMyMemoryTranslate(normalized, tl);
+    if (mm) return { result: mm, provider: 'mymemory' };
+  }
+
+  if (mode === 'fix_grammar') {
+    const speller = await callYandexSpeller(normalized);
+    if (speller) {
+      return { result: runLocalSmartFallback(speller, 'fix_grammar'), provider: 'yandex-speller' };
+    }
+  }
+
   const systemPrompt = AI_TEXT_SYSTEM_PROMPTS[mode];
   const temperature = AI_TEXT_TEMPERATURES[mode];
 
+  // 2) Optional Groq fast-path if server configured GROQ_API_KEY
   const groqKey = process.env['GROQ_API_KEY']?.trim();
   if (groqKey) {
     const groqResult = await callGroqTextAssist(groqKey, systemPrompt, normalized, temperature);
@@ -239,8 +406,15 @@ export async function runFreeAiTextAssist(
     }
   }
 
+  // 3) Keyless multi-model Pollinations cascade
   const pollinationsResult = await callPollinationsTextAssist(systemPrompt, normalized);
-  return { result: pollinationsResult, provider: 'pollinations' };
+  if (pollinationsResult) {
+    return { result: pollinationsResult, provider: 'pollinations' };
+  }
+
+  // 4) Guaranteed zero-failure local + Yandex Speller fallback (never throws HTTP 402!)
+  const preCleaned = mode === 'improve' ? ((await callYandexSpeller(normalized)) ?? normalized) : normalized;
+  return { result: runLocalSmartFallback(preCleaned, mode), provider: 'local-nlp' };
 }
 
 export const STUDIO_AI_CLIENT_SCRIPT: string = String.raw`(function () {

@@ -2937,85 +2937,329 @@ body[data-game="tierlist"] .pr-modal { background: #141827; border-color: #facc1
 `,
   },
 
-  /* ── 26. KARAOKE: Неоновый Караоке-Клуб Токио (KTV VIP: неон-розовый + бирюзовый, диско-шар) ── */
+  /* ── 26. KARAOKE: Shibuya Velvet & Smoked Brass VIP KTV Lounge (обсидиан + тёплая латунь + бархатный рубин) ── */
   karaoke: {
-    label: '🎤 Неоновый Караоке-Клуб KTV',
-    themeColor: '#db2777',
+    label: '🎙️ Shibuya Velvet KTV Lounge',
+    themeColor: '#9f1239',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Orbitron:wght@700;800', 'Russo One']),
+    fontLink: buildFontLink(['Manrope:wght@400;500;600;700;800', 'Unbounded:wght@500;600;700;800']),
     mastheadHtml:
       '<div class="mh-kar">' +
-        '<span class="mh-kar-badge">VIP KTV · LIVE</span>' +
-        '<span class="mh-kar-title">🎤 КАРАОКЕ-КЛУБ</span>' +
+        '<span class="mh-kar-rule" aria-hidden="true"></span>' +
+        '<div class="mh-kar-plaque">' +
+          '<span class="mh-kar-dot" aria-hidden="true"></span>' +
+          '<span class="mh-kar-kicker">SHIBUYA · VIP SUITE</span>' +
+          '<span class="mh-kar-sep" aria-hidden="true">/</span>' +
+          '<span class="mh-kar-title">VELVET KTV LOUNGE</span>' +
+          '<span class="mh-kar-tag">HI-FI · LIVE</span>' +
+        '</div>' +
+        '<span class="mh-kar-rule" aria-hidden="true"></span>' +
       '</div>',
     sceneHtml:
-      '<div class="kar-scene-beam kar-beam-l"></div>' +
-      '<div class="kar-scene-beam kar-beam-r"></div>' +
-      '<div class="kar-scene-floor"></div>',
+      '<div class="kar-velvet-vig"></div>' +
+      '<div class="kar-velvet-grain"></div>',
     css: `
 body[data-game="karaoke"] {
-  --bg: #12041f;
-  --ac: #ec4899 !important;
-  --ac2: #22d3ee !important;
-  --ink: #fdf2f8;
-  --muted: #c4b5fd;
-  --line: rgba(236, 72, 153, 0.32);
-  --panel: rgba(24, 9, 44, 0.88);
-  --drawer-bg: rgba(18, 6, 33, 0.96);
-  --display: 'Russo One', 'Orbitron', sans-serif;
-  --btn-depth: #831843;
+  --bg: #09070c;
+  --ac: #f0c674 !important;
+  --ac2: #f43f5e !important;
+  --ink: #faf6ef;
+  --muted: #a89eb0;
+  --line: rgba(255, 244, 228, 0.10);
+  --panel: rgba(18, 14, 23, 0.90);
+  --panel-hi: rgba(26, 20, 34, 0.94);
+  --hud-bg: rgba(14, 11, 18, 0.92);
+  --hud-border: rgba(240, 198, 116, 0.22);
+  --hud-ink: #faf6ef;
+  --drawer-bg: #0e0b13;
+  --stage-max: min(1260px, 96vw);
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', 'Inter', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+  --red: #f43f5e;
+  --gold: #f0c674;
+  --btn-depth: #6e0d28;
+  color: var(--ink);
 }
 body[data-game="karaoke"] .pr-bg {
   background:
-    radial-gradient(55% 48% at 18% 12%, rgba(236, 72, 153, 0.28), transparent 64%),
-    radial-gradient(50% 45% at 84% 16%, rgba(34, 211, 238, 0.24), transparent 62%),
-    radial-gradient(60% 45% at 50% 96%, rgba(168, 85, 247, 0.22), transparent 68%),
-    #12041f;
+    radial-gradient(58% 48% at 14% 6%, rgba(240, 198, 116, 0.11), transparent 64%),
+    radial-gradient(54% 46% at 88% 10%, rgba(190, 18, 60, 0.14), transparent 64%),
+    radial-gradient(72% 42% at 50% 100%, rgba(18, 14, 23, 0.94), transparent 76%),
+    linear-gradient(180deg, #120e17 0%, #09070c 58%, #07050a 100%);
 }
-.kar-scene-beam {
-  position: absolute; top: -18%; width: 34vw; height: 90vh;
-  filter: blur(22px); opacity: 0.26; transform-origin: top center;
-  animation: karSweep 9s ease-in-out infinite alternate;
+.kar-velvet-vig {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 78% 72% at 50% 44%, transparent 38%, rgba(6, 4, 9, 0.72) 100%);
 }
-.kar-beam-l { left: 6%; background: linear-gradient(180deg, rgba(236, 72, 153, 0.85), transparent 80%); transform: rotate(-16deg); }
-.kar-beam-r { right: 6%; background: linear-gradient(180deg, rgba(34, 211, 238, 0.85), transparent 80%); transform: rotate(16deg); animation-delay: -4.5s; }
-@keyframes karSweep {
-  from { transform: rotate(-18deg); }
-  to { transform: rotate(18deg); }
+.kar-velvet-grain {
+  position: absolute; inset: 0; opacity: 0.036;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 140px 140px;
+  mix-blend-mode: overlay;
 }
-.kar-scene-floor {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 28vh;
-  background: radial-gradient(ellipse at 50% 100%, rgba(236, 72, 153, 0.2), transparent 72%);
+body[data-game="karaoke"] .pr-layout,
+body[data-game="karaoke"] .p-stage {
+  max-width: min(1260px, 96vw);
+}
+body[data-game="karaoke"] .pr-stage {
+  width: 100%;
+  gap: 12px;
+}
+body[data-game="karaoke"] .pr-masthead {
+  min-height: 38px;
 }
 .mh-kar {
-  display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
-  padding: 9px 22px; border-radius: 999px;
-  background: linear-gradient(135deg, rgba(46, 12, 74, 0.94), rgba(14, 29, 58, 0.94));
-  border: 2px solid rgba(236, 72, 153, 0.65);
-  box-shadow: 0 0 28px rgba(236, 72, 153, 0.34), inset 0 0 18px rgba(34, 211, 238, 0.16);
+  display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%;
 }
-.mh-kar-badge {
-  padding: 3px 9px; border-radius: 999px; font-family: 'Orbitron', monospace; font-size: 10px; font-weight: 800;
-  background: linear-gradient(90deg, #ec4899, #22d3ee); color: #0b0416; letter-spacing: 0.08em;
+.mh-kar-rule {
+  flex: 1; height: 1px; max-width: 190px;
+  background: linear-gradient(90deg, transparent, rgba(240, 198, 116, 0.34), transparent);
+}
+.mh-kar-plaque {
+  display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  padding: 7px 18px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(22, 17, 29, 0.90), rgba(12, 9, 16, 0.94));
+  border: 1px solid rgba(240, 198, 116, 0.24);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 244, 228, 0.08);
+  backdrop-filter: blur(14px);
+}
+.mh-kar-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  background: #f43f5e;
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.72);
+  animation: karVelvetPulse 2.4s ease-in-out infinite alternate;
+}
+@keyframes karVelvetPulse {
+  from { opacity: 0.55; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1.08); }
+}
+.mh-kar-kicker {
+  font-family: var(--mono); font-size: 10px; font-weight: 700;
+  letter-spacing: 0.16em; text-transform: uppercase; color: #f0c674;
+}
+.mh-kar-sep {
+  color: rgba(255, 244, 228, 0.22); font-family: var(--mono); font-size: 11px;
 }
 .mh-kar-title {
-  font-family: 'Russo One', 'Orbitron', sans-serif; font-size: clamp(16px, 2.5vw, 24px); letter-spacing: 0.06em;
-  color: #ffffff; text-shadow: 0 0 18px rgba(236, 72, 153, 0.6);
+  font-family: var(--display); font-size: clamp(12.5px, 1.55vw, 15.5px); font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; color: #faf6ef;
+}
+.mh-kar-tag {
+  padding: 2px 8px; border-radius: 999px;
+  background: rgba(190, 18, 60, 0.22); border: 1px solid rgba(244, 63, 94, 0.36);
+  font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+  letter-spacing: 0.14em; color: #fda4af;
+}
+body[data-game="karaoke"] .pr-top,
+body[data-game="karaoke"] .p-top {
+  background: linear-gradient(180deg, rgba(9, 7, 12, 0.74) 0%, rgba(9, 7, 12, 0) 100%);
+  padding-top: 12px; padding-bottom: 8px;
+}
+body[data-game="karaoke"] .pr-title-pill {
+  background: linear-gradient(180deg, rgba(24, 18, 31, 0.94), rgba(14, 11, 18, 0.94));
+  border: 1px solid rgba(240, 198, 116, 0.32);
+  border-radius: 10px;
+  color: #faf6ef;
+  font-family: var(--display); font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(240, 198, 116, 0.15);
+}
+body[data-game="karaoke"] .pr-code-pill {
+  background: rgba(14, 11, 18, 0.92);
+  border: 1px solid rgba(240, 198, 116, 0.28);
+  border-radius: 10px;
+  color: #f0c674;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.40);
+}
+body[data-game="karaoke"] .pr-code-pill:hover {
+  background: rgba(24, 19, 30, 0.96);
+  border-color: rgba(240, 198, 116, 0.62);
+  color: #fbe1a8;
+}
+body[data-game="karaoke"] .pr-chip {
+  background: rgba(14, 11, 18, 0.88);
+  border: 1px solid rgba(255, 244, 228, 0.11);
+  border-radius: 10px;
+  color: #ede6dc;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 244, 228, 0.05);
+}
+body[data-game="karaoke"] .pr-chip:hover {
+  background: rgba(24, 19, 31, 0.94);
+  border-color: rgba(240, 198, 116, 0.44);
+  color: #faf6ef;
+}
+body[data-game="karaoke"] .pr-unread-dot {
+  background: #f43f5e;
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.72);
+}
+body[data-game="karaoke"] .pr-chat-pill.has-unread {
+  border-color: rgba(244, 63, 94, 0.75) !important;
+  box-shadow: 0 0 16px rgba(190, 18, 60, 0.36);
+}
+body[data-game="karaoke"] .pr-floating-dock {
+  left: 14px; bottom: 14px; gap: 7px;
+}
+body[data-game="karaoke"] .p-dock,
+body[data-game="karaoke"] .pr-floating-crew,
+body[data-game="karaoke"] .pr-quick-react-btn {
+  background: rgba(14, 11, 18, 0.92);
+  border: 1px solid rgba(240, 198, 116, 0.22);
+  color: #faf6ef;
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 244, 228, 0.06);
+}
+body[data-game="karaoke"] .pr-floating-crew {
+  padding: 5px 10px 5px 7px; font-size: 11px;
+}
+body[data-game="karaoke"] .pr-quick-react-btn {
+  width: 34px; height: 34px; font-size: 15px; color: #f0c674;
+}
+body[data-game="karaoke"] .pr-floating-crew:hover,
+body[data-game="karaoke"] .pr-quick-react-btn:hover {
+  background: rgba(22, 17, 29, 0.96);
+  border-color: rgba(240, 198, 116, 0.54);
+}
+body[data-game="karaoke"] .pr-quick-react-pop {
+  background: rgba(14, 11, 18, 0.96);
+  border: 1px solid rgba(240, 198, 116, 0.26);
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68);
 }
 body[data-game="karaoke"] .p-card {
-  background: rgba(24, 9, 44, 0.88);
-  border: 1.5px solid rgba(236, 72, 153, 0.34);
+  background: linear-gradient(180deg, rgba(20, 15, 26, 0.90) 0%, rgba(13, 10, 18, 0.94) 100%);
+  border: 1px solid rgba(255, 244, 228, 0.10);
   border-radius: 16px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52), 0 0 24px rgba(34, 211, 238, 0.1);
+  color: #faf6ef;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 244, 228, 0.06);
+}
+body[data-game="karaoke"] .p-card-glow {
+  border-color: rgba(240, 198, 116, 0.28);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.60), 0 0 32px rgba(240, 198, 116, 0.08);
+}
+body[data-game="karaoke"] .p-h1,
+body[data-game="karaoke"] .p-h2 {
+  color: #faf6ef; letter-spacing: -0.01em;
+}
+body[data-game="karaoke"] .p-sub { color: #a89eb0; }
+body[data-game="karaoke"] .p-label { color: #a89eb0; letter-spacing: 0.12em; }
+body[data-game="karaoke"] .p-btn {
+  border-radius: 10px; font-weight: 700; letter-spacing: 0.01em;
 }
 body[data-game="karaoke"] .p-btn-primary {
-  background: linear-gradient(135deg, #ec4899, #8b5cf6, #22d3ee); color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+  color: #faf6ef;
+  border: 1px solid rgba(240, 198, 116, 0.34);
+  box-shadow: 0 3px 0 #6e0d28, 0 10px 24px rgba(190, 18, 60, 0.34), inset 0 1px 0 rgba(255, 244, 228, 0.22);
+  text-shadow: 0 1px 2px rgba(9, 7, 12, 0.45);
 }
-body[data-game="karaoke"] .pr-drawer { border-left: 2px solid #ec4899; background: #140726; }
-body[data-game="karaoke"] .pr-chat-log { background: #0c0418; border-color: rgba(236, 72, 153, 0.22); }
-body[data-game="karaoke"] .pr-modal { background: #180930; border-color: #ec4899; }
+body[data-game="karaoke"] .p-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  border-color: rgba(240, 198, 116, 0.56);
+  box-shadow: 0 4px 0 #6e0d28, 0 12px 28px rgba(244, 63, 94, 0.42), inset 0 1px 0 rgba(255, 244, 228, 0.28);
+}
+body[data-game="karaoke"] .p-btn-ghost,
+body[data-game="karaoke"] .p-btn-sec {
+  background: rgba(255, 244, 228, 0.045);
+  border: 1px solid rgba(255, 244, 228, 0.11);
+  color: #ede6dc;
+}
+body[data-game="karaoke"] .p-btn-ghost:hover:not(:disabled),
+body[data-game="karaoke"] .p-btn-sec:hover:not(:disabled) {
+  background: rgba(240, 198, 116, 0.10);
+  border-color: rgba(240, 198, 116, 0.40);
+  color: #faf6ef;
+}
+body[data-game="karaoke"] .p-badge,
+body[data-game="karaoke"] .p-pill {
+  background: rgba(255, 244, 228, 0.055);
+  border: 1px solid rgba(240, 198, 116, 0.20);
+  color: #f3ece2;
+}
+body[data-game="karaoke"] .p-timer {
+  background: rgba(240, 198, 116, 0.12);
+  border-color: rgba(240, 198, 116, 0.40);
+  color: #f7deb0;
+}
+body[data-game="karaoke"] .p-input {
+  background: rgba(9, 7, 12, 0.88);
+  border: 1px solid rgba(255, 244, 228, 0.13);
+  border-radius: 10px;
+  color: #faf6ef;
+}
+body[data-game="karaoke"] .p-input::placeholder { color: #7e7388; }
+body[data-game="karaoke"] .p-input:focus {
+  border-color: rgba(240, 198, 116, 0.62);
+  box-shadow: 0 0 0 3px rgba(240, 198, 116, 0.14);
+}
+body[data-game="karaoke"] .p-seg button {
+  background: rgba(255, 244, 228, 0.04);
+  border: 1px solid rgba(255, 244, 228, 0.10);
+  color: #cbc2d4;
+}
+body[data-game="karaoke"] .p-seg button.active {
+  background: linear-gradient(135deg, #f0c674, #d99b43);
+  color: #120e17;
+  border-color: transparent;
+}
+body[data-game="karaoke"] .p-invite-strip {
+  background: rgba(14, 11, 18, 0.90);
+  border: 1px solid rgba(240, 198, 116, 0.22);
+  border-radius: 12px;
+}
+body[data-game="karaoke"] .p-invite-dot {
+  background: #f43f5e;
+  box-shadow: 0 0 9px rgba(244, 63, 94, 0.72);
+}
+body[data-game="karaoke"] .p-invite-code { color: #f0c674; }
+body[data-game="karaoke"] .pr-drawer {
+  background: linear-gradient(180deg, #130e19 0%, #0b0810 100%);
+  border-left: 1px solid rgba(240, 198, 116, 0.22);
+  box-shadow: -20px 0 54px rgba(0, 0, 0, 0.68);
+}
+body[data-game="karaoke"] .pr-drawer-head { border-bottom-color: rgba(255, 244, 228, 0.09); }
+body[data-game="karaoke"] .pr-drawer-live { color: #f43f5e; }
+body[data-game="karaoke"] .pr-roster-item {
+  background: rgba(255, 244, 228, 0.035);
+  border-color: rgba(255, 244, 228, 0.08);
+}
+body[data-game="karaoke"] .pr-roster-item.me {
+  background: rgba(240, 198, 116, 0.09);
+  border-color: rgba(240, 198, 116, 0.36);
+}
+body[data-game="karaoke"] .pr-chat-log {
+  background: rgba(8, 6, 11, 0.86);
+  border: 1px solid rgba(255, 244, 228, 0.08);
+}
+body[data-game="karaoke"] .pr-msg { background: rgba(255, 244, 228, 0.04); }
+body[data-game="karaoke"] .pr-msg.system {
+  background: rgba(240, 198, 116, 0.09);
+  border-left-color: #d99b43;
+  color: #f4e7ce;
+}
+body[data-game="karaoke"] .pr-react-btn {
+  background: rgba(255, 244, 228, 0.04);
+  border-color: rgba(255, 244, 228, 0.10);
+}
+body[data-game="karaoke"] .pr-react-btn:hover {
+  border-color: rgba(240, 198, 116, 0.48);
+  background: rgba(240, 198, 116, 0.10);
+}
+body[data-game="karaoke"] .pr-modal {
+  background: linear-gradient(180deg, #16101e 0%, #0d0a12 100%);
+  border: 1px solid rgba(240, 198, 116, 0.34);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+}
+body[data-game="karaoke"] .pr-av-pick.active {
+  border-color: #f0c674;
+  background: rgba(240, 198, 116, 0.16);
+}
+body[data-game="karaoke"] .pr-toast {
+  background: rgba(14, 11, 18, 0.96);
+  border: 1px solid rgba(240, 198, 116, 0.42);
+  color: #faf6ef;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+}
 `,
   },
 };

@@ -818,33 +818,66 @@ async function readResponseWithByteLimit(res: Response, maxBytes: number): Promi
 }
 
 async function downloadRomFromRetrobrews(consoleMeta: ArcadeConsoleMeta, fileName: string): Promise<Buffer> {
-  const rawUrl = `https://raw.githubusercontent.com/retrobrews/${consoleMeta.repo}/master/${encodeURIComponent(fileName)}`;
-  let res: Response;
-  try {
-    res = await fetch(rawUrl, {
-      headers: { 'User-Agent': USER_AGENT },
-      signal: AbortSignal.timeout(ROM_REQUEST_TIMEOUT_MS),
-    });
-  } catch (err) {
-    const isAbort = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-    throw new ArcadeRomError(
-      isAbort ? 504 : 502,
-      isAbort ? 'Таймаут загрузки ROM с сервера retrobrews.' : 'Ошибка сети при загрузке ROM.',
-    );
+  const encodedFile = encodeURIComponent(fileName);
+  const candidateUrls = [
+    `https://raw.githubusercontent.com/retrobrews/${consoleMeta.repo}/master/${encodedFile}`,
+    `https://cdn.jsdelivr.net/gh/retrobrews/${consoleMeta.repo}@master/${encodedFile}`,
+  ];
+
+  let lastError: ArcadeRomError | null = null;
+  let all404 = true;
+
+  for (const url of candidateUrls) {
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        headers: { 'User-Agent': USER_AGENT },
+        signal: AbortSignal.timeout(ROM_REQUEST_TIMEOUT_MS),
+      });
+    } catch (err) {
+      all404 = false;
+      const isAbort = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      lastError = new ArcadeRomError(
+        isAbort ? 504 : 502,
+        isAbort ? 'Таймаут загрузки ROM с сервера retrobrews.' : 'Ошибка сети при загрузке ROM.',
+      );
+      continue;
+    }
+
+    if (res.status === 404) {
+      await res.body?.cancel().catch(() => {});
+      lastError = new ArcadeRomError(404, 'ROM-файл не найден в репозитории.');
+      continue;
+    }
+
+    all404 = false;
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      lastError = new ArcadeRomError(502, `Не удалось загрузить ROM (HTTP ${res.status}).`);
+      continue;
+    }
+
+    try {
+      const buf = await readResponseWithByteLimit(res, MAX_ROM_BYTES);
+      if (buf.byteLength === 0) {
+        lastError = new ArcadeRomError(502, 'Получен пустой ROM-файл.');
+        continue;
+      }
+      return buf;
+    } catch (err) {
+      if (err instanceof ArcadeRomError && err.status === 413) {
+        throw err;
+      }
+      lastError = err instanceof ArcadeRomError
+        ? err
+        : new ArcadeRomError(502, 'Ошибка чтения ROM-файла при загрузке.');
+    }
   }
 
-  if (res.status === 404) {
+  if (all404) {
     throw new ArcadeRomError(404, 'ROM-файл не найден в репозитории.');
   }
-  if (!res.ok) {
-    throw new ArcadeRomError(502, `Не удалось загрузить ROM (HTTP ${res.status}).`);
-  }
-
-  const buf = await readResponseWithByteLimit(res, MAX_ROM_BYTES);
-  if (buf.byteLength === 0) {
-    throw new ArcadeRomError(502, 'Получен пустой ROM-файл.');
-  }
-  return buf;
+  throw lastError ?? new ArcadeRomError(502, 'Не удалось загрузить ROM-файл.');
 }
 
 /**
@@ -895,4 +928,118 @@ export function getArcadeCatalogCacheStats(): {
     romCacheEntries: romLruCache.size,
     romCacheBytes: romLruTotalBytes,
   };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 6. SAME-ORIGIN EMULATORJS ASSET PROXY (DEFEATS CLOUDFLARE/ISP BLOCKS)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const SAFE_EJS_PATH_RE = /^[A-Za-z0-9._/-]{1,120}$/;
+const MAX_EJS_ASSET_BYTES = 18 * 1024 * 1024;
+const MAX_EJS_CACHE_BYTES = 32 * 1024 * 1024;
+const MAX_EJS_CACHE_ENTRIES = 80;
+
+export interface EmulatorJsAssetPayload {
+  readonly buf: Buffer;
+  readonly contentType: string;
+}
+
+const ejsLruCache = new Map<string, EmulatorJsAssetPayload>();
+let ejsLruTotalBytes = 0;
+const inFlightEjsFetches = new Map<string, Promise<EmulatorJsAssetPayload>>();
+
+function guessEjsContentType(relPath: string): string {
+  const lower = relPath.toLowerCase();
+  if (lower.endsWith('.js') || lower.endsWith('.mjs')) return 'application/javascript; charset=utf-8';
+  if (lower.endsWith('.css')) return 'text/css; charset=utf-8';
+  if (lower.endsWith('.json')) return 'application/json; charset=utf-8';
+  if (lower.endsWith('.wasm')) return 'application/wasm';
+  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.woff2')) return 'font/woff2';
+  return 'application/octet-stream';
+}
+
+function getCachedEjsAsset(key: string): EmulatorJsAssetPayload | undefined {
+  const hit = ejsLruCache.get(key);
+  if (!hit) return undefined;
+  ejsLruCache.delete(key);
+  ejsLruCache.set(key, hit);
+  return hit;
+}
+
+function putCachedEjsAsset(key: string, payload: EmulatorJsAssetPayload): void {
+  const prev = ejsLruCache.get(key);
+  if (prev) {
+    ejsLruCache.delete(key);
+    ejsLruTotalBytes -= prev.buf.length;
+  }
+  if (payload.buf.length > MAX_EJS_CACHE_BYTES) return;
+  while (
+    ejsLruCache.size >= MAX_EJS_CACHE_ENTRIES ||
+    ejsLruTotalBytes + payload.buf.length > MAX_EJS_CACHE_BYTES
+  ) {
+    const oldestKey = ejsLruCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = ejsLruCache.get(oldestKey);
+    ejsLruCache.delete(oldestKey);
+    if (oldest) ejsLruTotalBytes -= oldest.buf.length;
+  }
+  ejsLruCache.set(key, payload);
+  ejsLruTotalBytes += payload.buf.length;
+}
+
+export async function fetchEmulatorJsAsset(rawRelPath: string): Promise<EmulatorJsAssetPayload> {
+  const clean = rawRelPath.replace(/^\/+/, '').replace(/\/+/g, '/');
+  if (!clean || !SAFE_EJS_PATH_RE.test(clean) || clean.includes('..') || clean.startsWith('.')) {
+    throw new ArcadeRomError(400, 'Некорректный путь ресурса EmulatorJS.');
+  }
+
+  const cached = getCachedEjsAsset(clean);
+  if (cached) return cached;
+
+  let pending = inFlightEjsFetches.get(clean);
+  if (!pending) {
+    pending = (async () => {
+      const encoded = clean
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/');
+      const urls = [
+        `https://cdn.emulatorjs.org/stable/data/${encoded}`,
+        `https://cdn.jsdelivr.net/gh/EmulatorJS/EmulatorJS@latest/data/${encoded}`,
+      ];
+      let all404 = true;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, {
+            headers: { 'User-Agent': USER_AGENT },
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (res.status === 404) continue;
+          all404 = false;
+          if (!res.ok) continue;
+          const ab = await res.arrayBuffer();
+          const buf = Buffer.from(ab);
+          if (buf.length === 0 || buf.length > MAX_EJS_ASSET_BYTES) continue;
+          const payload: EmulatorJsAssetPayload = {
+            buf,
+            contentType: guessEjsContentType(clean),
+          };
+          putCachedEjsAsset(clean, payload);
+          return payload;
+        } catch {
+          all404 = false;
+        }
+      }
+      if (all404) throw new ArcadeRomError(404, 'Ресурс EmulatorJS не найден.');
+      throw new ArcadeRomError(502, 'Не удалось загрузить ресурс EmulatorJS.');
+    })().finally(() => {
+      inFlightEjsFetches.delete(clean);
+    });
+    inFlightEjsFetches.set(clean, pending);
+  }
+
+  return pending;
 }

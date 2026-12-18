@@ -7,6 +7,7 @@ import {
   ArcadeRomError,
   FEATURED_ARCADE_BY_SLUG,
   fetchArcadeRom,
+  fetchEmulatorJsAsset,
   getArcadeCatalog,
   isArcadeConsoleId,
   isValidArcadeRomFileName,
@@ -84,6 +85,7 @@ import {
   isValidKaraokePeerId,
   karaokeVoiceHub,
   MAX_KARAOKE_AUDIO_BYTES,
+  resolveFullKaraokeMedia,
   sanitizeKaraokeAudioMime,
   sanitizeKaraokeVoiceRoomId,
   saveKaraokeAudio,
@@ -350,7 +352,23 @@ export function registerGamesHubRoutes(
     async (request, reply) => serveArcadeRom(request.params.consoleId, request.params.fileName, reply),
   );
 
-  // ── Караоке-Клуб (`/games/karaoke`): LRCLIB + iTunes + Vocal-Remover Audio Proxy + WebRTC ──
+  // ── Same-Origin прокси ресурсов EmulatorJS (обход блокировок cdn.emulatorjs.org у провайдеров) ──
+  server.get<{ Params: { '*': string } }>('/api/arcade/ejs/*', async (request, reply) => {
+    const relPath = String(request.params['*'] ?? '').trim();
+    try {
+      const payload = await fetchEmulatorJsAsset(relPath);
+      return reply
+        .type(payload.contentType)
+        .header('cache-control', 'public, max-age=86400')
+        .header('cross-origin-resource-policy', 'same-origin')
+        .send(payload.buf);
+    } catch (err) {
+      if (err instanceof ArcadeRomError) return reply.code(err.status).send({ error: err.message });
+      return reply.code(502).send({ error: 'Не удалось загрузить ресурс EmulatorJS.' });
+    }
+  });
+
+  // ── Караоке-Клуб (`/games/karaoke`): LRCLIB + iTunes + Rutube/YouTube Full Track + Vocal-Remover Audio Proxy + WebRTC ──
   server.get<{ Querystring: { q?: string } }>('/api/games/karaoke/search', async (request, reply) => {
     const q = String(request.query.q ?? '').trim().slice(0, 100);
     const results = await searchKaraokeTracks(q);
@@ -361,6 +379,21 @@ export function registerGamesHubRoutes(
       presets: BUILTIN_KARAOKE_PRESETS,
     });
   });
+
+  server.get<{ Querystring: { artist?: string; title?: string; duration?: string } }>(
+    '/api/games/karaoke/resolve-full',
+    async (request, reply) => {
+      const artist = String(request.query.artist ?? '').trim().slice(0, 80);
+      const title = String(request.query.title ?? '').trim().slice(0, 96);
+      const rawDur = Number(request.query.duration ?? 0);
+      const durationSec = Number.isFinite(rawDur) && rawDur > 0 ? Math.min(900, Math.round(rawDur)) : 0;
+      const res = await resolveFullKaraokeMedia(artist, title, durationSec);
+      return reply.header('cache-control', 'public, max-age=1800').send({
+        ok: true,
+        ...res,
+      });
+    },
+  );
 
   const serveKaraokeProxy = async (
     urlRaw: string | undefined,

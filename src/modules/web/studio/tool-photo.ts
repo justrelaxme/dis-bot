@@ -1,4 +1,26 @@
 import { renderStudioPage } from './studio-shell.js';
+import { studioIcon } from './studio-icons.js';
+
+function phSvg(paths: string, size = 14): string {
+  return `<svg class="st-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+}
+
+const PH_ICO = {
+  cursor: '<path d="M5 3l14 8-6.2 1.8L10.5 19 5 3z"/>',
+  rotateCcw: '<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/>',
+  flipH: '<path d="M12 3v18"/><path d="M8 7l-5 5 5 5V7z"/><path d="M16 7l5 5-5 5V7z"/>',
+  flipV: '<path d="M3 12h18"/><path d="M7 8l5-5 5 5H7z"/><path d="M7 16l5 5 5-5H7z"/>',
+  resize: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>',
+  censor: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/><path d="M3 9h18"/><path d="M3 15h18"/>',
+  blurDrop: '<path d="M12 2.7l5.7 6.5a7.5 7.5 0 1 1-11.4 0L12 2.7z"/><path d="M9.5 14.5a3 3 0 0 0 3 2.5"/>',
+  eyedropper: '<path d="M19.5 4.5a2.1 2.1 0 0 0-3 0L13 8l-1.5-1.5-1.5 1.5L11.5 9.5 4 17v3h3l7.5-7.5L16 14l1.5-1.5L16 11l3.5-3.5a2.1 2.1 0 0 0 0-3z"/>',
+  shapeArrow: '<path d="M5 19 19 5"/><path d="M9 5h10v10"/>',
+  shapeRect: '<rect x="4" y="5" width="16" height="14" rx="2"/>',
+  shapeCircle: '<circle cx="12" cy="12" r="8"/>',
+  shapeLine: '<path d="M5 19 19 5"/>',
+  external: '<path d="M14 4h6v6"/><path d="M10 14 20 4"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  sticker: '<path d="M15.5 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V8.5L15.5 3z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/>',
+} as const;
 
 export const STUDIO_PHOTO_CSS = `
 .ph-app {
@@ -9,63 +31,212 @@ export const STUDIO_PHOTO_CSS = `
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  color: var(--st-ink, #edf2fa);
-  font-family: var(--st-font, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  background: var(--st-bg, #0b0c0f);
+  color: var(--st-ink, #f1f3f7);
+  font-family: var(--st-font, 'Inter', system-ui, -apple-system, sans-serif);
   user-select: none;
 }
 
-.ph-top-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 14px;
-  background: var(--st-panel, rgba(13, 18, 30, 0.92));
-  border-bottom: 1px solid var(--st-border, rgba(148, 174, 214, 0.16));
-  flex-wrap: wrap;
+.ph-app .st-ico {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
 }
 
-.ph-top-strip .st-tabs {
+/* ── Unified 42px Matte Darkroom Toolbar ── */
+.ph-toolbar-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  z-index: 20;
+  background: var(--st-panel, #13151a);
+  border-bottom: 1px solid var(--st-line);
+}
+
+.ph-toolbar {
+  height: 42px;
+  padding: 0 10px;
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
-  margin: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.ph-toolbar::-webkit-scrollbar {
+  display: none;
 }
 
-.ph-top-strip .st-tab {
+.ph-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: #0b0d12;
+  border: 1px solid var(--st-line);
+  flex-shrink: 0;
+}
+
+.ph-mode-tab {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--st-muted, #8b93a6);
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   cursor: pointer;
-  padding: 7px 14px;
-  border-radius: 9px;
-  border: 1px solid var(--st-border, rgba(148, 174, 214, 0.18));
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--st-muted, #9fb0c8);
-  font-size: 13px;
-  font-weight: 600;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
-}
-
-.ph-top-strip .st-tab:hover {
-  color: var(--st-ink, #edf2fa);
-  border-color: rgba(168, 85, 247, 0.45);
-  background: rgba(168, 85, 247, 0.1);
-}
-
-.ph-top-strip .st-tab.active {
-  color: #fff;
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.32), rgba(56, 189, 248, 0.22));
-  border-color: rgba(168, 85, 247, 0.72);
-  box-shadow: 0 0 18px -6px rgba(168, 85, 247, 0.65);
-}
-
-.ph-trust-pill {
-  font-size: 11px;
-  color: var(--st-muted, #9fb0c8);
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(52, 211, 153, 0.28);
-  background: rgba(52, 211, 153, 0.08);
   white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.ph-mode-tab:hover {
+  color: var(--st-ink, #f1f3f7);
+  background: rgba(255, 255, 255, 0.04);
+}
+.ph-mode-tab.active {
+  background: var(--st-panel-2, #1a1d24);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #f8fafc;
+  font-weight: 600;
+}
+.ph-mode-tab.active .st-ico {
+  color: var(--st-accent, #38bdf8);
+}
+
+.ph-tb-actions {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ph-tb-actions.is-active {
+  display: flex;
+}
+
+.ph-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--st-line);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.ph-spacer {
+  flex: 1 1 auto;
+  min-width: 6px;
+}
+
+.ph-ic-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--st-muted, #8b93a6);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.ph-ic-btn:hover {
+  background: var(--st-panel-2, #1a1d24);
+  border-color: var(--st-line);
+  color: var(--st-ink, #f1f3f7);
+}
+.ph-ic-btn:disabled {
+  opacity: 0.36;
+  pointer-events: none;
+}
+
+.ph-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 6px;
+  background: #0b0d12;
+  border: 1px solid var(--st-line);
+  flex-shrink: 0;
+}
+.ph-zoom-btn {
+  height: 24px;
+  min-width: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--st-muted, #8b93a6);
+  font-family: var(--st-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.ph-zoom-btn:hover {
+  background: var(--st-panel-2, #1a1d24);
+  color: var(--st-ink, #f1f3f7);
+}
+
+.ph-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-family: var(--st-mono, ui-monospace, 'JetBrains Mono', monospace);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--st-muted, #8b93a6);
+  background: #0b0d12;
+  border: 1px solid var(--st-line);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ph-swatch-pill {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--st-line-hi);
+  background: var(--st-panel-2, #1a1d24);
+  font-family: var(--st-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  color: var(--st-ink, #f1f3f7);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ph-swatch-pill.is-visible {
+  display: inline-flex;
+}
+
+.ph-swatch-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+}
+
+.ph-btn-active {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.56) !important;
+  color: #e0f2fe !important;
 }
 
 .ph-panel {
@@ -75,7 +246,6 @@ export const STUDIO_PHOTO_CSS = `
   flex-direction: column;
   overflow: hidden;
 }
-
 .ph-panel.is-active {
   display: flex;
 }
@@ -84,133 +254,81 @@ export const STUDIO_PHOTO_CSS = `
   overflow-y: auto;
 }
 
-/* ── Top Action Bar + Context Bar ── */
-.ph-bar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: rgba(11, 15, 25, 0.96);
-  border-bottom: 1px solid var(--st-border, rgba(148, 174, 214, 0.14));
-  flex-wrap: wrap;
-}
-
-.ph-sep {
-  width: 1px;
-  height: 22px;
-  background: rgba(148, 174, 214, 0.18);
-  margin: 0 3px;
-  flex-shrink: 0;
-}
-
-.ph-spacer {
-  flex: 1;
-  min-width: 8px;
-}
-
-.ph-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 7px;
-  font-family: var(--st-mono, ui-monospace, 'JetBrains Mono', monospace);
-  font-size: 11px;
-  color: var(--st-muted, #a7b6cd);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(148, 174, 214, 0.16);
-  white-space: nowrap;
-}
-
-.ph-swatch-pill {
+/* ── Compact Contextual Tool Strip (only shown when active tool has options) ── */
+.ph-ctxbar {
   display: none;
   align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.06);
-  font-family: var(--st-mono, ui-monospace, monospace);
-  font-size: 11px;
-  color: #fff;
-  cursor: pointer;
-}
-
-.ph-swatch-pill.is-visible {
-  display: inline-flex;
-}
-
-.ph-swatch-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-}
-
-.ph-btn-active {
-  background: rgba(168, 85, 247, 0.28) !important;
-  border-color: rgba(168, 85, 247, 0.78) !important;
-  color: #fff !important;
-}
-
-.ph-ctxbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 5px 14px;
-  background: rgba(15, 20, 34, 0.92);
-  border-bottom: 1px solid var(--st-border, rgba(148, 174, 214, 0.14));
-  font-size: 12px;
-  color: var(--st-muted, #a6b6cf);
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 12px;
+  background: #0e1015;
+  border-bottom: 1px solid var(--st-line);
+  font-size: 11.5px;
+  color: var(--st-muted, #8b93a6);
   overflow-x: auto;
+  flex-shrink: 0;
+}
+.ph-ctxbar.is-visible {
+  display: flex;
 }
 
 .ph-ctx-group {
   display: none;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   width: 100%;
 }
-
 .ph-ctx-group.is-active {
   display: flex;
+}
+
+.ph-ctx-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--st-ink, #f1f3f7);
+  white-space: nowrap;
 }
 
 .ph-ctx-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 5px;
+  font-size: 11.5px;
   color: #cbd5e1;
   white-space: nowrap;
 }
 
 .ph-input,
 .ph-select {
-  background: rgba(7, 10, 18, 0.85);
-  border: 1px solid rgba(148, 174, 214, 0.24);
-  border-radius: 7px;
-  color: #edf2fa;
+  background: #0b0d12;
+  border: 1px solid var(--st-line);
+  border-radius: 6px;
+  color: var(--st-ink, #f1f3f7);
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 11.5px;
   outline: none;
+  transition: border-color 0.12s ease;
 }
-
 .ph-input:focus,
 .ph-select:focus {
-  border-color: #a855f7;
+  border-color: var(--st-accent, #38bdf8);
+}
+.ph-select option {
+  background: #13151a;
+  color: var(--st-ink, #f1f3f7);
 }
 
 .ph-color-input {
-  width: 28px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 1px;
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  border-radius: 6px;
-  background: transparent;
+  border: 1px solid var(--st-line-hi);
+  border-radius: 5px;
+  background: #0b0d12;
   cursor: pointer;
 }
 
@@ -218,19 +336,18 @@ export const STUDIO_PHOTO_CSS = `
 .ph-popover {
   position: absolute;
   top: 44px;
-  left: 260px;
+  left: 340px;
   z-index: 45;
   display: none;
   flex-direction: column;
   gap: 10px;
-  width: 286px;
+  width: 276px;
   padding: 12px;
-  border-radius: 12px;
-  background: #101625;
-  border: 1px solid rgba(168, 85, 247, 0.42);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65);
+  border-radius: 10px;
+  background: var(--st-panel, #13151a);
+  border: 1px solid var(--st-line-hi);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72);
 }
-
 .ph-popover.is-open {
   display: flex;
 }
@@ -240,12 +357,11 @@ export const STUDIO_PHOTO_CSS = `
   align-items: center;
   gap: 6px;
 }
-
 .ph-popover-row input[type="number"] {
-  width: 92px;
+  width: 88px;
 }
 
-/* ── Main 3-Column Workspace ── */
+/* ── Main 3-Column Darkroom Workspace ── */
 .ph-main {
   display: flex;
   flex: 1 1 auto;
@@ -255,46 +371,42 @@ export const STUDIO_PHOTO_CSS = `
   padding: 0;
 }
 
-/* Left Vertical Tool Rail (52px) */
+/* Left Vertical Tool Rail (48px) */
 .ph-rail {
-  width: 52px;
-  flex: 0 0 52px;
+  width: 48px;
+  flex: 0 0 48px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 8px 4px;
-  background: #0b0f1a;
-  border-right: 1px solid var(--st-border, rgba(148, 174, 214, 0.14));
+  background: #0f1116;
+  border-right: 1px solid var(--st-line);
   z-index: 6;
 }
 
 .ph-tool-btn {
   position: relative;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
-  color: #cbd5e1;
-  font-size: 18px;
+  color: var(--st-muted, #8b93a6);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
-
 .ph-tool-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: var(--st-panel-2, #1a1d24);
+  color: var(--st-ink, #f1f3f7);
 }
-
 .ph-tool-btn.is-active {
-  background: linear-gradient(145deg, rgba(168, 85, 247, 0.34), rgba(56, 189, 248, 0.24));
-  border-color: rgba(168, 85, 247, 0.8);
-  color: #fff;
-  box-shadow: 0 0 16px -4px rgba(168, 85, 247, 0.7);
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.56);
+  color: #38bdf8;
 }
 
 .ph-tool-key {
@@ -302,24 +414,25 @@ export const STUDIO_PHOTO_CSS = `
   right: 3px;
   bottom: 2px;
   font-family: var(--st-mono, ui-monospace, monospace);
-  font-size: 9px;
-  font-weight: 700;
-  color: rgba(203, 213, 225, 0.72);
+  font-size: 8.5px;
+  font-weight: 600;
+  color: rgba(148, 163, 184, 0.72);
   pointer-events: none;
 }
+.ph-tool-btn.is-active .ph-tool-key {
+  color: rgba(186, 230, 253, 0.9);
+}
 
-/* Center Darkroom Stage */
+/* Center Matte Darkroom Stage */
 .ph-stage {
   position: relative;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background:
-    radial-gradient(60% 55% at 50% 45%, rgba(168, 85, 247, 0.06), transparent 72%),
-    #070a12;
+  background: #08090d;
   padding: 0;
 }
 
@@ -336,18 +449,17 @@ export const STUDIO_PHOTO_CSS = `
   left: 0;
   top: 0;
   transform-origin: 0 0;
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.14);
-  background-color: #1a2030;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  background-color: #161922;
   background-image:
-    linear-gradient(45deg, #273044 25%, transparent 25%),
-    linear-gradient(-45deg, #273044 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #273044 75%),
-    linear-gradient(-45deg, transparent 75%, #273044 75%);
-  background-size: 18px 18px;
-  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    linear-gradient(45deg, #1f2430 25%, transparent 25%),
+    linear-gradient(-45deg, #1f2430 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1f2430 75%),
+    linear-gradient(-45deg, transparent 75%, #1f2430 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
   display: none;
 }
-
 .ph-artboard.has-image {
   display: block;
 }
@@ -377,46 +489,50 @@ export const STUDIO_PHOTO_CSS = `
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
   text-align: center;
-  border: 2px dashed rgba(168, 85, 247, 0.38);
-  border-radius: 18px;
-  background: rgba(13, 18, 32, 0.72);
-  backdrop-filter: blur(8px);
+  border: 1.5px dashed var(--st-line-hi);
+  border-radius: 14px;
+  background: rgba(15, 17, 23, 0.86);
   padding: 28px;
-  transition: border-color 0.18s ease, background 0.18s ease;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
-
 .ph-empty-drop.is-hidden {
   display: none;
 }
-
 .ph-empty-drop.is-over {
-  border-color: #38bdf8;
-  background: rgba(56, 189, 248, 0.12);
+  border-color: var(--st-accent, #38bdf8);
+  background: rgba(56, 189, 248, 0.08);
 }
 
 .ph-empty-icon {
-  font-size: 46px;
-  line-height: 1;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  border: 1px solid var(--st-line-hi);
+  background: var(--st-panel-2, #1a1d24);
+  color: var(--st-accent, #38bdf8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .ph-empty-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--st-ink, #f1f3f7);
 }
 
 .ph-empty-sub {
-  font-size: 13px;
-  color: #94a3b8;
-  max-width: 440px;
+  font-size: 12.5px;
+  color: var(--st-muted, #8b93a6);
+  max-width: 420px;
 }
 
 .ph-empty-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   justify-content: center;
   margin-top: 4px;
 }
@@ -428,15 +544,15 @@ export const STUDIO_PHOTO_CSS = `
   display: none;
   align-items: center;
   justify-content: center;
-  border-radius: 16px;
-  border: 2px dashed #38bdf8;
-  background: rgba(7, 13, 28, 0.82);
-  font-size: 18px;
-  font-weight: 700;
+  gap: 10px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--st-accent, #38bdf8);
+  background: rgba(10, 12, 16, 0.88);
+  font-size: 15px;
+  font-weight: 600;
   color: #e0f2fe;
   pointer-events: none;
 }
-
 .ph-drag-veil.is-visible {
   display: flex;
 }
@@ -452,7 +568,6 @@ export const STUDIO_PHOTO_CSS = `
   pointer-events: none;
   transform: translate(18px, -50%);
 }
-
 .ph-loupe.is-visible {
   display: flex;
 }
@@ -461,19 +576,19 @@ export const STUDIO_PHOTO_CSS = `
   width: 90px;
   height: 90px;
   border-radius: 50%;
-  border: 2px solid #fff;
+  border: 2px solid #f8fafc;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
   image-rendering: pixelated;
 }
 
 .ph-loupe-hex {
   padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(7, 10, 18, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 5px;
+  background: rgba(11, 13, 18, 0.94);
+  border: 1px solid var(--st-line-hi);
   font-family: var(--st-mono, ui-monospace, monospace);
-  font-size: 11px;
-  color: #fff;
+  font-size: 10.5px;
+  color: #f8fafc;
 }
 
 /* Floating Toast */
@@ -483,40 +598,40 @@ export const STUDIO_PHOTO_CSS = `
   bottom: 16px;
   transform: translateX(-50%) translateY(14px);
   z-index: 25;
-  padding: 8px 15px;
-  border-radius: 10px;
-  background: rgba(15, 23, 42, 0.95);
-  border: 1px solid rgba(168, 85, 247, 0.52);
-  color: #f8fafc;
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: rgba(19, 21, 26, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: var(--st-ink, #f1f3f7);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
 }
-
 .ph-toast.is-show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
 
-/* Right Inspector Panel (300px) */
+/* Right Darkroom Inspector Panel (296px) */
 .ph-inspector {
-  width: 300px;
-  flex: 0 0 300px;
+  width: 296px;
+  flex: 0 0 296px;
   display: flex;
   flex-direction: column;
-  background: #0d1220;
-  border-left: 1px solid var(--st-border, rgba(148, 174, 214, 0.14));
+  background: var(--st-panel, #13151a);
+  border-left: 1px solid var(--st-line);
   overflow: hidden;
   padding: 0;
 }
 
 .ph-hist-box {
-  padding: 10px 12px 8px;
-  border-bottom: 1px solid rgba(148, 174, 214, 0.14);
-  background: #0a0e19;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--st-line);
+  background: #0f1116;
+  flex-shrink: 0;
 }
 
 .ph-sec-head {
@@ -524,132 +639,138 @@ export const STUDIO_PHOTO_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  margin-bottom: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: var(--st-muted, #8b93a6);
+}
+.ph-sec-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 #phHistCanvas {
   display: block;
   width: 100%;
-  height: 64px;
-  border-radius: 8px;
-  background: #060810;
-  border: 1px solid rgba(148, 174, 214, 0.16);
+  height: 52px;
+  border-radius: 6px;
+  background: #07080c;
+  border: 1px solid var(--st-line);
 }
 
 .ph-inspector-scroll {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding: 10px 12px;
+  padding: 8px 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-.ph-inspector-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.ph-inspector-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 174, 214, 0.24);
-  border-radius: 999px;
+  gap: 10px;
 }
 
 .ph-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-/* 10 Presets Grid */
-.ph-preset-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
-}
-
-.ph-preset-chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 174, 214, 0.16);
-  background: rgba(255, 255, 255, 0.03);
-  color: #cbd5e1;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
-}
-
-.ph-preset-chip:hover {
-  border-color: rgba(168, 85, 247, 0.5);
-  color: #fff;
-}
-
-.ph-preset-chip.is-active {
-  border-color: #a855f7;
-  background: rgba(168, 85, 247, 0.22);
-  color: #fff;
-}
-
-.ph-preset-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
-/* Sliders */
+.ph-sub-divider {
+  height: 1px;
+  background: var(--st-line);
+  margin: 2px 0;
+}
+
+/* Compact Sliders (Lightroom Density) */
 .ph-slider-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
 }
 
 .ph-slider-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .ph-slider-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11.5px;
+  font-size: 11px;
+  line-height: 1.2;
   color: #cbd5e1;
-  cursor: pointer;
 }
 
 .ph-slider-val {
   font-family: var(--st-mono, ui-monospace, monospace);
-  font-size: 11px;
-  color: #a78bfa;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--st-accent, #38bdf8);
 }
 
 .ph-inspector .st-range,
 .ph-ctxbar .st-range,
 .ph-batch-controls .st-range {
   width: 100%;
-  accent-color: #a855f7;
+  height: 13px;
+  accent-color: var(--st-accent, #38bdf8);
   cursor: pointer;
-  height: 5px;
+}
+
+/* 10 Matte Presets Grid */
+.ph-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ph-preset-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--st-line);
+  background: #0e1015;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.ph-preset-chip:hover {
+  border-color: var(--st-line-hi);
+  background: var(--st-panel-2, #1a1d24);
+  color: #f8fafc;
+}
+.ph-preset-chip.is-active {
+  border-color: rgba(56, 189, 248, 0.62);
+  background: rgba(56, 189, 248, 0.14);
+  color: #f0f9ff;
+  font-weight: 600;
+}
+
+.ph-preset-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
 }
 
 /* Layers Panel */
 .ph-layer-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  max-height: 196px;
+  gap: 4px;
+  max-height: 156px;
   overflow-y: auto;
 }
 
@@ -657,26 +778,33 @@ export const STUDIO_PHOTO_CSS = `
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 174, 214, 0.14);
-  background: rgba(255, 255, 255, 0.025);
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--st-line);
+  background: #0e1015;
   cursor: pointer;
-  font-size: 12px;
+  font-size: 11.5px;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
-
 .ph-layer-row:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--st-panel-2, #1a1d24);
 }
-
 .ph-layer-row.is-selected {
-  border-color: rgba(168, 85, 247, 0.78);
-  background: rgba(168, 85, 247, 0.18);
+  border-color: rgba(56, 189, 248, 0.62);
+  background: rgba(56, 189, 248, 0.12);
+}
+.ph-layer-row.is-hidden-layer {
+  opacity: 0.45;
 }
 
-.ph-layer-row.is-hidden-layer {
-  opacity: 0.48;
+.ph-layer-ico {
+  display: inline-flex;
+  align-items: center;
+  color: var(--st-muted, #8b93a6);
+  flex-shrink: 0;
+}
+.ph-layer-row.is-selected .ph-layer-ico {
+  color: var(--st-accent, #38bdf8);
 }
 
 .ph-layer-name {
@@ -685,73 +813,108 @@ export const STUDIO_PHOTO_CSS = `
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #e2e8f0;
+  color: var(--st-ink, #f1f3f7);
 }
 
 .ph-layer-mini {
   background: transparent;
   border: 0;
-  color: #94a3b8;
+  color: var(--st-muted, #8b93a6);
   cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 5px;
-  font-size: 12px;
-  line-height: 1;
+  padding: 2px 3px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
-
 .ph-layer-mini:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
 }
 
-/* Pinned Export Bar */
+/* Pinned Export & Handoff Dock */
 .ph-export {
-  padding: 10px 12px;
-  border-top: 1px solid rgba(148, 174, 214, 0.18);
-  background: #0a0e19;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--st-line);
+  background: #0f1116;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .ph-fmt-pills {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
+  gap: 4px;
 }
 
 .ph-fmt-pill {
-  padding: 5px 0;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 174, 214, 0.18);
-  background: rgba(255, 255, 255, 0.03);
-  color: #cbd5e1;
-  font-size: 11.5px;
-  font-weight: 700;
+  height: 25px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid var(--st-line);
+  background: #0b0d12;
+  color: var(--st-muted, #8b93a6);
+  font-family: var(--st-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 600;
   cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
-
+.ph-fmt-pill:hover {
+  border-color: var(--st-line-hi);
+  color: var(--st-ink, #f1f3f7);
+}
 .ph-fmt-pill.is-active {
-  background: rgba(168, 85, 247, 0.28);
-  border-color: #a855f7;
-  color: #fff;
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.62);
+  color: #e0f2fe;
 }
 
-.ph-export-btns {
+.ph-export-btns,
+.ph-handoff-btns {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 5px;
+}
+
+.ph-handoff-btn {
+  height: 27px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--st-line);
+  background: #141720;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.ph-handoff-btn:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  background: rgba(56, 189, 248, 0.1);
+  color: #f0f9ff;
+}
+.ph-handoff-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 /* ── Tab 2: Batch Converter ── */
 .ph-batch-wrap {
-  max-width: 1180px;
+  max-width: 1140px;
   width: 100%;
   margin: 0 auto;
-  padding: 18px 20px 32px;
+  padding: 16px 20px 32px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .ph-batch-drop {
@@ -760,97 +923,108 @@ export const STUDIO_PHOTO_CSS = `
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 26px 18px;
-  border-radius: 16px;
-  border: 2px dashed rgba(168, 85, 247, 0.42);
-  background: rgba(15, 21, 36, 0.78);
+  padding: 24px 18px;
+  border-radius: 12px;
+  border: 1.5px dashed var(--st-line-hi);
+  background: #101218;
   text-align: center;
   cursor: pointer;
-  transition: border-color 0.16s ease, background 0.16s ease;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
-
 .ph-batch-drop.is-over,
 .ph-batch-drop:hover {
-  border-color: #38bdf8;
-  background: rgba(56, 189, 248, 0.09);
+  border-color: var(--st-accent, #38bdf8);
+  background: rgba(56, 189, 248, 0.06);
 }
 
 .ph-batch-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
-  border-radius: 14px;
-  background: #0e1424;
-  border: 1px solid rgba(148, 174, 214, 0.16);
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--st-panel, #13151a);
+  border: 1px solid var(--st-line);
 }
 
 .ph-batch-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 11.5px;
-  color: #94a3b8;
+  font-size: 11px;
+  color: var(--st-muted, #8b93a6);
+}
+
+.ph-exif-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--st-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  color: var(--st-muted, #8b93a6);
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--st-line);
+  background: #0b0d12;
+  white-space: nowrap;
 }
 
 .ph-batch-table-wrap {
-  border-radius: 14px;
-  border: 1px solid rgba(148, 174, 214, 0.16);
-  background: #0c111f;
+  border-radius: 10px;
+  border: 1px solid var(--st-line);
+  background: var(--st-panel, #13151a);
   overflow-x: auto;
 }
 
 .ph-batch-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .ph-batch-table th,
 .ph-batch-table td {
-  padding: 10px 12px;
+  padding: 9px 12px;
   text-align: left;
-  border-bottom: 1px solid rgba(148, 174, 214, 0.1);
+  border-bottom: 1px solid var(--st-line);
 }
 
 .ph-batch-table th {
-  font-size: 11px;
+  font-size: 10.5px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #94a3b8;
-  background: rgba(255, 255, 255, 0.02);
+  color: var(--st-muted, #8b93a6);
+  background: #0f1116;
 }
 
 .ph-batch-thumb {
-  width: 40px;
-  height: 40px;
-  border-radius: 7px;
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
   object-fit: cover;
-  background: #1b2234;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #1a1d24;
+  border: 1px solid var(--st-line-hi);
 }
 
 .ph-save-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   font-family: var(--st-mono, ui-monospace, monospace);
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
 }
-
 .ph-save-good {
-  background: rgba(34, 197, 94, 0.18);
+  background: rgba(34, 197, 94, 0.14);
   color: #4ade80;
-  border: 1px solid rgba(34, 197, 94, 0.42);
+  border: 1px solid rgba(34, 197, 94, 0.35);
 }
-
 .ph-save-warn {
-  background: rgba(245, 158, 11, 0.16);
+  background: rgba(245, 158, 11, 0.14);
   color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.4);
+  border: 1px solid rgba(245, 158, 11, 0.35);
 }
 
 .ph-batch-summary {
@@ -859,30 +1033,17 @@ export const STUDIO_PHOTO_CSS = `
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 14px;
-  font-size: 12.5px;
+  padding: 9px 14px;
+  font-size: 12px;
   color: #cbd5e1;
-  background: rgba(255, 255, 255, 0.025);
+  background: #0f1116;
 }
 
-/* ── Tab 3: Pro Photopea ── */
-.ph-photopea-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 8px 14px;
-  background: #0b0f1b;
-  border-bottom: 1px solid rgba(148, 174, 214, 0.15);
-  font-size: 12.5px;
-  color: #cbd5e1;
-}
-
+/* ── Tab 3: Pro Photopea with Loading & Fallback Resilience ── */
 .ph-photopea-host {
   flex: 1 1 auto;
   min-height: 0;
-  background: #14161d;
+  background: #0c0e13;
   position: relative;
 }
 
@@ -900,6 +1061,70 @@ export const STUDIO_PHOTO_CSS = `
   height: 100vh;
 }
 
+.ph-photopea-state {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(11, 12, 15, 0.94);
+}
+.ph-photopea-state.is-hidden {
+  display: none;
+}
+
+.ph-photopea-card {
+  width: min(460px, 100%);
+  padding: 22px 24px;
+  border-radius: 12px;
+  border: 1px solid var(--st-line-hi);
+  background: var(--st-panel, #13151a);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.ph-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.2);
+  border-top-color: var(--st-accent, #38bdf8);
+  animation: phSpin 0.8s linear infinite;
+}
+.ph-photopea-state.is-blocked .ph-spinner {
+  display: none;
+}
+
+@keyframes phSpin {
+  to { transform: rotate(360deg); }
+}
+
+.ph-photopea-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--st-ink, #f1f3f7);
+}
+
+.ph-photopea-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--st-muted, #8b93a6);
+}
+
+.ph-photopea-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
 @media (max-width: 980px) {
   .ph-main {
     flex-direction: column;
@@ -913,16 +1138,19 @@ export const STUDIO_PHOTO_CSS = `
     justify-content: center;
     overflow-x: auto;
     border-right: 0;
-    border-bottom: 1px solid rgba(148, 174, 214, 0.14);
+    border-bottom: 1px solid var(--st-line);
   }
   .ph-stage {
-    min-height: 56vh;
+    min-height: 54vh;
   }
   .ph-inspector {
     width: 100%;
     flex: 0 0 auto;
     border-left: 0;
-    border-top: 1px solid rgba(148, 174, 214, 0.14);
+    border-top: 1px solid var(--st-line);
+  }
+  .ph-popover {
+    left: 12px;
   }
 }
 `;
@@ -934,8 +1162,32 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
   var PHOTOPEA_URL = 'https://www.photopea.com#%7B%22environment%22%3A%7B%22theme%22%3A1%2C%22lang%22%3A%22ru%22%7D%7D';
   var MAX_HISTORY = 30;
   var MAX_BATCH_FILES = 30;
+  var PROXY_MAX_EDGE = 1280;
   var MIN_ZOOM = 0.25;
   var MAX_ZOOM = 4.0;
+
+  var SVG_PATHS = {
+    text: '<path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M8.5 20h7"/>',
+    brush: '<path d="M18.5 3.5a2.1 2.1 0 0 1 2 2L11 15l-4 1 1-4 10.5-8.5z"/><path d="M5 17c-1.5 0-2.5 1.2-2.5 3 2.5 0 4.5-.8 4.5-3 0-.8-.7-1.5-2-1.5"/>',
+    censor: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/><path d="M3 9h18"/><path d="M3 15h18"/>',
+    shape: '<path d="M5 19 19 5"/><path d="M9 5h10v10"/>',
+    sticker: '<path d="M15.5 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V8.5L15.5 3z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="M21 16l-5-5-4 4-2.5-2.5L3 19"/>',
+    eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/>',
+    eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 10.6a2.5 2.5 0 0 0 3.4 3.4"/><path d="M6.5 6.5C4 8.2 2 12 2 12s3.5 6 10 6c2 0 3.7-.5 5.2-1.3"/><path d="M9.8 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a16.8 16.8 0 0 1-2.8 3.6"/>',
+    arrowUp: '<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>',
+    trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+    download: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/>',
+    close: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
+    maximize: '<path d="M8 3H4v4"/><path d="M16 3h4v4"/><path d="M8 21H4v-4"/><path d="M16 21h4v-4"/>',
+    minimize: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>'
+  };
+
+  function iconSvg(name, size) {
+    var s = size || 13;
+    var p = SVG_PATHS[name] || SVG_PATHS.image;
+    return '<svg class="st-ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+  }
 
   var PRESETS = [
     { id: 'orig', name: 'Оригинал', dot: '#94a3b8', v: { exposure: 0, contrast: 0, saturation: 0, warmth: 0, hue: 0, vignette: 0, grain: 0, blur: 0 } },
@@ -1043,6 +1295,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     fileName: 'gigastudio-photo',
     imgW: 0,
     imgH: 0,
+    baseVersion: 0,
     baseCanvas: null,
     rawOriginalCanvas: null,
     baseVisible: true,
@@ -1059,7 +1312,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     history: [],
     histIdx: -1,
     // Tool settings
-    brushColor: '#a855f7',
+    brushColor: '#38bdf8',
     brushSize: 16,
     brushSoft: 20,
     brushAlpha: 100,
@@ -1099,10 +1352,23 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     photopeaMounted: false
   };
 
-  // Offscreen work canvases reused across frames
+  // Offscreen work canvases reused across frames (including 1280px interactive proxy)
   var gradedCanvas = makeCanvas(1, 1);
+  var proxyBaseCanvas = makeCanvas(1, 1);
+  var proxyGradedCanvas = makeCanvas(1, 1);
+  var histSampleCanvas = makeCanvas(1, 1);
   var scratchCanvas = makeCanvas(1, 1);
   var maskCanvas = makeCanvas(1, 1);
+  var proxyBaseVersion = -1;
+  var gradedCacheKey = '';
+  var gradedCacheCanvas = null;
+  var photopeaLoadTimer = null;
+
+  function invalidateBaseCache() {
+    state.baseVersion += 1;
+    gradedCacheKey = '';
+    gradedCacheCanvas = null;
+  }
 
   var mainCanvas = $('phMainCanvas');
   var mainCtx = mainCanvas ? mainCanvas.getContext('2d', { willReadFrequently: true }) : null;
@@ -1129,6 +1395,13 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       b.classList.toggle('active', isAct);
       b.setAttribute('aria-selected', isAct ? 'true' : 'false');
     }
+    var bars = document.querySelectorAll('[data-ph-bar]');
+    for (var j = 0; j < bars.length; j++) {
+      bars[j].classList.toggle('is-active', bars[j].getAttribute('data-ph-bar') === tabName);
+    }
+    var pop = $('phResizePopover');
+    if (pop && tabName !== 'editor') pop.classList.remove('is-open');
+
     $('phPanelEditor').classList.toggle('is-active', tabName === 'editor');
     $('phPanelBatch').classList.toggle('is-active', tabName === 'batch');
     $('phPanelPhotopea').classList.toggle('is-active', tabName === 'photopea');
@@ -1143,17 +1416,73 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     }
   }
 
+  function setPhotopeaState(mode) {
+    var st = $('phPhotopeaState');
+    var titleEl = $('phPhotopeaStateTitle');
+    var descEl = $('phPhotopeaStateDesc');
+    if (!st) return;
+    if (mode === 'ready') {
+      st.classList.add('is-hidden');
+      st.classList.remove('is-blocked');
+      return;
+    }
+    st.classList.remove('is-hidden');
+    var blocked = mode === 'blocked';
+    st.classList.toggle('is-blocked', blocked);
+    if (titleEl) {
+      titleEl.textContent = blocked
+        ? 'Photopea не загрузился в окне'
+        : 'Загрузка Photopea Pro (PSD / FIG / RAW)...';
+    }
+    if (descEl) {
+      descEl.textContent = blocked
+        ? 'Похоже, браузер или расширение блокирует сторонний iframe. Вы можете открыть редактор в отдельной вкладке.'
+        : 'Если редактор не появляется из-за политики сторонних iframe, откройте Photopea в отдельной вкладке.';
+    }
+  }
+
   function mountPhotopea() {
     var host = $('phPhotopeaHost');
     if (!host) return;
-    host.innerHTML = '';
+    if (photopeaLoadTimer) {
+      clearTimeout(photopeaLoadTimer);
+      photopeaLoadTimer = null;
+    }
+    var prev = $('phPhotopeaFrame');
+    if (prev && prev.parentNode) {
+      prev.parentNode.removeChild(prev);
+    }
+    setPhotopeaState('loading');
+
     var iframe = document.createElement('iframe');
     iframe.id = 'phPhotopeaFrame';
     iframe.src = PHOTOPEA_URL;
     iframe.setAttribute('allow', 'clipboard-read; clipboard-write');
     iframe.setAttribute('title', 'Photopea Pro Photoshop Editor');
+    iframe.addEventListener('load', function () {
+      if (photopeaLoadTimer) {
+        clearTimeout(photopeaLoadTimer);
+        photopeaLoadTimer = null;
+      }
+      setPhotopeaState('ready');
+    });
+    iframe.addEventListener('error', function () {
+      if (photopeaLoadTimer) {
+        clearTimeout(photopeaLoadTimer);
+        photopeaLoadTimer = null;
+      }
+      setPhotopeaState('blocked');
+    });
     host.appendChild(iframe);
     state.photopeaMounted = true;
+
+    photopeaLoadTimer = setTimeout(function () {
+      photopeaLoadTimer = null;
+      var st = $('phPhotopeaState');
+      if (st && !st.classList.contains('is-hidden')) {
+        setPhotopeaState('blocked');
+      }
+    }, 6500);
   }
 
   // ── Undo / Redo (30 steps) ────────────────────────────────────────────────────
@@ -1227,6 +1556,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     state.adj = cloneAdj(snap.adj);
     state.layers = cloneLayers(snap.layers);
     state.selectedLayerId = snap.selectedLayerId;
+    invalidateBaseCache();
     mainCanvas.width = state.imgW;
     mainCanvas.height = state.imgH;
     artboardEl.style.width = state.imgW + 'px';
@@ -1234,7 +1564,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     syncGradingUI();
     renderLayerList();
     updateDimsBadge();
-    scheduleRender(true);
+    scheduleRender(true, false);
     updateHistoryButtons();
   }
 
@@ -1345,6 +1675,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     state.cropRect = null;
     state.history = [];
     state.histIdx = -1;
+    invalidateBaseCache();
 
     mainCanvas.width = state.imgW;
     mainCanvas.height = state.imgH;
@@ -1360,7 +1691,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     pushHistory();
     resizeOverlay();
     fitToViewport();
-    scheduleRender(true);
+    scheduleRender(true, false);
   }
 
   function loadImageFile(file) {
@@ -1590,30 +1921,76 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     showToast('Тестовое студийное фото 1280×800 создано! Пробуй пресеты, авто-вырезку и цензуру');
   }
 
-  // ── Lightroom Pixel Grading Engine + Composite Renderer ──────────────────────
+  // ── Lightroom Pixel Grading Engine (1280px Proxy + Full-Res) & Composite ─────
   function hasPixelGrading(a) {
     return a.exposure !== 0 || a.contrast !== 0 || a.saturation !== 0 || a.warmth !== 0 || a.hue !== 0 || a.grain !== 0;
   }
 
-  function renderGradedBase() {
-    var w = state.imgW;
-    var h = state.imgH;
-    if (gradedCanvas.width !== w || gradedCanvas.height !== h) {
-      gradedCanvas.width = w;
-      gradedCanvas.height = h;
+  function ensureProxyBase() {
+    var maxSide = Math.max(state.imgW, state.imgH, 1);
+    var scale = Math.min(1, PROXY_MAX_EDGE / maxSide);
+    var pw = Math.max(1, Math.round(state.imgW * scale));
+    var ph = Math.max(1, Math.round(state.imgH * scale));
+    if (proxyBaseVersion !== state.baseVersion || proxyBaseCanvas.width !== pw || proxyBaseCanvas.height !== ph) {
+      proxyBaseCanvas.width = pw;
+      proxyBaseCanvas.height = ph;
+      var pctx = proxyBaseCanvas.getContext('2d');
+      pctx.clearRect(0, 0, pw, ph);
+      pctx.imageSmoothingEnabled = true;
+      pctx.imageSmoothingQuality = 'medium';
+      pctx.drawImage(state.baseCanvas, 0, 0, pw, ph);
+      proxyBaseVersion = state.baseVersion;
     }
-    var gctx = gradedCanvas.getContext('2d', { willReadFrequently: true });
+    return { canvas: proxyBaseCanvas, w: pw, h: ph, scale: scale };
+  }
+
+  function renderGradedBase(useProxy) {
+    var a = state.adj;
+    var isProxy = !!(useProxy && Math.max(state.imgW, state.imgH) > PROXY_MAX_EDGE);
+    var cacheKey =
+      state.baseVersion + '|' + (isProxy ? 'p' : 'f') + '|' +
+      a.exposure + ',' + a.contrast + ',' + a.saturation + ',' + a.warmth + ',' +
+      a.hue + ',' + a.vignette + ',' + a.grain + ',' + a.blur;
+    if (gradedCacheKey === cacheKey && gradedCacheCanvas) {
+      return gradedCacheCanvas;
+    }
+
+    var srcCanvas;
+    var outCanvas;
+    var w;
+    var h;
+    var blurScale;
+
+    if (isProxy) {
+      var pb = ensureProxyBase();
+      srcCanvas = pb.canvas;
+      outCanvas = proxyGradedCanvas;
+      w = pb.w;
+      h = pb.h;
+      blurScale = pb.scale;
+    } else {
+      srcCanvas = state.baseCanvas;
+      outCanvas = gradedCanvas;
+      w = state.imgW;
+      h = state.imgH;
+      blurScale = 1;
+    }
+
+    if (outCanvas.width !== w || outCanvas.height !== h) {
+      outCanvas.width = w;
+      outCanvas.height = h;
+    }
+    var gctx = outCanvas.getContext('2d', { willReadFrequently: true });
     gctx.clearRect(0, 0, w, h);
 
-    if (state.adj.blur > 0) {
-      gctx.filter = 'blur(' + state.adj.blur + 'px)';
-      gctx.drawImage(state.baseCanvas, 0, 0);
+    if (a.blur > 0) {
+      gctx.filter = 'blur(' + (a.blur * blurScale).toFixed(2) + 'px)';
+      gctx.drawImage(srcCanvas, 0, 0);
       gctx.filter = 'none';
     } else {
-      gctx.drawImage(state.baseCanvas, 0, 0);
+      gctx.drawImage(srcCanvas, 0, 0);
     }
 
-    var a = state.adj;
     if (hasPixelGrading(a)) {
       var imgData = gctx.getImageData(0, 0, w, h);
       var d = imgData.data;
@@ -1707,6 +2084,10 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       gctx.fillRect(0, 0, w, h);
       gctx.restore();
     }
+
+    gradedCacheKey = cacheKey;
+    gradedCacheCanvas = outCanvas;
+    return outCanvas;
   }
 
   function drawBrushLayer(ctx, layer) {
@@ -1933,16 +2314,17 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     ctx.restore();
   }
 
-  function renderCompositeTo(targetCtx, includeSplitView) {
+  function renderCompositeTo(targetCtx, includeSplitView, useProxy) {
     var w = state.imgW;
     var h = state.imgH;
     targetCtx.clearRect(0, 0, w, h);
 
     if (state.baseVisible && state.baseCanvas) {
-      renderGradedBase();
+      var srcGraded = renderGradedBase(!!useProxy);
       targetCtx.save();
       targetCtx.globalAlpha = clamp(state.baseOpacity, 0, 100) / 100;
-      targetCtx.drawImage(gradedCanvas, 0, 0);
+      targetCtx.imageSmoothingEnabled = true;
+      targetCtx.drawImage(srcGraded, 0, 0, w, h);
       targetCtx.restore();
     }
 
@@ -1998,15 +2380,24 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
 
     var w = state.imgW;
     var h = state.imgH;
-    var data = mainCtx.getImageData(0, 0, w, h).data;
+    var hs = Math.min(1, 256 / Math.max(w, h, 1));
+    var sw = Math.max(1, Math.round(w * hs));
+    var sh = Math.max(1, Math.round(h * hs));
+    if (histSampleCanvas.width !== sw || histSampleCanvas.height !== sh) {
+      histSampleCanvas.width = sw;
+      histSampleCanvas.height = sh;
+    }
+    var hsCtx = histSampleCanvas.getContext('2d', { willReadFrequently: true });
+    hsCtx.clearRect(0, 0, sw, sh);
+    hsCtx.drawImage(mainCanvas, 0, 0, sw, sh);
+    var data = hsCtx.getImageData(0, 0, sw, sh).data;
     var rBins = new Uint32Array(256);
     var gBins = new Uint32Array(256);
     var bBins = new Uint32Array(256);
     var lBins = new Uint32Array(256);
 
-    // Subsample large photos for instant 60fps histogram updates
-    var totalPx = w * h;
-    var step = Math.max(1, Math.floor(totalPx / 90000));
+    var totalPx = sw * sh;
+    var step = 1;
     var count = 0;
     var lumaSum = 0;
 
@@ -2096,7 +2487,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       ectx.fillStyle = '#ffffff';
       ectx.fillRect(0, 0, state.imgW, state.imgH);
     }
-    renderCompositeTo(ectx, false);
+    renderCompositeTo(ectx, false, false);
     var q = mime === 'image/png' ? undefined : clamp(qualityPct, 10, 100) / 100;
     expCanvas.toBlob(function (blob) {
       cb(blob);
@@ -2106,14 +2497,22 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
   // ── Coalesced Frame Render ────────────────────────────────────────────────────
   var rafRender = 0;
   var needEstimate = false;
+  var pendingFastProxy = false;
 
-  function scheduleRender(withEstimate) {
+  function scheduleRender(withEstimate, useProxy) {
     if (withEstimate) needEstimate = true;
+    if (!useProxy) {
+      pendingFastProxy = false;
+    } else if (!rafRender) {
+      pendingFastProxy = true;
+    }
     if (rafRender) return;
     rafRender = requestAnimationFrame(function () {
+      var runFast = pendingFastProxy;
       rafRender = 0;
+      pendingFastProxy = false;
       if (state.hasImage) {
-        renderCompositeTo(mainCtx, true);
+        renderCompositeTo(mainCtx, true, runFast);
         renderHistogram();
         if (needEstimate) {
           needEstimate = false;
@@ -2203,30 +2602,38 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       overlayCtx.lineTo(spX, botR.y);
       overlayCtx.stroke();
 
-      // Handle knob
+      // Handle knob with crisp vector chevrons
       var midY = topL.y + artH * 0.5;
-      overlayCtx.fillStyle = '#a855f7';
+      overlayCtx.fillStyle = '#38bdf8';
       overlayCtx.beginPath();
-      overlayCtx.arc(spX, midY, 15, 0, Math.PI * 2);
+      overlayCtx.arc(spX, midY, 13, 0, Math.PI * 2);
       overlayCtx.fill();
-      overlayCtx.strokeStyle = '#fff';
+      overlayCtx.strokeStyle = '#ffffff';
       overlayCtx.lineWidth = 2;
       overlayCtx.stroke();
-      overlayCtx.fillStyle = '#fff';
-      overlayCtx.font = '700 12px system-ui, sans-serif';
-      overlayCtx.textAlign = 'center';
-      overlayCtx.textBaseline = 'middle';
-      overlayCtx.fillText('⇄', spX, midY);
+      overlayCtx.shadowBlur = 0;
+      overlayCtx.strokeStyle = '#06131c';
+      overlayCtx.lineWidth = 1.75;
+      overlayCtx.lineCap = 'round';
+      overlayCtx.lineJoin = 'round';
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(spX - 3, midY - 3.5);
+      overlayCtx.lineTo(spX - 6.5, midY);
+      overlayCtx.lineTo(spX - 3, midY + 3.5);
+      overlayCtx.moveTo(spX + 3, midY - 3.5);
+      overlayCtx.lineTo(spX + 6.5, midY);
+      overlayCtx.lineTo(spX + 3, midY + 3.5);
+      overlayCtx.stroke();
 
       // DO / POSLE pills
       overlayCtx.shadowBlur = 0;
       overlayCtx.font = '700 11px ui-monospace, monospace';
-      overlayCtx.fillStyle = 'rgba(7, 10, 18, 0.86)';
+      overlayCtx.fillStyle = 'rgba(11, 13, 18, 0.9)';
       overlayCtx.fillRect(spX - 54, topL.y + 12, 44, 22);
       overlayCtx.fillRect(spX + 10, topL.y + 12, 58, 22);
       overlayCtx.fillStyle = '#e2e8f0';
       overlayCtx.fillText('ДО', spX - 32, topL.y + 23);
-      overlayCtx.fillStyle = '#c084fc';
+      overlayCtx.fillStyle = '#38bdf8';
       overlayCtx.fillText('ПОСЛЕ', spX + 39, topL.y + 23);
       overlayCtx.restore();
     }
@@ -2297,17 +2704,17 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
           var p1 = imageToScreen(b.x, b.y);
           var p2 = imageToScreen(b.x + b.w, b.y + b.h);
           overlayCtx.save();
-          overlayCtx.strokeStyle = '#c084fc';
+          overlayCtx.strokeStyle = '#38bdf8';
           overlayCtx.lineWidth = 1.5;
           overlayCtx.setLineDash([5, 4]);
           overlayCtx.strokeRect(p1.x - 3, p1.y - 3, p2.x - p1.x + 6, p2.y - p1.y + 6);
           overlayCtx.setLineDash([]);
           if (sel.type === 'sticker' || sel.type === 'text') {
-            overlayCtx.fillStyle = '#c084fc';
-            overlayCtx.strokeStyle = '#ffffff';
+            overlayCtx.fillStyle = '#38bdf8';
+            overlayCtx.strokeStyle = '#06131c';
             overlayCtx.lineWidth = 1.5;
-            overlayCtx.fillRect(p2.x - 3, p2.y - 3, 11, 11);
-            overlayCtx.strokeRect(p2.x - 3, p2.y - 3, 11, 11);
+            overlayCtx.fillRect(p2.x - 3, p2.y - 3, 10, 10);
+            overlayCtx.strokeRect(p2.x - 3, p2.y - 3, 10, 10);
           }
           overlayCtx.restore();
         }
@@ -2400,8 +2807,9 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
 
     nctx.putImageData(imgData, 0, 0);
     state.baseCanvas = nextBase;
+    invalidateBaseCache();
     pushHistory();
-    scheduleRender(true);
+    scheduleRender(true, false);
     var pct = Math.round((removed / Math.max(1, w * h)) * 100);
     showToast(toastMsg + ' (' + pct + '% площади)');
   }
@@ -2472,7 +2880,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       }
     }
 
-    applyMaskCutout(selMask, state.wandFeather, '🪄 Волшебная палочка: фон удалён');
+    applyMaskCutout(selMask, state.wandFeather, 'Волшебная палочка: фон удалён');
   }
 
   function runAutoBackgroundCutout() {
@@ -2635,15 +3043,16 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       }
     }
 
-    applyMaskCutout(selMask, 2, '✨ Авто-вырезка фона (Умный контур) выполнена');
+    applyMaskCutout(selMask, 2, 'Авто-вырезка фона (умный контур) выполнена');
   }
 
   function restoreOriginalBackground() {
     if (!state.hasImage || !state.rawOriginalCanvas) return;
     state.baseCanvas = cloneCanvas(state.rawOriginalCanvas);
+    invalidateBaseCache();
     pushHistory();
-    scheduleRender(true);
-    showToast('♻️ Исходный фон восстановлен');
+    scheduleRender(true, false);
+    showToast('Исходный фон восстановлен');
   }
 
   // ── Geometry: Crop, Rotate 90° L/R, Flip H/V, Exact W×H Resize ───────────────
@@ -2708,6 +3117,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     state.rawOriginalCanvas = nextRaw;
     state.imgW = w;
     state.imgH = h;
+    invalidateBaseCache();
     mainCanvas.width = w;
     mainCanvas.height = h;
     artboardEl.style.width = w + 'px';
@@ -2718,8 +3128,30 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     pushHistory();
     updateDimsBadge();
     fitToViewport();
-    scheduleRender(true);
-    showToast('✂️ Кадрировано: ' + w + ' × ' + h + ' px');
+    scheduleRender(true, false);
+    showToast('Кадрировано: ' + w + ' × ' + h + ' px');
+  }
+
+  function rotStickerCanvas(src, dir) {
+    var sw = src.width;
+    var sh = src.height;
+    var c = makeCanvas(sh, sw);
+    var ctx = c.getContext('2d');
+    ctx.translate(sh / 2, sw / 2);
+    ctx.rotate(dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    ctx.drawImage(src, -sw / 2, -sh / 2);
+    return c;
+  }
+
+  function flipStickerCanvas(src, axis) {
+    var sw = src.width;
+    var sh = src.height;
+    var c = makeCanvas(sw, sh);
+    var ctx = c.getContext('2d');
+    ctx.translate(axis === 'h' ? sw : 0, axis === 'v' ? sh : 0);
+    ctx.scale(axis === 'h' ? -1 : 1, axis === 'v' ? -1 : 1);
+    ctx.drawImage(src, 0, 0);
+    return c;
   }
 
   function rotateBase(dir) {
@@ -2744,10 +3176,22 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
 
     for (var i = 0; i < state.layers.length; i++) {
       var l = state.layers[i];
-      if (l.type === 'text' || l.type === 'sticker') {
-        var rp = rotPt(l.x, l.y);
-        l.x = clamp(Math.round(rp.x), 0, newW - 20);
-        l.y = clamp(Math.round(rp.y), 0, newH - 20);
+      if (l.type === 'sticker') {
+        var nextX = dir > 0 ? (oldH - (l.y + l.h)) : l.y;
+        var nextY = dir > 0 ? l.x : (oldW - (l.x + l.w));
+        var prevW = l.w;
+        l.w = l.h;
+        l.h = prevW;
+        l.x = Math.round(nextX);
+        l.y = Math.round(nextY);
+        if (l.canvas) {
+          l.canvas = rotStickerCanvas(l.canvas, dir);
+        }
+      } else if (l.type === 'text') {
+        var tm = measureTextLayer(mainCtx, l);
+        var rc = rotPt(l.x + tm.w * 0.5, l.y + tm.h * 0.5);
+        l.x = clamp(Math.round(rc.x - tm.w * 0.5), 0, Math.max(0, newW - tm.w));
+        l.y = clamp(Math.round(rc.y - tm.h * 0.5), 0, Math.max(0, newH - tm.h));
       } else if (l.type === 'shape') {
         var p1 = rotPt(l.x1, l.y1);
         var p2 = rotPt(l.x2, l.y2);
@@ -2766,6 +3210,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     state.rawOriginalCanvas = rotCanvas(state.rawOriginalCanvas);
     state.imgW = newW;
     state.imgH = newH;
+    invalidateBaseCache();
     mainCanvas.width = newW;
     mainCanvas.height = newH;
     artboardEl.style.width = newW + 'px';
@@ -2774,8 +3219,8 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     pushHistory();
     updateDimsBadge();
     fitToViewport();
-    scheduleRender(true);
-    showToast(dir > 0 ? '↻ Повёрнуто на 90° вправо' : '↺ Повёрнуто на 90° влево');
+    scheduleRender(true, false);
+    showToast(dir > 0 ? 'Повёрнуто на 90° вправо' : 'Повёрнуто на 90° влево');
   }
 
   function flipBase(axis) {
@@ -2794,7 +3239,17 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
 
     for (var i = 0; i < state.layers.length; i++) {
       var l = state.layers[i];
-      if (l.type === 'shape') {
+      if (l.type === 'sticker') {
+        if (axis === 'h') l.x = Math.round(w - (l.x + l.w));
+        else l.y = Math.round(h - (l.y + l.h));
+        if (l.canvas) {
+          l.canvas = flipStickerCanvas(l.canvas, axis);
+        }
+      } else if (l.type === 'text') {
+        var tm = measureTextLayer(mainCtx, l);
+        if (axis === 'h') l.x = Math.round(w - (l.x + tm.w));
+        else l.y = Math.round(h - (l.y + tm.h));
+      } else if (l.type === 'shape') {
         if (axis === 'h') { l.x1 = w - l.x1; l.x2 = w - l.x2; }
         else { l.y1 = h - l.y1; l.y2 = h - l.y2; }
       } else if ((l.type === 'brush' || l.type === 'censor') && l.points) {
@@ -2807,9 +3262,10 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
 
     state.baseCanvas = flipC(state.baseCanvas);
     state.rawOriginalCanvas = flipC(state.rawOriginalCanvas);
+    invalidateBaseCache();
     pushHistory();
-    scheduleRender(true);
-    showToast(axis === 'h' ? '⇄ Отражено по горизонтали' : '⇅ Отражено по вертикали');
+    scheduleRender(true, false);
+    showToast(axis === 'h' ? 'Отражено по горизонтали' : 'Отражено по вертикали');
   }
 
   function resizeBaseExact(newW, newH) {
@@ -2854,6 +3310,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     state.rawOriginalCanvas = scaleC(state.rawOriginalCanvas);
     state.imgW = w;
     state.imgH = h;
+    invalidateBaseCache();
     mainCanvas.width = w;
     mainCanvas.height = h;
     artboardEl.style.width = w + 'px';
@@ -2861,8 +3318,8 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     pushHistory();
     updateDimsBadge();
     fitToViewport();
-    scheduleRender(true);
-    showToast('📐 Новый размер: ' + w + ' × ' + h + ' px');
+    scheduleRender(true, false);
+    showToast('Новый размер: ' + w + ' × ' + h + ' px');
   }
 
   // ── Tool Switching & Context Bar Sync ─────────────────────────────────────────
@@ -2871,6 +3328,11 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     var btns = document.querySelectorAll('[data-ph-tool]');
     for (var i = 0; i < btns.length; i++) {
       btns[i].classList.toggle('is-active', btns[i].getAttribute('data-ph-tool') === tool);
+    }
+    var ctxBar = $('phCtxBar');
+    var showCtx = tool !== 'move';
+    if (ctxBar) {
+      ctxBar.classList.toggle('is-visible', showCtx);
     }
     var ctxGroups = document.querySelectorAll('[data-ph-ctx]');
     for (var j = 0; j < ctxGroups.length; j++) {
@@ -2889,7 +3351,10 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     }
 
     updateStageCursor();
-    renderOverlay();
+    requestAnimationFrame(function () {
+      resizeOverlay();
+      renderOverlay();
+    });
   }
 
   function updateStageCursor() {
@@ -2976,7 +3441,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(hexUp).catch(function () {});
     }
-    showToast('💧 Цвет ' + hexUp + ' скопирован и выбран для кисти/текста');
+    showToast('Цвет ' + hexUp + ' скопирован и выбран для кисти и текста');
   }
 
   // ── Hit-Testing Layers & Crop Handles ─────────────────────────────────────────
@@ -3518,31 +3983,31 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
           state.adj[def.key] = Number(sl.value);
           state.adj.preset = 'custom';
           syncGradingUI();
-          scheduleRender(false);
+          scheduleRender(false, true);
         });
         sl.addEventListener('change', function () {
           if (!state.hasImage) return;
           pushHistory();
-          scheduleRender(true);
+          scheduleRender(true, false);
         });
         sl.addEventListener('dblclick', function () {
           state.adj[def.key] = 0;
           state.adj.preset = 'custom';
           syncGradingUI();
           pushHistory();
-          scheduleRender(true);
+          scheduleRender(true, false);
         });
       })(SLIDER_DEFS[i]);
     }
   }
 
-  function layerIcon(type) {
-    if (type === 'text') return '🔤';
-    if (type === 'brush') return '🖌️';
-    if (type === 'censor') return '🕶️';
-    if (type === 'shape') return '➕';
-    if (type === 'sticker') return '🧩';
-    return '🖼️';
+  function layerIconHtml(type) {
+    if (type === 'text') return iconSvg('text', 13);
+    if (type === 'brush') return iconSvg('brush', 13);
+    if (type === 'censor') return iconSvg('censor', 13);
+    if (type === 'shape') return iconSvg('shape', 13);
+    if (type === 'sticker') return iconSvg('sticker', 13);
+    return iconSvg('image', 13);
   }
 
   function renderLayerList() {
@@ -3562,7 +4027,8 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
           (!layer.visible ? ' is-hidden-layer' : '');
 
         var ico = document.createElement('span');
-        ico.textContent = layerIcon(layer.type);
+        ico.className = 'ph-layer-ico';
+        ico.innerHTML = layerIconHtml(layer.type);
         row.appendChild(ico);
 
         var nameSpan = document.createElement('span');
@@ -3574,7 +4040,8 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
         btnUp.type = 'button';
         btnUp.className = 'ph-layer-mini';
         btnUp.title = 'Выше';
-        btnUp.textContent = '↑';
+        btnUp.setAttribute('aria-label', 'Выше');
+        btnUp.innerHTML = iconSvg('arrowUp', 12);
         btnUp.addEventListener('click', function (ev) {
           ev.stopPropagation();
           if (idx < state.layers.length - 1) {
@@ -3583,7 +4050,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
             state.layers[idx] = tmp;
             pushHistory();
             renderLayerList();
-            scheduleRender(true);
+            scheduleRender(true, false);
           }
         });
         row.appendChild(btnUp);
@@ -3591,14 +4058,15 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
         var btnVis = document.createElement('button');
         btnVis.type = 'button';
         btnVis.className = 'ph-layer-mini';
-        btnVis.title = 'Видимость';
-        btnVis.textContent = layer.visible ? '👁' : '🚫';
+        btnVis.title = layer.visible ? 'Скрыть слой' : 'Показать слой';
+        btnVis.setAttribute('aria-label', 'Видимость');
+        btnVis.innerHTML = iconSvg(layer.visible ? 'eye' : 'eyeOff', 12);
         btnVis.addEventListener('click', function (ev) {
           ev.stopPropagation();
           layer.visible = !layer.visible;
           pushHistory();
           renderLayerList();
-          scheduleRender(true);
+          scheduleRender(true, false);
         });
         row.appendChild(btnVis);
 
@@ -3606,14 +4074,15 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
         btnDel.type = 'button';
         btnDel.className = 'ph-layer-mini';
         btnDel.title = 'Удалить слой';
-        btnDel.textContent = '🗑️';
+        btnDel.setAttribute('aria-label', 'Удалить слой');
+        btnDel.innerHTML = iconSvg('trash', 12);
         btnDel.addEventListener('click', function (ev) {
           ev.stopPropagation();
           state.layers.splice(idx, 1);
           if (state.selectedLayerId === layer.id) state.selectedLayerId = 'base';
           pushHistory();
           renderLayerList();
-          scheduleRender(true);
+          scheduleRender(true, false);
         });
         row.appendChild(btnDel);
 
@@ -3634,18 +4103,19 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       baseRow.className = 'ph-layer-row' +
         (state.selectedLayerId === 'base' ? ' is-selected' : '') +
         (!state.baseVisible ? ' is-hidden-layer' : '');
-      baseRow.innerHTML = '<span>🖼️</span><span class="ph-layer-name">Основа (' + state.imgW + '×' + state.imgH + ')</span>';
+      baseRow.innerHTML = '<span class="ph-layer-ico">' + iconSvg('image', 13) + '</span><span class="ph-layer-name">Основа (' + state.imgW + '×' + state.imgH + ')</span>';
       var bVis = document.createElement('button');
       bVis.type = 'button';
       bVis.className = 'ph-layer-mini';
-      bVis.title = 'Видимость основы';
-      bVis.textContent = state.baseVisible ? '👁' : '🚫';
+      bVis.title = state.baseVisible ? 'Скрыть основу' : 'Показать основу';
+      bVis.setAttribute('aria-label', 'Видимость основы');
+      bVis.innerHTML = iconSvg(state.baseVisible ? 'eye' : 'eyeOff', 12);
       bVis.addEventListener('click', function (ev) {
         ev.stopPropagation();
         state.baseVisible = !state.baseVisible;
         pushHistory();
         renderLayerList();
-        scheduleRender(true);
+        scheduleRender(true, false);
       });
       baseRow.appendChild(bVis);
       baseRow.addEventListener('click', function () {
@@ -3826,8 +4296,9 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
         var btnDl = document.createElement('button');
         btnDl.type = 'button';
         btnDl.className = 'st-btn st-btn-sm st-btn-accent';
-        btnDl.textContent = '⬇️';
+        btnDl.innerHTML = iconSvg('download', 13);
         btnDl.title = 'Скачать файл';
+        btnDl.setAttribute('aria-label', 'Скачать файл');
         btnDl.disabled = !item.outBlob;
         btnDl.addEventListener('click', function () {
           if (item.outBlob) triggerDownload(item.outBlob, item.outName);
@@ -3838,8 +4309,9 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
         btnRm.type = 'button';
         btnRm.className = 'st-btn st-btn-sm st-btn-ghost';
         btnRm.style.marginLeft = '5px';
-        btnRm.textContent = '✕';
+        btnRm.innerHTML = iconSvg('close', 13);
         btnRm.title = 'Удалить из очереди';
+        btnRm.setAttribute('aria-label', 'Удалить из очереди');
         btnRm.addEventListener('click', function () {
           if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
           batchItems = batchItems.filter(function (x) { return x.id !== item.id; });
@@ -3882,7 +4354,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       })(batchItems[i]);
     }
     chain.then(function () {
-      showToast('📦 Конвертация завершена (' + batchItems.length + ' шт.)');
+      showToast('Конвертация завершена (' + batchItems.length + ' шт.)');
     });
   }
 
@@ -3988,7 +4460,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       state.splitView = !state.splitView;
       $('phBtnSplit').classList.toggle('ph-btn-active', state.splitView);
       scheduleRender(false);
-      showToast(state.splitView ? '◧ Режим До / После включён (тяни разделитель)' : 'Режим До / После выключен');
+      showToast(state.splitView ? 'Режим До / После включён (тяните разделитель)' : 'Режим До / После выключен');
     });
 
     $('phBtnZoomIn').addEventListener('click', function () { setZoomAt(state.zoom * 1.25); });
@@ -4187,16 +4659,19 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     });
     $('phShapeFill').addEventListener('change', function (e) { state.shapeFill = !!e.target.checked; });
 
-    // Move context bar quick delete
-    $('phBtnDelLayer').addEventListener('click', function () {
-      var sel = findSelectedLayer();
-      if (!sel) return;
-      state.layers = state.layers.filter(function (x) { return x.id !== sel.id; });
-      state.selectedLayerId = 'base';
-      pushHistory();
-      renderLayerList();
-      scheduleRender(true);
-    });
+    // Move context bar quick delete (if present)
+    var delLayerBtn = $('phBtnDelLayer');
+    if (delLayerBtn) {
+      delLayerBtn.addEventListener('click', function () {
+        var sel = findSelectedLayer();
+        if (!sel) return;
+        state.layers = state.layers.filter(function (x) { return x.id !== sel.id; });
+        state.selectedLayerId = 'base';
+        pushHistory();
+        renderLayerList();
+        scheduleRender(true, false);
+      });
+    }
 
     // Reset Grading button
     $('phBtnResetGrade').addEventListener('click', function () {
@@ -4255,7 +4730,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       buildExportBlob(state.exportFmt, state.exportQuality, function (blob) {
         if (!blob) return;
         triggerDownload(blob, state.fileName + '-studio.' + ext);
-        showToast('⬇️ Скачано (' + fmtBytes(blob.size) + ', EXIF очищен)');
+        showToast('Скачано (' + fmtBytes(blob.size) + ', EXIF очищен)');
       });
     });
 
@@ -4268,7 +4743,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
         if (!blob) return;
         if (navigator.clipboard && window.ClipboardItem) {
           navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]).then(function () {
-            showToast('📋 Изображение скопировано в буфер обмена!');
+            showToast('Изображение скопировано в буфер обмена');
           }).catch(function () {
             showToast('Браузер заблокировал буфер — используйте «Скачать»');
           });
@@ -4277,6 +4752,62 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
         }
       });
     });
+
+    function runPhotoHandoff(kind, targetUrl, mime, qualityPct, btnEl) {
+      if (!state.hasImage) {
+        showToast('Нет изображения для передачи');
+        return;
+      }
+      if (!window.STUDIO_HANDOFF || typeof window.STUDIO_HANDOFF.save !== 'function') {
+        showToast('Модуль передачи недоступен — скачайте файл вручную');
+        return;
+      }
+      var prevHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Передача...';
+      }
+      var ext = mime === 'image/png' ? 'png' : mime === 'image/jpeg' ? 'jpg' : 'webp';
+      buildExportBlob(mime, qualityPct, function (blob) {
+        if (!blob) {
+          if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = prevHtml; }
+          showToast('Не удалось подготовить файл');
+          return;
+        }
+        var meta = {
+          name: state.fileName + '-studio.' + ext,
+          mimeType: blob.type || mime,
+          size: blob.size,
+          width: state.imgW,
+          height: state.imgH,
+          source: 'studio-photo'
+        };
+        Promise.resolve(window.STUDIO_HANDOFF.save(kind, blob, meta))
+          .then(function () {
+            window.location.href = targetUrl;
+          })
+          .catch(function (err) {
+            if (btnEl) {
+              btnEl.disabled = false;
+              btnEl.innerHTML = prevHtml;
+            }
+            showToast('Ошибка передачи: ' + (err && err.message ? err.message : 'хранилище недоступно'));
+          });
+      });
+    }
+
+    var btnToThumb = $('phBtnToThumb');
+    if (btnToThumb) {
+      btnToThumb.addEventListener('click', function () {
+        runPhotoHandoff('thumb', '/studio/thumb?handoff=1', 'image/png', 100, btnToThumb);
+      });
+    }
+    var btnToDrop = $('phBtnToDrop');
+    if (btnToDrop) {
+      btnToDrop.addEventListener('click', function () {
+        runPhotoHandoff('drop', '/studio/drop?handoff=1', state.exportFmt, state.exportQuality, btnToDrop);
+      });
+    }
 
     // Drag & Drop onto Darkroom Stage
     var stage = $('phStage');
@@ -4472,7 +5003,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
           triggerDownload(item.outBlob, item.outName);
         }, idx * 200);
       });
-      showToast('⬇️ Запущено скачивание ' + ready.length + ' файлов');
+      showToast('Запущено скачивание ' + ready.length + ' файлов');
     });
 
     $('phBtnBatchClear').addEventListener('click', function () {
@@ -4486,12 +5017,19 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     // ── Tab 3: Photopea controls ──
     $('phBtnPhotopeaReload').addEventListener('click', function () {
       mountPhotopea();
-      showToast('🔄 Photopea перезагружен');
+      showToast('Photopea перезагружен');
     });
+
+    var retryBtn = $('phBtnPhotopeaRetry');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', function () {
+        mountPhotopea();
+      });
+    }
 
     $('phBtnPhotopeaSend').addEventListener('click', function () {
       if (!state.hasImage) {
-        showToast('Сначала откройте фото во вкладке «Фото-студия»');
+        showToast('Сначала откройте фото во вкладке «Студия»');
         return;
       }
       var frame = $('phPhotopeaFrame');
@@ -4504,7 +5042,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
         if (!blob) return;
         blob.arrayBuffer().then(function (buf) {
           frame.contentWindow.postMessage(buf, '*');
-          showToast('📤 Текущее фото отправлено в Photopea!');
+          showToast('Текущее фото отправлено в Photopea');
         });
       });
     });
@@ -4513,7 +5051,9 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       var host = $('phPhotopeaHost');
       if (!host) return;
       var full = host.classList.toggle('is-full');
-      $('phBtnPhotopeaFull').textContent = full ? '↙️ Свернуть' : '⛶ На весь экран';
+      $('phBtnPhotopeaFull').innerHTML = full
+        ? iconSvg('minimize', 13) + '<span>Свернуть</span>'
+        : iconSvg('maximize', 13) + '<span>На весь экран</span>';
     });
   }
 
@@ -4533,178 +5073,197 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
 function renderPhotoBodyHtml(): string {
   return `
 <div class="ph-app" id="phApp">
-  <div class="ph-top-strip">
-    <div class="st-tabs" role="tablist" aria-label="Режимы GigaStudio Photo">
-      <button type="button" class="st-tab active" role="tab" aria-selected="true" data-ph-tab="editor">🎨 Фото-студия (Lightroom + Слои)</button>
-      <button type="button" class="st-tab" role="tab" aria-selected="false" data-ph-tab="batch">📦 Пакетный конвертер &amp; Сжатие</button>
-      <button type="button" class="st-tab" role="tab" aria-selected="false" data-ph-tab="photopea">💎 Pro Photoshop (Photopea PSD/FIG/RAW)</button>
+  <input type="file" id="phFileInput" accept="image/*" hidden>
+  <input type="file" id="phStickerInput" accept="image/*" hidden>
+
+  <!-- Unified Compact 42px Darkroom Toolbar -->
+  <div class="ph-toolbar-wrap">
+    <div class="ph-toolbar">
+      <div class="ph-mode-tabs" role="tablist" aria-label="Режимы GigaStudio Photo">
+        <button type="button" class="ph-mode-tab active" role="tab" aria-selected="true" data-ph-tab="editor">${studioIcon('sliders', 13)}<span>Студия</span></button>
+        <button type="button" class="ph-mode-tab" role="tab" aria-selected="false" data-ph-tab="batch">${studioIcon('layers', 13)}<span>Пакет</span></button>
+        <button type="button" class="ph-mode-tab" role="tab" aria-selected="false" data-ph-tab="photopea">${studioIcon('box3d', 13)}<span>Photopea PSD</span></button>
+      </div>
+
+      <!-- Editor Actions (inline in the same 42px bar) -->
+      <div class="ph-tb-actions is-active" data-ph-bar="editor">
+        <span class="ph-sep"></span>
+
+        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnOpen">${studioIcon('folder', 13)}<span>Открыть</span></button>
+        <button type="button" class="st-btn st-btn-sm" id="phBtnDemo">${studioIcon('sparkles', 13)}<span>Демо</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnAddSticker" title="Добавить PNG/WebP стикер слоем">${phSvg(PH_ICO.sticker, 13)}<span>Стикер</span></button>
+
+        <span class="ph-sep"></span>
+
+        <button type="button" class="ph-ic-btn" id="phBtnUndo" title="Отменить (Ctrl+Z)" aria-label="Отменить" disabled>${studioIcon('undo', 14)}</button>
+        <button type="button" class="ph-ic-btn" id="phBtnRedo" title="Повторить (Ctrl+Shift+Z)" aria-label="Повторить" disabled>${studioIcon('redo', 14)}</button>
+        <span class="ph-badge" id="phHistBadge" title="Стек истории (до 30 шагов)">0/30</span>
+
+        <span class="ph-sep"></span>
+
+        <button type="button" class="ph-ic-btn" id="phBtnRotL" title="Повернуть на 90° влево" aria-label="Повернуть на 90° влево">${phSvg(PH_ICO.rotateCcw, 14)}</button>
+        <button type="button" class="ph-ic-btn" id="phBtnRotR" title="Повернуть на 90° вправо" aria-label="Повернуть на 90° вправо">${studioIcon('rotateCw', 14)}</button>
+        <button type="button" class="ph-ic-btn" id="phBtnFlipH" title="Отразить по горизонтали" aria-label="Отразить по горизонтали">${phSvg(PH_ICO.flipH, 14)}</button>
+        <button type="button" class="ph-ic-btn" id="phBtnFlipV" title="Отразить по вертикали" aria-label="Отразить по вертикали">${phSvg(PH_ICO.flipV, 14)}</button>
+        <button type="button" class="ph-ic-btn" id="phBtnResize" title="Точный размер W × H" aria-label="Изменить размер">${phSvg(PH_ICO.resize, 14)}</button>
+
+        <span class="ph-sep"></span>
+
+        <button type="button" class="st-btn st-btn-sm" id="phBtnAutoBg" title="Мгновенная 1-клик вырезка фона по контуру">${studioIcon('wand', 13)}<span>Авто-фон</span></button>
+
+        <span class="ph-spacer"></span>
+
+        <button type="button" class="ph-swatch-pill" id="phPickedSwatch" title="Клик чтобы скопировать HEX">
+          <span class="ph-swatch-dot" id="phPickedDot"></span>
+          <span id="phPickedText">#FFFFFF</span>
+        </button>
+
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnSplit" title="Сравнение До / После (клавиша \\)">${studioIcon('split', 13)}<span>До / После</span></button>
+
+        <div class="ph-zoom-group" aria-label="Масштаб холста">
+          <button type="button" class="ph-zoom-btn" id="phBtnZoomOut" title="Уменьшить (-)" aria-label="Уменьшить">${studioIcon('minus', 12)}</button>
+          <button type="button" class="ph-zoom-btn" id="phZoomLabel" title="Сбросить масштаб 100% / Вписать">100%</button>
+          <button type="button" class="ph-zoom-btn" id="phBtnZoomIn" title="Увеличить (+)" aria-label="Увеличить">${studioIcon('plus', 12)}</button>
+          <button type="button" class="ph-zoom-btn" id="phBtnZoomFit" title="Вписать в экран (0)" aria-label="Вписать в экран">${studioIcon('maximize', 12)}</button>
+        </div>
+
+        <span class="ph-badge" id="phDimsBadge">Нет фото</span>
+      </div>
+
+      <!-- Photopea Actions (inline in the same 42px bar when Tab 3 is active) -->
+      <div class="ph-tb-actions" data-ph-bar="photopea">
+        <span class="ph-sep"></span>
+        <span class="ph-badge">PSD · FIG · AI · XCF · RAW</span>
+        <span class="ph-spacer"></span>
+        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnPhotopeaSend">${studioIcon('upload', 13)}<span>Отправить фото из Студии</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnPhotopeaReload">${studioIcon('rotateCw', 13)}<span>Перезагрузить</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnPhotopeaFull">${studioIcon('maximize', 13)}<span>На весь экран</span></button>
+        <a class="st-btn st-btn-ghost st-btn-sm" href="https://www.photopea.com" target="_blank" rel="noopener noreferrer">${phSvg(PH_ICO.external, 13)}<span>В отдельной вкладке</span></a>
+      </div>
     </div>
-    <span class="ph-trust-pill">🔒 100% в браузере · Без лимитов и водяных знаков · EXIF очищен</span>
+
+    <!-- Exact W x H Resize Popover -->
+    <div class="ph-popover" id="phResizePopover">
+      <div class="ph-sec-head" style="margin:0;"><span class="ph-sec-title">${phSvg(PH_ICO.resize, 12)}<span>Изменить размер (px)</span></span></div>
+      <div class="ph-popover-row">
+        <input type="number" class="ph-input" id="phResizeW" min="8" max="4096" aria-label="Ширина">
+        <label class="ph-ctx-label" title="Сохранять пропорции"><input type="checkbox" id="phResizeLock" checked>${studioIcon('link', 13)}</label>
+        <input type="number" class="ph-input" id="phResizeH" min="8" max="4096" aria-label="Высота">
+      </div>
+      <div class="ph-popover-row" style="flex-wrap:wrap;">
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-resize-w="512">512</button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-resize-w="1024">1024</button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-resize-w="1280">1280</button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-resize-w="1920">1920</button>
+      </div>
+      <div class="ph-popover-row" style="justify-content:flex-end;">
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phResizeCancel">Отмена</button>
+        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phResizeApply">Применить</button>
+      </div>
+    </div>
   </div>
 
   <!-- ═══ TAB 1: LIGHTROOM + LAYERS PRO EDITOR ═══ -->
   <section class="ph-panel is-active" id="phPanelEditor" role="tabpanel">
-    <input type="file" id="phFileInput" accept="image/*" hidden>
-    <input type="file" id="phStickerInput" accept="image/*" hidden>
-
-    <div class="ph-bar">
-      <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnOpen">📂 Открыть</button>
-      <button type="button" class="st-btn st-btn-sm" id="phBtnDemo">✨ Тестовое фото</button>
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnAddSticker" title="Добавить PNG/WebP стикер слоем">🧩 +Стикер</button>
-
-      <span class="ph-sep"></span>
-
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnUndo" title="Отменить (Ctrl+Z)" disabled>↩️</button>
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnRedo" title="Повторить (Ctrl+Shift+Z)" disabled>↪️</button>
-      <span class="ph-badge" id="phHistBadge" title="Стек истории (до 30 шагов)">0/30</span>
-
-      <span class="ph-sep"></span>
-
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnRotL" title="Повернуть на 90° влево">↺ 90°</button>
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnRotR" title="Повернуть на 90° вправо">↻ 90°</button>
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnFlipH" title="Отразить по горизонтали">⇄</button>
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnFlipV" title="Отразить по вертикали">⇅</button>
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnResize" title="Точный размер W × H">📐 Размер</button>
-
-      <span class="ph-sep"></span>
-
-      <button type="button" class="st-btn st-btn-sm" id="phBtnAutoBg" title="Мгновенная 1-клик вырезка фона по контуру">✨ Авто-вырезка фона</button>
-
-      <span class="ph-spacer"></span>
-
-      <button type="button" class="ph-swatch-pill" id="phPickedSwatch" title="Клик чтобы скопировать HEX">
-        <span class="ph-swatch-dot" id="phPickedDot"></span>
-        <span id="phPickedText">#FFFFFF</span>
-      </button>
-
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnSplit" title="Сравнение До / После (клавиша \\)">◧ До / После</button>
-
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnZoomOut" title="Уменьшить (-)">−</button>
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phZoomLabel" title="Сбросить масштаб 100% / Вписать">100%</button>
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnZoomIn" title="Увеличить (+)">+</button>
-      <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnZoomFit" title="Вписать в экран (0)">⊡</button>
-
-      <span class="ph-badge" id="phDimsBadge">Нет фото</span>
-
-      <!-- Exact W x H Resize Popover -->
-      <div class="ph-popover" id="phResizePopover">
-        <div class="ph-sec-head" style="margin:0;"><span>📐 Изменить размер (px)</span></div>
-        <div class="ph-popover-row">
-          <input type="number" class="ph-input" id="phResizeW" min="8" max="4096" aria-label="Ширина">
-          <label class="ph-ctx-label" title="Сохранять пропорции"><input type="checkbox" id="phResizeLock" checked> 🔗</label>
-          <input type="number" class="ph-input" id="phResizeH" min="8" max="4096" aria-label="Высота">
-        </div>
-        <div class="ph-popover-row" style="flex-wrap:wrap;">
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-resize-w="512">512</button>
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-resize-w="1024">1024</button>
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-resize-w="1280">1280</button>
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-resize-w="1920">1920</button>
-        </div>
-        <div class="ph-popover-row" style="justify-content:flex-end;">
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phResizeCancel">Отмена</button>
-          <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phResizeApply">Применить</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Contextual Tool Options Strip -->
+    <!-- Compact Inline Context Strip (visible only when an active edit tool is selected) -->
     <div class="ph-ctxbar" id="phCtxBar">
-      <div class="ph-ctx-group is-active" data-ph-ctx="move">
-        <span>🖱️ <b>Выбор / Сдвиг (V)</b> — перетаскивай слои и тяни правый нижний угол для масштаба</span>
+      <div class="ph-ctx-group" data-ph-ctx="move">
+        <span class="ph-ctx-title">${phSvg(PH_ICO.cursor, 13)}<span>Выбор (V)</span></span>
+        <span>Перетаскивайте слои · Space + мышь — панорама</span>
         <span class="ph-spacer"></span>
-        <span>Space + мышь — панорама · Колёсико — зум 25–400% · \\ — До/После</span>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnDelLayer">🗑️ Удалить слой</button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnDelLayer">${studioIcon('trash', 13)}<span>Удалить слой</span></button>
       </div>
 
       <div class="ph-ctx-group" data-ph-ctx="crop">
-        <span>✂️ <b>Кроп:</b></span>
+        <span class="ph-ctx-title">${studioIcon('crop', 13)}<span>Кроп</span></span>
         <button type="button" class="st-btn st-btn-ghost st-btn-sm ph-btn-active" data-crop-aspect="free">Свободно</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-crop-aspect="1:1">1:1 Аватар</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-crop-aspect="16:9">16:9 Превью</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-crop-aspect="9:16">9:16 Stories</button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-crop-aspect="1:1">1:1</button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-crop-aspect="16:9">16:9</button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-crop-aspect="9:16">9:16</button>
         <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-crop-aspect="4:3">4:3</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-crop-aspect="16:6">Discord Баннер 16:6</button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-crop-aspect="16:6">Баннер 16:6</button>
         <span class="ph-badge" id="phCropDims">—</span>
         <span class="ph-spacer"></span>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phCropCancel">✕ Отмена (Esc)</button>
-        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phCropApply">✓ Применить (Enter)</button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phCropCancel">${studioIcon('close', 13)}<span>Отмена</span></button>
+        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phCropApply">${studioIcon('check', 13)}<span>Применить</span></button>
       </div>
 
       <div class="ph-ctx-group" data-ph-ctx="brush">
-        <span>🖌️ <b>Кисть:</b></span>
-        <label class="ph-ctx-label">Цвет <input type="color" class="ph-color-input" id="phBrushColor" value="#a855f7"></label>
-        <label class="ph-ctx-label">Размер <input type="range" class="st-range" style="width:92px;" id="phBrushSize" min="2" max="120" value="16"><span id="phBrushSizeVal">16px</span></label>
-        <label class="ph-ctx-label">Мягкость <input type="range" class="st-range" style="width:76px;" id="phBrushSoft" min="0" max="100" value="20"><span id="phBrushSoftVal">20%</span></label>
-        <label class="ph-ctx-label">Непрозр. <input type="range" class="st-range" style="width:76px;" id="phBrushAlpha" min="10" max="100" value="100"><span id="phBrushAlphaVal">100%</span></label>
+        <span class="ph-ctx-title">${studioIcon('brush', 13)}<span>Кисть</span></span>
+        <label class="ph-ctx-label">Цвет <input type="color" class="ph-color-input" id="phBrushColor" value="#38bdf8"></label>
+        <label class="ph-ctx-label">Размер <input type="range" class="st-range" style="width:88px;" id="phBrushSize" min="2" max="120" value="16"><span class="ph-slider-val" id="phBrushSizeVal">16px</span></label>
+        <label class="ph-ctx-label">Мягкость <input type="range" class="st-range" style="width:72px;" id="phBrushSoft" min="0" max="100" value="20"><span class="ph-slider-val" id="phBrushSoftVal">20%</span></label>
+        <label class="ph-ctx-label">Непрозр. <input type="range" class="st-range" style="width:72px;" id="phBrushAlpha" min="10" max="100" value="100"><span class="ph-slider-val" id="phBrushAlphaVal">100%</span></label>
       </div>
 
       <div class="ph-ctx-group" data-ph-ctx="censor">
-        <span>🕶️ <b>Цензура приватности:</b></span>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm ph-btn-active" id="phCensorMosaic">▦ Пикселизация (Мозаика)</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phCensorBlur">🌫️ Размытие (Гаусс)</button>
-        <label class="ph-ctx-label">Кисть <input type="range" class="st-range" style="width:92px;" id="phCensorSize" min="12" max="120" value="38"><span id="phCensorSizeVal">38px</span></label>
-        <label class="ph-ctx-label">Сила <input type="range" class="st-range" style="width:82px;" id="phCensorStrength" min="4" max="32" value="16"><span id="phCensorStrengthVal">16</span></label>
+        <span class="ph-ctx-title">${phSvg(PH_ICO.censor, 13)}<span>Цензура</span></span>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm ph-btn-active" id="phCensorMosaic">${phSvg(PH_ICO.censor, 13)}<span>Мозаика</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phCensorBlur">${phSvg(PH_ICO.blurDrop, 13)}<span>Размытие</span></button>
+        <label class="ph-ctx-label">Кисть <input type="range" class="st-range" style="width:88px;" id="phCensorSize" min="12" max="120" value="38"><span class="ph-slider-val" id="phCensorSizeVal">38px</span></label>
+        <label class="ph-ctx-label">Сила <input type="range" class="st-range" style="width:78px;" id="phCensorStrength" min="4" max="32" value="16"><span class="ph-slider-val" id="phCensorStrengthVal">16</span></label>
       </div>
 
       <div class="ph-ctx-group" data-ph-ctx="wand">
-        <span>🪄 <b>Волшебная палочка (клик по фону):</b></span>
-        <label class="ph-ctx-label">Допуск <input type="range" class="st-range" style="width:96px;" id="phWandTol" min="5" max="90" value="28"><span id="phWandTolVal">28</span></label>
-        <label class="ph-ctx-label">Смягчение краёв <input type="range" class="st-range" style="width:76px;" id="phWandFeather" min="0" max="12" value="2"><span id="phWandFeatherVal">2px</span></label>
-        <label class="ph-ctx-label"><input type="checkbox" id="phWandContig" checked> Смежные пиксели</label>
+        <span class="ph-ctx-title">${studioIcon('wand', 13)}<span>Палочка (клик по фону)</span></span>
+        <label class="ph-ctx-label">Допуск <input type="range" class="st-range" style="width:90px;" id="phWandTol" min="5" max="90" value="28"><span class="ph-slider-val" id="phWandTolVal">28</span></label>
+        <label class="ph-ctx-label">Край <input type="range" class="st-range" style="width:70px;" id="phWandFeather" min="0" max="12" value="2"><span class="ph-slider-val" id="phWandFeatherVal">2px</span></label>
+        <label class="ph-ctx-label"><input type="checkbox" id="phWandContig" checked> Смежные</label>
         <span class="ph-spacer"></span>
-        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnWandAuto">✨ Авто-вырезка фона (Умный контур)</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnWandRestore">♻️ Восстановить фон</button>
+        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnWandAuto">${studioIcon('sparkles', 13)}<span>Авто-вырезка</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnWandRestore">${studioIcon('undo', 13)}<span>Восстановить</span></button>
       </div>
 
       <div class="ph-ctx-group" data-ph-ctx="text">
-        <span>🔤 <b>Текст (клик на холст):</b></span>
-        <input type="text" class="ph-input" id="phTextVal" value="GigaStudio" style="width:146px;" aria-label="Текст надписи">
+        <span class="ph-ctx-title">${studioIcon('type', 13)}<span>Текст</span></span>
+        <input type="text" class="ph-input" id="phTextVal" value="GigaStudio" style="width:136px;" aria-label="Текст надписи">
         <select class="ph-select" id="phTextFont" aria-label="Шрифт">
           <option value="Unbounded">Unbounded</option>
           <option value="Inter">Inter</option>
-          <option value="Impact">Impact (Мем)</option>
+          <option value="Impact">Impact</option>
           <option value="Georgia">Georgia Serif</option>
           <option value="JetBrains Mono">JetBrains Mono</option>
         </select>
-        <label class="ph-ctx-label">Размер <input type="range" class="st-range" style="width:74px;" id="phTextSize" min="14" max="220" value="58"><span id="phTextSizeVal">58px</span></label>
+        <label class="ph-ctx-label">Размер <input type="range" class="st-range" style="width:70px;" id="phTextSize" min="14" max="220" value="58"><span class="ph-slider-val" id="phTextSizeVal">58px</span></label>
         <label class="ph-ctx-label">Цвет <input type="color" class="ph-color-input" id="phTextColor" value="#ffffff"></label>
-        <label class="ph-ctx-label">Контур <input type="color" class="ph-color-input" id="phTextStroke" value="#090c14"><input type="range" class="st-range" style="width:52px;" id="phTextStrokeW" min="0" max="12" value="4"></label>
+        <label class="ph-ctx-label">Контур <input type="color" class="ph-color-input" id="phTextStroke" value="#090c14"><input type="range" class="st-range" style="width:48px;" id="phTextStrokeW" min="0" max="12" value="4"></label>
         <button type="button" class="st-btn st-btn-ghost st-btn-sm ph-btn-active" id="phTextBold"><b>B</b></button>
         <button type="button" class="st-btn st-btn-ghost st-btn-sm ph-btn-active" id="phTextShadow">Тень</button>
-        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnPlaceText">➕ В центр</button>
+        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnPlaceText">${studioIcon('plus', 13)}<span>В центр</span></button>
       </div>
 
       <div class="ph-ctx-group" data-ph-ctx="shape">
-        <span>➕ <b>Аннотация (тяни по холсту):</b></span>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm ph-btn-active" data-shape-mode="arrow">↗ Стрелка</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-shape-mode="rect">▭ Рамка</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-shape-mode="ellipse">◯ Круг</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-shape-mode="line">╱ Линия</button>
+        <span class="ph-ctx-title">${phSvg(PH_ICO.shapeArrow, 13)}<span>Аннотация</span></span>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm ph-btn-active" data-shape-mode="arrow">${phSvg(PH_ICO.shapeArrow, 13)}<span>Стрелка</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-shape-mode="rect">${phSvg(PH_ICO.shapeRect, 13)}<span>Рамка</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-shape-mode="ellipse">${phSvg(PH_ICO.shapeCircle, 13)}<span>Круг</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-shape-mode="line">${phSvg(PH_ICO.shapeLine, 13)}<span>Линия</span></button>
         <label class="ph-ctx-label">Цвет <input type="color" class="ph-color-input" id="phShapeColor" value="#38bdf8"></label>
-        <label class="ph-ctx-label">Толщина <input type="range" class="st-range" style="width:76px;" id="phShapeWidth" min="2" max="24" value="6"><span id="phShapeWidthVal">6px</span></label>
+        <label class="ph-ctx-label">Толщина <input type="range" class="st-range" style="width:70px;" id="phShapeWidth" min="2" max="24" value="6"><span class="ph-slider-val" id="phShapeWidthVal">6px</span></label>
         <label class="ph-ctx-label"><input type="checkbox" id="phShapeFill"> Заливка</label>
       </div>
 
       <div class="ph-ctx-group" data-ph-ctx="eyedropper">
-        <span>💧 <b>Пипетка:</b> наведи с лупой и кликни — скопирует HEX и применит цвет</span>
-        <span class="ph-swatch-dot" id="phEyeDot" style="width:16px;height:16px;background:#38bdf8;"></span>
+        <span class="ph-ctx-title">${phSvg(PH_ICO.eyedropper, 13)}<span>Пипетка</span></span>
+        <span>Наведите с лупой и кликните — HEX скопируется автоматически</span>
+        <span class="ph-swatch-dot" id="phEyeDot" style="width:14px;height:14px;background:#38bdf8;"></span>
         <span class="ph-badge" id="phEyeVal">Кликните по фото</span>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phEyeCopy">📋 Копировать HEX</button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phEyeCopy">${studioIcon('copy', 13)}<span>Копировать HEX</span></button>
       </div>
     </div>
 
-    <!-- 3-Column Darkroom Main Area -->
+    <!-- 3-Column Matte Darkroom Workspace -->
     <div class="st-workspace ph-main">
-      <!-- Left 52px Vertical Tool Rail -->
+      <!-- Left 48px Vertical Tool Rail -->
       <aside class="ph-rail" aria-label="Инструменты фотостудии">
-        <button type="button" class="ph-tool-btn is-active" data-ph-tool="move" title="Выбор / Сдвиг слоёв (V)">🖱️<span class="ph-tool-key">V</span></button>
-        <button type="button" class="ph-tool-btn" data-ph-tool="crop" title="Кроп и пропорции (C)">✂️<span class="ph-tool-key">C</span></button>
-        <button type="button" class="ph-tool-btn" data-ph-tool="brush" title="Кисть (B)">🖌️<span class="ph-tool-key">B</span></button>
-        <button type="button" class="ph-tool-btn" data-ph-tool="censor" title="Размытие / Пикселизация цензуры (M)">🕶️<span class="ph-tool-key">M</span></button>
-        <button type="button" class="ph-tool-btn" data-ph-tool="wand" title="Волшебная палочка — удалить фон (W)">🪄<span class="ph-tool-key">W</span></button>
-        <button type="button" class="ph-tool-btn" data-ph-tool="text" title="Текст (T)">🔤<span class="ph-tool-key">T</span></button>
-        <button type="button" class="ph-tool-btn" data-ph-tool="shape" title="Стрелка / Рамка (A)">➕<span class="ph-tool-key">A</span></button>
-        <button type="button" class="ph-tool-btn" data-ph-tool="eyedropper" title="Пипетка с лупой (I)">💧<span class="ph-tool-key">I</span></button>
+        <button type="button" class="ph-tool-btn is-active" data-ph-tool="move" title="Выбор / Сдвиг слоёв (V)" aria-label="Выбор и сдвиг">${phSvg(PH_ICO.cursor, 16)}<span class="ph-tool-key">V</span></button>
+        <button type="button" class="ph-tool-btn" data-ph-tool="crop" title="Кроп и пропорции (C)" aria-label="Кроп">${studioIcon('crop', 16)}<span class="ph-tool-key">C</span></button>
+        <button type="button" class="ph-tool-btn" data-ph-tool="brush" title="Кисть (B)" aria-label="Кисть">${studioIcon('brush', 16)}<span class="ph-tool-key">B</span></button>
+        <button type="button" class="ph-tool-btn" data-ph-tool="censor" title="Размытие / Пикселизация цензуры (M)" aria-label="Цензура">${phSvg(PH_ICO.censor, 16)}<span class="ph-tool-key">M</span></button>
+        <button type="button" class="ph-tool-btn" data-ph-tool="wand" title="Волшебная палочка — удалить фон (W)" aria-label="Волшебная палочка">${studioIcon('wand', 16)}<span class="ph-tool-key">W</span></button>
+        <button type="button" class="ph-tool-btn" data-ph-tool="text" title="Текст (T)" aria-label="Текст">${studioIcon('type', 16)}<span class="ph-tool-key">T</span></button>
+        <button type="button" class="ph-tool-btn" data-ph-tool="shape" title="Стрелка / Рамка (A)" aria-label="Фигуры">${phSvg(PH_ICO.shapeArrow, 16)}<span class="ph-tool-key">A</span></button>
+        <button type="button" class="ph-tool-btn" data-ph-tool="eyedropper" title="Пипетка с лупой (I)" aria-label="Пипетка">${phSvg(PH_ICO.eyedropper, 16)}<span class="ph-tool-key">I</span></button>
       </aside>
 
       <!-- Center Darkroom Canvas Stage -->
@@ -4722,45 +5281,40 @@ function renderPhotoBodyHtml(): string {
         </div>
 
         <div class="st-dropzone ph-empty-drop" id="phDropzone">
-          <div class="ph-empty-icon">🎨</div>
-          <div class="ph-empty-title">Перетащи фото сюда или нажми Ctrl+V из буфера</div>
-          <div class="ph-empty-sub">PNG, JPG, WebP, AVIF, GIF · Мгновенная обработка на GPU/Canvas без отправки на сервер</div>
+          <div class="ph-empty-icon">${studioIcon('image', 24)}</div>
+          <div class="ph-empty-title">Перетащите фото сюда или нажмите Ctrl+V из буфера</div>
+          <div class="ph-empty-sub">PNG, JPG, WebP, AVIF, GIF · Обработка на Canvas/GPU локально в браузере, EXIF очищается при экспорте</div>
           <div class="ph-empty-actions">
-            <button type="button" class="st-btn st-btn-accent" id="phBtnDropOpen">📂 Выбрать файл</button>
-            <button type="button" class="st-btn" id="phBtnDropDemo">✨ Тестовое фото</button>
+            <button type="button" class="st-btn st-btn-accent" id="phBtnDropOpen">${studioIcon('folder', 14)}<span>Выбрать файл</span></button>
+            <button type="button" class="st-btn" id="phBtnDropDemo">${studioIcon('sparkles', 14)}<span>Тестовое фото</span></button>
           </div>
         </div>
 
-        <div class="ph-drag-veil" id="phDragVeil">📂 Отпустите изображение, чтобы открыть в студии</div>
+        <div class="ph-drag-veil" id="phDragVeil">${studioIcon('upload', 18)}<span>Отпустите изображение, чтобы открыть в студии</span></div>
         <div class="ph-toast" id="phToast" role="status" aria-live="polite"></div>
       </div>
 
-      <!-- Right 300px Inspector Panel -->
+      <!-- Right 296px Matte Darkroom Inspector -->
       <aside class="st-sidebar ph-inspector" aria-label="Инспектор цветокоррекции, слоёв и экспорта">
         <!-- Live RGB Histogram -->
         <div class="ph-hist-box">
           <div class="ph-sec-head">
-            <span>📊 RGB Гистограмма</span>
-            <span id="phHistStat" style="font-family:var(--st-mono,monospace);color:#a78bfa;">—</span>
+            <span class="ph-sec-title">${studioIcon('sliders', 12)}<span>RGB Гистограмма</span></span>
+            <span id="phHistStat" style="font-family:var(--st-mono,monospace);color:var(--st-accent,#38bdf8);">—</span>
           </div>
-          <canvas id="phHistCanvas" width="256" height="64"></canvas>
+          <canvas id="phHistCanvas" width="256" height="52"></canvas>
         </div>
 
-        <!-- Scrollable Middle: Presets + Lightroom Grading + Layers -->
+        <!-- Scrollable Middle: Grading (above 900px fold) -> Presets -> Layers -->
         <div class="ph-inspector-scroll">
           <div class="ph-section">
-            <div class="ph-sec-head"><span>🎞️ Пресеты (1-клик)</span></div>
-            <div class="ph-preset-grid" id="phPresetGrid"></div>
-          </div>
-
-          <div class="ph-section">
-            <div class="ph-sec-head">
-              <span>🎛️ Цветокоррекция</span>
-              <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnResetGrade" style="padding:2px 7px;font-size:11px;">↺ Сброс</button>
+            <div class="ph-sec-head" style="margin-bottom:2px;">
+              <span class="ph-sec-title">${studioIcon('sun', 12)}<span>Цветокоррекция</span></span>
+              <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnResetGrade" style="height:22px;padding:0 6px;font-size:10.5px;">${studioIcon('undo', 11)}<span>Сброс</span></button>
             </div>
             <div class="ph-slider-list">
               <div class="st-slider-row ph-slider-item">
-                <div class="ph-slider-top"><span>Экспозиция / Яркость</span><span class="ph-slider-val" id="phValExposure">0</span></div>
+                <div class="ph-slider-top"><span>Экспозиция</span><span class="ph-slider-val" id="phValExposure">0</span></div>
                 <input type="range" class="st-range" id="phSlExposure" min="-100" max="100" value="0">
               </div>
               <div class="st-slider-row ph-slider-item">
@@ -4772,13 +5326,14 @@ function renderPhotoBodyHtml(): string {
                 <input type="range" class="st-range" id="phSlSaturation" min="-100" max="100" value="0">
               </div>
               <div class="st-slider-row ph-slider-item">
-                <div class="ph-slider-top"><span>Теплота (Temp)</span><span class="ph-slider-val" id="phValWarmth">0</span></div>
+                <div class="ph-slider-top"><span>Температура</span><span class="ph-slider-val" id="phValWarmth">0</span></div>
                 <input type="range" class="st-range" id="phSlWarmth" min="-100" max="100" value="0">
               </div>
               <div class="st-slider-row ph-slider-item">
                 <div class="ph-slider-top"><span>Оттенок (Hue)</span><span class="ph-slider-val" id="phValHue">0°</span></div>
                 <input type="range" class="st-range" id="phSlHue" min="-180" max="180" value="0">
               </div>
+              <div class="ph-sub-divider"></div>
               <div class="st-slider-row ph-slider-item">
                 <div class="ph-slider-top"><span>Виньетка</span><span class="ph-slider-val" id="phValVignette">0%</span></div>
                 <input type="range" class="st-range" id="phSlVignette" min="0" max="100" value="0">
@@ -4794,23 +5349,34 @@ function renderPhotoBodyHtml(): string {
             </div>
           </div>
 
+          <div class="ph-sub-divider"></div>
+
           <div class="ph-section">
-            <div class="ph-sec-head">
-              <span>📚 Слои (<span id="phLayerCount">0</span>)</span>
-              <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnLayerSticker" style="padding:2px 7px;font-size:11px;">➕ Стикер</button>
+            <div class="ph-sec-head" style="margin-bottom:2px;">
+              <span class="ph-sec-title">${studioIcon('palette', 12)}<span>Пресеты</span></span>
+            </div>
+            <div class="ph-preset-grid" id="phPresetGrid"></div>
+          </div>
+
+          <div class="ph-sub-divider"></div>
+
+          <div class="ph-section">
+            <div class="ph-sec-head" style="margin-bottom:2px;">
+              <span class="ph-sec-title">${studioIcon('layers', 12)}<span>Слои (<span id="phLayerCount">0</span>)</span></span>
+              <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnLayerSticker" style="height:22px;padding:0 6px;font-size:10.5px;">${studioIcon('plus', 11)}<span>Стикер</span></button>
             </div>
             <div class="ph-layer-list" id="phLayerList"></div>
-            <div class="st-slider-row ph-slider-item" style="margin-top:4px;">
+            <div class="st-slider-row ph-slider-item" style="margin-top:2px;">
               <div class="ph-slider-top"><span>Непрозрачность слоя</span><span class="ph-slider-val" id="phLayerOpacityVal">100%</span></div>
               <input type="range" class="st-range" id="phLayerOpacity" min="0" max="100" value="100">
             </div>
           </div>
         </div>
 
-        <!-- Pinned Pro Export Bar -->
+        <!-- Pinned Pro Export & 1-Click Handoff Dock -->
         <div class="ph-export">
           <div class="ph-sec-head" style="margin:0;">
-            <span>💾 Экспорт</span>
+            <span class="ph-sec-title">${studioIcon('download', 12)}<span>Экспорт</span></span>
             <span id="phExportSize" style="font-family:var(--st-mono,monospace);color:#4ade80;">—</span>
           </div>
           <div class="ph-fmt-pills">
@@ -4823,8 +5389,12 @@ function renderPhotoBodyHtml(): string {
             <input type="range" class="st-range" id="phExportQuality" min="10" max="100" value="90">
           </div>
           <div class="ph-export-btns">
-            <button type="button" class="st-btn st-btn-sm" id="phBtnCopy">📋 Копировать</button>
-            <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnDownload">⬇️ Скачать (EXIF очищен)</button>
+            <button type="button" class="st-btn st-btn-sm" id="phBtnCopy">${studioIcon('copy', 13)}<span>Копировать</span></button>
+            <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnDownload" title="Скачать без EXIF метаданных">${studioIcon('download', 13)}<span>Скачать</span></button>
+          </div>
+          <div class="ph-handoff-btns">
+            <button type="button" class="ph-handoff-btn" id="phBtnToThumb" title="Передать фото в Конструктор Превью">${studioIcon('image', 13)}<span>В Превью</span></button>
+            <button type="button" class="ph-handoff-btn" id="phBtnToDrop" title="Передать фото через P2P Drop">${studioIcon('send', 13)}<span>В P2P Drop</span></button>
           </div>
         </div>
       </aside>
@@ -4836,9 +5406,9 @@ function renderPhotoBodyHtml(): string {
     <div class="ph-batch-wrap">
       <input type="file" id="phBatchInput" accept="image/*" multiple hidden>
       <div class="st-dropzone ph-batch-drop" id="phBatchDrop">
-        <div style="font-size:36px;line-height:1;">📦</div>
-        <div style="font-size:17px;font-weight:700;color:#f8fafc;">Перетащите от 1 до 30 изображений для пакетного сжатия</div>
-        <div style="font-size:12.5px;color:#94a3b8;">Автоматическая очистка EXIF/GPS · Конвертация в WebP / JPEG / PNG / ICO 64–256 · Мгновенно в браузере</div>
+        <div class="ph-empty-icon" style="width:44px;height:44px;">${studioIcon('fileArchive', 20)}</div>
+        <div style="font-size:15px;font-weight:600;color:var(--st-ink);">Перетащите от 1 до 30 изображений для пакетного сжатия</div>
+        <div style="font-size:12px;color:var(--st-muted);">Автоматическая очистка EXIF/GPS · Конвертация в WebP / JPEG / PNG / ICO 64–256 · Локально в браузере</div>
       </div>
 
       <div class="ph-batch-controls">
@@ -4854,8 +5424,8 @@ function renderPhotoBodyHtml(): string {
           </select>
         </label>
 
-        <label class="ph-batch-field" style="min-width:150px;">
-          <span>Качество: <b id="phBatchQualityVal" style="color:#a78bfa;">82%</b></span>
+        <label class="ph-batch-field" style="min-width:146px;">
+          <span>Качество: <b id="phBatchQualityVal" style="color:var(--st-accent,#38bdf8);">82%</b></span>
           <input type="range" class="st-range" id="phBatchQuality" min="10" max="100" value="82">
         </label>
 
@@ -4869,13 +5439,13 @@ function renderPhotoBodyHtml(): string {
           </select>
         </label>
 
-        <span class="ph-trust-pill">🛡️ EXIF / GPS авто-очистка</span>
+        <span class="ph-exif-note">${studioIcon('shieldCheck', 13)}<span>EXIF / GPS очищаются</span></span>
 
         <span class="ph-spacer"></span>
 
-        <button type="button" class="st-btn st-btn-sm" id="phBtnBatchRun">⚡ Пересчитать</button>
-        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnBatchDlAll">⬇️ Скачать все</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnBatchClear">🗑️ Очистить</button>
+        <button type="button" class="st-btn st-btn-sm" id="phBtnBatchRun">${studioIcon('zap', 13)}<span>Пересчитать</span></button>
+        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnBatchDlAll">${studioIcon('download', 13)}<span>Скачать все</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnBatchClear">${studioIcon('trash', 13)}<span>Очистить</span></button>
       </div>
 
       <div class="ph-batch-table-wrap">
@@ -4899,15 +5469,19 @@ function renderPhotoBodyHtml(): string {
 
   <!-- ═══ TAB 3: PRO PHOTOSHOP (PHOTOPEA PSD/FIG/RAW) ═══ -->
   <section class="ph-panel" id="phPanelPhotopea" role="tabpanel">
-    <div class="ph-photopea-bar">
-      <span>💎 <b>Pro Photoshop (Photopea)</b> — нативное редактирование <code>.PSD</code>, <code>.FIG</code>, <code>.AI</code>, <code>.XCF</code>, <code>.SKETCH</code>, <code>.RAW</code> прямо в браузере</span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnPhotopeaSend">📤 Отправить фото из Студии</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnPhotopeaReload">🔄 Перезагрузить</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnPhotopeaFull">⛶ На весь экран</button>
+    <div class="ph-photopea-host" id="phPhotopeaHost">
+      <div class="ph-photopea-state" id="phPhotopeaState" role="status" aria-live="polite">
+        <div class="ph-photopea-card">
+          <div class="ph-spinner" aria-hidden="true"></div>
+          <div class="ph-photopea-title" id="phPhotopeaStateTitle">Загрузка Photopea Pro (PSD / FIG / RAW)...</div>
+          <div class="ph-photopea-desc" id="phPhotopeaStateDesc">Если редактор не появляется из-за политики сторонних iframe, откройте Photopea в отдельной вкладке.</div>
+          <div class="ph-photopea-actions">
+            <a class="st-btn st-btn-accent st-btn-sm" href="https://www.photopea.com" target="_blank" rel="noopener noreferrer">${phSvg(PH_ICO.external, 13)}<span>Открыть Photopea в отдельной вкладке</span></a>
+            <button type="button" class="st-btn st-btn-sm" id="phBtnPhotopeaRetry">${studioIcon('rotateCw', 13)}<span>Повторить</span></button>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="ph-photopea-host" id="phPhotopeaHost"></div>
   </section>
 </div>
 `;

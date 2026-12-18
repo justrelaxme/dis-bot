@@ -642,6 +642,13 @@ interface FirepacksRawResponse {
   }[];
 }
 
+export interface CommunitySiqSearchResult {
+  total: number;
+  items: CommunitySiqPackItem[];
+  unavailable?: boolean;
+  error?: string;
+}
+
 /**
  * Живой поиск по 10 900+ реальным пользовательским `.siq`-пакам SIGame (FirePacks public JSON API).
  * Возвращает паки до 32 МБ с прямыми ссылками для мгновенной загрузки в комнату в 1 клик.
@@ -649,7 +656,7 @@ interface FirepacksRawResponse {
 export async function searchCommunitySiqPacks(
   query: string,
   sort: 'popular' | 'newest' | 'small' = 'popular',
-): Promise<{ total: number; items: CommunitySiqPackItem[] }> {
+): Promise<CommunitySiqSearchResult> {
   const cleanQ = query.trim().slice(0, 80);
   const sortParams =
     sort === 'small'
@@ -676,7 +683,14 @@ export async function searchCommunitySiqPacks(
         accept: 'application/json',
       },
     });
-    if (!res.ok) return { total: 0, items: [] };
+    if (!res.ok) {
+      return {
+        total: 0,
+        items: [],
+        unavailable: true,
+        error: `Каталог FirePacks временно недоступен (HTTP ${res.status}). Попробуйте повторить поиск или загрузите .siq файл вручную.`,
+      };
+    }
     const data = (await res.json()) as FirepacksRawResponse;
     const rawList = Array.isArray(data.packages) ? data.packages : [];
 
@@ -717,8 +731,16 @@ export async function searchCommunitySiqPacks(
       total: Number.isFinite(Number(data.total)) ? Number(data.total) : items.length,
       items,
     };
-  } catch {
-    return { total: 0, items: [] };
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    return {
+      total: 0,
+      items: [],
+      unavailable: true,
+      error: isAbort
+        ? 'Каталог FirePacks не ответил за 6.5 сек. Повторите поиск или загрузите .siq файл вручную.'
+        : 'Не удалось подключиться к каталогу FirePacks. Проверьте соединение или загрузите .siq файл вручную.',
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -788,12 +810,8 @@ export const MUSIC_PLAYLIST_PRESETS: readonly MusicPlaylistPreset[] = [
 const musicQueryCache = new Map<string, { ts: number; tracks: AutoMusicTrack[] }>();
 const MUSIC_CACHE_TTL_MS = 60 * 60_000;
 
-async function fetchItunesTerm(term: string, limit = 8): Promise<AutoMusicTrack[]> {
-  const key = `${term.toLowerCase().trim()}:${limit}`;
-  const cached = musicQueryCache.get(key);
-  if (cached && Date.now() - cached.ts < MUSIC_CACHE_TTL_MS) return cached.tracks;
-
-  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=${limit}`;
+async function queryItunesStore(term: string, limit: number, country: 'RU' | 'US'): Promise<AutoMusicTrack[]> {
+  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&country=${country}&limit=${limit}`;
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), 5_500);
   try {
@@ -829,13 +847,28 @@ async function fetchItunesTerm(term: string, limit = 8): Promise<AutoMusicTrack[
         year: (r.releaseDate ?? '').slice(0, 4),
       });
     }
-    musicQueryCache.set(key, { ts: Date.now(), tracks });
     return tracks;
   } catch {
     return [];
   } finally {
     clearTimeout(t);
   }
+}
+
+async function fetchItunesTerm(term: string, limit = 8): Promise<AutoMusicTrack[]> {
+  const key = `${term.toLowerCase().trim()}:${limit}`;
+  const cached = musicQueryCache.get(key);
+  if (cached && Date.now() - cached.ts < MUSIC_CACHE_TTL_MS) return cached.tracks;
+
+  // Prefer RU storefront so Cyrillic / Russian artists match reliably; fall back to US if empty.
+  let tracks = await queryItunesStore(term, limit, 'RU');
+  if (tracks.length === 0) {
+    tracks = await queryItunesStore(term, limit, 'US');
+  }
+  if (tracks.length > 0) {
+    musicQueryCache.set(key, { ts: Date.now(), tracks });
+  }
+  return tracks;
 }
 
 /**

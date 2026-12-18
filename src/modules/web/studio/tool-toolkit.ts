@@ -1,7 +1,15 @@
+import { studioIcon } from './studio-icons.js';
 import { renderStudioPage } from './studio-shell.js';
 
 export const STUDIO_TOOLKIT_CSS = `
 .tk-app {
+  --tk-bg: #0a0b0e;
+  --tk-surface: #101217;
+  --tk-surface-2: #151820;
+  --tk-surface-3: #1c202a;
+  --tk-hairline: rgba(255, 255, 255, 0.085);
+  --tk-hairline-hi: rgba(255, 255, 255, 0.17);
+  --tk-signal: #f59e0b;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -9,8 +17,15 @@ export const STUDIO_TOOLKIT_CSS = `
   min-height: 0;
   height: 100%;
   overflow: hidden;
+  background: var(--tk-bg);
   color: var(--st-ink, #f1f3f7);
   font-family: var(--st-font, 'Inter', sans-serif);
+}
+
+.tk-app .st-ico {
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
 }
 
 .tk-top-strip {
@@ -18,9 +33,9 @@ export const STUDIO_TOOLKIT_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 14px;
-  background: var(--st-panel, #13151a);
-  border-bottom: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
+  padding: 7px 14px;
+  background: var(--tk-surface);
+  border-bottom: 1px solid var(--tk-hairline);
   flex-wrap: wrap;
   flex-shrink: 0;
 }
@@ -37,9 +52,10 @@ export const STUDIO_TOOLKIT_CSS = `
   align-items: center;
   gap: 6px;
   font-family: var(--st-brand, 'Space Grotesk', sans-serif);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: var(--st-ink);
   white-space: nowrap;
 }
@@ -47,40 +63,52 @@ export const STUDIO_TOOLKIT_CSS = `
 .tk-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px;
-  border-radius: 8px;
-  background: #0d0f14;
-  border: 1px solid var(--st-line);
+  gap: 2px;
+  padding: 2px;
+  border-radius: 5px;
+  background: var(--tk-bg);
+  border: 1px solid var(--tk-hairline);
   overflow-x: auto;
   max-width: 100%;
 }
 
 .tk-tab {
-  height: 30px;
-  padding: 0 11px;
-  border-radius: 6px;
+  position: relative;
+  height: 29px;
+  padding: 0 10px;
+  border-radius: 4px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--st-muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.14s, color 0.14s, border-color 0.14s, box-shadow 0.14s;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
 .tk-tab:hover {
   color: var(--st-ink);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.035);
 }
 .tk-tab.active {
   color: var(--st-ink);
-  background: color-mix(in srgb, var(--tk-ac, var(--st-accent)) 18%, var(--st-panel-2));
-  border-color: color-mix(in srgb, var(--tk-ac, var(--st-accent)) 55%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: var(--tk-surface-2);
+  border-color: var(--tk-hairline-hi);
+}
+.tk-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tk-ac, var(--st-accent));
+  opacity: 0.35;
+  flex-shrink: 0;
+  transition: opacity 0.12s;
+}
+.tk-tab.active .tk-tab-dot {
+  opacity: 1;
 }
 
 .tk-panels {
@@ -109,57 +137,85 @@ export const STUDIO_TOOLKIT_CSS = `
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
+/* ── Swiss Precision Section Header ── */
 .tk-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--tk-hairline);
 }
 
 .tk-h1 {
   margin: 0;
   font-family: var(--st-brand);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
 }
+.tk-index {
+  font-family: var(--st-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--st-muted);
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--tk-hairline);
+  background: var(--tk-surface);
+}
 
 .tk-sub {
-  margin: 3px 0 0;
-  font-size: 12.5px;
+  margin: 4px 0 0;
+  font-size: 12px;
   color: var(--st-muted);
 }
 
+/* ── Flattened Hairline Swiss Grid Panels ── */
 .tk-split {
   display: grid;
   grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.15fr);
-  gap: 14px;
-  align-items: start;
+  gap: 1px;
+  background: var(--tk-hairline);
+  border: 1px solid var(--tk-hairline);
+  border-radius: 5px;
+  overflow: hidden;
+  align-items: stretch;
 }
 
 .tk-split-eq {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  align-items: start;
+  gap: 1px;
+  background: var(--tk-hairline);
+  border: 1px solid var(--tk-hairline);
+  border-radius: 5px;
+  overflow: hidden;
+  align-items: stretch;
 }
 
 .tk-card {
-  background: var(--st-panel);
-  border: 1px solid var(--st-line);
-  border-radius: 10px;
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-hairline);
+  border-radius: 5px;
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+}
+
+.tk-split > .tk-card,
+.tk-split-eq > .tk-card {
+  border: 0;
+  border-radius: 0;
 }
 
 .tk-card-head {
@@ -168,14 +224,15 @@ export const STUDIO_TOOLKIT_CSS = `
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--st-line);
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--tk-hairline);
 }
 
 .tk-card-title {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-family: var(--st-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--st-muted);
   display: inline-flex;
@@ -190,55 +247,54 @@ export const STUDIO_TOOLKIT_CSS = `
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 7px;
-  padding: 24px 16px;
-  border-radius: 10px;
-  border: 1.5px dashed var(--st-line-hi);
-  background: #0d1016;
+  gap: 6px;
+  padding: 20px 16px;
+  border-radius: 4px;
+  border: 1px dashed var(--tk-hairline-hi);
+  background: var(--tk-bg);
   color: var(--st-muted);
   cursor: pointer;
-  transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+  transition: border-color 0.12s, background 0.12s;
 }
 .tk-drop:hover {
-  border-color: color-mix(in srgb, var(--st-accent) 65%, rgba(255, 255, 255, 0.2));
-  background: #11151f;
+  border-color: var(--st-accent);
+  background: #0d1016;
   color: var(--st-ink);
 }
 .tk-drop.is-drag {
   border-style: solid;
   border-color: var(--st-accent);
-  background: color-mix(in srgb, var(--st-accent) 11%, #0d1016);
-  box-shadow: inset 0 0 0 1px var(--st-accent-border);
+  background: color-mix(in srgb, var(--st-accent) 9%, var(--tk-bg));
   color: var(--st-ink);
 }
 .tk-drop input[type="file"] {
   display: none;
 }
 .tk-drop-ic {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  background: var(--st-panel-2);
-  border: 1px solid var(--st-line);
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-hairline);
+  color: var(--st-ink);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
 }
 .tk-drop-title {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--st-ink);
 }
 .tk-drop-sub {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--st-muted);
 }
 
 .tk-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
 }
 .tk-between {
@@ -255,10 +311,12 @@ export const STUDIO_TOOLKIT_CSS = `
   min-width: 0;
 }
 .tk-field-lbl {
-  font-size: 11px;
+  font-family: var(--st-mono);
+  font-size: 10.5px;
   font-weight: 600;
+  text-transform: uppercase;
   color: var(--st-muted);
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
 }
 .tk-check {
   display: inline-flex;
@@ -281,10 +339,10 @@ export const STUDIO_TOOLKIT_CSS = `
   font-family: var(--st-mono);
   font-size: 12px;
   line-height: 1.55;
-  background: #0a0c11;
-  border: 1px solid var(--st-line);
-  border-radius: 7px;
-  padding: 10px 12px;
+  background: var(--tk-bg);
+  border: 1px solid var(--tk-hairline);
+  border-radius: 4px;
+  padding: 9px 11px;
   color: #e2e8f0;
   width: 100%;
   resize: vertical;
@@ -300,10 +358,10 @@ export const STUDIO_TOOLKIT_CSS = `
   font-family: var(--st-mono);
   font-size: 12px;
   line-height: 1.55;
-  background: #0a0c11;
-  border: 1px solid var(--st-line);
-  border-radius: 7px;
-  padding: 10px 12px;
+  background: var(--tk-bg);
+  border: 1px solid var(--tk-hairline);
+  border-radius: 4px;
+  padding: 9px 11px;
   color: #e2e8f0;
   overflow: auto;
   max-height: 380px;
@@ -316,9 +374,9 @@ export const STUDIO_TOOLKIT_CSS = `
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: 3px;
   border: 1px solid rgba(239, 68, 68, 0.42);
-  background: rgba(239, 68, 68, 0.14);
+  background: rgba(239, 68, 68, 0.13);
   color: #fca5a5;
   font-family: var(--st-mono);
   font-size: 10.5px;
@@ -328,11 +386,11 @@ export const STUDIO_TOOLKIT_CSS = `
 /* ── OCR Preview & Progress ── */
 .tk-ocr-preview-box {
   position: relative;
-  min-height: 170px;
-  max-height: 360px;
-  border-radius: 8px;
-  border: 1px solid var(--st-line);
-  background: #090b10;
+  min-height: 160px;
+  max-height: 350px;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline);
+  background: var(--tk-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -340,17 +398,17 @@ export const STUDIO_TOOLKIT_CSS = `
 }
 .tk-ocr-preview-box img {
   max-width: 100%;
-  max-height: 350px;
+  max-height: 340px;
   object-fit: contain;
 }
 .tk-progress-wrap {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--st-line);
-  background: #0e1118;
+  padding: 9px 11px;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline);
+  background: var(--tk-bg);
 }
 .tk-progress-wrap.is-hidden {
   display: none;
@@ -360,7 +418,7 @@ export const STUDIO_TOOLKIT_CSS = `
 .tk-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   max-height: 380px;
   overflow-y: auto;
 }
@@ -369,19 +427,19 @@ export const STUDIO_TOOLKIT_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--st-line);
-  background: #0e1017;
+  padding: 6px 9px;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline);
+  background: var(--tk-bg);
   transition: border-color 0.12s, background 0.12s;
 }
 .tk-list-item:hover {
-  border-color: var(--st-line-hi);
-  background: #141822;
+  border-color: var(--tk-hairline-hi);
+  background: var(--tk-surface-2);
 }
 .tk-list-item.is-selected {
   border-color: var(--st-accent-border);
-  background: color-mix(in srgb, var(--st-accent) 10%, #11151d);
+  background: color-mix(in srgb, var(--st-accent) 9%, var(--tk-bg));
 }
 .tk-item-main {
   min-width: 0;
@@ -411,9 +469,9 @@ export const STUDIO_TOOLKIT_CSS = `
 }
 .tk-zip-preview {
   min-height: 240px;
-  border-radius: 8px;
-  border: 1px solid var(--st-line);
-  background: #0a0c11;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline);
+  background: var(--tk-bg);
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -425,7 +483,7 @@ export const STUDIO_TOOLKIT_CSS = `
   max-height: 340px;
   object-fit: contain;
   margin: 0 auto;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 
 /* ── QR Studio ── */
@@ -436,24 +494,24 @@ export const STUDIO_TOOLKIT_CSS = `
   justify-content: center;
   gap: 14px;
   padding: 20px;
-  border-radius: 10px;
-  border: 1px solid var(--st-line);
-  background-color: #0d1016;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline);
+  background-color: var(--tk-bg);
   background-image:
-    linear-gradient(45deg, #131722 25%, transparent 25%),
-    linear-gradient(-45deg, #131722 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #131722 75%),
-    linear-gradient(-45deg, transparent 75%, #131722 75%);
+    linear-gradient(45deg, #12151d 25%, transparent 25%),
+    linear-gradient(-45deg, #12151d 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #12151d 75%),
+    linear-gradient(-45deg, transparent 75%, #12151d 75%);
   background-size: 20px 20px;
   background-position: 0 0, 0 10px, 10px -10px, -10px 0;
-  min-height: 340px;
+  min-height: 330px;
 }
 .tk-qr-canvas {
-  max-width: 300px;
+  max-width: 292px;
   width: 100%;
   height: auto;
-  border-radius: 10px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline-hi);
 }
 .tk-color-pair {
   display: flex;
@@ -464,48 +522,48 @@ export const STUDIO_TOOLKIT_CSS = `
   width: 34px;
   height: 32px;
   padding: 2px;
-  border-radius: 6px;
-  border: 1px solid var(--st-line);
-  background: #0d0f14;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline);
+  background: var(--tk-bg);
   cursor: pointer;
   flex-shrink: 0;
 }
 .tk-qr-preset {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  border: 1px solid var(--st-line-hi);
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  border: 1px solid var(--tk-hairline-hi);
   cursor: pointer;
   padding: 0;
   transition: transform 0.1s;
 }
 .tk-qr-preset:hover {
-  transform: scale(1.12);
+  transform: scale(1.1);
 }
 
 /* ── EXIF Table ── */
 .tk-exif-grid {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .tk-exif-row {
   display: grid;
-  grid-template-columns: 52px minmax(160px, 1.3fr) minmax(180px, 1.4fr) auto;
+  grid-template-columns: 48px minmax(160px, 1.3fr) minmax(180px, 1.4fr) auto;
   gap: 12px;
   align-items: center;
-  padding: 9px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--st-line);
-  background: #0e1118;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline);
+  background: var(--tk-bg);
 }
 .tk-exif-thumb {
-  width: 52px;
-  height: 52px;
-  border-radius: 6px;
+  width: 48px;
+  height: 48px;
+  border-radius: 3px;
   object-fit: cover;
-  border: 1px solid var(--st-line);
-  background: #090b10;
+  border: 1px solid var(--tk-hairline);
+  background: #08090c;
 }
 .tk-exif-tags {
   display: flex;
@@ -518,28 +576,26 @@ export const STUDIO_TOOLKIT_CSS = `
 .tk-palette-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 .tk-swatch-card {
-  border-radius: 9px;
-  border: 1px solid var(--st-line);
-  background: #0e1118;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline);
+  background: var(--tk-bg);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: transform 0.12s, border-color 0.12s;
+  transition: border-color 0.12s;
 }
 .tk-swatch-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--st-line-hi);
+  border-color: var(--tk-hairline-hi);
 }
 .tk-swatch-card.in-grad {
   border-color: var(--st-accent);
-  box-shadow: 0 0 0 1px var(--st-accent-border);
 }
 .tk-swatch-top {
-  height: 78px;
-  padding: 8px;
+  height: 74px;
+  padding: 7px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -548,18 +604,18 @@ export const STUDIO_TOOLKIT_CSS = `
 }
 .tk-swatch-pct {
   font-family: var(--st-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.35);
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(4px);
 }
 .tk-swatch-body {
-  padding: 8px;
+  padding: 7px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 .tk-copy-line {
   display: flex;
@@ -567,8 +623,8 @@ export const STUDIO_TOOLKIT_CSS = `
   justify-content: space-between;
   gap: 4px;
   padding: 3px 6px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.025);
   border: 1px solid transparent;
   font-family: var(--st-mono);
   font-size: 10.5px;
@@ -578,29 +634,28 @@ export const STUDIO_TOOLKIT_CSS = `
   transition: background 0.12s, border-color 0.12s;
 }
 .tk-copy-line:hover {
-  background: var(--st-panel-2);
-  border-color: var(--st-line-hi);
+  background: var(--tk-surface-2);
+  border-color: var(--tk-hairline-hi);
 }
 .tk-grad-banner {
-  height: 112px;
-  border-radius: 10px;
-  border: 1px solid var(--st-line-hi);
+  height: 106px;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline-hi);
   position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 10px 14px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  padding: 9px 12px;
 }
 
 /* ── Dev Tools: JSON / Diff / Hash / Base64 ── */
 .tk-subtabs {
   display: inline-flex;
-  gap: 3px;
-  padding: 3px;
-  border-radius: 8px;
-  background: #0c0e14;
-  border: 1px solid var(--st-line);
+  gap: 2px;
+  padding: 2px;
+  border-radius: 5px;
+  background: var(--tk-bg);
+  border: 1px solid var(--tk-hairline);
 }
 .tk-dev-pane {
   display: none;
@@ -613,11 +668,11 @@ export const STUDIO_TOOLKIT_CSS = `
 .tk-json-k { color: #7dd3fc; }
 .tk-json-s { color: #86efac; }
 .tk-json-n { color: #fcd34d; }
-.tk-json-b { color: #c084fc; }
+.tk-json-b { color: #f59e0b; }
 .tk-json-null { color: #f87171; }
 .tk-err-box {
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 9px 11px;
+  border-radius: 4px;
   border: 1px solid rgba(239, 68, 68, 0.4);
   background: rgba(239, 68, 68, 0.1);
   color: #fecaca;
@@ -631,11 +686,11 @@ export const STUDIO_TOOLKIT_CSS = `
   font-family: var(--st-mono);
   font-size: 11.5px;
   line-height: 1.5;
-  background: #0a0c11;
+  background: var(--tk-bg);
 }
 .tk-diff-wrap {
-  border: 1px solid var(--st-line);
-  border-radius: 8px;
+  border: 1px solid var(--tk-hairline);
+  border-radius: 4px;
   overflow: auto;
   max-height: 420px;
 }
@@ -652,26 +707,26 @@ export const STUDIO_TOOLKIT_CSS = `
   text-align: right;
   color: #64748b;
   user-select: none;
-  border-right: 1px solid var(--st-line);
-  background: #0d1017;
+  border-right: 1px solid var(--tk-hairline);
+  background: var(--tk-surface);
 }
 .tk-diff-del {
-  background: rgba(239, 68, 68, 0.16);
+  background: rgba(239, 68, 68, 0.14);
   color: #fecaca;
 }
 .tk-diff-add {
-  background: rgba(34, 197, 94, 0.16);
+  background: rgba(34, 197, 94, 0.14);
   color: #bbf7d0;
 }
 .tk-diff-empty {
-  background: rgba(255, 255, 255, 0.015);
+  background: rgba(255, 255, 255, 0.012);
 }
 .tk-diff-mark-del {
-  background: rgba(239, 68, 68, 0.42);
+  background: rgba(239, 68, 68, 0.38);
   border-radius: 2px;
 }
 .tk-diff-mark-add {
-  background: rgba(34, 197, 94, 0.38);
+  background: rgba(34, 197, 94, 0.34);
   border-radius: 2px;
 }
 
@@ -680,10 +735,10 @@ export const STUDIO_TOOLKIT_CSS = `
   grid-template-columns: 76px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
-  padding: 8px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--st-line);
-  background: #0c0f15;
+  padding: 7px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline);
+  background: var(--tk-bg);
 }
 .tk-hash-val {
   font-family: var(--st-mono);
@@ -700,9 +755,9 @@ export const STUDIO_TOOLKIT_CSS = `
   max-width: 100%;
   max-height: 220px;
   object-fit: contain;
-  border-radius: 7px;
-  border: 1px solid var(--st-line);
-  background: #090b10;
+  border-radius: 4px;
+  border: 1px solid var(--tk-hairline);
+  background: var(--tk-bg);
   margin: 0 auto;
 }
 
@@ -728,17 +783,17 @@ function renderToolkitBodyHtml(): string {
   return `<div class="tk-app" id="tkApp">
   <div class="tk-top-strip">
     <div class="tk-title-wrap">
-      <span class="tk-title-badge">🧰 GigaStudio Toolkit</span>
+      <span class="tk-title-badge">${studioIcon('sliders', 14)}<span>GigaStudio Toolkit</span></span>
       <span class="st-badge st-badge-ok">100% LOCAL · 0 КЛЮЧЕЙ</span>
     </div>
 
     <div class="tk-tabs" role="tablist" aria-label="Инструменты Toolkit">
-      <button type="button" class="tk-tab active" role="tab" aria-selected="true" data-tk-tab="ocr" style="--tk-ac:#10b981">👁️ AI-OCR</button>
-      <button type="button" class="tk-tab" role="tab" aria-selected="false" data-tk-tab="zip" style="--tk-ac:#38bdf8">📦 ZIP / .siq</button>
-      <button type="button" class="tk-tab" role="tab" aria-selected="false" data-tk-tab="qr" style="--tk-ac:#a855f7">📱 QR-код</button>
-      <button type="button" class="tk-tab" role="tab" aria-selected="false" data-tk-tab="exif" style="--tk-ac:#f59e0b">🛡️ EXIF / GPS</button>
-      <button type="button" class="tk-tab" role="tab" aria-selected="false" data-tk-tab="palette" style="--tk-ac:#f43f5e">🎨 Палитра</button>
-      <button type="button" class="tk-tab" role="tab" aria-selected="false" data-tk-tab="dev" style="--tk-ac:#3b82f6">💻 Dev &amp; Text</button>
+      <button type="button" class="tk-tab active" role="tab" aria-selected="true" data-tk-tab="ocr" style="--tk-ac:#10b981"><i class="tk-tab-dot" aria-hidden="true"></i>${studioIcon('scanText', 13)}<span>AI-OCR</span></button>
+      <button type="button" class="tk-tab" role="tab" aria-selected="false" data-tk-tab="zip" style="--tk-ac:#38bdf8"><i class="tk-tab-dot" aria-hidden="true"></i>${studioIcon('fileArchive', 13)}<span>ZIP / .siq</span></button>
+      <button type="button" class="tk-tab" role="tab" aria-selected="false" data-tk-tab="qr" style="--tk-ac:#f59e0b"><i class="tk-tab-dot" aria-hidden="true"></i>${studioIcon('qrCode', 13)}<span>QR-код</span></button>
+      <button type="button" class="tk-tab" role="tab" aria-selected="false" data-tk-tab="exif" style="--tk-ac:#22c55e"><i class="tk-tab-dot" aria-hidden="true"></i>${studioIcon('shieldCheck', 13)}<span>EXIF / GPS</span></button>
+      <button type="button" class="tk-tab" role="tab" aria-selected="false" data-tk-tab="palette" style="--tk-ac:#e11d48"><i class="tk-tab-dot" aria-hidden="true"></i>${studioIcon('palette', 13)}<span>Палитра</span></button>
+      <button type="button" class="tk-tab" role="tab" aria-selected="false" data-tk-tab="dev" style="--tk-ac:#60a5fa"><i class="tk-tab-dot" aria-hidden="true"></i>${studioIcon('terminal', 13)}<span>Dev &amp; Text</span></button>
     </div>
 
     <span class="st-badge" id="tkGlobalHint">Ctrl+V — вставка скриншота</span>
@@ -750,25 +805,25 @@ function renderToolkitBodyHtml(): string {
       <div class="tk-container">
         <div class="tk-head">
           <div>
-            <h1 class="tk-h1">👁️ AI-OCR Скриншотов и Фото</h1>
+            <h1 class="tk-h1"><span class="tk-index">01</span>${studioIcon('scanText', 16)}<span>AI-OCR Скриншотов и Фото</span></h1>
             <p class="tk-sub">Локальная нейросеть Tesseract.js v5 (RU + EN) в WebAssembly — перетащите картинку или нажмите Ctrl+V, без облака и ключей.</p>
           </div>
           <div class="tk-row">
-            <button type="button" class="st-btn st-btn-sm" id="tkOcrSampleBtn">🧪 Тестовый скрин</button>
-            <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkOcrClearBtn">🗑️ Сброс</button>
+            <button type="button" class="st-btn st-btn-sm" id="tkOcrSampleBtn">${studioIcon('image', 13)}<span>Тестовый скрин</span></button>
+            <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkOcrClearBtn">${studioIcon('trash', 13)}<span>Сброс</span></button>
           </div>
         </div>
 
         <div class="tk-split">
           <div class="tk-card">
             <div class="tk-card-head">
-              <span class="tk-card-title">🖼️ Изображение и параметры</span>
+              <span class="tk-card-title">${studioIcon('image', 13)}<span>Изображение и параметры</span></span>
               <span class="st-badge" id="tkOcrFileMeta">Нет файла</span>
             </div>
 
             <label class="tk-drop" id="tkOcrDrop">
               <input type="file" id="tkOcrInput" accept="image/*">
-              <div class="tk-drop-ic">👁️</div>
+              <div class="tk-drop-ic">${studioIcon('scanText', 18)}</div>
               <div class="tk-drop-title">Перетащите фото / скриншот или нажмите Ctrl+V</div>
               <div class="tk-drop-sub">PNG, JPG, WebP, BMP · Обработка идёт локально на вашем CPU</div>
             </label>
@@ -804,14 +859,14 @@ function renderToolkitBodyHtml(): string {
             </div>
 
             <div class="tk-row">
-              <button type="button" class="st-btn st-btn-accent" id="tkOcrRunBtn" disabled style="flex:1">🔍 Распознать текст</button>
-              <button type="button" class="st-btn st-btn-danger" id="tkOcrCancelBtn" style="display:none">⏹️ Отмена</button>
+              <button type="button" class="st-btn st-btn-accent" id="tkOcrRunBtn" disabled style="flex:1">${studioIcon('search', 14)}<span>Распознать текст</span></button>
+              <button type="button" class="st-btn st-btn-danger" id="tkOcrCancelBtn" style="display:none">${studioIcon('stop', 12)}<span>Отмена</span></button>
             </div>
           </div>
 
           <div class="tk-card">
             <div class="tk-card-head">
-              <span class="tk-card-title">📝 Распознанный текст</span>
+              <span class="tk-card-title">${studioIcon('fileText', 13)}<span>Распознанный текст</span></span>
               <div class="tk-row">
                 <span class="st-badge st-badge-ok" id="tkOcrConfBadge" style="display:none">Уверенность: —</span>
                 <span class="st-badge" id="tkOcrTextStats">0 слов · 0 симв.</span>
@@ -822,11 +877,11 @@ function renderToolkitBodyHtml(): string {
 
             <div class="tk-between">
               <div class="tk-row">
-                <button type="button" class="st-btn st-btn-sm" id="tkOcrCopyBtn">📋 Копировать</button>
-                <button type="button" class="st-btn st-btn-sm" id="tkOcrUnwrapBtn" title="Склеить разорванные переносы строк в абзацы">🧹 Убрать разрывы</button>
-                <button type="button" class="st-btn st-btn-sm" id="tkOcrDownloadBtn">💾 .txt</button>
+                <button type="button" class="st-btn st-btn-sm" id="tkOcrCopyBtn">${studioIcon('copy', 13)}<span>Копировать</span></button>
+                <button type="button" class="st-btn st-btn-sm" id="tkOcrUnwrapBtn" title="Склеить разорванные переносы строк в абзацы">${studioIcon('listTree', 13)}<span>Убрать разрывы</span></button>
+                <button type="button" class="st-btn st-btn-sm" id="tkOcrDownloadBtn">${studioIcon('download', 13)}<span>.txt</span></button>
               </div>
-              <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkOcrDocsBtn">📝 Открыть в Документах</button>
+              <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkOcrDocsBtn">${studioIcon('fileText', 13)}<span>Открыть в Документах</span></button>
             </div>
           </div>
         </div>
@@ -838,12 +893,12 @@ function renderToolkitBodyHtml(): string {
       <div class="tk-container">
         <div class="tk-head">
           <div>
-            <h1 class="tk-h1">📦 ZIP Архиватор &amp; Распаковщик (.zip / .siq)</h1>
+            <h1 class="tk-h1"><span class="tk-index">02</span>${studioIcon('fileArchive', 16)}<span>ZIP Архиватор и Распаковщик (.zip / .siq)</span></h1>
             <p class="tk-sub">Чистый стандартный PKZIP с Store и Deflate через встроенный браузерный CompressionStream — без загрузок на сервер.</p>
           </div>
           <div class="tk-subtabs" role="tablist">
-            <button type="button" class="st-tab active" data-zip-mode="pack">📤 Создать ZIP</button>
-            <button type="button" class="st-tab" data-zip-mode="unpack">📂 Открыть ZIP / .siq</button>
+            <button type="button" class="st-tab active" data-zip-mode="pack">${studioIcon('upload', 13)}<span>Создать ZIP</span></button>
+            <button type="button" class="st-tab" data-zip-mode="unpack">${studioIcon('folder', 13)}<span>Открыть ZIP / .siq</span></button>
           </div>
         </div>
 
@@ -851,15 +906,15 @@ function renderToolkitBodyHtml(): string {
         <div id="tkZipPackPane" class="tk-split">
           <div class="tk-card">
             <div class="tk-card-head">
-              <span class="tk-card-title">➕ Добавить файлы в архив</span>
+              <span class="tk-card-title">${studioIcon('plus', 13)}<span>Добавить файлы в архив</span></span>
               <span class="st-badge" id="tkZipPackStats">0 файлов · 0 B</span>
             </div>
 
             <label class="tk-drop" id="tkZipPackDrop">
               <input type="file" id="tkZipPackInput" multiple>
-              <div class="tk-drop-ic">📦</div>
+              <div class="tk-drop-ic">${studioIcon('fileArchive', 18)}</div>
               <div class="tk-drop-title">Перетащите любые файлы для упаковки в ZIP</div>
-              <div class="tk-drop-sub">Можно кидать несколько раз подряд — файлы добавляются в очередь</div>
+              <div class="tk-drop-sub">Можно добавлять несколько партий подряд — файлы накапливаются в очереди</div>
             </label>
 
             <div class="st-grid-2">
@@ -877,15 +932,15 @@ function renderToolkitBodyHtml(): string {
             </div>
 
             <div class="tk-row">
-              <button type="button" class="st-btn st-btn-accent" id="tkZipBuildBtn" disabled style="flex:1">📦 Собрать и скачать ZIP</button>
-              <button type="button" class="st-btn st-btn-ghost" id="tkZipPackClearBtn">🗑️ Очистить</button>
+              <button type="button" class="st-btn st-btn-accent" id="tkZipBuildBtn" disabled style="flex:1">${studioIcon('download', 14)}<span>Собрать и скачать ZIP</span></button>
+              <button type="button" class="st-btn st-btn-ghost" id="tkZipPackClearBtn">${studioIcon('trash', 13)}<span>Очистить</span></button>
             </div>
             <div class="st-mono st-muted" style="font-size:11.5px" id="tkZipBuildResult"></div>
           </div>
 
           <div class="tk-card">
             <div class="tk-card-head">
-              <span class="tk-card-title">📋 Содержимое будущего архива</span>
+              <span class="tk-card-title">${studioIcon('layers', 13)}<span>Содержимое будущего архива</span></span>
               <span class="st-badge st-badge-ok" id="tkZipDeflateCap">Deflate готов</span>
             </div>
             <div class="tk-list" id="tkZipPackList">
@@ -898,20 +953,20 @@ function renderToolkitBodyHtml(): string {
         <div id="tkZipUnpackPane" class="tk-split" style="display:none">
           <div class="tk-card">
             <div class="tk-card-head">
-              <span class="tk-card-title">📂 Инспектор архива (.zip / .siq)</span>
+              <span class="tk-card-title">${studioIcon('folder', 13)}<span>Инспектор архива (.zip / .siq)</span></span>
               <span class="st-badge" id="tkZipArchiveMeta">Архив не открыт</span>
             </div>
 
             <label class="tk-drop" id="tkZipUnpackDrop">
               <input type="file" id="tkZipUnpackInput" accept=".zip,.siq,.docx,.xlsx,.pptx,.epub,.jar,.apk,application/zip">
-              <div class="tk-drop-ic">🗂️</div>
+              <div class="tk-drop-ic">${studioIcon('folder', 18)}</div>
               <div class="tk-drop-title">Перетащите .zip или пакет SIGame (.siq)</div>
               <div class="tk-drop-sub">Список всех файлов, предпросмотр фото/аудио/текста и извлечение в 1 клик</div>
             </label>
 
             <div class="tk-row" id="tkZipFilterBar" style="display:none">
               <input type="text" class="st-input" id="tkZipFilterInput" placeholder="Фильтр файлов по имени..." style="flex:1">
-              <span class="st-badge st-badge-accent" id="tkZipSiqBadge" style="display:none">🎮 SIGame .siq</span>
+              <span class="st-badge st-badge-accent" id="tkZipSiqBadge" style="display:none">SIGame .siq</span>
             </div>
 
             <div class="tk-list" id="tkZipUnpackList">
@@ -921,10 +976,10 @@ function renderToolkitBodyHtml(): string {
 
           <div class="tk-card">
             <div class="tk-card-head">
-              <span class="tk-card-title">🔍 Предпросмотр файла</span>
+              <span class="tk-card-title">${studioIcon('search', 13)}<span>Предпросмотр файла</span></span>
               <div class="tk-row" id="tkZipPrevActions" style="display:none">
-                <button type="button" class="st-btn st-btn-sm" id="tkZipPrevCopyBtn" style="display:none">📋 Копировать</button>
-                <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkZipPrevExtractBtn">⬇️ Извлечь файл</button>
+                <button type="button" class="st-btn st-btn-sm" id="tkZipPrevCopyBtn" style="display:none">${studioIcon('copy', 13)}<span>Копировать</span></button>
+                <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkZipPrevExtractBtn">${studioIcon('download', 13)}<span>Извлечь файл</span></button>
               </div>
             </div>
             <div class="tk-zip-preview" id="tkZipPreview">
@@ -940,21 +995,21 @@ function renderToolkitBodyHtml(): string {
       <div class="tk-container">
         <div class="tk-head">
           <div>
-            <h1 class="tk-h1">📱 Генератор QR-кодов с дизайном и логотипом</h1>
-            <p class="tk-sub">Ссылки, Discord-инвайты, Wi-Fi и любой текст — кастомные цвета, скругления, логотип по центру, экспорт PNG и векторного SVG.</p>
+            <h1 class="tk-h1"><span class="tk-index">03</span>${studioIcon('qrCode', 16)}<span>Генератор QR-кодов (Pure-JS Reed-Solomon)</span></h1>
+            <p class="tk-sub">Ссылки, Discord-инвайты, Wi-Fi и UTF-8 текст — кастомные цвета, скругления, логотип по центру, экспорт PNG и векторного SVG без внешних скриптов.</p>
           </div>
-          <span class="st-badge st-badge-ok" id="tkQrEngineBadge">QR-движок готов</span>
+          <span class="st-badge st-badge-ok" id="tkQrEngineBadge">Pure-JS RS · ISO 18004</span>
         </div>
 
         <div class="tk-split">
           <div class="tk-card">
             <div class="tk-card-head">
-              <span class="tk-card-title">⚙️ Содержимое и стиль</span>
+              <span class="tk-card-title">${studioIcon('settings', 13)}<span>Содержимое и стиль</span></span>
               <div class="tk-subtabs" role="tablist">
-                <button type="button" class="st-tab active" data-qr-type="url">🔗 URL</button>
-                <button type="button" class="st-tab" data-qr-type="discord">💬 Discord</button>
-                <button type="button" class="st-tab" data-qr-type="wifi">📶 Wi-Fi</button>
-                <button type="button" class="st-tab" data-qr-type="text">📝 Текст</button>
+                <button type="button" class="st-tab active" data-qr-type="url">${studioIcon('link', 12)}<span>URL</span></button>
+                <button type="button" class="st-tab" data-qr-type="discord">Discord</button>
+                <button type="button" class="st-tab" data-qr-type="wifi">Wi-Fi</button>
+                <button type="button" class="st-tab" data-qr-type="text">${studioIcon('type', 12)}<span>Текст</span></button>
               </div>
             </div>
 
@@ -1022,8 +1077,8 @@ function renderToolkitBodyHtml(): string {
                 <button type="button" class="tk-qr-preset" data-qr-preset="#0b0f19,#ffffff" style="background:linear-gradient(135deg,#0b0f19 50%,#ffffff 50%)" title="Классика"></button>
                 <button type="button" class="tk-qr-preset" data-qr-preset="#10b981,#07110d" style="background:linear-gradient(135deg,#10b981 50%,#07110d 50%)" title="Emerald Dark"></button>
                 <button type="button" class="tk-qr-preset" data-qr-preset="#5865f2,#ffffff" style="background:linear-gradient(135deg,#5865f2 50%,#ffffff 50%)" title="Discord Blurple"></button>
-                <button type="button" class="tk-qr-preset" data-qr-preset="#38bdf8,#0b1120" style="background:linear-gradient(135deg,#38bdf8 50%,#0b1120 50%)" title="Cyber Cyan"></button>
-                <button type="button" class="tk-qr-preset" data-qr-preset="#f43f5e,#fff1f2" style="background:linear-gradient(135deg,#f43f5e 50%,#fff1f2 50%)" title="Rose"></button>
+                <button type="button" class="tk-qr-preset" data-qr-preset="#f59e0b,#111318" style="background:linear-gradient(135deg,#f59e0b 50%,#111318 50%)" title="Braun Amber"></button>
+                <button type="button" class="tk-qr-preset" data-qr-preset="#e11d48,#fff1f2" style="background:linear-gradient(135deg,#e11d48 50%,#fff1f2 50%)" title="Ruby"></button>
               </div>
               <label class="tk-check"><input type="checkbox" id="tkQrTransparent"> Прозрачный фон</label>
             </div>
@@ -1060,9 +1115,9 @@ function renderToolkitBodyHtml(): string {
 
             <div class="tk-between">
               <div class="tk-row">
-                <label class="st-btn st-btn-sm" for="tkQrLogoInput" style="cursor:pointer">🖼️ Добавить логотип в центр</label>
+                <label class="st-btn st-btn-sm" for="tkQrLogoInput" style="cursor:pointer">${studioIcon('image', 13)}<span>Добавить логотип в центр</span></label>
                 <input type="file" id="tkQrLogoInput" accept="image/*" style="display:none">
-                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkQrLogoClear" style="display:none">✕ Убрать лого</button>
+                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkQrLogoClear" style="display:none">${studioIcon('close', 13)}<span>Убрать лого</span></button>
               </div>
               <span class="st-mono st-muted" style="font-size:11px" id="tkQrLogoName">Без логотипа</span>
             </div>
@@ -1078,7 +1133,7 @@ function renderToolkitBodyHtml(): string {
 
           <div class="tk-card">
             <div class="tk-card-head">
-              <span class="tk-card-title">✨ Превью QR-кода</span>
+              <span class="tk-card-title">${studioIcon('qrCode', 13)}<span>Превью QR-кода</span></span>
               <span class="st-badge" id="tkQrMatrixInfo">—</span>
             </div>
 
@@ -1088,9 +1143,9 @@ function renderToolkitBodyHtml(): string {
             </div>
 
             <div class="tk-row">
-              <button type="button" class="st-btn st-btn-accent" id="tkQrDlPng" style="flex:1">⬇️ Скачать PNG</button>
-              <button type="button" class="st-btn" id="tkQrDlSvg" style="flex:1">⬇️ Скачать SVG</button>
-              <button type="button" class="st-btn" id="tkQrCopyPng" title="Скопировать PNG в буфер">📋 Копировать</button>
+              <button type="button" class="st-btn st-btn-accent" id="tkQrDlPng" style="flex:1">${studioIcon('download', 13)}<span>Скачать PNG</span></button>
+              <button type="button" class="st-btn" id="tkQrDlSvg" style="flex:1">${studioIcon('download', 13)}<span>Скачать SVG</span></button>
+              <button type="button" class="st-btn" id="tkQrCopyPng" title="Скопировать PNG в буфер">${studioIcon('copy', 13)}<span>Копировать</span></button>
             </div>
           </div>
         </div>
@@ -1102,48 +1157,49 @@ function renderToolkitBodyHtml(): string {
       <div class="tk-container">
         <div class="tk-head">
           <div>
-            <h1 class="tk-h1">🛡️ Массовая очистка EXIF / GPS метаданных</h1>
-            <p class="tk-sub">Загрузите до 30 фото (JPG, PNG, WebP) — инспектор найдёт GPS-координаты, модель камеры, дату, XMP/PNG-теги и пересоберёт чистые копии.</p>
+            <h1 class="tk-h1"><span class="tk-index">04</span>${studioIcon('shieldCheck', 16)}<span>Массовая очистка EXIF / GPS метаданных</span></h1>
+            <p class="tk-sub">Для JPEG выполняется бинарный lossless-скраббинг (удаляются APP1 EXIF/XMP, APP13 IPTC, COM; ICC Display P3 и пиксели сохраняются на 100%). Для PNG/WebP или конвертации — чистый пересбор Canvas.</p>
           </div>
           <div class="tk-row">
+            <span class="st-badge st-badge-ok">JPEG LOSSLESS</span>
             <span class="st-badge" id="tkExifCountBadge">0 / 30 фото</span>
-            <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkExifClearBtn">🗑️ Очистить</button>
+            <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkExifClearBtn">${studioIcon('trash', 13)}<span>Очистить</span></button>
           </div>
         </div>
 
         <div class="tk-card">
           <label class="tk-drop" id="tkExifDrop">
             <input type="file" id="tkExifInput" accept="image/jpeg,image/png,image/webp" multiple>
-            <div class="tk-drop-ic">🛡️</div>
+            <div class="tk-drop-ic">${studioIcon('shieldCheck', 18)}</div>
             <div class="tk-drop-title">Перетащите 1–30 фотографий (JPG / PNG / WebP)</div>
-            <div class="tk-drop-sub">Анализ JPEG APP1 (EXIF / GPS / XMP), PNG tEXt/eXIf и WebP EXIF · 100% в браузере</div>
+            <div class="tk-drop-sub">Удаление APP1 EXIF/GPS/XMP, APP13 IPTC, COM · Сохранение 0xFFE2 ICC-профилей · 100% локально</div>
           </label>
 
           <div class="tk-between">
             <div class="tk-row">
-              <div class="tk-field" style="min-width:190px">
+              <div class="tk-field" style="min-width:210px">
                 <label class="tk-field-lbl" for="tkExifFormat">Формат сохранения</label>
                 <select class="st-select" id="tkExifFormat">
-                  <option value="same" selected>Исходный (JPG/PNG/WebP)</option>
-                  <option value="image/jpeg">JPEG</option>
-                  <option value="image/png">PNG (без потерь)</option>
-                  <option value="image/webp">WebP</option>
+                  <option value="same" selected>Исходный (JPEG без потерь)</option>
+                  <option value="image/jpeg">JPEG (lossless для JPG)</option>
+                  <option value="image/png">PNG (перекодирование)</option>
+                  <option value="image/webp">WebP (перекодирование)</option>
                 </select>
               </div>
-              <div class="tk-field" style="min-width:150px">
-                <label class="tk-field-lbl" for="tkExifQuality">Качество (<span id="tkExifQualityVal">92%</span>)</label>
+              <div class="tk-field" style="min-width:170px">
+                <label class="tk-field-lbl" for="tkExifQuality">Качество Canvas (<span id="tkExifQualityVal">92%</span>)</label>
                 <input type="range" class="st-range" id="tkExifQuality" min="70" max="100" value="92" data-default="92">
               </div>
             </div>
 
             <div class="tk-row">
-              <button type="button" class="st-btn st-btn-sm" id="tkExifReprocessBtn" disabled>⚡ Переочистить все</button>
-              <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkExifZipAllBtn" disabled>📦 Скачать все (ZIP)</button>
+              <button type="button" class="st-btn st-btn-sm" id="tkExifReprocessBtn" disabled>${studioIcon('rotateCw', 13)}<span>Переочистить все</span></button>
+              <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkExifZipAllBtn" disabled>${studioIcon('fileArchive', 13)}<span>Скачать все (ZIP)</span></button>
             </div>
           </div>
 
           <div class="tk-exif-grid" id="tkExifList">
-            <div class="st-empty">Киньте фото сверху — мы проверим их на скрытые GPS-координаты, камеру, ПО и сразу подготовим чистые копии.</div>
+            <div class="st-empty">Перетащите фото выше — инспектор проверит скрытые GPS-координаты, камеру, XMP/IPTC и подготовит чистые копии.</div>
           </div>
         </div>
       </div>
@@ -1154,25 +1210,25 @@ function renderToolkitBodyHtml(): string {
       <div class="tk-container">
         <div class="tk-head">
           <div>
-            <h1 class="tk-h1">🎨 Экстрактор Палитры &amp; CSS-Градиентов</h1>
+            <h1 class="tk-h1"><span class="tk-index">05</span>${studioIcon('palette', 16)}<span>Экстрактор Палитры и CSS-Градиентов</span></h1>
             <p class="tk-sub">K-Means++ кластеризация 8 доминантных цветов (HEX / RGB / HSL), конструктор CSS-градиентов и скачиваемая SVG-карточка палитры.</p>
           </div>
           <div class="tk-row">
-            <button type="button" class="st-btn st-btn-sm" id="tkPalSampleBtn">✨ Демо-арт</button>
-            <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkPalSvgBtn" disabled>⬇️ Скачать .SVG палитру</button>
+            <button type="button" class="st-btn st-btn-sm" id="tkPalSampleBtn">${studioIcon('sparkles', 13)}<span>Демо-арт</span></button>
+            <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkPalSvgBtn" disabled>${studioIcon('download', 13)}<span>Скачать .SVG палитру</span></button>
           </div>
         </div>
 
         <div class="tk-split">
           <div class="tk-card">
             <div class="tk-card-head">
-              <span class="tk-card-title">🖼️ Исходное изображение</span>
+              <span class="tk-card-title">${studioIcon('image', 13)}<span>Исходное изображение</span></span>
               <span class="st-badge" id="tkPalImgMeta">Нет изображения</span>
             </div>
 
             <label class="tk-drop" id="tkPalDrop">
               <input type="file" id="tkPalInput" accept="image/*">
-              <div class="tk-drop-ic">🎨</div>
+              <div class="tk-drop-ic">${studioIcon('palette', 18)}</div>
               <div class="tk-drop-title">Перетащите картинку или нажмите Ctrl+V</div>
               <div class="tk-drop-sub">Мгновенное извлечение 8 доминантных цветов и подбор CSS-градиента</div>
             </label>
@@ -1184,20 +1240,20 @@ function renderToolkitBodyHtml(): string {
 
           <div class="tk-card">
             <div class="tk-card-head">
-              <span class="tk-card-title">🌈 CSS-Градиент и код</span>
+              <span class="tk-card-title">${studioIcon('sliders', 13)}<span>CSS-Градиент и код</span></span>
               <div class="tk-row">
                 <select class="st-select" id="tkPalGradKind" style="width:auto;min-height:28px;padding:2px 8px">
                   <option value="linear" selected>Linear Gradient</option>
                   <option value="mesh">Mesh / Radial</option>
                   <option value="conic">Conic Gradient</option>
                 </select>
-                <button type="button" class="st-btn st-btn-sm" id="tkPalShuffleGradBtn">🎲 Вариант</button>
+                <button type="button" class="st-btn st-btn-sm" id="tkPalShuffleGradBtn">${studioIcon('rotateCw', 13)}<span>Вариант</span></button>
               </div>
             </div>
 
-            <div class="tk-grad-banner" id="tkPalGradBanner" style="background:linear-gradient(135deg,#0f172a,#10b981,#38bdf8)">
-              <span class="st-badge" style="background:rgba(0,0,0,0.55);color:#fff" id="tkPalGradLabel">135° · 3 цвета</span>
-              <button type="button" class="st-btn st-btn-sm" id="tkPalCopyGradBtn">📋 Копировать CSS</button>
+            <div class="tk-grad-banner" id="tkPalGradBanner" style="background:linear-gradient(135deg,#0f172a,#10b981,#f59e0b)">
+              <span class="st-badge" style="background:rgba(0,0,0,0.58);color:#fff" id="tkPalGradLabel">135° · 3 цвета</span>
+              <button type="button" class="st-btn st-btn-sm" id="tkPalCopyGradBtn">${studioIcon('copy', 13)}<span>Копировать CSS</span></button>
             </div>
 
             <div class="st-slider-row">
@@ -1211,15 +1267,15 @@ function renderToolkitBodyHtml(): string {
             <pre class="tk-pre" id="tkPalCssCode" style="max-height:175px">/* Загрузите изображение, чтобы сгенерировать палитру и CSS-градиент */</pre>
 
             <div class="tk-row">
-              <button type="button" class="st-btn st-btn-sm" id="tkPalCopyVarsBtn">📋 Копировать :root переменные</button>
-              <button type="button" class="st-btn st-btn-sm" id="tkPalCopyJsonBtn">📋 JSON HEX</button>
+              <button type="button" class="st-btn st-btn-sm" id="tkPalCopyVarsBtn">${studioIcon('copy', 13)}<span>:root переменные</span></button>
+              <button type="button" class="st-btn st-btn-sm" id="tkPalCopyJsonBtn">${studioIcon('copy', 13)}<span>JSON HEX</span></button>
             </div>
           </div>
         </div>
 
         <div class="tk-card">
           <div class="tk-card-head">
-            <span class="tk-card-title">💎 8 Доминантных цветов (клик по цвету — вкл/выкл в градиенте, клик по коду — копировать)</span>
+            <span class="tk-card-title">${studioIcon('grid', 13)}<span>8 Доминантных цветов (клик по цвету — в градиент, клик по коду — копировать)</span></span>
             <div class="tk-row">
               <select class="st-select" id="tkPalSort" style="width:auto;min-height:28px;padding:2px 8px">
                 <option value="weight" selected>Сортировка: По доле %</option>
@@ -1229,7 +1285,7 @@ function renderToolkitBodyHtml(): string {
             </div>
           </div>
           <div class="tk-palette-grid" id="tkPalGrid">
-            <div class="st-empty" style="grid-column:1/-1">Загрузите изображение или нажмите «✨ Демо-арт» для извлечения палитры.</div>
+            <div class="st-empty" style="grid-column:1/-1">Загрузите изображение или нажмите «Демо-арт» для извлечения палитры.</div>
           </div>
         </div>
       </div>
@@ -1240,14 +1296,14 @@ function renderToolkitBodyHtml(): string {
       <div class="tk-container">
         <div class="tk-head">
           <div>
-            <h1 class="tk-h1">💻 Dev &amp; Text Утилиты</h1>
-            <p class="tk-sub">JSON валидатор/форматтер, side-by-side Text Diff, WebCrypto SHA-256/SHA-1 хеширование файлов и UTF-8/Image Base64.</p>
+            <h1 class="tk-h1"><span class="tk-index">06</span>${studioIcon('terminal', 16)}<span>Dev &amp; Text Утилиты</span></h1>
+            <p class="tk-sub">JSON валидатор/форматтер, side-by-side Text Diff, SHA-256 (WebCrypto + Pure-JS fallback для HTTP LAN) и UTF-8/Image Base64.</p>
           </div>
           <div class="tk-subtabs" role="tablist">
-            <button type="button" class="st-tab active" data-dev-tab="json">{} JSON</button>
-            <button type="button" class="st-tab" data-dev-tab="diff">⚖️ Diff</button>
-            <button type="button" class="st-tab" data-dev-tab="hash">#️⃣ Hash</button>
-            <button type="button" class="st-tab" data-dev-tab="base64">🧬 Base64</button>
+            <button type="button" class="st-tab active" data-dev-tab="json">JSON</button>
+            <button type="button" class="st-tab" data-dev-tab="diff">Diff</button>
+            <button type="button" class="st-tab" data-dev-tab="hash">Hash</button>
+            <button type="button" class="st-tab" data-dev-tab="base64">Base64</button>
           </div>
         </div>
 
@@ -1256,27 +1312,27 @@ function renderToolkitBodyHtml(): string {
           <div class="tk-card">
             <div class="tk-between">
               <div class="tk-row">
-                <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkJsonPretty2">✨ Pretty (2)</button>
+                <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkJsonPretty2">Pretty (2)</button>
                 <button type="button" class="st-btn st-btn-sm" id="tkJsonPretty4">Pretty (4)</button>
-                <button type="button" class="st-btn st-btn-sm" id="tkJsonMinify">🗜️ Minify</button>
-                <button type="button" class="st-btn st-btn-sm" id="tkJsonSort">🔤 Сортировать ключи</button>
-                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkJsonSample">🧪 Пример</button>
+                <button type="button" class="st-btn st-btn-sm" id="tkJsonMinify">Minify</button>
+                <button type="button" class="st-btn st-btn-sm" id="tkJsonSort">Сортировать ключи</button>
+                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkJsonSample">Пример</button>
               </div>
               <div class="tk-row">
                 <span class="st-badge" id="tkJsonStatusBadge">Ожидание JSON</span>
-                <button type="button" class="st-btn st-btn-sm" id="tkJsonCopy">📋 Копировать</button>
-                <button type="button" class="st-btn st-btn-sm" id="tkJsonDownload">💾 .json</button>
+                <button type="button" class="st-btn st-btn-sm" id="tkJsonCopy">${studioIcon('copy', 13)}<span>Копировать</span></button>
+                <button type="button" class="st-btn st-btn-sm" id="tkJsonDownload">${studioIcon('download', 13)}<span>.json</span></button>
               </div>
             </div>
 
             <div id="tkJsonErrBox" class="tk-err-box" style="display:none"></div>
 
             <div class="tk-split-eq">
-              <div class="tk-field">
+              <div class="tk-card" style="padding:12px">
                 <label class="tk-field-lbl" for="tkJsonInput">Ввод JSON (живая проверка синтаксиса)</label>
                 <textarea class="tk-code" id="tkJsonInput" rows="16" placeholder='{"studio": "GigaStudio", "local": true}'></textarea>
               </div>
-              <div class="tk-field">
+              <div class="tk-card" style="padding:12px">
                 <div class="tk-between">
                   <span class="tk-field-lbl">Подсветка и структура</span>
                   <span class="st-mono st-muted" style="font-size:11px" id="tkJsonMeta">—</span>
@@ -1292,8 +1348,8 @@ function renderToolkitBodyHtml(): string {
           <div class="tk-card">
             <div class="tk-between">
               <div class="tk-row">
-                <button type="button" class="st-btn st-btn-sm" id="tkDiffSwap">⇄ Поменять</button>
-                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkDiffSample">🧪 Пример</button>
+                <button type="button" class="st-btn st-btn-sm" id="tkDiffSwap">${studioIcon('split', 13)}<span>Поменять A/B</span></button>
+                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkDiffSample">Пример</button>
                 <label class="tk-check"><input type="checkbox" id="tkDiffIgnoreCase"> Игнор. регистр</label>
                 <label class="tk-check"><input type="checkbox" id="tkDiffIgnoreWs"> Игнор. пробелы</label>
               </div>
@@ -1301,16 +1357,16 @@ function renderToolkitBodyHtml(): string {
                 <span class="st-badge st-badge-ok" id="tkDiffAddedBadge">+0</span>
                 <span class="tk-pill-danger" id="tkDiffRemovedBadge">-0</span>
                 <span class="st-badge" id="tkDiffSameBadge">=0</span>
-                <button type="button" class="st-btn st-btn-sm" id="tkDiffCopyPatch">📋 Copy .diff</button>
+                <button type="button" class="st-btn st-btn-sm" id="tkDiffCopyPatch">${studioIcon('copy', 13)}<span>Copy .diff</span></button>
               </div>
             </div>
 
             <div class="tk-split-eq">
-              <div class="tk-field">
+              <div class="tk-card" style="padding:12px">
                 <label class="tk-field-lbl" for="tkDiffA">Оригинал (A)</label>
                 <textarea class="tk-code" id="tkDiffA" rows="8" placeholder="Вставьте исходный текст..."></textarea>
               </div>
-              <div class="tk-field">
+              <div class="tk-card" style="padding:12px">
                 <label class="tk-field-lbl" for="tkDiffB">Изменённый (B)</label>
                 <textarea class="tk-code" id="tkDiffB" rows="8" placeholder="Вставьте новую версию текста..."></textarea>
               </div>
@@ -1318,7 +1374,7 @@ function renderToolkitBodyHtml(): string {
 
             <div class="tk-diff-wrap">
               <table class="tk-diff-table" id="tkDiffTable">
-                <tbody><tr><td class="st-muted" style="padding:18px;text-align:center">Введите тексты выше или нажмите «🧪 Пример» для сравнения side-by-side.</td></tr></tbody>
+                <tbody><tr><td class="st-muted" style="padding:18px;text-align:center">Введите тексты выше или нажмите «Пример» для сравнения side-by-side.</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -1329,26 +1385,26 @@ function renderToolkitBodyHtml(): string {
           <div class="tk-split">
             <div class="tk-card">
               <div class="tk-card-head">
-                <span class="tk-card-title">📥 Источник данных (Текст или Файл)</span>
+                <span class="tk-card-title">${studioIcon('upload', 13)}<span>Источник данных (Текст или Файл)</span></span>
                 <span class="st-badge" id="tkHashSourceMeta">Текст · 0 B</span>
               </div>
 
               <div class="tk-field">
-                <label class="tk-field-lbl" for="tkHashText">Текст для хеширования (живой расчёт WebCrypto)</label>
+                <label class="tk-field-lbl" for="tkHashText">Текст для хеширования (WebCrypto + Pure-JS SHA-256)</label>
                 <textarea class="tk-code" id="tkHashText" rows="5" placeholder="Введите текст для мгновенного SHA-256 / SHA-1 / SHA-512..."></textarea>
               </div>
 
               <label class="tk-drop" id="tkHashDrop">
                 <input type="file" id="tkHashFileInput">
-                <div class="tk-drop-ic">#️⃣</div>
+                <div class="tk-drop-ic">${studioIcon('shieldCheck', 18)}</div>
                 <div class="tk-drop-title">Или перетащите любой файл для расчёта контрольной суммы</div>
-                <div class="tk-drop-sub">Обработка локально через crypto.subtle.digest · 0 байт в сеть</div>
+                <div class="tk-drop-sub">Обработка локально через WebCrypto / Pure-JS SHA-256 · 0 байт в сеть</div>
               </label>
             </div>
 
             <div class="tk-card">
               <div class="tk-card-head">
-                <span class="tk-card-title">🔐 Контрольные суммы (WebCrypto)</span>
+                <span class="tk-card-title">${studioIcon('cpu', 13)}<span>Контрольные суммы</span></span>
                 <label class="tk-check"><input type="checkbox" id="tkHashUpper"> UPPERCASE</label>
               </div>
 
@@ -1356,22 +1412,22 @@ function renderToolkitBodyHtml(): string {
                 <div class="tk-hash-row" data-hash-row="SHA-256">
                   <span class="st-badge st-badge-accent">SHA-256</span>
                   <span class="tk-hash-val" id="tkHashVal256">—</span>
-                  <button type="button" class="st-btn st-btn-sm" data-copy-hash="SHA-256">📋</button>
+                  <button type="button" class="st-btn st-btn-sm" data-copy-hash="SHA-256" title="Копировать SHA-256" aria-label="Копировать SHA-256">${studioIcon('copy', 13)}</button>
                 </div>
                 <div class="tk-hash-row" data-hash-row="SHA-1">
                   <span class="st-badge">SHA-1</span>
                   <span class="tk-hash-val" id="tkHashVal1">—</span>
-                  <button type="button" class="st-btn st-btn-sm" data-copy-hash="SHA-1">📋</button>
+                  <button type="button" class="st-btn st-btn-sm" data-copy-hash="SHA-1" title="Копировать SHA-1" aria-label="Копировать SHA-1">${studioIcon('copy', 13)}</button>
                 </div>
                 <div class="tk-hash-row" data-hash-row="SHA-384">
                   <span class="st-badge">SHA-384</span>
                   <span class="tk-hash-val" id="tkHashVal384">—</span>
-                  <button type="button" class="st-btn st-btn-sm" data-copy-hash="SHA-384">📋</button>
+                  <button type="button" class="st-btn st-btn-sm" data-copy-hash="SHA-384" title="Копировать SHA-384" aria-label="Копировать SHA-384">${studioIcon('copy', 13)}</button>
                 </div>
                 <div class="tk-hash-row" data-hash-row="SHA-512">
                   <span class="st-badge">SHA-512</span>
                   <span class="tk-hash-val" id="tkHashVal512">—</span>
-                  <button type="button" class="st-btn st-btn-sm" data-copy-hash="SHA-512">📋</button>
+                  <button type="button" class="st-btn st-btn-sm" data-copy-hash="SHA-512" title="Копировать SHA-512" aria-label="Копировать SHA-512">${studioIcon('copy', 13)}</button>
                 </div>
               </div>
 
@@ -1393,7 +1449,7 @@ function renderToolkitBodyHtml(): string {
           <div class="tk-split-eq">
             <div class="tk-card">
               <div class="tk-card-head">
-                <span class="tk-card-title">🔤 Текст ↔ Base64 (UTF-8)</span>
+                <span class="tk-card-title">${studioIcon('type', 13)}<span>Текст / Base64 (UTF-8)</span></span>
                 <label class="tk-check"><input type="checkbox" id="tkB64UrlSafe"> URL-safe (- _)</label>
               </div>
               <div class="tk-field">
@@ -1401,9 +1457,9 @@ function renderToolkitBodyHtml(): string {
                 <textarea class="tk-code" id="tkB64Plain" rows="6" placeholder="Введите текст для кодирования в Base64..."></textarea>
               </div>
               <div class="tk-row">
-                <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkB64EncodeBtn">↓ Кодировать в Base64</button>
-                <button type="button" class="st-btn st-btn-sm" id="tkB64DecodeBtn">↑ Декодировать в текст</button>
-                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkB64CopyOut">📋 Копировать Base64</button>
+                <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkB64EncodeBtn">Кодировать в Base64</button>
+                <button type="button" class="st-btn st-btn-sm" id="tkB64DecodeBtn">Декодировать в текст</button>
+                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="tkB64CopyOut">${studioIcon('copy', 13)}<span>Копировать</span></button>
               </div>
               <div class="tk-field">
                 <label class="tk-field-lbl" for="tkB64Encoded">Base64 строка</label>
@@ -1413,13 +1469,13 @@ function renderToolkitBodyHtml(): string {
 
             <div class="tk-card">
               <div class="tk-card-head">
-                <span class="tk-card-title">🖼️ Картинка / Файл ↔ Base64 Data URI</span>
+                <span class="tk-card-title">${studioIcon('image', 13)}<span>Картинка / Файл и Data URI</span></span>
                 <span class="st-badge" id="tkB64FileMeta">Нет файла</span>
               </div>
 
               <label class="tk-drop" id="tkB64Drop">
                 <input type="file" id="tkB64FileInput">
-                <div class="tk-drop-ic">🧬</div>
+                <div class="tk-drop-ic">${studioIcon('upload', 18)}</div>
                 <div class="tk-drop-title">Перетащите картинку или файл → Data URI</div>
                 <div class="tk-drop-sub">Генерирует data:image/...;base64, готовый &lt;img&gt; и CSS url()</div>
               </label>
@@ -1430,10 +1486,10 @@ function renderToolkitBodyHtml(): string {
               </div>
 
               <div class="tk-row">
-                <button type="button" class="st-btn st-btn-sm" id="tkB64CopyDataUri">📋 Data URI</button>
-                <button type="button" class="st-btn st-btn-sm" id="tkB64CopyImgTag">📋 &lt;img&gt;</button>
-                <button type="button" class="st-btn st-btn-sm" id="tkB64CopyCssUrl">📋 CSS url()</button>
-                <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkB64DownloadBtn" disabled>⬇️ Скачать файл</button>
+                <button type="button" class="st-btn st-btn-sm" id="tkB64CopyDataUri">${studioIcon('copy', 13)}<span>Data URI</span></button>
+                <button type="button" class="st-btn st-btn-sm" id="tkB64CopyImgTag">${studioIcon('copy', 13)}<span>&lt;img&gt;</span></button>
+                <button type="button" class="st-btn st-btn-sm" id="tkB64CopyCssUrl">${studioIcon('copy', 13)}<span>CSS url()</span></button>
+                <button type="button" class="st-btn st-btn-accent st-btn-sm" id="tkB64DownloadBtn" disabled>${studioIcon('download', 13)}<span>Скачать файл</span></button>
               </div>
 
               <img class="tk-b64-preview" id="tkB64ImgPreview" alt="Превью Base64" style="display:none">
@@ -1445,8 +1501,8 @@ function renderToolkitBodyHtml(): string {
   </div>
 
   <footer class="st-statusbar">
-    <span id="tkStatusLeft">🧰 GigaStudio Toolkit · Все 6 инструментов работают локально</span>
-    <span id="tkStatusRight">🔒 0 байт в облако · WebAssembly / WebCrypto / Canvas / Streams</span>
+    <span id="tkStatusLeft">AI-OCR · Готов к распознаванию (RU + EN)</span>
+    <span id="tkStatusRight">0 байт в облако · WebAssembly / WebCrypto / Binary JPEG / Streams</span>
   </footer>
 </div>`;
 }
@@ -1455,6 +1511,19 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
   'use strict';
 
   const API = window.STUDIO_API || {};
+
+  // Crisp 1.75px inline SVG helper for dynamic rows/buttons
+  const SVG_ICONS = {
+    download: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    close: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>'
+  };
+
+  function svgIco(name, size) {
+    const s = size || 13;
+    return '<svg class="st-ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (SVG_ICONS[name] || '') + '</svg>';
+  }
 
   function toast(msg, kind) {
     if (typeof API.toast === 'function') {
@@ -1585,28 +1654,52 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     });
   }
 
-  function setStatus(leftText) {
-    const el = document.getElementById('tkStatusLeft');
-    if (el && leftText) el.textContent = leftText;
-  }
-
   // ═══════════════════════════════════════════════════════════════
-  // TOP-LEVEL TOOL TABS + HASH ROUTING
+  // TOP-LEVEL TOOL TABS + PER-TAB FOOTER STATUS (NEVER STALE!)
   // ═══════════════════════════════════════════════════════════════
   const VALID_TABS = ['ocr', 'zip', 'qr', 'exif', 'palette', 'dev'];
   let activeTab = 'ocr';
   const tabBtns = Array.from(document.querySelectorAll('[data-tk-tab]'));
   const tabPanels = Array.from(document.querySelectorAll('[data-tk-panel]'));
   const globalHintEl = document.getElementById('tkGlobalHint');
+  const statusLeftEl = document.getElementById('tkStatusLeft');
 
   const TAB_HINTS = {
     ocr: 'Ctrl+V — мгновенная вставка скриншота в OCR',
-    zip: 'Pure JS PKZIP + CompressionStream',
-    qr: 'PNG / SVG + Логотип + Wi-Fi / Discord',
-    exif: 'Проверка APP1 GPS/EXIF до 30 фото',
+    zip: 'Pure-JS PKZIP + CompressionStream',
+    qr: 'Pure-JS Reed-Solomon · PNG / SVG + Логотип',
+    exif: 'Бинарный JPEG Lossless + APP1/IPTC/COM',
     palette: 'K-Means++ 8 цветов + CSS + SVG',
-    dev: 'JSON · LCS Diff · WebCrypto · Base64'
+    dev: 'JSON · LCS Diff · SHA-256 · Base64'
   };
+
+  const TAB_STATUS_DEFAULTS = {
+    ocr: 'AI-OCR · Готов к распознаванию (RU + EN)',
+    zip: 'ZIP / .siq · Готов к упаковке и распаковке',
+    qr: 'QR-код · Pure-JS Reed-Solomon (ISO 18004)',
+    exif: 'EXIF / GPS · Бинарный JPEG Lossless-скраббер готов',
+    palette: 'Палитра · K-Means++ (8 цветов) + CSS / SVG',
+    dev: 'Dev & Text · JSON · LCS Diff · SHA-256 · Base64'
+  };
+
+  const tabStatus = {
+    ocr: TAB_STATUS_DEFAULTS.ocr,
+    zip: TAB_STATUS_DEFAULTS.zip,
+    qr: TAB_STATUS_DEFAULTS.qr,
+    exif: TAB_STATUS_DEFAULTS.exif,
+    palette: TAB_STATUS_DEFAULTS.palette,
+    dev: TAB_STATUS_DEFAULTS.dev
+  };
+
+  function setStatus(leftText, tabId) {
+    const targetTab = tabId || activeTab;
+    if (leftText) {
+      tabStatus[targetTab] = leftText;
+    }
+    if (statusLeftEl && targetTab === activeTab) {
+      statusLeftEl.textContent = tabStatus[activeTab] || TAB_STATUS_DEFAULTS[activeTab] || '';
+    }
+  }
 
   function activateTab(tabId, pushHash) {
     if (VALID_TABS.indexOf(tabId) === -1) tabId = 'ocr';
@@ -1620,13 +1713,17 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       p.classList.toggle('is-active', p.getAttribute('data-tk-panel') === tabId);
     });
     if (globalHintEl) globalHintEl.textContent = TAB_HINTS[tabId] || '';
+    // Immediately refresh bottom status bar for the active tab (never stale from another tab!)
+    if (statusLeftEl) {
+      statusLeftEl.textContent = tabStatus[tabId] || TAB_STATUS_DEFAULTS[tabId] || '';
+    }
     if (pushHash) {
       try {
         history.replaceState(null, '', '#' + tabId);
       } catch (_e) { /* ignore */ }
     }
     if (tabId === 'qr') {
-      ensureQrRendered();
+      renderQrPreview();
     }
   }
 
@@ -1691,7 +1788,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     return { dosTime: dosTime, dosDate: dosDate };
   }
 
-  // entries: [{ name: string, bytes: Uint8Array, lastModified?: number }]
   async function buildZipBlob(entries, useDeflate) {
     const enc = new TextEncoder();
     const localParts = [];
@@ -1735,7 +1831,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       const lv = new DataView(lfh.buffer);
       lv.setUint32(0, 0x04034b50, true);
       lv.setUint16(4, 20, true);
-      lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+      lv.setUint16(6, 0x0800, true);
       lv.setUint16(8, method, true);
       lv.setUint16(10, dt.dosTime, true);
       lv.setUint16(12, dt.dosDate, true);
@@ -1790,7 +1886,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     return new Blob(localParts.concat(cdParts, [eocd]), { type: 'application/zip' });
   }
 
-  // CP866 decoder for legacy Russian ZIP archives without UTF-8 bit
   const CP866_HIGH =
     'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмноп░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀' +
     'рстуфхцчшщъыьэюяЁёЄєЇїЎў°∙·√№¤■\u00a0';
@@ -1816,7 +1911,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     const dv = new DataView(arrayBuffer);
     if (bytes.length < 22) throw new Error('Файл слишком мал для ZIP-архива');
 
-    // Locate EOCD backwards (up to 65557 bytes from end)
     const minPos = Math.max(0, bytes.length - 65557);
     let eocdPos = -1;
     for (let pos = bytes.length - 22; pos >= minPos; pos -= 1) {
@@ -1891,7 +1985,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
   }
 
   // ═══════════════════════════════════════════════════════════════
-  // TOOL 1: AI-OCR (TESSERACT.JS v5 CDN + STUDIO_HANDOFF)
+  // TOOL 1: AI-OCR (TESSERACT.JS v5 CDN + STUDIO_HANDOFF.save)
   // ═══════════════════════════════════════════════════════════════
   const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
   const ocrDrop = document.getElementById('tkOcrDrop');
@@ -1967,7 +2061,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     if (ocrFileMeta) ocrFileMeta.textContent = (file.name || 'clipboard.png') + ' · ' + fmtBytes(file.size);
     if (ocrRunBtn) ocrRunBtn.disabled = false;
     if (ocrConfBadge) ocrConfBadge.style.display = 'none';
-    setStatus('👁️ AI-OCR · Загружено: ' + (file.name || 'Скриншот из буфера'));
+    setStatus('AI-OCR · Загружено: ' + (file.name || 'Скриншот из буфера'), 'ocr');
     if (ocrAutoRun && ocrAutoRun.checked && !ocrRunning) {
       runOcr();
     }
@@ -2075,7 +2169,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
         ocrConfBadge.style.display = '';
       }
       toast(text ? 'Текст распознан за ' + elapsed + ' сек' : 'Текст на изображении не найден', text ? 'ok' : 'warn');
-      setStatus('👁️ AI-OCR · Распознано за ' + elapsed + ' сек' + (conf != null ? ' (' + conf + '%)' : ''));
+      setStatus('AI-OCR · Распознано за ' + elapsed + ' сек' + (conf != null ? ' (' + conf + '%)' : ''), 'ocr');
     } catch (err) {
       if (!ocrCancelled) {
         const msg = err && err.message ? err.message : String(err);
@@ -2153,6 +2247,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       if (ocrProgWrap) ocrProgWrap.classList.add('is-hidden');
       if (ocrConfBadge) ocrConfBadge.style.display = 'none';
       updateOcrTextStats();
+      setStatus(TAB_STATUS_DEFAULTS.ocr, 'ocr');
     });
   }
 
@@ -2183,20 +2278,19 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     });
   }
 
-  // Handoff to /studio/docs via STUDIO_HANDOFF + gigastudio_smart_docs_v1
+  // Handoff to /studio/docs directly via window.STUDIO_HANDOFF.save('docs', ...)
   async function handoffOcrToDocs() {
     const text = ocrOutput ? ocrOutput.value.trim() : '';
     if (!text) {
       toast('Сначала распознайте или введите текст', 'warn');
       return;
     }
-    const baseName = ocrFile && ocrFile.name ? ocrFile.name.replace(/\.[^.]+$/, '') : 'Скриншот';
+    const baseName = ocrFile && ocrFile.name ? ocrFile.name.replace(/\.[^.]+$/, '') : 'ocr-result';
     const title = 'OCR · ' + baseName;
-    const mdFilename = baseName + '-ocr.md';
+    const filename = 'ocr-result.txt';
     const mdContent = '# ' + title + '\n\n' + text + '\n';
     const nowTime = new Date().toLocaleTimeString('ru-RU');
 
-    // Always seed Docs localStorage so /studio/docs loads immediately
     try {
       localStorage.setItem('gigastudio_smart_docs_v1', JSON.stringify({
         title: title,
@@ -2205,43 +2299,34 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       }));
     } catch (_e) { /* storage full */ }
 
-    const handoffPayload = {
-      target: 'docs',
-      kind: 'text',
-      title: title,
-      name: mdFilename,
-      text: mdContent,
-      content: mdContent,
-      mime: 'text/markdown',
-      ts: Date.now()
-    };
-
     try {
-      sessionStorage.setItem('STUDIO_HANDOFF', JSON.stringify(handoffPayload));
+      sessionStorage.setItem('STUDIO_HANDOFF', JSON.stringify({
+        target: 'docs',
+        kind: 'text',
+        title: title,
+        name: filename,
+        text: mdContent,
+        content: mdContent,
+        mime: 'text/plain',
+        ts: Date.now()
+      }));
     } catch (_e) { /* ignore */ }
 
-    const ho = window.STUDIO_HANDOFF || (API && API.handoff);
-    if (ho) {
-      const fileObj = new File([mdContent], mdFilename, { type: 'text/markdown;charset=utf-8' });
+    if (window.STUDIO_HANDOFF && typeof window.STUDIO_HANDOFF.save === 'function') {
       try {
-        if (typeof ho.sendTo === 'function') {
-          await ho.sendTo('docs', fileObj, handoffPayload);
-        } else if (typeof ho.send === 'function') {
-          await ho.send('docs', fileObj, handoffPayload);
-        } else if (typeof ho.open === 'function') {
-          await ho.open('docs', handoffPayload);
-        } else if (typeof ho.put === 'function') {
-          await ho.put('docs', fileObj, handoffPayload);
-        } else if (typeof ho.set === 'function') {
-          await ho.set(handoffPayload);
-        }
-      } catch (_e) { /* fallback to direct navigation */ }
+        await window.STUDIO_HANDOFF.save('docs', mdContent, {
+          name: filename,
+          title: title,
+          mime: 'text/plain',
+          source: 'toolkit-ocr'
+        });
+      } catch (_e) { /* fallback to storage */ }
     }
 
     toast('Открываем текст в GigaStudio Документах...', 'ok');
     setTimeout(function () {
       window.location.href = '/studio/docs?handoff=1';
-    }, 100);
+    }, 80);
   }
 
   if (ocrDocsBtn) {
@@ -2290,7 +2375,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     });
   });
 
-  // Pack Queue
   let packQueue = [];
 
   function renderZipPackQueue() {
@@ -2311,7 +2395,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
           '<div class="tk-item-name" title="' + esc(item.relName) + '">' + esc(item.relName) + '</div>' +
           '<div class="tk-item-meta"><span>' + esc(fmtBytes(item.size)) + '</span><span>' + esc(item.type || 'binary') + '</span></div>' +
         '</div>' +
-        '<button type="button" class="st-icon-btn" data-zip-rm="' + idx + '" title="Убрать">✕</button>' +
+        '<button type="button" class="st-icon-btn" data-zip-rm="' + idx + '" title="Убрать" aria-label="Убрать">' + svgIco('close', 13) + '</button>' +
       '</div>';
     }).join('');
   }
@@ -2346,6 +2430,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       packQueue = [];
       if (zipBuildResult) zipBuildResult.textContent = '';
       renderZipPackQueue();
+      setStatus(TAB_STATUS_DEFAULTS.zip, 'zip');
     });
   }
 
@@ -2377,9 +2462,9 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
         const savedPct = origTotal > 0 ? Math.round((1 - zipBlob.size / origTotal) * 100) : 0;
         const summary = 'Готово за ' + ms + ' мс · ' + fmtBytes(origTotal) + ' → ' + fmtBytes(zipBlob.size) +
           (savedPct > 0 ? (' (-' + savedPct + '%)') : ' (Store)');
-        if (zipBuildResult) zipBuildResult.textContent = '✅ ' + summary;
+        if (zipBuildResult) zipBuildResult.textContent = summary;
         toast('ZIP архив собран и скачан (' + fmtBytes(zipBlob.size) + ')', 'ok');
-        setStatus('📦 ZIP · ' + summary);
+        setStatus('ZIP · ' + summary, 'zip');
       } catch (err) {
         toast('Ошибка сборки ZIP: ' + (err && err.message ? err.message : String(err)), 'err');
       } finally {
@@ -2388,7 +2473,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     });
   }
 
-  // Unpack Inspector
   let currentArchive = null;
   let selectedZipEntry = null;
   let previewObjectUrl = null;
@@ -2433,7 +2517,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
             '<span>' + esc(mBadge) + (ratio > 0 ? (' -' + ratio + '%') : '') + '</span>' +
           '</div>' +
         '</div>' +
-        '<button type="button" class="st-btn st-btn-sm" data-zip-ext="' + en.index + '" title="Извлечь файл">⬇️</button>' +
+        '<button type="button" class="st-btn st-btn-sm" data-zip-ext="' + en.index + '" title="Извлечь файл" aria-label="Извлечь файл">' + svgIco('download', 13) + '</button>' +
       '</div>';
     }).join('');
   }
@@ -2454,7 +2538,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     try {
       const data = await extractZipEntryBytes(currentArchive, entry);
       const mime = guessMime(entry.name);
-      const header = '<div class="tk-between" style="border-bottom:1px solid var(--st-line);padding-bottom:8px">' +
+      const header = '<div class="tk-between" style="border-bottom:1px solid var(--tk-hairline);padding-bottom:8px">' +
         '<span class="st-mono" style="font-size:12px;word-break:break-all">' + esc(entry.name) + '</span>' +
         '<span class="st-badge">' + esc(fmtBytes(data.length)) + '</span>' +
       '</div>';
@@ -2522,11 +2606,11 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       }
       renderZipUnpackList();
       if (zipPreviewEl) {
-        zipPreviewEl.innerHTML = '<div class="st-empty">Выберите любой файл слева для предпросмотра или нажмите ⬇️ для извлечения.</div>';
+        zipPreviewEl.innerHTML = '<div class="st-empty">Выберите любой файл слева для предпросмотра или нажмите кнопку извлечения.</div>';
       }
       if (zipPrevActions) zipPrevActions.style.display = 'none';
       toast('Открыт архив: ' + currentArchive.entries.length + ' файлов', 'ok');
-      setStatus('📦 ZIP · Открыт ' + file.name + ' (' + currentArchive.entries.length + ' файлов)');
+      setStatus('ZIP · Открыт ' + file.name + ' (' + currentArchive.entries.length + ' файлов)', 'zip');
     } catch (err) {
       toast('Ошибка чтения ZIP: ' + (err && err.message ? err.message : String(err)), 'err');
     }
@@ -2562,11 +2646,8 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
   }
 
   // ═══════════════════════════════════════════════════════════════
-  // TOOL 3: QR-CODE GENERATOR (CDN qrcode@1.5.4 + PURE-JS RS FALLBACK)
+  // TOOL 3: QR-CODE GENERATOR (100% NATIVE PURE-JS REED-SOLOMON)
   // ═══════════════════════════════════════════════════════════════
-  const QR_CDN = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js';
-
-  // Pure JS ISO/IEC 18004 QR Encoder (Byte Mode, Versions 1..10, EC L/M/Q/H)
   const PureQR = (function () {
     const GF_EXP = new Uint8Array(512);
     const GF_LOG = new Uint8Array(256);
@@ -2620,7 +2701,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]
     ];
 
-    // [ecPerBlock, g1Blocks, g1Data, g2Blocks, g2Data] indexed by [ver][ecIdx] (0=L,1=M,2=Q,3=H)
     const EC_TABLE = [
       null,
       [[7, 1, 19, 0, 0], [10, 1, 16, 0, 0], [13, 1, 13, 0, 0], [17, 1, 9, 0, 0]],
@@ -2635,7 +2715,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       [[18, 2, 68, 2, 69], [26, 4, 43, 1, 44], [24, 6, 19, 2, 20], [28, 6, 15, 2, 16]]
     ];
 
-    const EC_FMT_BITS = [1, 0, 3, 2]; // L=01, M=00, Q=11, H=10
+    const EC_FMT_BITS = [1, 0, 3, 2];
 
     function formatBits(ecIdx, mask) {
       const data = (EC_FMT_BITS[ecIdx] << 3) | mask;
@@ -2681,7 +2761,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
           break;
         }
       }
-      if (!ver) throw new Error('Текст длиннее офлайн-лимита QR V10; подключите сеть для V11–V40');
+      if (!ver) throw new Error('Слишком длинный текст для QR V10 — сократите текст или выберите коррекцию L/M');
 
       const spec = EC_TABLE[ver][ecIdx];
       const ecLen = spec[0];
@@ -2691,12 +2771,11 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       const g2D = spec[4];
       const totalDataCW = g1B * g1D + g2B * g2D;
 
-      // Build bit stream
       const bits = [];
       function pushBits(val, len) {
         for (let i = len - 1; i >= 0; i -= 1) bits.push((val >>> i) & 1);
       }
-      pushBits(0x4, 4); // Byte mode
+      pushBits(0x4, 4);
       pushBits(bytes.length, ver < 10 ? 8 : 16);
       for (let i = 0; i < bytes.length; i += 1) pushBits(bytes[i], 8);
       const maxBits = totalDataCW * 8;
@@ -2716,7 +2795,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
         pi += 1;
       }
 
-      // Split into blocks + compute RS
       const dBlocks = [];
       const eBlocks = [];
       let ptr = 0;
@@ -2747,7 +2825,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       }
 
       const n = ver * 4 + 17;
-      const grid = new Int8Array(n * n); // 0=light, 1=dark
+      const grid = new Int8Array(n * n);
       const isFunc = new Uint8Array(n * n);
 
       function setFn(r, c, dark) {
@@ -2793,7 +2871,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
         }
       }
 
-      // Reserve format info + dark module
       for (let i = 0; i <= 8; i += 1) {
         if (i !== 6) {
           isFunc[8 * n + i] = 1;
@@ -2806,7 +2883,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       }
       setFn(n - 8, 8, true);
 
-      // Version info for V7+
       if (ver >= 7) {
         const vb = versionBits(ver);
         for (let i = 0; i < 18; i += 1) {
@@ -2818,7 +2894,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
         }
       }
 
-      // Place data bits zigzag
       let bitIdx = 0;
       const totalBits = finalCW.length * 8;
       let upward = true;
@@ -2911,6 +2986,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       return {
         size: n,
         version: ver,
+        engine: 'Pure-JS RS',
         get: function (r, c) { return bestMat[r * n + c] === 1; }
       };
     }
@@ -2956,7 +3032,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
   let qrLogoImg = null;
   let qrLogoDataUrl = null;
   let qrLastMatrix = null;
-  let qrCdnAttempted = false;
 
   function wifiEscape(s) {
     return String(s || '').replace(/([\\;,:"])/g, '\\$1');
@@ -2983,22 +3058,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
 
   function isFinderModule(r, c, n) {
     return (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
-  }
-
-  function buildQrMatrix(payload, ecc) {
-    if (window.QRCode && typeof window.QRCode.create === 'function') {
-      const qr = window.QRCode.create(payload, { errorCorrectionLevel: ecc });
-      const n = qr.modules.size;
-      return {
-        size: n,
-        version: qr.version || Math.round((n - 17) / 4),
-        engine: 'QRCode CDN',
-        get: function (r, c) { return Boolean(qr.modules.get(r, c)); }
-      };
-    }
-    const pure = PureQR.encode(payload, ecc);
-    pure.engine = 'Pure-JS RS';
-    return pure;
   }
 
   function drawQrToCanvas(canvas, matrix, pxSize) {
@@ -3150,26 +3209,16 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     const ecc = qrEccSel ? qrEccSel.value : 'M';
     if (qrPayloadPreview) qrPayloadPreview.textContent = payload;
     try {
-      const matrix = buildQrMatrix(payload, ecc);
+      const matrix = PureQR.encode(payload, ecc);
       qrLastMatrix = matrix;
       drawQrToCanvas(qrCanvas, matrix, 512);
-      if (qrMatrixInfo) qrMatrixInfo.textContent = 'V' + matrix.version + ' · ' + matrix.size + '×' + matrix.size + ' · ECC-' + ecc;
-      if (qrEngineBadge) qrEngineBadge.textContent = matrix.engine + ' готов';
+      const infoText = 'V' + matrix.version + ' · ' + matrix.size + '×' + matrix.size + ' · ECC-' + ecc;
+      if (qrMatrixInfo) qrMatrixInfo.textContent = infoText;
+      if (qrEngineBadge) qrEngineBadge.textContent = 'Pure-JS RS · ISO 18004';
+      setStatus('QR-код · ' + infoText, 'qr');
     } catch (err) {
       if (qrMatrixInfo) qrMatrixInfo.textContent = 'Ошибка';
       toast(err && err.message ? err.message : 'Не удалось закодировать QR', 'err');
-    }
-  }
-
-  function ensureQrRendered() {
-    renderQrPreview();
-    if (!qrCdnAttempted && !window.QRCode) {
-      qrCdnAttempted = true;
-      loadScriptOnce(QR_CDN).then(function () {
-        if (window.QRCode) renderQrPreview();
-      }).catch(function () {
-        // Pure-JS RS fallback already active!
-      });
     }
   }
 
@@ -3313,7 +3362,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
   }
 
   // ═══════════════════════════════════════════════════════════════
-  // TOOL 4: BULK EXIF / GPS METADATA INSPECTOR & STRIPPER
+  // TOOL 4: BULK EXIF / GPS INSPECTOR & LOSSLESS BINARY JPEG SCRUBBER
   // ═══════════════════════════════════════════════════════════════
   const exifDrop = document.getElementById('tkExifDrop');
   const exifInput = document.getElementById('tkExifInput');
@@ -3342,6 +3391,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     const bytes = new Uint8Array(ab);
     const dv = new DataView(ab);
     const info = {
+      isJpeg: false,
       hasExif: false,
       hasGps: false,
       gpsText: '',
@@ -3355,8 +3405,8 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       pngChunks: []
     };
 
-    // JPEG: FF D8
     if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+      info.isJpeg = true;
       let off = 2;
       while (off + 4 <= bytes.length) {
         if (bytes[off] !== 0xff) break;
@@ -3364,7 +3414,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
         if (off >= bytes.length) break;
         const marker = bytes[off];
         off += 1;
-        if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS
+        if (marker === 0xd9 || marker === 0xda) break;
         if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
         if (off + 2 > bytes.length) break;
         const segLen = dv.getUint16(off, false);
@@ -3392,7 +3442,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       return info;
     }
 
-    // PNG: 89 50 4E 47
     if (bytes.length >= 16 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
       let off = 8;
       while (off + 12 <= bytes.length) {
@@ -3409,7 +3458,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       return info;
     }
 
-    // WebP: RIFF....WEBP
     if (bytes.length >= 16 && readAscii(bytes, 0, 4) === 'RIFF' && readAscii(bytes, 8, 4) === 'WEBP') {
       let off = 12;
       while (off + 8 <= bytes.length) {
@@ -3498,8 +3546,107 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     }
   }
 
+  /**
+   * Lossless Binary JPEG EXIF/XMP/IPTC/COM Scrubber.
+   * Strips 0xFFE1 (APP1 EXIF/XMP), 0xFFED (APP13 IPTC), and 0xFFFE (COM) directly at byte level
+   * while preserving 0xFFE2 (ICC_PROFILE Display P3/sRGB) and 100% original DCT scan data.
+   */
+  function stripJpegMetadataLossless(ab) {
+    const bytes = new Uint8Array(ab);
+    const dv = new DataView(ab);
+    if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+
+    const chunks = [bytes.subarray(0, 2)];
+    let off = 2;
+    let foundSos = false;
+    let width = 0;
+    let height = 0;
+    let strippedCount = 0;
+    let keptIcc = false;
+
+    while (off < bytes.length) {
+      if (bytes[off] !== 0xff) return null;
+      const segStart = off;
+      while (off < bytes.length && bytes[off] === 0xff) off += 1;
+      if (off >= bytes.length) return null;
+      const marker = bytes[off];
+      off += 1;
+
+      if (marker === 0x00) return null;
+      if (marker === 0xda) {
+        // Start of Scan (SOS) — preserve compressed image scan data verbatim to EOF
+        chunks.push(bytes.subarray(segStart));
+        foundSos = true;
+        break;
+      }
+      if (marker === 0xd9) {
+        chunks.push(bytes.subarray(segStart, off));
+        break;
+      }
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+        chunks.push(bytes.subarray(segStart, off));
+        continue;
+      }
+      if (off + 2 > bytes.length) return null;
+      const segLen = dv.getUint16(off, false);
+      if (segLen < 2 || off + segLen > bytes.length) return null;
+      const segEnd = off + segLen;
+
+      // Read frame dimensions from SOF0/SOF1/SOF2/SOF3 markers
+      if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) || (marker >= 0xc9 && marker <= 0xcb)) {
+        if (segLen >= 7) {
+          height = dv.getUint16(off + 3, false);
+          width = dv.getUint16(off + 5, false);
+        }
+      }
+
+      // Strip APP1 (0xE1 EXIF/GPS/XMP), APP13 (0xED IPTC), COM (0xFE comment)
+      if (marker === 0xe1 || marker === 0xed || marker === 0xfe) {
+        strippedCount += 1;
+      } else {
+        if (marker === 0xe2 && segLen > 14 && readAscii(bytes, off + 2, 11) === 'ICC_PROFILE') {
+          keptIcc = true;
+        }
+        chunks.push(bytes.subarray(segStart, segEnd));
+      }
+      off = segEnd;
+    }
+
+    if (!foundSos) return null;
+    return {
+      blob: new Blob(chunks, { type: 'image/jpeg' }),
+      width: width,
+      height: height,
+      strippedCount: strippedCount,
+      keptIcc: keptIcc
+    };
+  }
+
   async function cleanSinglePhoto(item) {
     const chosenFmt = exifFormatSel ? exifFormatSel.value : 'same';
+    const rawAb = item.rawAb || await item.file.arrayBuffer();
+    item.rawAb = rawAb;
+    const rawBytes = new Uint8Array(rawAb);
+    const isSourceJpeg = rawBytes.length >= 4 && rawBytes[0] === 0xff && rawBytes[1] === 0xd8;
+    const keepJpeg = isSourceJpeg && (chosenFmt === 'same' || chosenFmt === 'image/jpeg');
+    const base = item.file.name.replace(/\.[^.]+$/, '');
+
+    // Fast lossless binary JPEG scrub — 0% quality loss, preserves 0xFFE2 ICC Display P3!
+    if (keepJpeg) {
+      const lossless = stripJpegMetadataLossless(rawAb);
+      if (lossless) {
+        item.cleanBlob = lossless.blob;
+        item.width = lossless.width || item.width;
+        item.height = lossless.height || item.height;
+        item.cleanMode = 'lossless';
+        item.keptIcc = lossless.keptIcc;
+        item.cleanName = base + '_clean.jpg';
+        item.status = 'done';
+        return;
+      }
+    }
+
+    // Fallback to Canvas for PNG / WebP or format conversion
     let outMime = chosenFmt === 'same' ? (item.file.type || 'image/jpeg') : chosenFmt;
     if (outMime !== 'image/jpeg' && outMime !== 'image/png' && outMime !== 'image/webp') {
       outMime = 'image/jpeg';
@@ -3532,8 +3679,9 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     });
 
     const ext = outMime === 'image/png' ? '.png' : outMime === 'image/webp' ? '.webp' : '.jpg';
-    const base = item.file.name.replace(/\.[^.]+$/, '');
     item.cleanBlob = cleanBlob;
+    item.cleanMode = 'canvas';
+    item.keptIcc = false;
     item.cleanName = base + '_clean' + ext;
     item.status = 'done';
   }
@@ -3546,25 +3694,33 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     if (exifZipAllBtn) exifZipAllBtn.disabled = !hasDone;
 
     if (exifItems.length === 0) {
-      exifListEl.innerHTML = '<div class="st-empty">Киньте фото сверху — мы проверим их на скрытые GPS-координаты, камеру, ПО и сразу подготовим чистые копии.</div>';
+      exifListEl.innerHTML = '<div class="st-empty">Перетащите фото выше — инспектор проверит скрытые GPS-координаты, камеру, XMP/IPTC и подготовит чистые копии.</div>';
       return;
     }
 
     exifListEl.innerHTML = exifItems.map(function (it, idx) {
       const m = it.meta || {};
       const badges = [];
-      if (m.hasGps) {
-        badges.push('<span class="tk-pill-danger" title="Координаты удалены в копии">📍 GPS' + (m.gpsText ? (': ' + esc(m.gpsText)) : ' НАЙДЕН') + '</span>');
+      if (it.cleanMode === 'lossless') {
+        badges.push('<span class="st-badge st-badge-ok" title="Бинарное удаление без перекодирования пикселей">LOSSLESS</span>');
       }
-      if (m.camera) badges.push('<span class="st-badge st-badge-warn">📷 ' + esc(m.camera.slice(0, 26)) + '</span>');
-      if (m.dateTime) badges.push('<span class="st-badge">🕒 ' + esc(m.dateTime.slice(0, 19)) + '</span>');
-      if (m.software) badges.push('<span class="st-badge">🛠 ' + esc(m.software.slice(0, 20)) + '</span>');
+      if (it.keptIcc) {
+        badges.push('<span class="st-badge st-badge-accent" title="Цветовой профиль 0xFFE2 ICC сохранён">ICC OK</span>');
+      }
+      if (m.hasGps) {
+        badges.push('<span class="tk-pill-danger" title="Координаты удалены в копии">GPS' + (m.gpsText ? (': ' + esc(m.gpsText)) : ' НАЙДЕН') + '</span>');
+      }
+      if (m.camera) badges.push('<span class="st-badge st-badge-warn">CAM: ' + esc(m.camera.slice(0, 26)) + '</span>');
+      if (m.dateTime) badges.push('<span class="st-badge">DATE: ' + esc(m.dateTime.slice(0, 19)) + '</span>');
+      if (m.software) badges.push('<span class="st-badge">SW: ' + esc(m.software.slice(0, 20)) + '</span>');
       if (m.hasExif && !m.hasGps && !m.camera) badges.push('<span class="st-badge st-badge-warn">APP1 EXIF</span>');
       if (m.hasXmp) badges.push('<span class="st-badge">XMP</span>');
       if (m.hasIptc) badges.push('<span class="st-badge">IPTC</span>');
       if (m.hasComment) badges.push('<span class="st-badge">COM</span>');
       if (m.pngChunks && m.pngChunks.length) badges.push('<span class="st-badge st-badge-warn">PNG: ' + esc(m.pngChunks.join(',')) + '</span>');
-      if (badges.length === 0) badges.push('<span class="st-badge st-badge-ok">Чистый исходник</span>');
+      if (!m.hasGps && !m.camera && !m.hasExif && !m.hasXmp && !m.hasIptc && !m.hasComment && !(m.pngChunks && m.pngChunks.length)) {
+        badges.push('<span class="st-badge">Чистый исходник</span>');
+      }
 
       const sizeLine = it.cleanBlob
         ? (fmtBytes(it.file.size) + ' → ' + fmtBytes(it.cleanBlob.size) + (it.width ? (' · ' + it.width + '×' + it.height) : ''))
@@ -3575,13 +3731,13 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
         '<div style="min-width:0">' +
           '<div class="tk-item-name" title="' + esc(it.file.name) + '">' + esc(it.file.name) + '</div>' +
           '<div class="tk-item-meta"><span>' + esc(sizeLine) + '</span>' +
-            (it.cleanBlob ? '<span style="color:#86efac">✓ Очищено</span>' : '<span>Обработка...</span>') +
+            (it.cleanBlob ? '<span style="color:#86efac">' + (it.cleanMode === 'lossless' ? 'Очищено (0% потерь)' : 'Очищено (Canvas)') + '</span>' : '<span>Обработка...</span>') +
           '</div>' +
         '</div>' +
         '<div class="tk-exif-tags">' + badges.join('') + '</div>' +
         '<div class="tk-row">' +
-          '<button type="button" class="st-btn st-btn-accent st-btn-sm" data-exif-dl="' + idx + '"' + (it.cleanBlob ? '' : ' disabled') + '>⬇️ Скачать</button>' +
-          '<button type="button" class="st-icon-btn" data-exif-rm="' + idx + '" title="Убрать">✕</button>' +
+          '<button type="button" class="st-btn st-btn-accent st-btn-sm" data-exif-dl="' + idx + '"' + (it.cleanBlob ? '' : ' disabled') + '>' + svgIco('download', 12) + '<span>Скачать</span></button>' +
+          '<button type="button" class="st-icon-btn" data-exif-rm="' + idx + '" title="Убрать" aria-label="Убрать">' + svgIco('close', 13) + '</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -3604,6 +3760,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     let gpsFound = 0;
+    let losslessCount = 0;
     for (let i = 0; i < batch.length; i += 1) {
       const f = batch[i];
       const ab = await f.arrayBuffer();
@@ -3611,10 +3768,13 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       if (meta.hasGps) gpsFound += 1;
       const item = {
         file: f,
+        rawAb: ab,
         thumbUrl: URL.createObjectURL(f),
         meta: meta,
         cleanBlob: null,
         cleanName: '',
+        cleanMode: 'canvas',
+        keptIcc: false,
         width: 0,
         height: 0,
         status: 'pending'
@@ -3623,6 +3783,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       renderExifList();
       try {
         await cleanSinglePhoto(item);
+        if (item.cleanMode === 'lossless') losslessCount += 1;
       } catch (_e) {
         item.status = 'error';
       }
@@ -3631,11 +3792,11 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
 
     toast(
       gpsFound > 0
-        ? ('Очищено ' + batch.length + ' фото! Удалены GPS-метки в ' + gpsFound + ' файлах')
-        : ('Очищено ' + batch.length + ' фото от EXIF/метаданных'),
+        ? ('Очищено ' + batch.length + ' фото (удалены GPS в ' + gpsFound + ')')
+        : ('Очищено ' + batch.length + ' фото от EXIF/метаданных' + (losslessCount > 0 ? ' (JPEG lossless)' : '')),
       'ok'
     );
-    setStatus('🛡️ EXIF · Очищено ' + exifItems.length + ' фото');
+    setStatus('EXIF / GPS · Очищено ' + exifItems.length + ' фото' + (losslessCount > 0 ? ' · Lossless JPEG' : ''), 'exif');
   }
 
   wireDropzone(exifDrop, exifInput, addExifFiles);
@@ -3681,6 +3842,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       exifItems.forEach(function (it) { URL.revokeObjectURL(it.thumbUrl); });
       exifItems = [];
       renderExifList();
+      setStatus(TAB_STATUS_DEFAULTS.exif, 'exif');
     });
   }
 
@@ -3781,9 +3943,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     }
     if (pixels.length === 0) return [];
 
-    // Deterministic K-Means++ (furthest-point) initialization
     const centers = [];
-    // Seed 0: pick most chromatic pixel (or first pixel if grayscale)
     let bestSeed = 0;
     let bestScore = -1;
     const stride = Math.max(1, Math.floor(pixels.length / 1500));
@@ -3901,7 +4061,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       .map(function (idx) { return sorted[idx]; })
       .filter(Boolean);
     const stops = chosen.length >= 2 ? chosen : sorted.slice(0, Math.min(3, sorted.length));
-    if (stops.length < 2) return { cssBg: 'linear-gradient(135deg, #10b981, #38bdf8)', snippet: '', label: '—' };
+    if (stops.length < 2) return { cssBg: 'linear-gradient(135deg, #10b981, #f59e0b)', snippet: '', label: '—' };
 
     const angle = palAngleRange ? Number(palAngleRange.value) : 135;
     const kind = palGradKind ? palGradKind.value : 'linear';
@@ -3935,7 +4095,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     if (palSvgBtn) palSvgBtn.disabled = sorted.length === 0;
     if (!palGrid) return;
     if (sorted.length === 0) {
-      palGrid.innerHTML = '<div class="st-empty" style="grid-column:1/-1">Загрузите изображение или нажмите «✨ Демо-арт» для извлечения палитры.</div>';
+      palGrid.innerHTML = '<div class="st-empty" style="grid-column:1/-1">Загрузите изображение или нажмите «Демо-арт» для извлечения палитры.</div>';
       return;
     }
 
@@ -3949,12 +4109,12 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       return '<div class="tk-swatch-card' + (inGrad ? ' in-grad' : '') + '">' +
         '<div class="tk-swatch-top" data-pal-toggle="' + idx + '" style="background:' + c.hex + ';color:' + c.ink + '" title="Клик — включить/убрать из градиента">' +
           '<span class="tk-swatch-pct" style="color:#fff">' + c.pct.toFixed(1) + '%</span>' +
-          (inGrad ? '<span class="tk-swatch-pct" style="color:#86efac">★ Grad</span>' : '') +
+          (inGrad ? '<span class="tk-swatch-pct" style="color:#86efac">GRAD</span>' : '') +
         '</div>' +
         '<div class="tk-swatch-body">' +
-          '<button type="button" class="tk-copy-line" data-pal-copy="' + esc(c.hex) + '"><span>' + esc(c.hex) + '</span><span>📋</span></button>' +
-          '<button type="button" class="tk-copy-line" data-pal-copy="' + esc(c.rgb) + '"><span>' + esc(c.rgb) + '</span><span>📋</span></button>' +
-          '<button type="button" class="tk-copy-line" data-pal-copy="' + esc(c.hsl) + '"><span>' + esc(c.hsl) + '</span><span>📋</span></button>' +
+          '<button type="button" class="tk-copy-line" data-pal-copy="' + esc(c.hex) + '"><span>' + esc(c.hex) + '</span>' + svgIco('copy', 11) + '</button>' +
+          '<button type="button" class="tk-copy-line" data-pal-copy="' + esc(c.rgb) + '"><span>' + esc(c.rgb) + '</span>' + svgIco('copy', 11) + '</button>' +
+          '<button type="button" class="tk-copy-line" data-pal-copy="' + esc(c.hsl) + '"><span>' + esc(c.hsl) + '</span>' + svgIco('copy', 11) + '</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -3976,7 +4136,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       paletteSelectedIdx = [0, 1, 2].filter(function (i) { return i < paletteColors.length; });
       renderPaletteUI();
       toast('Извлечено ' + paletteColors.length + ' доминантных цветов', 'ok');
-      setStatus('🎨 Палитра · ' + paletteColors.length + ' цветов из ' + (file.name || 'изображения'));
+      setStatus('Палитра · ' + paletteColors.length + ' цветов из ' + (file.name || 'изображения'), 'palette');
     } catch (err) {
       toast('Ошибка анализа палитры: ' + (err && err.message ? err.message : String(err)), 'err');
     }
@@ -4078,8 +4238,8 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
         const x = 40 + col * 284;
         const y = 94 + row * 204;
         return '<g transform="translate(' + x + ',' + y + ')">' +
-          '<rect width="264" height="184" rx="14" fill="#13151a" stroke="rgba(255,255,255,0.12)"/>' +
-          '<rect x="10" y="10" width="244" height="92" rx="9" fill="' + c.hex + '"/>' +
+          '<rect width="264" height="184" rx="10" fill="#101217" stroke="rgba(255,255,255,0.12)"/>' +
+          '<rect x="10" y="10" width="244" height="92" rx="6" fill="' + c.hex + '"/>' +
           '<text x="20" y="128" fill="#f1f3f7" font-family="JetBrains Mono,monospace" font-size="17" font-weight="700">' + c.hex + '</text>' +
           '<text x="244" y="128" text-anchor="end" fill="#8b93a6" font-family="JetBrains Mono,monospace" font-size="13">' + c.pct.toFixed(1) + '%</text>' +
           '<text x="20" y="150" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="11.5">' + c.rgb + '</text>' +
@@ -4090,11 +4250,11 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       const svg = '<?xml version="1.0" encoding="UTF-8"?>' +
         '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' +
         '<defs><linearGradient id="palGrad" x1="0%" y1="0%" x2="100%" y2="0%">' + gradStops + '</linearGradient></defs>' +
-        '<rect width="' + w + '" height="' + h + '" fill="#0b0c0f"/>' +
+        '<rect width="' + w + '" height="' + h + '" fill="#0a0b0e"/>' +
         '<text x="40" y="54" fill="#f1f3f7" font-family="Inter,sans-serif" font-size="26" font-weight="700">GigaStudio Palette · ' + esc(paletteImageName) + '</text>' +
         '<text x="1160" y="54" text-anchor="end" fill="#8b93a6" font-family="JetBrains Mono,monospace" font-size="14">8 DOMINANT COLORS · K-MEANS++</text>' +
         tiles +
-        '<rect x="40" y="516" width="1120" height="84" rx="14" fill="url(#palGrad)"/>' +
+        '<rect x="40" y="516" width="1120" height="84" rx="10" fill="url(#palGrad)"/>' +
         '</svg>';
 
       downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), paletteImageName + '-palette.svg');
@@ -4111,8 +4271,8 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       if (!ctx) return;
       const g = ctx.createLinearGradient(0, 0, 480, 300);
       g.addColorStop(0, '#0f172a');
-      g.addColorStop(0.35, '#1d4ed8');
-      g.addColorStop(0.7, '#ec4899');
+      g.addColorStop(0.35, '#1e3a5f');
+      g.addColorStop(0.7, '#be123c');
       g.addColorStop(1, '#f59e0b');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 480, 300);
@@ -4124,12 +4284,12 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       ctx.beginPath();
       ctx.arc(360, 95, 62, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fef08a';
+      ctx.fillStyle = '#fef3c7';
       ctx.beginPath();
       ctx.arc(245, 145, 42, 0, Math.PI * 2);
       ctx.fill();
       c.toBlob(function (b) {
-        if (b) processPaletteFile(new File([b], 'synthwave-demo.png', { type: 'image/png' }));
+        if (b) processPaletteFile(new File([b], 'editorial-demo.png', { type: 'image/png' }));
       }, 'image/png');
     });
   }
@@ -4258,7 +4418,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       if (jsonErrBox) jsonErrBox.style.display = 'none';
       if (jsonStatusBadge) {
         jsonStatusBadge.className = 'st-badge st-badge-ok';
-        jsonStatusBadge.textContent = '✅ Валидный JSON';
+        jsonStatusBadge.textContent = 'Валидный JSON';
       }
       const stats = countJsonStats(parsed, 0);
       const rootType = Array.isArray(parsed) ? ('Array[' + parsed.length + ']') : (parsed === null ? 'null' : typeof parsed);
@@ -4278,7 +4438,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
       }
       if (jsonStatusBadge) {
         jsonStatusBadge.className = 'tk-pill-danger';
-        jsonStatusBadge.textContent = '❌ Ошибка JSON';
+        jsonStatusBadge.textContent = 'Ошибка JSON';
       }
       if (jsonMeta) jsonMeta.textContent = 'Невалидный синтаксис';
       return null;
@@ -4350,7 +4510,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     const normA = linesA.map(normalizeDiffLine);
     const normB = linesB.map(normalizeDiffLine);
 
-    // Guard very large inputs against O(M*N) memory blowup
     if (m * n > 400000) {
       const ops = [];
       const max = Math.max(m, n);
@@ -4419,7 +4578,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     const textA = diffA.value;
     const textB = diffB.value;
     if (!textA && !textB) {
-      diffTable.innerHTML = '<tbody><tr><td class="st-muted" style="padding:18px;text-align:center">Введите тексты выше или нажмите «🧪 Пример» для сравнения side-by-side.</td></tr></tbody>';
+      diffTable.innerHTML = '<tbody><tr><td class="st-muted" style="padding:18px;text-align:center">Введите тексты выше или нажмите «Пример» для сравнения side-by-side.</td></tr></tbody>';
       if (diffAddedBadge) diffAddedBadge.textContent = '+0';
       if (diffRemovedBadge) diffRemovedBadge.textContent = '-0';
       if (diffSameBadge) diffSameBadge.textContent = '=0';
@@ -4437,7 +4596,6 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     const patchLines = ['--- A (Оригинал)', '+++ B (Изменённый)'];
     const rows = [];
 
-    // Pair consecutive del + add blocks side-by-side for clean reading
     let idx = 0;
     while (idx < ops.length) {
       const op = ops[idx];
@@ -4526,7 +4684,72 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     });
   }
 
-  // ── 6C: WEBCRYPTO HASH (SHA-256 / SHA-1 / SHA-384 / SHA-512) ──
+  // ── 6C: WEBCRYPTO HASH + PURE-JS SHA-256 FALLBACK FOR PLAIN HTTP LAN IPS ──
+  const SHA256_K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ]);
+
+  function sha256PureHex(bytes) {
+    const len = bytes.length;
+    const bitLenHi = Math.floor((len * 8) / 4294967296);
+    const bitLenLo = (len * 8) >>> 0;
+    const padLen = ((len + 9 + 63) >> 6) << 6;
+    const buf = new Uint8Array(padLen);
+    buf.set(bytes);
+    buf[len] = 0x80;
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(padLen - 8, bitLenHi, false);
+    dv.setUint32(padLen - 4, bitLenLo, false);
+
+    let h0 = 0x6a09e667;
+    let h1 = 0xbb67ae85;
+    let h2 = 0x3c6ef372;
+    let h3 = 0xa54ff53a;
+    let h4 = 0x510e527f;
+    let h5 = 0x9b05688c;
+    let h6 = 0x1f83d9ab;
+    let h7 = 0x5be0cd19;
+    const w = new Uint32Array(64);
+
+    for (let off = 0; off < padLen; off += 64) {
+      for (let i = 0; i < 16; i += 1) {
+        w[i] = dv.getUint32(off + i * 4, false);
+      }
+      for (let i = 16; i < 64; i += 1) {
+        const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+        const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let i = 0; i < 64; i += 1) {
+        const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        const ch = (e & f) ^ ((~e) & g);
+        const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+        const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const temp2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + temp1) >>> 0;
+        d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+      }
+      h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+      h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+    }
+
+    const words = [h0, h1, h2, h3, h4, h5, h6, h7];
+    let hex = '';
+    for (let i = 0; i < 8; i += 1) {
+      hex += words[i].toString(16).padStart(8, '0');
+    }
+    return hex;
+  }
+
   const hashText = document.getElementById('tkHashText');
   const hashDrop = document.getElementById('tkHashDrop');
   const hashFileInput = document.getElementById('tkHashFileInput');
@@ -4560,8 +4783,12 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     ['SHA-256', 'SHA-1', 'SHA-384', 'SHA-512'].forEach(function (alg) {
       const hex = lastHashes[alg] || '';
       const el = hashVals[alg];
-      if (el) el.textContent = hex ? (up ? hex.toUpperCase() : hex) : '—';
-      const isMatch = Boolean(expected && hex && expected === hex);
+      if (el) {
+        if (!hex) el.textContent = '—';
+        else if (/^[0-9a-f]+$/i.test(hex)) el.textContent = up ? hex.toUpperCase() : hex;
+        else el.textContent = hex;
+      }
+      const isMatch = Boolean(expected && hex && /^[0-9a-f]+$/i.test(hex) && expected === hex);
       if (isMatch) matchedAlg = alg;
       const row = document.querySelector('[data-hash-row="' + alg + '"]');
       if (row) row.classList.toggle('is-match', isMatch);
@@ -4573,31 +4800,47 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
         hashVerifyStatus.textContent = 'Вставьте контрольную сумму';
       } else if (matchedAlg) {
         hashVerifyStatus.className = 'st-badge st-badge-ok';
-        hashVerifyStatus.textContent = '✅ Совпадает (' + matchedAlg + ')';
+        hashVerifyStatus.textContent = 'Совпадает (' + matchedAlg + ')';
       } else {
         hashVerifyStatus.className = 'tk-pill-danger';
-        hashVerifyStatus.textContent = '❌ Не совпадает';
+        hashVerifyStatus.textContent = 'Не совпадает';
       }
     }
   }
 
   async function computeHashesFromBuffer(ab, label) {
     const seq = ++hashSeq;
-    if (!window.crypto || !window.crypto.subtle) {
-      toast('WebCrypto crypto.subtle недоступен (требуется HTTPS или localhost)', 'err');
-      return;
-    }
     const t0 = performance.now();
-    const algs = ['SHA-256', 'SHA-1', 'SHA-384', 'SHA-512'];
-    const digests = await Promise.all(algs.map(function (alg) {
-      return window.crypto.subtle.digest(alg, ab);
-    }));
+    const hasSubtle = !!(window.crypto && window.crypto.subtle && typeof window.crypto.subtle.digest === 'function');
+
+    if (hasSubtle) {
+      try {
+        const algs = ['SHA-256', 'SHA-1', 'SHA-384', 'SHA-512'];
+        const digests = await Promise.all(algs.map(function (alg) {
+          return window.crypto.subtle.digest(alg, ab);
+        }));
+        if (seq !== hashSeq) return;
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        for (let i = 0; i < algs.length; i += 1) {
+          lastHashes[algs[i]] = bufToHex(digests[i]);
+        }
+        if (hashSourceMeta) hashSourceMeta.textContent = label + ' · ' + fmtBytes(ab.byteLength) + ' · ' + ms + ' мс';
+        renderHashDisplay();
+        return;
+      } catch (_e) {
+        // Fall through to pure-JS SHA-256 if WebCrypto rejects in insecure origin
+      }
+    }
+
+    // Pure-JS FIPS 180-4 SHA-256 fallback (works on plain HTTP LAN IPs without crypto.subtle!)
+    const sha256 = sha256PureHex(new Uint8Array(ab));
     if (seq !== hashSeq) return;
     const ms = Math.max(1, Math.round(performance.now() - t0));
-    for (let i = 0; i < algs.length; i += 1) {
-      lastHashes[algs[i]] = bufToHex(digests[i]);
-    }
-    if (hashSourceMeta) hashSourceMeta.textContent = label + ' · ' + fmtBytes(ab.byteLength) + ' · ' + ms + ' мс';
+    lastHashes['SHA-256'] = sha256;
+    lastHashes['SHA-1'] = 'Требует HTTPS (WebCrypto)';
+    lastHashes['SHA-384'] = 'Требует HTTPS (WebCrypto)';
+    lastHashes['SHA-512'] = 'Требует HTTPS (WebCrypto)';
+    if (hashSourceMeta) hashSourceMeta.textContent = label + ' · ' + fmtBytes(ab.byteLength) + ' · ' + ms + ' мс · Pure-JS SHA-256';
     renderHashDisplay();
   }
 
@@ -4626,7 +4869,10 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     btn.addEventListener('click', function () {
       const alg = btn.getAttribute('data-copy-hash');
       const hex = lastHashes[alg];
-      if (!hex) return;
+      if (!hex || !/^[0-9a-f]+$/i.test(hex)) {
+        toast('Хеш ' + alg + ' недоступен на HTTP (используйте SHA-256)', 'warn');
+        return;
+      }
       const up = !!(hashUpper && hashUpper.checked);
       copyText(up ? hex.toUpperCase() : hex, alg);
     });
@@ -4814,10 +5060,10 @@ export function renderStudioToolkitPage(options?: {
   publicBaseUrl?: string | null;
 }): string {
   return renderStudioPage({
-    activeTool: 'docs',
+    activeTool: 'toolkit',
     title: 'GigaStudio Toolkit — AI-OCR, ZIP, QR, EXIF, Палитра и Dev-утилиты',
     subtitle:
-      'Швейцарский нож для файлов 100% в браузере: AI-OCR (RU+EN) с Ctrl+V, ZIP/.siq архиватор, генератор QR с логотипом, массовая очистка EXIF/GPS, экстрактор палитры и JSON/Diff/Hash/Base64.',
+      'Швейцарский нож для файлов 100% в браузере: AI-OCR (RU+EN) с Ctrl+V, ZIP/.siq архиватор, нативный Pure-JS QR с логотипом, lossless JPEG EXIF-скраббер, экстрактор палитры и JSON/Diff/SHA-256/Base64.',
     extraCss: STUDIO_TOOLKIT_CSS,
     bodyHtml: renderToolkitBodyHtml(),
     clientScript: STUDIO_TOOLKIT_CLIENT_SCRIPT,

@@ -4,12 +4,22 @@
  */
 
 import { renderStudioPage } from './studio-shell.js';
+import { studioIcon } from './studio-icons.js';
+
+const SKIP_START_SVG =
+  '<svg class="st-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5v14"/><polygon points="19,5 9,12 19,19" fill="currentColor" stroke="none"/></svg>';
 
 export interface StudioVideoPageOptions {
   publicBaseUrl?: string | null;
 }
 
 const STUDIO_VIDEO_CSS = `
+.st-ico {
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
 .gv-app {
   display: flex;
   flex-direction: column;
@@ -26,7 +36,7 @@ const STUDIO_VIDEO_CSS = `
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 290px;
+  grid-template-columns: 248px minmax(0, 1fr) 284px;
   gap: 1px;
   background: var(--st-line, rgba(255, 255, 255, 0.09));
   overflow: hidden;
@@ -41,47 +51,57 @@ const STUDIO_VIDEO_CSS = `
   border-right: 0;
   display: flex;
   flex-direction: column;
-  background: var(--st-panel, #13151a);
+  background: var(--st-panel, #12141a);
   overflow: hidden;
 }
 
 .gv-panel-tabs {
   flex: 0 0 auto;
   display: flex;
-  gap: 4px;
-  padding: 8px 8px 6px;
-  border-bottom: 1px solid var(--st-line, rgba(148, 174, 214, 0.14));
-  background: rgba(8, 11, 18, 0.55);
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
+  background: #0e1015;
 }
 
 .gv-panel-tabs .st-tab {
   flex: 1 1 0;
+  height: 28px;
   text-align: center;
-  padding: 6px 6px;
+  padding: 0 6px;
   font-size: 11.5px;
-  font-weight: 700;
-  border-radius: 7px;
+  font-weight: 600;
+  border-radius: 5px;
   cursor: pointer;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--st-muted, #94a3b8);
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  color: var(--st-muted, #8b93a6);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
-
+.gv-panel-tabs .st-tab:hover {
+  color: var(--st-ink, #f1f3f7);
+  background: rgba(255, 255, 255, 0.04);
+}
 .gv-panel-tabs .st-tab.is-active {
-  background: rgba(255, 77, 109, 0.16);
-  border-color: rgba(255, 77, 109, 0.48);
-  color: #fff;
+  background: color-mix(in srgb, var(--st-accent, #f43f5e) 16%, #181b22);
+  border-color: color-mix(in srgb, var(--st-accent, #f43f5e) 46%, transparent);
+  color: #ffffff;
 }
 
 .gv-panel-scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 10px;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
 }
 
 .gv-panel-scroll::-webkit-scrollbar,
@@ -91,41 +111,54 @@ const STUDIO_VIDEO_CSS = `
 }
 .gv-panel-scroll::-webkit-scrollbar-thumb,
 .gv-tl-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 174, 214, 0.25);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 999px;
 }
 
 .gv-pane {
   display: none;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
 }
 .gv-pane.is-active {
   display: flex;
 }
 
+.gv-bin-pad {
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
 /* ── Left Media Bin & Dropzone ── */
 .gv-drop {
-  border: 1.5px dashed rgba(148, 174, 214, 0.3);
-  border-radius: 10px;
-  padding: 11px 10px;
+  border: 1px dashed var(--st-line-hi, rgba(255, 255, 255, 0.18));
+  border-radius: 7px;
+  padding: 12px 10px;
   text-align: center;
-  background: rgba(15, 22, 36, 0.65);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  background: #0d0f14;
+  transition: border-color 0.14s ease, background 0.14s ease;
   cursor: pointer;
 }
+.gv-drop:hover {
+  border-color: color-mix(in srgb, var(--st-accent, #f43f5e) 55%, rgba(255, 255, 255, 0.2));
+  background: #12151c;
+}
 .gv-drop.is-over {
-  border-color: #38bdf8;
-  background: rgba(56, 189, 248, 0.14);
+  border-style: solid;
+  border-color: var(--st-accent, #f43f5e);
+  background: color-mix(in srgb, var(--st-accent, #f43f5e) 10%, #0d0f14);
 }
 .gv-drop-title {
   font-size: 12px;
-  font-weight: 700;
-  color: #f1f5f9;
+  font-weight: 600;
+  color: var(--st-ink, #f1f3f7);
 }
 .gv-drop-sub {
   font-size: 10.5px;
-  color: var(--st-muted, #94a3b8);
+  font-family: var(--st-mono);
+  color: var(--st-muted, #8b93a6);
   margin-top: 3px;
 }
 
@@ -138,40 +171,44 @@ const STUDIO_VIDEO_CSS = `
 .gv-demo-btn {
   width: 100%;
   justify-content: center;
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.24), rgba(56, 189, 248, 0.24));
-  border: 1px solid rgba(168, 85, 247, 0.48);
-  color: #f8fafc;
+  background: var(--st-panel-2, #1a1d24);
+  border: 1px solid var(--st-line-hi, rgba(255, 255, 255, 0.16));
+  color: var(--st-ink, #f1f3f7);
+  font-weight: 600;
 }
 .gv-demo-btn:hover {
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.38), rgba(56, 189, 248, 0.36));
+  background: var(--st-panel-3, #222630);
+  border-color: color-mix(in srgb, var(--st-accent, #f43f5e) 52%, transparent);
+  color: #ffffff;
 }
 
 .gv-media-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 .gv-media-card {
   display: grid;
-  grid-template-columns: 68px minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr);
   gap: 8px;
   padding: 6px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 174, 214, 0.16);
-  background: rgba(17, 24, 39, 0.72);
+  border-radius: 6px;
+  border: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
+  background: #161820;
   align-items: center;
 }
 .gv-media-thumb {
-  width: 68px;
-  height: 44px;
-  border-radius: 6px;
+  width: 64px;
+  height: 42px;
+  border-radius: 4px;
   overflow: hidden;
-  background: #070a10;
+  background: #090b0f;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  color: #10b981;
 }
 .gv-media-thumb img {
   width: 100%;
@@ -183,13 +220,13 @@ const STUDIO_VIDEO_CSS = `
   position: absolute;
   right: 3px;
   bottom: 3px;
-  font-family: var(--mono, monospace);
+  font-family: var(--st-mono);
   font-size: 9px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px 4px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.78);
-  color: #f8fafc;
+  border-radius: 3px;
+  background: rgba(11, 12, 15, 0.86);
+  color: #e2e8f0;
 }
 .gv-media-meta {
   min-width: 0;
@@ -199,15 +236,15 @@ const STUDIO_VIDEO_CSS = `
 }
 .gv-media-name {
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .gv-media-info {
   font-size: 10px;
-  font-family: var(--mono, monospace);
-  color: var(--st-muted, #94a3b8);
+  font-family: var(--st-mono);
+  color: var(--st-muted, #8b93a6);
 }
 .gv-media-btns {
   display: flex;
@@ -219,81 +256,82 @@ const STUDIO_VIDEO_CSS = `
 .gv-lut-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  gap: 6px;
 }
 .gv-lut-card {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 6px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 174, 214, 0.18);
-  background: rgba(15, 22, 36, 0.72);
+  padding: 5px;
+  border-radius: 6px;
+  border: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
+  background: #161820;
   cursor: pointer;
   text-align: left;
-  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 .gv-lut-card:hover {
-  transform: translateY(-1px);
-  border-color: rgba(255, 255, 255, 0.36);
+  border-color: var(--st-line-hi, rgba(255, 255, 255, 0.24));
+  background: #1c1f29;
 }
 .gv-lut-card.is-active {
-  border-color: #ff4d6d;
-  box-shadow: 0 0 0 1px rgba(255, 77, 109, 0.55);
+  border-color: var(--st-accent, #f43f5e);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--st-accent, #f43f5e) 50%, transparent);
 }
 .gv-lut-swatch {
-  height: 36px;
-  border-radius: 6px;
+  height: 34px;
+  border-radius: 4px;
   position: relative;
   overflow: hidden;
 }
 .gv-lut-tag {
   position: absolute;
-  right: 5px;
+  right: 4px;
   bottom: 4px;
-  font-family: var(--mono, monospace);
+  font-family: var(--st-mono);
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 1px 4px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.65);
-  color: #fff;
+  border-radius: 3px;
+  background: rgba(11, 12, 15, 0.78);
+  color: #f1f3f7;
 }
 .gv-lut-name {
   font-size: 11px;
-  font-weight: 700;
-  color: #f1f5f9;
+  font-weight: 600;
+  color: var(--st-ink, #f1f3f7);
 }
 
 .gv-preset-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 .gv-text-preset {
-  padding: 9px 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 174, 214, 0.18);
-  background: rgba(15, 22, 36, 0.76);
+  padding: 8px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
+  background: #161820;
   cursor: pointer;
   text-align: left;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 .gv-text-preset:hover {
-  border-color: #a855f7;
-  background: rgba(168, 85, 247, 0.14);
+  border-color: var(--st-accent, #f43f5e);
+  background: #1c1f29;
 }
 .gv-text-preset-sample {
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 11.5px;
+  font-weight: 700;
   letter-spacing: 0.02em;
 }
 .gv-text-preset-meta {
   font-size: 10px;
-  color: var(--st-muted, #94a3b8);
+  font-family: var(--st-mono);
+  color: var(--st-muted, #8b93a6);
 }
 
 /* ── Center Preview Monitor + Transport ── */
@@ -304,7 +342,7 @@ const STUDIO_VIDEO_CSS = `
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  background: #07090f;
+  background: #07080b;
   position: relative;
 }
 
@@ -317,9 +355,7 @@ const STUDIO_VIDEO_CSS = `
   justify-content: center;
   padding: 14px;
   overflow: hidden;
-  background:
-    radial-gradient(60% 60% at 50% 45%, rgba(56, 189, 248, 0.06), transparent 72%),
-    #06080e;
+  background: #07080b;
 }
 
 #vidPreviewCanvas {
@@ -328,9 +364,9 @@ const STUDIO_VIDEO_CSS = `
   width: auto;
   height: auto;
   display: block;
-  background: #000;
-  border-radius: 6px;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(148, 174, 214, 0.18);
+  background: #000000;
+  border-radius: 4px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 .gv-monitor-hud {
@@ -343,24 +379,29 @@ const STUDIO_VIDEO_CSS = `
   justify-content: space-between;
   pointer-events: none;
   gap: 8px;
+  z-index: 3;
 }
 .gv-hud-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 .gv-badge {
-  font-family: var(--mono, monospace);
+  font-family: var(--st-mono);
   font-size: 10.5px;
-  font-weight: 700;
-  padding: 3px 7px;
-  border-radius: 6px;
-  background: rgba(11, 16, 27, 0.84);
-  border: 1px solid rgba(148, 174, 214, 0.22);
-  color: #cbd5e1;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(15, 17, 22, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #d4d8e2;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
 }
 .gv-badge-ac {
-  border-color: rgba(255, 77, 109, 0.5);
+  background: rgba(15, 17, 22, 0.88);
+  border-color: rgba(244, 63, 94, 0.55);
   color: #fda4af;
 }
 
@@ -374,7 +415,7 @@ const STUDIO_VIDEO_CSS = `
   text-align: center;
   padding: 24px;
   gap: 12px;
-  background: rgba(6, 8, 14, 0.86);
+  background: rgba(11, 12, 15, 0.9);
   backdrop-filter: blur(4px);
   z-index: 5;
 }
@@ -382,18 +423,27 @@ const STUDIO_VIDEO_CSS = `
   display: none;
 }
 .gv-empty-icon {
-  font-size: 42px;
-  line-height: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: #161820;
+  border: 1px solid color-mix(in srgb, var(--st-accent, #f43f5e) 42%, rgba(255, 255, 255, 0.12));
+  color: var(--st-accent, #f43f5e);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .gv-empty-title {
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 700;
   letter-spacing: -0.01em;
+  color: var(--st-ink, #f1f3f7);
 }
 .gv-empty-desc {
-  max-width: 440px;
-  font-size: 12.5px;
-  color: var(--st-muted, #94a3b8);
+  max-width: 430px;
+  font-size: 12px;
+  color: var(--st-muted, #8b93a6);
+  line-height: 1.5;
 }
 .gv-empty-actions {
   display: flex;
@@ -409,7 +459,7 @@ const STUDIO_VIDEO_CSS = `
   display: none;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 8, 15, 0.86);
+  background: rgba(7, 8, 11, 0.88);
   backdrop-filter: blur(6px);
   z-index: 12;
   padding: 20px;
@@ -419,26 +469,26 @@ const STUDIO_VIDEO_CSS = `
 }
 .gv-export-modal {
   width: min(380px, 100%);
-  padding: 18px;
-  border-radius: 14px;
-  background: #121826;
-  border: 1px solid rgba(255, 77, 109, 0.45);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--st-panel, #12141a);
+  border: 1px solid var(--st-line-hi, rgba(255, 255, 255, 0.18));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 .gv-progress-track {
-  height: 8px;
+  height: 6px;
   border-radius: 999px;
-  background: rgba(148, 174, 214, 0.16);
+  background: rgba(255, 255, 255, 0.1);
   overflow: hidden;
 }
 .gv-progress-fill {
   height: 100%;
   width: 0%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #ff4d6d, #f59e0b, #38bdf8);
+  background: var(--st-accent, #f43f5e);
   transition: width 0.12s linear;
 }
 
@@ -449,62 +499,71 @@ const STUDIO_VIDEO_CSS = `
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  background: #0e131e;
-  border-top: 1px solid var(--st-line, rgba(148, 174, 214, 0.16));
+  gap: 6px 10px;
+  padding: 7px 12px;
+  background: #101218;
+  border-top: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
 }
 .gv-tr-group {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 .gv-timecode {
-  font-family: var(--mono, monospace);
-  font-size: 12.5px;
-  font-weight: 700;
-  padding: 5px 9px;
-  border-radius: 7px;
-  background: rgba(5, 8, 14, 0.85);
-  border: 1px solid rgba(148, 174, 214, 0.2);
-  color: #f8fafc;
+  font-family: var(--st-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: #090b0f;
+  border: 1px solid var(--st-line, rgba(255, 255, 255, 0.1));
+  color: var(--st-ink, #f1f3f7);
   white-space: nowrap;
 }
 .gv-timecode .gv-tc-dim {
-  color: var(--st-muted, #94a3b8);
+  color: var(--st-muted, #8b93a6);
 }
 
 .gv-seg {
   display: inline-flex;
   padding: 2px;
-  border-radius: 8px;
-  background: rgba(5, 8, 14, 0.82);
-  border: 1px solid rgba(148, 174, 214, 0.18);
+  border-radius: 6px;
+  background: #090b0f;
+  border: 1px solid var(--st-line, rgba(255, 255, 255, 0.1));
   gap: 2px;
 }
 .gv-seg-btn {
   border: 0;
   background: transparent;
-  color: var(--st-muted, #94a3b8);
+  color: var(--st-muted, #8b93a6);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 4px 7px;
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.gv-seg-btn:hover {
+  color: var(--st-ink, #f1f3f7);
 }
 .gv-seg-btn.is-active {
-  background: rgba(56, 189, 248, 0.22);
-  color: #fff;
+  background: var(--st-panel-2, #1a1d24);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--st-line-hi, rgba(255, 255, 255, 0.16));
 }
 
-/* ── Right Inspector Controls ── */
+/* ── Right Inspector Flat Darkroom Sections (No Nested SaaS Cards) ── */
 .st-sec.gv-sec-card,
 .gv-sec-card {
-  padding: 10px;
-  border-radius: 10px;
-  background: rgba(15, 22, 36, 0.72);
-  border: 1px solid rgba(148, 174, 214, 0.14);
+  padding: 11px 12px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -514,11 +573,17 @@ const STUDIO_VIDEO_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: #cbd5e1;
+  color: var(--st-muted, #8b93a6);
+}
+.gv-sec-head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .gv-row {
@@ -529,13 +594,14 @@ const STUDIO_VIDEO_CSS = `
 }
 .gv-row-label {
   font-size: 11.5px;
-  color: #cbd5e1;
+  color: #c7ccd8;
 }
 .gv-row-val {
-  font-family: var(--mono, monospace);
+  font-family: var(--st-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
-  color: #38bdf8;
-  font-weight: 700;
+  color: var(--st-ink, #f1f3f7);
+  font-weight: 600;
 }
 
 .gv-pill-grid {
@@ -555,30 +621,39 @@ const STUDIO_VIDEO_CSS = `
 }
 .gv-pill {
   padding: 5px 4px;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 174, 214, 0.2);
-  background: rgba(9, 13, 22, 0.75);
-  color: #cbd5e1;
+  border-radius: 5px;
+  border: 1px solid var(--st-line, rgba(255, 255, 255, 0.1));
+  background: #0d0f14;
+  color: var(--st-muted, #8b93a6);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   text-align: center;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.gv-pill:hover {
+  border-color: var(--st-line-hi, rgba(255, 255, 255, 0.2));
+  color: var(--st-ink, #f1f3f7);
 }
 .gv-pill.is-active {
-  background: rgba(255, 77, 109, 0.24);
-  border-color: #ff4d6d;
-  color: #fff;
+  background: color-mix(in srgb, var(--st-accent, #f43f5e) 20%, #161820);
+  border-color: var(--st-accent, #f43f5e);
+  color: #ffffff;
 }
 
 .gv-input,
 .gv-textarea,
 .gv-select {
   width: 100%;
-  padding: 7px 9px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 174, 214, 0.22);
-  background: rgba(7, 10, 18, 0.88);
-  color: #f8fafc;
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--st-line, rgba(255, 255, 255, 0.12));
+  background: #0b0d12;
+  color: var(--st-ink, #f1f3f7);
   font-size: 12px;
   outline: none;
   user-select: text;
@@ -586,10 +661,14 @@ const STUDIO_VIDEO_CSS = `
 .gv-input:focus,
 .gv-textarea:focus,
 .gv-select:focus {
-  border-color: #38bdf8;
+  border-color: var(--st-accent, #f43f5e);
+}
+.gv-select option {
+  background: #12141a;
+  color: var(--st-ink, #f1f3f7);
 }
 .gv-textarea {
-  min-height: 62px;
+  min-height: 60px;
   resize: vertical;
   font-family: inherit;
 }
@@ -600,21 +679,13 @@ const STUDIO_VIDEO_CSS = `
   gap: 6px;
 }
 .gv-color-input {
-  width: 34px;
-  height: 28px;
+  width: 32px;
+  height: 26px;
   padding: 2px;
-  border-radius: 6px;
-  border: 1px solid rgba(148, 174, 214, 0.26);
-  background: #080b12;
+  border-radius: 5px;
+  border: 1px solid var(--st-line-hi, rgba(255, 255, 255, 0.18));
+  background: #0b0d12;
   cursor: pointer;
-}
-.gv-swatch-dot {
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(255, 255, 255, 0.35);
-  cursor: pointer;
-  padding: 0;
 }
 
 .gv-text-item-btn {
@@ -623,33 +694,80 @@ const STUDIO_VIDEO_CSS = `
   justify-content: space-between;
   gap: 6px;
   width: 100%;
-  padding: 7px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 174, 214, 0.16);
-  background: rgba(9, 13, 22, 0.72);
-  color: #e2e8f0;
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
+  background: #0e1016;
+  color: var(--st-ink, #f1f3f7);
   font-size: 11.5px;
   cursor: pointer;
   text-align: left;
 }
+.gv-text-item-btn:hover {
+  border-color: var(--st-line-hi, rgba(255, 255, 255, 0.2));
+}
 .gv-text-item-btn.is-active {
-  border-color: #a855f7;
-  background: rgba(168, 85, 247, 0.18);
+  border-color: var(--st-accent, #f43f5e);
+  background: color-mix(in srgb, var(--st-accent, #f43f5e) 14%, #0e1016);
 }
 
-/* ── Discord Smart Export Card ── */
+/* ── Export & Post-Export Handoff Sections ── */
+.gv-last-export {
+  display: none;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
+  border-left: 2px solid #10b981;
+  background: rgba(16, 185, 129, 0.07);
+  flex-direction: column;
+  gap: 7px;
+}
+.gv-last-export.is-visible {
+  display: flex;
+}
+.gv-last-export-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #a7f3d0;
+}
+.gv-last-export-name {
+  font-family: var(--st-mono);
+  font-size: 10.5px;
+  color: var(--st-muted, #8b93a6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gv-btn-drop {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  color: #fde68a;
+  font-weight: 600;
+}
+.gv-btn-drop:hover {
+  background: rgba(245, 158, 11, 0.26);
+  border-color: #f59e0b;
+  color: #ffffff;
+}
+
 .gv-discord-card {
-  padding: 11px;
-  border-radius: 10px;
-  background: linear-gradient(145deg, rgba(88, 101, 242, 0.22), rgba(56, 189, 248, 0.12));
-  border: 1px solid rgba(88, 101, 242, 0.56);
+  padding: 11px 12px;
+  border-radius: 0;
+  background: rgba(88, 101, 242, 0.07);
+  border: 0;
+  border-bottom: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
+  border-left: 2px solid #5865f2;
   display: flex;
   flex-direction: column;
   gap: 7px;
 }
 .gv-discord-title {
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 11.5px;
+  font-weight: 700;
   color: #e0e7ff;
   display: flex;
   align-items: center;
@@ -659,28 +777,30 @@ const STUDIO_VIDEO_CSS = `
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 5px;
-  font-family: var(--mono, monospace);
-  font-size: 10.5px;
+  font-family: var(--st-mono);
+  font-size: 10px;
 }
 .gv-stat-pill {
-  padding: 4px 6px;
-  border-radius: 6px;
-  background: rgba(6, 9, 16, 0.65);
-  color: #cbd5e1;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: #0d0f14;
+  border: 1px solid var(--st-line, rgba(255, 255, 255, 0.08));
+  color: var(--st-muted, #8b93a6);
 }
 .gv-stat-pill strong {
-  color: #93c5fd;
+  color: var(--st-ink, #f1f3f7);
   display: block;
-  font-size: 11.5px;
+  font-size: 11px;
+  margin-top: 1px;
 }
 
 .gv-btn-discord {
   width: 100%;
   justify-content: center;
   background: #5865f2;
-  border: 1px solid #7983f5;
-  color: #fff;
-  font-weight: 800;
+  border: 1px solid #6d78f6;
+  color: #ffffff;
+  font-weight: 600;
 }
 .gv-btn-discord:hover {
   background: #4752c4;
@@ -689,13 +809,14 @@ const STUDIO_VIDEO_CSS = `
 .gv-btn-gif {
   width: 100%;
   justify-content: center;
-  background: rgba(245, 158, 11, 0.2);
-  border: 1px solid rgba(245, 158, 11, 0.55);
-  color: #fde68a;
-  font-weight: 700;
+  background: var(--st-panel-2, #1a1d24);
+  border: 1px solid var(--st-line-hi, rgba(255, 255, 255, 0.16));
+  color: var(--st-ink, #f1f3f7);
+  font-weight: 600;
 }
 .gv-btn-gif:hover {
-  background: rgba(245, 158, 11, 0.32);
+  background: var(--st-panel-3, #222630);
+  border-color: rgba(245, 158, 11, 0.55);
 }
 
 /* ── Bottom Multi-Track Timeline Dock ── */
@@ -705,8 +826,8 @@ const STUDIO_VIDEO_CSS = `
   height: 214px;
   display: flex;
   flex-direction: column;
-  background: #0b0f18;
-  border-top: 1px solid rgba(148, 174, 214, 0.22);
+  background: #0b0c0f;
+  border-top: 1px solid var(--st-line-hi, rgba(255, 255, 255, 0.14));
   overflow: hidden;
 }
 
@@ -717,24 +838,29 @@ const STUDIO_VIDEO_CSS = `
   justify-content: space-between;
   gap: 8px;
   padding: 0 10px;
-  background: #0f1523;
-  border-bottom: 1px solid rgba(148, 174, 214, 0.14);
+  background: var(--st-panel, #12141a);
+  border-bottom: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
 }
 .gv-tl-title {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #cbd5e1;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: var(--st-muted, #8b93a6);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.gv-tl-title::-webkit-scrollbar { display: none; }
 .gv-tl-zoom {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: var(--st-muted, #94a3b8);
+  color: var(--st-muted, #8b93a6);
+  flex-shrink: 0;
 }
 
 .gv-tl-main {
@@ -745,40 +871,41 @@ const STUDIO_VIDEO_CSS = `
 }
 
 .gv-tl-headers {
-  flex: 0 0 92px;
+  flex: 0 0 88px;
   display: flex;
   flex-direction: column;
-  background: #0d121e;
-  border-right: 1px solid rgba(148, 174, 214, 0.18);
+  background: #101218;
+  border-right: 1px solid var(--st-line, rgba(255, 255, 255, 0.1));
   z-index: 3;
 }
 .gv-th-ruler {
   height: 26px;
-  border-bottom: 1px solid rgba(148, 174, 214, 0.14);
+  border-bottom: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--mono, monospace);
-  font-size: 10px;
-  color: var(--st-muted, #94a3b8);
+  font-family: var(--st-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--st-muted, #8b93a6);
 }
 .gv-th-track {
   display: flex;
   flex-direction: column;
   justify-content: center;
   padding: 0 8px;
-  border-bottom: 1px solid rgba(148, 174, 214, 0.1);
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--st-line, rgba(255, 255, 255, 0.08));
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
 }
-.gv-th-v1 { height: 64px; border-left: 3px solid #38bdf8; color: #7dd3fc; }
-.gv-th-t1 { height: 42px; border-left: 3px solid #a855f7; color: #d8b4fe; }
-.gv-th-a1 { height: 50px; border-left: 3px solid #10b981; color: #6ee7b7; }
+.gv-th-v1 { height: 64px; border-left: 2px solid #38bdf8; color: #bae6fd; }
+.gv-th-t1 { height: 42px; border-left: 2px solid #f59e0b; color: #fde68a; }
+.gv-th-a1 { height: 50px; border-left: 2px solid #10b981; color: #a7f3d0; }
 .gv-th-sub {
   font-size: 9px;
-  font-weight: 600;
-  color: var(--st-muted, #94a3b8);
+  font-weight: 500;
+  color: var(--st-muted, #8b93a6);
   letter-spacing: 0;
 }
 
@@ -787,7 +914,7 @@ const STUDIO_VIDEO_CSS = `
   overflow-x: auto;
   overflow-y: hidden;
   position: relative;
-  background: #080b12;
+  background: #090a0d;
 }
 
 .gv-tl-canvas-wrap {
@@ -799,58 +926,61 @@ const STUDIO_VIDEO_CSS = `
 .gv-ruler {
   height: 26px;
   position: relative;
-  background: #0e1422;
-  border-bottom: 1px solid rgba(148, 174, 214, 0.16);
+  background: #0f1117;
+  border-bottom: 1px solid var(--st-line, rgba(255, 255, 255, 0.1));
   cursor: ew-resize;
 }
 .gv-tick {
   position: absolute;
   bottom: 0;
-  border-left: 1px solid rgba(148, 174, 214, 0.28);
-  height: 7px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  height: 6px;
   pointer-events: none;
 }
 .gv-tick.is-major {
-  height: 14px;
-  border-left-color: rgba(148, 174, 214, 0.55);
+  height: 13px;
+  border-left-color: rgba(255, 255, 255, 0.34);
 }
 .gv-tick-label {
   position: absolute;
-  top: 2px;
-  left: 4px;
-  font-family: var(--mono, monospace);
+  top: 3px;
+  left: 5px;
+  font-family: var(--st-mono);
   font-size: 9.5px;
-  color: var(--st-muted, #94a3b8);
+  color: #9ba3b5;
   white-space: nowrap;
+}
+.gv-tick.is-zero .gv-tick-label {
+  left: 10px;
 }
 
 .gv-track-lane {
   position: relative;
-  border-bottom: 1px solid rgba(148, 174, 214, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
-.gv-lane-v1 { height: 64px; background: rgba(56, 189, 248, 0.03); }
-.gv-lane-t1 { height: 42px; background: rgba(168, 85, 247, 0.03); }
-.gv-lane-a1 { height: 50px; background: rgba(16, 185, 129, 0.03); }
+.gv-lane-v1 { height: 64px; background: rgba(255, 255, 255, 0.012); }
+.gv-lane-t1 { height: 42px; background: rgba(255, 255, 255, 0.008); }
+.gv-lane-a1 { height: 50px; background: rgba(16, 185, 129, 0.02); }
 
 /* ── Track Blocks ── */
 .gv-clip-block {
   position: absolute;
   top: 5px;
   bottom: 5px;
-  border-radius: 7px;
-  border: 1.5px solid rgba(56, 189, 248, 0.6);
-  background: linear-gradient(180deg, rgba(14, 116, 144, 0.72), rgba(15, 23, 42, 0.92));
+  border-radius: 5px;
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  background: linear-gradient(180deg, #1b2a3b, #121a24);
   overflow: hidden;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 4px 10px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .gv-clip-block.is-selected {
   border-color: #ffffff;
-  box-shadow: 0 0 0 2px rgba(255, 77, 109, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 0 1.5px var(--st-accent, #f43f5e), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   z-index: 2;
 }
 .gv-clip-strip {
@@ -871,35 +1001,41 @@ const STUDIO_VIDEO_CSS = `
 }
 .gv-clip-name {
   font-size: 11px;
-  font-weight: 800;
-  color: #f8fafc;
+  font-weight: 600;
+  color: #f1f3f7;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 .gv-clip-tags {
   position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
-  font-family: var(--mono, monospace);
+  font-family: var(--st-mono);
   font-size: 9.5px;
-  color: #e0f2fe;
+  color: #d4d8e2;
 }
 .gv-mini-pill {
   padding: 1px 4px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.56);
+  border-radius: 3px;
+  background: rgba(11, 12, 15, 0.68);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
 
 .gv-text-block {
   position: absolute;
   top: 5px;
   bottom: 5px;
-  border-radius: 6px;
-  border: 1.5px solid rgba(168, 85, 247, 0.72);
-  background: linear-gradient(180deg, rgba(126, 34, 206, 0.76), rgba(59, 7, 100, 0.88));
+  border-radius: 5px;
+  border: 1.5px solid rgba(245, 158, 11, 0.58);
+  background: linear-gradient(180deg, rgba(146, 64, 14, 0.62), rgba(69, 26, 3, 0.78));
   cursor: grab;
   padding: 0 10px;
   display: flex;
@@ -907,12 +1043,12 @@ const STUDIO_VIDEO_CSS = `
   gap: 5px;
   overflow: hidden;
   font-size: 11px;
-  font-weight: 700;
-  color: #f5f3ff;
+  font-weight: 600;
+  color: #fef3c7;
 }
 .gv-text-block.is-selected {
-  border-color: #fff;
-  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.7);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1.5px rgba(245, 158, 11, 0.75);
   z-index: 2;
 }
 
@@ -920,9 +1056,9 @@ const STUDIO_VIDEO_CSS = `
   position: absolute;
   top: 5px;
   bottom: 5px;
-  border-radius: 6px;
-  border: 1.5px solid rgba(16, 185, 129, 0.7);
-  background: linear-gradient(180deg, rgba(6, 95, 70, 0.8), rgba(6, 48, 38, 0.92));
+  border-radius: 5px;
+  border: 1.5px solid rgba(16, 185, 129, 0.58);
+  background: linear-gradient(180deg, rgba(6, 78, 59, 0.76), rgba(4, 42, 34, 0.9));
   cursor: grab;
   padding: 3px 10px;
   overflow: hidden;
@@ -931,8 +1067,8 @@ const STUDIO_VIDEO_CSS = `
   justify-content: space-between;
 }
 .gv-audio-block.is-selected {
-  border-color: #fff;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.7);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1.5px rgba(16, 185, 129, 0.75);
   z-index: 2;
 }
 .gv-wave-bars {
@@ -941,13 +1077,13 @@ const STUDIO_VIDEO_CSS = `
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  opacity: 0.48;
+  opacity: 0.45;
   pointer-events: none;
 }
 .gv-wave-bar {
   flex: 1 1 0;
-  background: #6ee7b7;
-  border-radius: 2px 2px 0 0;
+  background: #34d399;
+  border-radius: 1px 1px 0 0;
   min-height: 2px;
 }
 
@@ -955,91 +1091,105 @@ const STUDIO_VIDEO_CSS = `
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 8px;
+  width: 7px;
   cursor: ew-resize;
   z-index: 4;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.1);
   transition: background 0.12s ease;
 }
 .gv-handle:hover {
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.48);
 }
-.gv-handle-l { left: 0; border-radius: 5px 0 0 5px; }
-.gv-handle-r { right: 0; border-radius: 0 5px 5px 0; }
+.gv-handle-l { left: 0; border-radius: 4px 0 0 4px; }
+.gv-handle-r { right: 0; border-radius: 0 4px 4px 0; }
 
-/* ── Red Playhead ── */
+/* ── Ruby Playhead ── */
 .gv-playhead {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 2px;
-  background: #ff3b5c;
-  box-shadow: 0 0 10px rgba(255, 59, 92, 0.78);
+  background: var(--st-accent, #f43f5e);
   pointer-events: none;
   z-index: 15;
-  transform: translateX(0px);
+  transform: translateX(12px);
 }
 .gv-playhead-cap {
   position: absolute;
   top: 0;
-  left: -6px;
-  width: 14px;
-  height: 15px;
-  background: #ff3b5c;
-  clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
+  left: -5px;
+  width: 12px;
+  height: 12px;
+  background: var(--st-accent, #f43f5e);
+  clip-path: polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%);
   pointer-events: auto;
   cursor: ew-resize;
 }
 
 .gv-hint-box {
   font-size: 11px;
-  line-height: 1.45;
-  color: var(--st-muted, #94a3b8);
-  padding: 8px 9px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.58);
-  border: 1px dashed rgba(148, 174, 214, 0.22);
+  line-height: 1.5;
+  color: var(--st-muted, #8b93a6);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--st-line, rgba(255, 255, 255, 0.09));
+  background: rgba(255, 255, 255, 0.015);
 }
 
 .gv-kbd {
   display: inline-block;
-  font-family: var(--mono, monospace);
+  font-family: var(--st-mono);
   font-size: 10px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(148, 174, 214, 0.14);
-  border: 1px solid rgba(148, 174, 214, 0.26);
-  color: #e2e8f0;
+  background: #0d0f14;
+  border: 1px solid var(--st-line-hi, rgba(255, 255, 255, 0.16));
+  color: var(--st-ink, #f1f3f7);
 }
 
-/* ── Keyless Browser AI Card & Highlight Markers ── */
+/* ── Keyless Browser AI Section & Highlight Markers ── */
 .gv-ai-card {
-  background: linear-gradient(155deg, rgba(168, 85, 247, 0.14), rgba(15, 22, 36, 0.86) 62%, rgba(56, 189, 248, 0.1));
-  border-color: rgba(168, 85, 247, 0.36);
+  background: #14161e;
+  border-left: 2px solid var(--st-accent, #f43f5e);
+}
+.gv-ai-whisper-row {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
 }
 .gv-ai-btn-whisper {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   justify-content: center;
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(244, 63, 94, 0.32));
-  border: 1px solid rgba(192, 132, 252, 0.56);
-  color: #faf5ff;
-  font-weight: 700;
+  background: color-mix(in srgb, var(--st-accent, #f43f5e) 18%, #181a22);
+  border: 1px solid color-mix(in srgb, var(--st-accent, #f43f5e) 50%, transparent);
+  color: #ffe4e6;
+  font-weight: 600;
 }
 .gv-ai-btn-whisper:hover:not(:disabled) {
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.48), rgba(244, 63, 94, 0.46));
-  border-color: #d8b4fe;
+  background: var(--st-accent, #f43f5e);
+  border-color: #fb7185;
+  color: #ffffff;
+}
+.gv-lang-select {
+  flex: 0 0 86px;
+  width: 86px;
+  height: 28px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 5px;
 }
 .gv-ai-btn-peaks {
   width: 100%;
   justify-content: center;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(56, 189, 248, 0.2));
-  border: 1px solid rgba(251, 191, 36, 0.5);
-  color: #fef3c7;
-  font-weight: 700;
+  background: var(--st-panel-2, #1a1d24);
+  border: 1px solid var(--st-line-hi, rgba(255, 255, 255, 0.16));
+  color: var(--st-ink, #f1f3f7);
+  font-weight: 600;
 }
 .gv-ai-btn-peaks:hover:not(:disabled) {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.38), rgba(56, 189, 248, 0.32));
-  border-color: #fcd34d;
+  background: var(--st-panel-3, #222630);
+  border-color: rgba(245, 158, 11, 0.52);
 }
 .gv-peaks-list {
   display: flex;
@@ -1053,41 +1203,109 @@ const STUDIO_VIDEO_CSS = `
   gap: 6px;
   width: 100%;
   padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(251, 191, 36, 0.34);
-  background: rgba(9, 13, 22, 0.8);
-  color: #fef3c7;
-  font-family: var(--mono, monospace);
-  font-size: 11px;
-  font-weight: 700;
+  border-radius: 5px;
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  background: #0d0f14;
+  color: #fde68a;
+  font-family: var(--st-mono);
+  font-size: 10.5px;
+  font-weight: 600;
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 .gv-peak-chip:hover {
-  border-color: #fbbf24;
-  background: rgba(245, 158, 11, 0.2);
-  transform: translateY(-1px);
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+}
+.gv-peak-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .gv-peak-score {
   font-size: 9.5px;
   padding: 1px 5px;
-  border-radius: 999px;
-  background: rgba(245, 158, 11, 0.22);
-  color: #fde68a;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
 }
 
+.gv-btn-hidden {
+  display: none !important;
+}
+
+/* ── Responsive Narrow-Pane Collapse (Preview + Transport Never Clip) ── */
 @media (max-width: 1080px) {
-  .gv-app { height: auto; min-height: 100vh; overflow: visible; }
-  .gv-top-grid { grid-template-columns: 1fr; }
-  .gv-left, .gv-right { max-height: 360px; }
-  .gv-monitor-wrap { min-height: 300px; }
+  .gv-app {
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .gv-top-grid {
+    flex: 0 0 auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    overflow: visible;
+  }
+  .st-stage.gv-center {
+    grid-column: 1 / -1;
+    order: -1;
+    min-height: 0;
+    overflow: visible;
+  }
+  .gv-monitor-wrap {
+    min-height: 250px;
+    height: 40vh;
+    max-height: 420px;
+    padding: 10px;
+  }
+  .gv-transport {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .st-sidebar.gv-left,
+  .st-sidebar.gv-right {
+    max-height: 360px;
+  }
+  .st-dock.gv-timeline-dock {
+    flex: 0 0 214px;
+    min-height: 214px;
+  }
+}
+
+@media (max-width: 960px) {
+  .gv-app {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 720px) {
+  .gv-top-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gv-monitor-wrap {
+    min-height: 220px;
+    height: 34vh;
+  }
+  .st-sidebar.gv-left,
+  .st-sidebar.gv-right {
+    max-height: 340px;
+  }
 }
 `;
 
 function buildVideoEditorBodyHtml(): string {
   return `
 <div class="st-workspace gv-app" id="gvApp">
+  <svg width="0" height="0" style="position:absolute;width:0;height:0;pointer-events:none" aria-hidden="true">
+    <defs>
+      <filter id="gvSharpenSvg">
+        <feConvolveMatrix id="gvSharpenKernel" order="3" preserveAlpha="true" kernelMatrix="0 0 0 0 1 0 0 0 0" />
+      </filter>
+    </defs>
+  </svg>
   <input id="gvVideoInput" type="file" accept="video/*,.mp4,.webm,.mov,.mkv" multiple hidden />
   <input id="gvAudioInput" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a" multiple hidden />
 
@@ -1095,38 +1313,44 @@ function buildVideoEditorBodyHtml(): string {
     <!-- 1. LEFT PANEL: Media Bin + LUTs + Text Presets -->
     <aside class="st-sidebar gv-left">
       <div class="st-tabs gv-panel-tabs" role="tablist">
-        <button type="button" class="st-tab is-active" data-left-tab="media">📁 Медиа</button>
-        <button type="button" class="st-tab" data-left-tab="luts">🎨 LUT (8)</button>
-        <button type="button" class="st-tab" data-left-tab="presets">💬 Титры</button>
+        <button type="button" class="st-tab is-active" data-left-tab="media">${studioIcon('folder', 13)}<span>Медиа</span></button>
+        <button type="button" class="st-tab" data-left-tab="luts">${studioIcon('palette', 13)}<span>LUT (8)</span></button>
+        <button type="button" class="st-tab" data-left-tab="presets">${studioIcon('type', 13)}<span>Титры</span></button>
       </div>
       <div class="gv-panel-scroll">
         <!-- Tab: Media Bin -->
         <div class="gv-pane is-active" id="gvLeftMedia">
-          <div class="st-dropzone gv-drop" id="gvDropzone">
-            <div class="gv-drop-title">Перетащи видео или музыку</div>
-            <div class="gv-drop-sub">MP4, WebM, MOV, MKV • MP3, WAV, OGG</div>
+          <div class="gv-bin-pad">
+            <div class="st-dropzone gv-drop" id="gvDropzone">
+              <div class="gv-drop-title">Перетащите видео или аудио</div>
+              <div class="gv-drop-sub">MP4, WebM, MOV, MKV · MP3, WAV, OGG</div>
+            </div>
+            <div class="gv-bin-actions">
+              <button type="button" class="st-btn st-btn-accent st-btn-sm" id="gvAddVideoBtn">${studioIcon('plus', 13)}<span>Видео</span></button>
+              <button type="button" class="st-btn st-btn-sm" id="gvAddAudioBtn">${studioIcon('music', 13)}<span>Музыка</span></button>
+            </div>
+            <button type="button" class="st-btn st-btn-sm gv-demo-btn" id="gvDemoBtnLeft">${studioIcon('film', 13)}<span>Тестовый клип (6с)</span></button>
+            <div class="gv-media-list" id="gvMediaList"></div>
           </div>
-          <div class="gv-bin-actions">
-            <button type="button" class="st-btn st-btn-accent st-btn-sm" id="gvAddVideoBtn">+ Видео</button>
-            <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvAddAudioBtn">+ Музыка</button>
-          </div>
-          <button type="button" class="st-btn st-btn-sm gv-demo-btn" id="gvDemoBtnLeft">✨ Загрузить тестовый клип (6с)</button>
-          <div class="gv-media-list" id="gvMediaList"></div>
         </div>
 
         <!-- Tab: 8 Cinema LUT Presets -->
         <div class="gv-pane" id="gvLeftLuts">
-          <div class="gv-row">
-            <span class="gv-row-label">Кино-фильтры в 1 клик</span>
-            <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvApplyLutAllBtn">Ко всем</button>
+          <div class="gv-bin-pad">
+            <div class="gv-row">
+              <span class="gv-row-label">Кино-фильтры в 1 клик</span>
+              <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvApplyLutAllBtn">Ко всем</button>
+            </div>
+            <div class="gv-lut-grid" id="gvLutGrid"></div>
           </div>
-          <div class="gv-lut-grid" id="gvLutGrid"></div>
         </div>
 
         <!-- Tab: Text Presets -->
         <div class="gv-pane" id="gvLeftPresets">
-          <div class="gv-row-label">Нажми — вставит титр в точку плейхеда</div>
-          <div class="gv-preset-list" id="gvTextPresetList"></div>
+          <div class="gv-bin-pad">
+            <div class="gv-row-label">Клик вставит титр в точку плейхеда</div>
+            <div class="gv-preset-list" id="gvTextPresetList"></div>
+          </div>
         </div>
       </div>
     </aside>
@@ -1148,14 +1372,14 @@ function buildVideoEditorBodyHtml(): string {
         </div>
 
         <div class="gv-empty-stage" id="gvEmptyStage">
-          <div class="gv-empty-icon">🎬</div>
-          <div class="gv-empty-title">GigaStudio Video — Pro Монтаж в Браузере</div>
+          <div class="gv-empty-icon">${studioIcon('film', 24)}</div>
+          <div class="gv-empty-title">GigaStudio Video — Монтаж в браузере</div>
           <div class="gv-empty-desc">
-            Перетащи клип сюда или открой файл. Режь по кадрам, ставь 9:16 с умным блюром, накладывай кино-LUT, субтитры и сжимай ровно под Discord &lt;10 МБ — 100% локально.
+            Перетащите клип сюда или откройте файл. Покадровая нарезка, 9:16 с размытым фоном, кино-LUT, субтитры Whisper и экспорт под Discord &lt;10 МБ — 100% локально.
           </div>
           <div class="gv-empty-actions">
-            <button type="button" class="st-btn st-btn-accent" id="gvEmptyUploadBtn">+ Открыть видео</button>
-            <button type="button" class="st-btn gv-demo-btn" style="width:auto" id="gvEmptyDemoBtn">✨ Загрузить тестовый клип</button>
+            <button type="button" class="st-btn st-btn-accent" id="gvEmptyUploadBtn">${studioIcon('plus', 14)}<span>Открыть видео</span></button>
+            <button type="button" class="st-btn gv-demo-btn" style="width:auto" id="gvEmptyDemoBtn">${studioIcon('film', 14)}<span>Тестовый клип (6с)</span></button>
           </div>
         </div>
 
@@ -1168,11 +1392,11 @@ function buildVideoEditorBodyHtml(): string {
             <div class="gv-progress-track">
               <div class="gv-progress-fill" id="gvExpFill"></div>
             </div>
-            <div class="gv-row" style="font-size:11px;color:#94a3b8">
+            <div class="gv-row" style="font-size:11px;color:var(--st-muted)">
               <span id="gvExpDetail">Подготовка рендера...</span>
               <span id="gvExpElapsed">00:00</span>
             </div>
-            <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvExpCancelBtn">✖ Отменить экспорт</button>
+            <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvExpCancelBtn">${studioIcon('close', 13)}<span>Отменить экспорт</span></button>
           </div>
         </div>
       </div>
@@ -1180,10 +1404,10 @@ function buildVideoEditorBodyHtml(): string {
       <!-- Transport & Framing Bar -->
       <div class="gv-transport">
         <div class="gv-tr-group">
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnStart" title="В начало (Home)">⏮</button>
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnStepBack" title="-0.5с (←)">◀</button>
-          <button type="button" class="st-btn st-btn-accent st-btn-sm" id="gvBtnPlay" title="Пуск / Пауза (Space)">▶ Пуск</button>
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnStepFwd" title="+0.5с (→)">▶</button>
+          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnStart" title="В начало (Home)" aria-label="В начало">${SKIP_START_SVG}</button>
+          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnStepBack" title="-0.5с (←)" aria-label="Назад на 0.5с">${studioIcon('chevronLeft', 14)}</button>
+          <button type="button" class="st-btn st-btn-accent st-btn-sm" id="gvBtnPlay" title="Пуск / Пауза (Space)">${studioIcon('play', 12)}<span>Пуск</span></button>
+          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnStepFwd" title="+0.5с (→)" aria-label="Вперёд на 0.5с">${studioIcon('chevronRight', 14)}</button>
           <div class="gv-timecode">
             <span id="gvTimeCur">00:00.00</span>
             <span class="gv-tc-dim"> / </span>
@@ -1192,9 +1416,10 @@ function buildVideoEditorBodyHtml(): string {
         </div>
 
         <div class="gv-tr-group">
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnSplit" title="Разрезать в точке плейхеда (S)">✂️ Разрезать</button>
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnUndo" title="Отменить (Ctrl+Z)">↩ <span id="gvUndoCnt">0</span></button>
-          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnDelete" title="Удалить выделенное (Del)">🗑</button>
+          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnSplit" title="Разрезать в точке плейхеда (S)">${studioIcon('scissors', 13)}<span>Разрезать</span></button>
+          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnUndo" title="Отменить (Ctrl+Z)">${studioIcon('undo', 13)}<span id="gvUndoCnt">0</span></button>
+          <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvBtnDelete" title="Удалить выделенное (Del)" aria-label="Удалить выделенное">${studioIcon('trash', 13)}</button>
+          <button type="button" class="st-btn st-btn-sm gv-btn-drop gv-btn-hidden" id="gvTransportDropBtn" title="Отправить последний экспорт в P2P Drop">${studioIcon('send', 12)}<span>В P2P Drop</span></button>
         </div>
 
         <div class="gv-tr-group">
@@ -1215,29 +1440,29 @@ function buildVideoEditorBodyHtml(): string {
     <!-- 3. RIGHT INSPECTOR PANEL: Clip & Color | Text | Export -->
     <aside class="st-sidebar gv-right">
       <div class="st-tabs gv-panel-tabs" role="tablist">
-        <button type="button" class="st-tab is-active" data-right-tab="clip">🎛 Клип &amp; Цвет</button>
-        <button type="button" class="st-tab" data-right-tab="text">💬 Текст</button>
-        <button type="button" class="st-tab" data-right-tab="export">🚀 Экспорт</button>
+        <button type="button" class="st-tab is-active" data-right-tab="clip">${studioIcon('sliders', 13)}<span>Клип</span></button>
+        <button type="button" class="st-tab" data-right-tab="text">${studioIcon('subtitles', 13)}<span>Текст</span></button>
+        <button type="button" class="st-tab" data-right-tab="export">${studioIcon('download', 13)}<span>Экспорт</span></button>
       </div>
       <div class="gv-panel-scroll">
         <!-- Tab 1: Clip & Color -->
         <div class="gv-pane is-active" id="gvRightClip">
           <div id="gvInspectorEmpty" class="gv-hint-box">
-            Выдели клип на дорожке <strong>V1</strong> или аудио на <strong>A1</strong>, чтобы настроить обрезку, скорость, звук и цветокоррекцию.<br /><br />
-            Горячие клавиши: <span class="gv-kbd">Space</span> пуск, <span class="gv-kbd">S</span> разрез, <span class="gv-kbd">←/→</span> ±0.5с, <span class="gv-kbd">Del</span> удалить, <span class="gv-kbd">Ctrl+Z</span> отмена.
+            Выделите клип на дорожке <strong>V1</strong> или аудио на <strong>A1</strong>, чтобы настроить обрезку, скорость, звук и цветокоррекцию.<br /><br />
+            Клавиши: <span class="gv-kbd">Space</span> пуск, <span class="gv-kbd">S</span> разрез, <span class="gv-kbd">←/→</span> ±0.5с, <span class="gv-kbd">Del</span> удалить, <span class="gv-kbd">Ctrl+Z</span> отмена.
           </div>
 
           <!-- Video Clip Controls -->
-          <div id="gvClipInspector" style="display:none;flex-direction:column;gap:9px">
+          <div id="gvClipInspector" style="display:none;flex-direction:column">
             <div class="st-sec gv-sec-card">
               <div class="gv-sec-head">
                 <span id="gvSelClipName" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Клип</span>
                 <span class="gv-row-val" id="gvSelClipDur">0.00s</span>
               </div>
               <div class="gv-pill-grid-3">
-                <button type="button" class="gv-pill" id="gvMoveLeftBtn">◀ Влево</button>
-                <button type="button" class="gv-pill" id="gvMoveRightBtn">Вправо ▶</button>
-                <button type="button" class="gv-pill" id="gvDupClipBtn">⧉ Дубль</button>
+                <button type="button" class="gv-pill" id="gvMoveLeftBtn">${studioIcon('chevronLeft', 12)}<span>Влево</span></button>
+                <button type="button" class="gv-pill" id="gvMoveRightBtn"><span>Вправо</span>${studioIcon('chevronRight', 12)}</button>
+                <button type="button" class="gv-pill" id="gvDupClipBtn">${studioIcon('copy', 12)}<span>Дубль</span></button>
               </div>
               <div class="st-slider-row">
                 <div class="gv-row"><span class="gv-row-label">Обрезка Начало (In)</span><span class="gv-row-val" id="gvValTrimIn">0.00s</span></div>
@@ -1261,55 +1486,59 @@ function buildVideoEditorBodyHtml(): string {
                   <span class="gv-row-label">Громкость</span>
                   <div style="display:flex;align-items:center;gap:6px">
                     <span class="gv-row-val" id="gvValVol">100%</span>
-                    <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvMuteClipBtn" style="padding:2px 6px">🔊</button>
+                    <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvMuteClipBtn" style="padding:0 6px" aria-label="Отключить звук клипа">${studioIcon('volume', 13)}</button>
                   </div>
                 </div>
-                <input type="range" class="st-range" id="gvInVol" min="0" max="200" step="1" value="100" />
+                <input type="range" class="st-range" id="gvInVol" min="0" max="200" step="1" value="100" data-default="100" />
               </div>
             </div>
 
             <div class="st-sec gv-sec-card">
               <div class="gv-sec-head">
-                <span>🎨 Цветокоррекция</span>
-                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvResetColorBtn" style="padding:2px 7px">↺ Сброс</button>
+                <span class="gv-sec-head-title">${studioIcon('palette', 12)}<span>Цветокоррекция</span></span>
+                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvResetColorBtn" style="padding:0 7px">${studioIcon('rotateCw', 12)}<span>Сброс</span></button>
               </div>
               <div class="st-slider-row">
                 <div class="gv-row"><span class="gv-row-label">Яркость</span><span class="gv-row-val" id="gvValBright">100%</span></div>
-                <input type="range" class="st-range" id="gvInBright" min="40" max="170" step="1" value="100" />
+                <input type="range" class="st-range" id="gvInBright" min="40" max="170" step="1" value="100" data-default="100" />
               </div>
               <div class="st-slider-row">
                 <div class="gv-row"><span class="gv-row-label">Контраст</span><span class="gv-row-val" id="gvValContrast">100%</span></div>
-                <input type="range" class="st-range" id="gvInContrast" min="40" max="190" step="1" value="100" />
+                <input type="range" class="st-range" id="gvInContrast" min="40" max="190" step="1" value="100" data-default="100" />
               </div>
               <div class="st-slider-row">
                 <div class="gv-row"><span class="gv-row-label">Насыщенность</span><span class="gv-row-val" id="gvValSat">100%</span></div>
-                <input type="range" class="st-range" id="gvInSat" min="0" max="220" step="1" value="100" />
+                <input type="range" class="st-range" id="gvInSat" min="0" max="220" step="1" value="100" data-default="100" />
               </div>
               <div class="st-slider-row">
                 <div class="gv-row"><span class="gv-row-label">Теплота / Sepia</span><span class="gv-row-val" id="gvValSepia">0%</span></div>
-                <input type="range" class="st-range" id="gvInSepia" min="0" max="100" step="1" value="0" />
+                <input type="range" class="st-range" id="gvInSepia" min="0" max="100" step="1" value="0" data-default="0" />
               </div>
               <div class="st-slider-row">
                 <div class="gv-row"><span class="gv-row-label">Оттенок (Hue)</span><span class="gv-row-val" id="gvValHue">0°</span></div>
-                <input type="range" class="st-range" id="gvInHue" min="-180" max="180" step="1" value="0" />
+                <input type="range" class="st-range" id="gvInHue" min="-180" max="180" step="1" value="0" data-default="0" />
               </div>
               <div class="st-slider-row">
                 <div class="gv-row"><span class="gv-row-label">Виньетка</span><span class="gv-row-val" id="gvValVig">0%</span></div>
-                <input type="range" class="st-range" id="gvInVig" min="0" max="100" step="1" value="0" />
+                <input type="range" class="st-range" id="gvInVig" min="0" max="100" step="1" value="0" data-default="0" />
               </div>
               <div class="st-slider-row">
-                <div class="gv-row"><span class="gv-row-label">Чёткость / Блюр</span><span class="gv-row-val" id="gvValSharp">0</span></div>
-                <input type="range" class="st-range" id="gvInSharp" min="-50" max="12" step="0.5" value="0" />
+                <div class="gv-row"><span class="gv-row-label">Чёткость (Unsharp)</span><span class="gv-row-val" id="gvValCrisp">0%</span></div>
+                <input type="range" class="st-range" id="gvInCrisp" min="0" max="100" step="1" value="0" data-default="0" />
+              </div>
+              <div class="st-slider-row">
+                <div class="gv-row"><span class="gv-row-label">Размытие (Blur)</span><span class="gv-row-val" id="gvValBlur">0 px</span></div>
+                <input type="range" class="st-range" id="gvInBlur" min="0" max="16" step="0.5" value="0" data-default="0" />
               </div>
             </div>
           </div>
 
           <!-- Audio Clip Controls -->
-          <div id="gvAudioInspector" style="display:none;flex-direction:column;gap:9px">
+          <div id="gvAudioInspector" style="display:none;flex-direction:column">
             <div class="st-sec gv-sec-card">
               <div class="gv-sec-head">
-                <span id="gvSelAudioName" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Аудио</span>
-                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvDelAudioBtn" style="padding:2px 6px">🗑</button>
+                <span class="gv-sec-head-title" style="overflow:hidden">${studioIcon('music', 12)}<span id="gvSelAudioName" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Аудио</span></span>
+                <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvDelAudioBtn" style="padding:0 6px" aria-label="Удалить аудиоклип">${studioIcon('trash', 13)}</button>
               </div>
               <div class="st-slider-row">
                 <div class="gv-row"><span class="gv-row-label">Старт на таймлайне</span><span class="gv-row-val" id="gvValAudOffset">0.00s</span></div>
@@ -1328,18 +1557,18 @@ function buildVideoEditorBodyHtml(): string {
                   <span class="gv-row-label">Громкость</span>
                   <div style="display:flex;align-items:center;gap:6px">
                     <span class="gv-row-val" id="gvValAudVol">75%</span>
-                    <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvMuteAudioBtn" style="padding:2px 6px">🔊</button>
+                    <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvMuteAudioBtn" style="padding:0 6px" aria-label="Отключить звук дорожки">${studioIcon('volume', 13)}</button>
                   </div>
                 </div>
-                <input type="range" class="st-range" id="gvInAudVol" min="0" max="200" step="1" value="75" />
+                <input type="range" class="st-range" id="gvInAudVol" min="0" max="200" step="1" value="75" data-default="75" />
               </div>
               <div class="st-slider-row">
                 <div class="gv-row"><span class="gv-row-label">Плавный вход (Fade In)</span><span class="gv-row-val" id="gvValAudFi">0.3s</span></div>
-                <input type="range" class="st-range" id="gvInAudFi" min="0" max="4" step="0.1" value="0.3" />
+                <input type="range" class="st-range" id="gvInAudFi" min="0" max="4" step="0.1" value="0.3" data-default="0.3" />
               </div>
               <div class="st-slider-row">
                 <div class="gv-row"><span class="gv-row-label">Плавный выход (Fade Out)</span><span class="gv-row-val" id="gvValAudFo">0.5s</span></div>
-                <input type="range" class="st-range" id="gvInAudFo" min="0" max="4" step="0.1" value="0.5" />
+                <input type="range" class="st-range" id="gvInAudFo" min="0" max="4" step="0.1" value="0.5" data-default="0.5" />
               </div>
             </div>
           </div>
@@ -1347,14 +1576,16 @@ function buildVideoEditorBodyHtml(): string {
 
         <!-- Tab 2: Text & Subtitles -->
         <div class="gv-pane" id="gvRightText">
-          <button type="button" class="st-btn st-btn-accent st-btn-sm" id="gvAddTextNowBtn" style="width:100%;justify-content:center">
-            + Добавить титр в текущей секунде
-          </button>
+          <div class="st-sec gv-sec-card">
+            <button type="button" class="st-btn st-btn-accent st-btn-sm" id="gvAddTextNowBtn" style="width:100%;justify-content:center">
+              ${studioIcon('plus', 13)}<span>Добавить титр в текущей секунде</span>
+            </button>
+          </div>
 
           <div id="gvTextEditor" class="st-sec gv-sec-card" style="display:none">
             <div class="gv-sec-head">
-              <span>Редактор титра</span>
-              <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvDelTextBtn" style="padding:2px 7px">🗑 Удалить</button>
+              <span class="gv-sec-head-title">${studioIcon('type', 12)}<span>Редактор титра</span></span>
+              <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvDelTextBtn" style="padding:0 7px">${studioIcon('trash', 12)}<span>Удалить</span></button>
             </div>
             <textarea class="gv-textarea" id="gvTxtContent" placeholder="Введите текст субтитра..."></textarea>
             <div class="gv-pill-grid-2">
@@ -1375,7 +1606,7 @@ function buildVideoEditorBodyHtml(): string {
             </div>
             <div class="st-slider-row">
               <div class="gv-row"><span class="gv-row-label">Размер шрифта</span><span class="gv-row-val" id="gvValTxtSize">46px</span></div>
-              <input type="range" class="st-range" id="gvTxtSize" min="20" max="110" step="1" value="46" />
+              <input type="range" class="st-range" id="gvTxtSize" min="20" max="110" step="1" value="46" data-default="46" />
             </div>
             <div class="gv-row-label">Стиль оформления</div>
             <div class="gv-pill-grid-2" id="gvTxtStylePills">
@@ -1388,27 +1619,34 @@ function buildVideoEditorBodyHtml(): string {
               <span class="gv-row-label">Цвет текста / фона</span>
               <div class="gv-color-row">
                 <input type="color" class="gv-color-input" id="gvTxtColor" value="#ffffff" title="Цвет текста" />
-                <input type="color" class="gv-color-input" id="gvTxtBgColor" value="#ff4d6d" title="Цвет плашки / свечения" />
+                <input type="color" class="gv-color-input" id="gvTxtBgColor" value="#f43f5e" title="Цвет плашки / свечения" />
               </div>
             </div>
           </div>
 
           <div class="st-sec gv-sec-card gv-ai-card">
             <div class="gv-sec-head">
-              <span>✨ AI-Автомонтаж</span>
-              <span class="gv-row-val" style="font-size:9.5px">0 ключей · Локально</span>
+              <span class="gv-sec-head-title">${studioIcon('sparkles', 12)}<span>AI-Автомонтаж</span></span>
+              <span class="gv-row-val" style="font-size:9.5px;color:var(--st-muted)">Локально</span>
             </div>
-            <button type="button" class="st-btn st-btn-sm gv-ai-btn-whisper" id="gvAiWhisperBtn">
-              🎙️ AI-Субтитры (Whisper локально)
-            </button>
+            <div class="gv-ai-whisper-row">
+              <button type="button" class="st-btn st-btn-sm gv-ai-btn-whisper" id="gvAiWhisperBtn">
+                ${studioIcon('subtitles', 13)}<span>AI-Субтитры</span>
+              </button>
+              <select id="gvWhisperLang" class="gv-select gv-lang-select" title="Язык распознавания Whisper" aria-label="Язык распознавания Whisper">
+                <option value="russian" selected>Русский</option>
+                <option value="english">English</option>
+                <option value="auto">Авто</option>
+              </select>
+            </div>
             <button type="button" class="st-btn st-btn-sm gv-ai-btn-peaks" id="gvAiPeaksBtn">
-              ⚡ Найти хайлайты по громкости
+              ${studioIcon('zap', 13)}<span>Найти хайлайты по громкости</span>
             </button>
             <div id="gvPeaksWrap" style="display:none;flex-direction:column;gap:6px">
-              <div class="gv-row" style="font-size:10.5px;color:#94a3b8">
+              <div class="gv-row" style="font-size:10.5px;color:var(--st-muted)">
                 <span id="gvPeaksHint">Клик обрежет клип к моменту</span>
-                <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:#cbd5e1;font-weight:700">
-                  <input type="checkbox" id="gvPeakShortsToggle" checked style="accent-color:#ff4d6d;margin:0" />
+                <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:var(--st-ink);font-weight:600">
+                  <input type="checkbox" id="gvPeakShortsToggle" checked style="accent-color:var(--st-accent);margin:0" />
                   <span>9:16 Shorts</span>
                 </label>
               </div>
@@ -1426,19 +1664,31 @@ function buildVideoEditorBodyHtml(): string {
 
         <!-- Tab 3: Export -->
         <div class="gv-pane" id="gvRightExport">
+          <div class="gv-last-export" id="gvLastExportCard">
+            <div class="gv-last-export-head">
+              <span class="gv-sec-head-title">${studioIcon('check', 13)}<span>Готово к отправке</span></span>
+              <span class="gv-row-val" id="gvLastExportSize">0 МБ</span>
+            </div>
+            <div class="gv-last-export-name" id="gvLastExportName">gigastudio-video.webm</div>
+            <div class="gv-pill-grid-2">
+              <button type="button" class="st-btn st-btn-sm gv-btn-drop" id="gvSendDropBtn" style="justify-content:center">${studioIcon('send', 12)}<span>В P2P Drop</span></button>
+              <button type="button" class="st-btn st-btn-sm" id="gvRedownloadBtn" style="justify-content:center">${studioIcon('download', 12)}<span>Скачать</span></button>
+            </div>
+          </div>
+
           <div class="gv-discord-card">
-            <div class="gv-discord-title">🎯 1-Клик пресет под Discord (&lt;9.5 МБ)</div>
-            <div style="font-size:11px;color:#c7d2fe">
-              Авто-расчёт битрейта и разрешения под текущую длину таймлайна, чтобы файл гарантированно пролез в бесплатный лимит 10 МБ.
+            <div class="gv-discord-title">${studioIcon('zap', 13)}<span>Пресет под Discord (&lt;9.5 МБ)</span></div>
+            <div style="font-size:11px;color:var(--st-muted)">
+              Авто-расчёт битрейта и разрешения под длину таймлайна для бесплатного лимита 10 МБ.
             </div>
             <div class="gv-discord-stats">
               <div class="gv-stat-pill">Длительность<strong id="gvDiscDur">0.0с</strong></div>
               <div class="gv-stat-pill">Видео битрейт<strong id="gvDiscKbps">— kbps</strong></div>
-              <div class="gv-stat-pill">Авто-качество<strong id="gvDiscRes">720p • 30fps</strong></div>
+              <div class="gv-stat-pill">Авто-качество<strong id="gvDiscRes">720p · 30fps</strong></div>
               <div class="gv-stat-pill">Прогноз веса<strong id="gvDiscSize">~0.0 МБ</strong></div>
             </div>
             <button type="button" class="st-btn st-btn-sm gv-btn-discord" id="gvExportDiscordBtn">
-              🎯 Экспорт для Discord (&lt;9.5 МБ)
+              ${studioIcon('download', 13)}<span>Экспорт для Discord (&lt;9.5 МБ)</span>
             </button>
           </div>
 
@@ -1459,18 +1709,18 @@ function buildVideoEditorBodyHtml(): string {
               <button type="button" class="gv-pill" data-fps="60">60 FPS</button>
             </div>
             <button type="button" class="st-btn st-btn-accent" id="gvExportVideoBtn" style="width:100%;justify-content:center;margin-top:4px">
-              🎬 Экспорт видео (WebM/MP4)
+              ${studioIcon('film', 14)}<span>Экспорт видео (WebM/MP4)</span>
             </button>
           </div>
 
           <div class="st-sec gv-sec-card">
             <div class="gv-sec-head"><span>GIF, Кадр и Аудио</span></div>
             <button type="button" class="st-btn st-btn-sm gv-btn-gif" id="gvExportGifBtn">
-              🎞️ Экспорт в GIF (10 FPS, до 10с)
+              ${studioIcon('layers', 13)}<span>Экспорт в GIF (10 FPS, до 10с)</span>
             </button>
             <div class="gv-pill-grid-2">
-              <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvExportPngBtn" style="justify-content:center">📸 Кадр (PNG)</button>
-              <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvExportWavBtn" style="justify-content:center">🎵 Звук (WAV)</button>
+              <button type="button" class="st-btn st-btn-sm" id="gvExportPngBtn" style="justify-content:center">${studioIcon('camera', 13)}<span>Кадр (PNG)</span></button>
+              <button type="button" class="st-btn st-btn-sm" id="gvExportWavBtn" style="justify-content:center">${studioIcon('music', 13)}<span>Звук (WAV)</span></button>
             </div>
           </div>
         </div>
@@ -1483,16 +1733,16 @@ function buildVideoEditorBodyHtml(): string {
     <div class="gv-tl-toolbar">
       <div class="gv-tl-title">
         <span>ТАЙМЛАЙН</span>
-        <span class="gv-badge" id="gvTlSummary">0 клипов • 00:00.00</span>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvTlQuickClip" style="padding:2px 7px">+ Клип</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvTlQuickText" style="padding:2px 7px">+ Титр</button>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvTlQuickAudio" style="padding:2px 7px">+ Аудио</button>
+        <span class="gv-badge" id="gvTlSummary">0 клипов · 00:00.00</span>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvTlQuickClip" style="padding:0 7px">${studioIcon('plus', 11)}<span>Клип</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvTlQuickText" style="padding:0 7px">${studioIcon('plus', 11)}<span>Титр</span></button>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvTlQuickAudio" style="padding:0 7px">${studioIcon('plus', 11)}<span>Аудио</span></button>
       </div>
       <div class="gv-tl-zoom">
-        <span>🔍 Зум</span>
-        <input type="range" class="st-range" id="gvZoomRange" min="50" max="400" step="10" value="100" style="width:110px" />
-        <span class="gv-row-val" id="gvZoomVal" style="min-width:36px">100%</span>
-        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvZoomFitBtn" style="padding:2px 7px">Вместить</button>
+        ${studioIcon('search', 12)}<span>Зум</span>
+        <input type="range" class="st-range" id="gvZoomRange" min="50" max="400" step="10" value="100" style="width:104px" />
+        <span class="gv-row-val" id="gvZoomVal" style="min-width:34px">100%</span>
+        <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="gvZoomFitBtn" style="padding:0 7px">Вместить</button>
       </div>
     </div>
 
@@ -1588,54 +1838,77 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     return prefix + '_' + idCounter + '_' + Math.random().toString(36).slice(2, 6);
   }
 
+  var TL_PAD_L = 12;
+
+  function svgIco(path, sz) {
+    var s = sz || 13;
+    return '<svg class="st-ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  }
+  var ICO = {
+    play: svgIco('<polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"/>', 12),
+    pause: svgIco('<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>', 12),
+    vol: svgIco('<polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>', 13),
+    mute: svgIco('<polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/>', 13),
+    muteSm: svgIco('<polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/>', 10),
+    music: svgIco('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>', 14),
+    musicSm: svgIco('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>', 10),
+    typeSm: svgIco('<path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M8.5 20h7"/>', 10),
+    close: svgIco('<path d="M18 6 6 18"/><path d="M6 6l12 12"/>', 11),
+    subtitles: svgIco('<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 12h4"/><path d="M13 12h5"/><path d="M6 15.5h7"/><path d="M16 15.5h2"/>', 13),
+    zap: svgIco('<polygon points="13,2 4,14 11.5,14 10.5,22 20,10 12.5,10"/>', 13),
+    zapSm: svgIco('<polygon points="13,2 4,14 11.5,14 10.5,22 20,10 12.5,10"/>', 11),
+    clock: svgIco('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>', 13),
+    send: svgIco('<path d="M22 2 11 13"/><polygon points="22,2 15,22 11,13 2,9"/>', 12)
+  };
+
   /* ── Presets: 8 Cinema LUTs & 6 Text Styles ── */
   var LUT_PRESETS = [
     {
       id: 'none', name: 'Оригинал', badge: 'RAW',
       swatch: 'linear-gradient(135deg,#253047,#54637d)',
-      brightness: 100, contrast: 100, saturate: 100, sepia: 0, hue: 0, vignette: 0, sharpness: 0,
+      brightness: 100, contrast: 100, saturate: 100, sepia: 0, hue: 0, vignette: 0, crispness: 0, blur: 0,
       overlay: null, scanlines: false
     },
     {
       id: 'teal-orange', name: 'Teal & Orange', badge: 'T&O',
       swatch: 'linear-gradient(135deg,#0284c7,#0f766e 48%,#f97316)',
-      brightness: 103, contrast: 118, saturate: 124, sepia: 14, hue: -6, vignette: 24, sharpness: -10,
+      brightness: 103, contrast: 118, saturate: 124, sepia: 14, hue: -6, vignette: 24, crispness: 18, blur: 0,
       overlay: { mode: 'soft-light', alpha: 0.24, c1: '#ff7b29', c2: '#00b4d8' }, scanlines: false
     },
     {
       id: 'noir', name: 'Кино-Нуар', badge: 'NOIR',
       swatch: 'linear-gradient(135deg,#090a0f,#525866 56%,#e2e8f0)',
-      brightness: 98, contrast: 144, saturate: 0, sepia: 8, hue: 0, vignette: 48, sharpness: -16,
+      brightness: 98, contrast: 144, saturate: 0, sepia: 8, hue: 0, vignette: 48, crispness: 24, blur: 0,
       overlay: { mode: 'multiply', alpha: 0.14, c1: '#1e293b', c2: '#020617' }, scanlines: false
     },
     {
       id: 'vhs90', name: 'VHS 90-е', badge: 'VHS',
       swatch: 'linear-gradient(135deg,#c026d3,#f59e0b 54%,#38bdf8)',
-      brightness: 105, contrast: 92, saturate: 118, sepia: 24, hue: -12, vignette: 34, sharpness: 0.8,
+      brightness: 105, contrast: 92, saturate: 118, sepia: 24, hue: -12, vignette: 34, crispness: 0, blur: 0.8,
       overlay: { mode: 'screen', alpha: 0.15, c1: '#ec4899', c2: '#3b82f6' }, scanlines: true
     },
     {
       id: 'cyberpunk', name: 'Киберпанк', badge: 'CYBER',
       swatch: 'linear-gradient(135deg,#ff007a,#7c3aed 50%,#00f5ff)',
-      brightness: 104, contrast: 126, saturate: 155, sepia: 0, hue: -18, vignette: 28, sharpness: -14,
+      brightness: 104, contrast: 126, saturate: 155, sepia: 0, hue: -18, vignette: 28, crispness: 22, blur: 0,
       overlay: { mode: 'overlay', alpha: 0.2, c1: '#ff0080', c2: '#00f0ff' }, scanlines: false
     },
     {
       id: 'warm-film', name: 'Тёплая плёнка', badge: 'FILM',
       swatch: 'linear-gradient(135deg,#f59e0b,#d97706 52%,#78350f)',
-      brightness: 106, contrast: 108, saturate: 112, sepia: 32, hue: -4, vignette: 22, sharpness: 0,
+      brightness: 106, contrast: 108, saturate: 112, sepia: 32, hue: -4, vignette: 22, crispness: 0, blur: 0,
       overlay: { mode: 'soft-light', alpha: 0.22, c1: '#fbbf24', c2: '#92400e' }, scanlines: false
     },
     {
       id: 'nordic', name: 'Холодный Сканди', badge: 'ICE',
       swatch: 'linear-gradient(135deg,#93c5fd,#475569 55%,#0f172a)',
-      brightness: 102, contrast: 112, saturate: 76, sepia: 0, hue: 14, vignette: 18, sharpness: -8,
+      brightness: 102, contrast: 112, saturate: 76, sepia: 0, hue: 14, vignette: 18, crispness: 14, blur: 0,
       overlay: { mode: 'soft-light', alpha: 0.24, c1: '#7dd3fc', c2: '#1e3a5f' }, scanlines: false
     },
     {
       id: 'punchy', name: 'Сочный Контраст', badge: 'POP',
       swatch: 'linear-gradient(135deg,#22c55e,#eab308 50%,#ef4444)',
-      brightness: 105, contrast: 130, saturate: 148, sepia: 0, hue: 0, vignette: 14, sharpness: -18,
+      brightness: 105, contrast: 130, saturate: 148, sepia: 0, hue: 0, vignette: 14, crispness: 28, blur: 0,
       overlay: null, scanlines: false
     }
   ];
@@ -1643,11 +1916,11 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
   for (var li = 0; li < LUT_PRESETS.length; li++) LUT_MAP[LUT_PRESETS[li].id] = LUT_PRESETS[li];
 
   var TEXT_PRESETS = [
-    { name: 'TikTok Плашка', sample: 'СМОТРИ ДО КОНЦА 🔥', style: 'tiktok', pos: 'bottom', size: 46, color: '#0b0e14', bgColor: '#facc15' },
+    { name: 'TikTok Плашка', sample: 'СМОТРИ ДО КОНЦА', style: 'tiktok', pos: 'bottom', size: 46, color: '#0b0e14', bgColor: '#facc15' },
     { name: 'Кино-титр', sample: 'ГЛАВА I — НАЧАЛО', style: 'cinema', pos: 'center', size: 54, color: '#ffffff', bgColor: '#000000' },
-    { name: 'Неон Кибер', sample: 'CLUTCH MOMENT ⚡', style: 'neon', pos: 'top', size: 50, color: '#e0faff', bgColor: '#00e5ff' },
-    { name: 'Ударный Хайлайт', sample: 'EPIC FAIL 💀', style: 'tiktok', pos: 'bottom', size: 52, color: '#ffffff', bgColor: '#ff3b5c' },
-    { name: 'Нижняя строка', sample: '@gigastudio • LIVE', style: 'tiktok', pos: 'bottom', size: 34, color: '#f8fafc', bgColor: '#0f172a' },
+    { name: 'Неон Кибер', sample: 'CLUTCH MOMENT', style: 'neon', pos: 'top', size: 50, color: '#e0faff', bgColor: '#00e5ff' },
+    { name: 'Ударный Хайлайт', sample: 'EPIC HIGHLIGHT', style: 'tiktok', pos: 'bottom', size: 52, color: '#ffffff', bgColor: '#f43f5e' },
+    { name: 'Нижняя строка', sample: '@gigastudio · LIVE', style: 'tiktok', pos: 'bottom', size: 34, color: '#f8fafc', bgColor: '#0f172a' },
     { name: 'Чистые субтитры', sample: 'Субтитры без лишнего', style: 'clean', pos: 'bottom', size: 40, color: '#ffffff', bgColor: '#000000' }
   ];
 
@@ -1715,6 +1988,8 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
   var isGeneratingDemo = false;
   var lastFrameTs = 0;
   var rafId = 0;
+  var lastExport = null;
+  var sharpenKernelEl = $('gvSharpenKernel');
 
   /* ── Web Audio Engine ── */
   var audioCtx = null;
@@ -2191,7 +2466,8 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       sepia: 0,
       hue: 0,
       vignette: 0,
-      sharpness: 0,
+      crispness: 0,
+      blur: 0,
       colorTag: CLIP_COLORS[state.clips.length % CLIP_COLORS.length],
       tlStart: 0,
       tlDur: asset.duration,
@@ -2343,21 +2619,32 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     clip.sepia = lut.sepia;
     clip.hue = lut.hue;
     clip.vignette = lut.vignette;
-    clip.sharpness = lut.sharpness;
+    clip.crispness = lut.crispness || 0;
+    clip.blur = lut.blur || 0;
   }
 
   /* ── Compositor: Live 60 FPS Preview & High-Res Export Renderer ── */
   function buildClipFilterString(clip) {
-    var sharpBoost = clip.sharpness < 0 ? Math.abs(clip.sharpness) * 0.55 : 0;
-    var blurPx = clip.sharpness > 0 ? clip.sharpness : 0;
+    var blurPx = Number(clip.blur) || 0;
+    var crisp = clamp(Number(clip.crispness) || 0, 0, 100);
     var parts = [
       'brightness(' + clip.brightness + '%)',
-      'contrast(' + (clip.contrast + sharpBoost).toFixed(1) + '%)',
+      'contrast(' + clip.contrast + '%)',
       'saturate(' + clip.saturate + '%)'
     ];
     if (clip.sepia > 0) parts.push('sepia(' + clip.sepia + '%)');
     if (clip.hue !== 0) parts.push('hue-rotate(' + clip.hue + 'deg)');
     if (blurPx > 0) parts.push('blur(' + blurPx.toFixed(1) + 'px)');
+    if (crisp > 0 && sharpenKernelEl) {
+      var k = (crisp / 100) * 0.75;
+      var center = (1 + 4 * k).toFixed(3);
+      var edge = (-k).toFixed(3);
+      sharpenKernelEl.setAttribute(
+        'kernelMatrix',
+        '0 ' + edge + ' 0 ' + edge + ' ' + center + ' ' + edge + ' 0 ' + edge + ' 0'
+      );
+      parts.push('url(#gvSharpenSvg)');
+    }
     return parts.join(' ');
   }
 
@@ -2559,7 +2846,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
   function renderFrame(t) {
     renderCompositeFrame(ctx, canvas.width, canvas.height, t);
     timeCurEl.textContent = fmtTimecode(t);
-    var px = t * getPxPerSec();
+    var px = TL_PAD_L + t * getPxPerSec();
     playheadEl.style.transform = 'translateX(' + px.toFixed(1) + 'px)';
     var hit = getClipAtTime(t);
     var activeLut = hit ? (LUT_MAP[hit.clip.lut] || LUT_PRESETS[0]) : LUT_PRESETS[0];
@@ -2593,7 +2880,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     }
     ensureAudioCtx();
     isPlaying = true;
-    btnPlay.textContent = '⏸ Пауза';
+    btnPlay.innerHTML = ICO.pause + '<span>Пауза</span>';
     hudStatusEl.textContent = 'ВОСПРОИЗВЕДЕНИЕ';
     lastFrameTs = performance.now();
     startScheduledA1(playhead);
@@ -2602,7 +2889,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
 
   function pausePlayback() {
     isPlaying = false;
-    btnPlay.textContent = '▶ Пуск';
+    btnPlay.innerHTML = ICO.play + '<span>Пуск</span>';
     if (!isExporting) hudStatusEl.textContent = 'ГОТОВ';
     if (rafId) {
       cancelAnimationFrame(rafId);
@@ -2677,7 +2964,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       syncActiveClipForPlay(playhead);
       renderFrame(playhead);
       // Keep playhead scrolled into view during playback
-      var px = playhead * getPxPerSec();
+      var px = TL_PAD_L + playhead * getPxPerSec();
       if (px > tlScroll.scrollLeft + tlScroll.clientWidth - 40) {
         tlScroll.scrollLeft = px - tlScroll.clientWidth * 0.25;
       }
@@ -2688,7 +2975,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
   /* ── Render Left Panels: Media Bin, LUTs, Text Presets ── */
   function renderMediaBin() {
     if (!mediaBin.length) {
-      mediaListEl.innerHTML = '<div class="gv-hint-box">Медиатека пуста. Загрузите свои клипы или нажмите <strong>✨ Загрузить тестовый клип</strong>.</div>';
+      mediaListEl.innerHTML = '<div class="gv-hint-box" style="border:1px dashed var(--st-line-hi);border-radius:6px">Медиатека пуста. Загрузите файлы или нажмите <strong>Тестовый клип (6с)</strong>.</div>';
       return;
     }
     var html = '';
@@ -2696,18 +2983,18 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       var m = mediaBin[i];
       var thumbHtml = m.kind === 'video'
         ? '<img src="' + m.thumbUrl + '" alt="" /><span class="gv-media-badge">' + fmtShort(m.duration) + '</span>'
-        : '🎵<span class="gv-media-badge">' + fmtShort(m.duration) + '</span>';
+        : ICO.music + '<span class="gv-media-badge">' + fmtShort(m.duration) + '</span>';
       var infoText = m.kind === 'video'
-        ? (m.width + '×' + m.height + ' • ' + fmtBytes(m.sizeBytes))
-        : ('AUDIO • ' + fmtBytes(m.sizeBytes));
+        ? (m.width + '×' + m.height + ' · ' + fmtBytes(m.sizeBytes))
+        : ('AUDIO · ' + fmtBytes(m.sizeBytes));
       html += '<div class="gv-media-card">' +
         '<div class="gv-media-thumb">' + thumbHtml + '</div>' +
         '<div class="gv-media-meta">' +
           '<div class="gv-media-name" title="' + esc(m.name) + '">' + esc(m.name) + '</div>' +
           '<div class="gv-media-info">' + esc(infoText) + '</div>' +
           '<div class="gv-media-btns">' +
-            '<button type="button" class="st-btn st-btn-accent st-btn-sm" data-add-tl="' + esc(m.id) + '" style="padding:2px 7px;font-size:10.5px">+ На таймлайн</button>' +
-            '<button type="button" class="st-btn st-btn-ghost st-btn-sm" data-rm-bin="' + esc(m.id) + '" style="padding:2px 6px;font-size:10.5px">✕</button>' +
+            '<button type="button" class="st-btn st-btn-accent st-btn-sm" data-add-tl="' + esc(m.id) + '" style="padding:0 7px;height:24px;font-size:10.5px">+ На таймлайн</button>' +
+            '<button type="button" class="st-btn st-btn-ghost st-btn-sm" data-rm-bin="' + esc(m.id) + '" style="padding:0 5px;height:24px" aria-label="Удалить из медиатеки">' + ICO.close + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -2750,19 +3037,20 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
   function renderTimeline() {
     var pps = getPxPerSec();
     var viewSecs = Math.max(totalDuration + 6, Math.ceil((tlScroll.clientWidth || 700) / pps) + 2);
-    var widthPx = Math.max(tlScroll.clientWidth || 700, Math.ceil(viewSecs * pps));
+    var widthPx = Math.max(tlScroll.clientWidth || 700, Math.ceil(TL_PAD_L + viewSecs * pps));
     tlWrap.style.width = widthPx + 'px';
 
-    // Ruler Ticks
+    // Ruler Ticks (offset by TL_PAD_L; 0:00 label shifted clear of playhead)
     var majorStep = pps >= 120 ? 1 : (pps >= 55 ? 2 : 5);
     var minorDiv = majorStep === 1 ? 4 : (majorStep === 2 ? 4 : 5);
     var minorStep = majorStep / minorDiv;
     var rulerHtml = '';
     for (var s = 0; s <= viewSecs; s += minorStep) {
       var rounded = Math.round(s * 100) / 100;
-      var x = rounded * pps;
+      var x = TL_PAD_L + rounded * pps;
       var isMajor = Math.abs((rounded % majorStep)) < 0.01 || Math.abs((rounded % majorStep) - majorStep) < 0.01;
-      rulerHtml += '<div class="gv-tick' + (isMajor ? ' is-major' : '') + '" style="left:' + x.toFixed(1) + 'px">' +
+      var isZero = rounded < 0.005;
+      rulerHtml += '<div class="gv-tick' + (isMajor ? ' is-major' : '') + (isZero ? ' is-zero' : '') + '" style="left:' + x.toFixed(1) + 'px">' +
         (isMajor ? '<span class="gv-tick-label">' + fmtShort(rounded) + '</span>' : '') +
       '</div>';
     }
@@ -2773,7 +3061,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     for (var i = 0; i < state.clips.length; i++) {
       var c = state.clips[i];
       var asset = mediaById[c.mediaId];
-      var left = c.tlStart * pps;
+      var left = TL_PAD_L + c.tlStart * pps;
       var w = Math.max(24, c.tlDur * pps);
       var isSel = state.selected && state.selected.type === 'clip' && state.selected.id === c.id;
       var lutObj = LUT_MAP[c.lut] || LUT_PRESETS[0];
@@ -2786,7 +3074,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
           '<span class="gv-mini-pill">' + c.tlDur.toFixed(2) + 's</span>' +
           (c.speed !== 1 ? '<span class="gv-mini-pill">' + c.speed + 'x</span>' : '') +
           (c.lut !== 'none' ? '<span class="gv-mini-pill">' + esc(lutObj.badge) + '</span>' : '') +
-          (c.muted ? '<span class="gv-mini-pill">🔇</span>' : '') +
+          (c.muted ? '<span class="gv-mini-pill">' + ICO.muteSm + '</span>' : '') +
         '</div>' +
         '<div class="gv-handle gv-handle-r" data-drag="clip-r" data-id="' + esc(c.id) + '" title="Тяните для обрезки конца"></div>' +
       '</div>';
@@ -2797,12 +3085,12 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     var tHtml = '';
     for (var ti = 0; ti < state.texts.length; ti++) {
       var tx = state.texts[ti];
-      var tLeft = tx.start * pps;
+      var tLeft = TL_PAD_L + tx.start * pps;
       var tW = Math.max(24, (tx.end - tx.start) * pps);
       var tSel = state.selected && state.selected.type === 'text' && state.selected.id === tx.id;
       tHtml += '<div class="gv-text-block' + (tSel ? ' is-selected' : '') + '" data-drag="text-move" data-id="' + esc(tx.id) + '" style="left:' + tLeft.toFixed(1) + 'px;width:' + tW.toFixed(1) + 'px">' +
         '<div class="gv-handle gv-handle-l" data-drag="text-l" data-id="' + esc(tx.id) + '"></div>' +
-        '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none">💬 ' + esc(tx.text.replace(/\\n/g, ' ')) + '</span>' +
+        '<span style="display:inline-flex;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none">' + ICO.typeSm + '<span>' + esc(tx.text.replace(/\\n/g, ' ')) + '</span></span>' +
         '<div class="gv-handle gv-handle-r" data-drag="text-r" data-id="' + esc(tx.id) + '"></div>' +
       '</div>';
     }
@@ -2814,7 +3102,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       var au = state.audios[ai];
       var aAsset = mediaById[au.mediaId];
       var aDur = Math.max(0.05, au.trimOut - au.trimIn);
-      var aLeft = au.offset * pps;
+      var aLeft = TL_PAD_L + au.offset * pps;
       var aW = Math.max(28, aDur * pps);
       var aSel = state.selected && state.selected.type === 'audio' && state.selected.id === au.id;
       var barsHtml = '';
@@ -2826,14 +3114,14 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       }
       aHtml += '<div class="gv-audio-block' + (aSel ? ' is-selected' : '') + '" data-drag="audio-move" data-id="' + esc(au.id) + '" style="left:' + aLeft.toFixed(1) + 'px;width:' + aW.toFixed(1) + 'px">' +
         '<div class="gv-handle gv-handle-l" data-drag="audio-l" data-id="' + esc(au.id) + '"></div>' +
-        '<div class="gv-clip-top"><span class="gv-clip-name" style="font-size:10px">🎵 ' + esc(au.name) + '</span><span class="gv-mini-pill" style="font-size:9px">' + (au.muted ? '🔇' : Math.round(au.volume * 100) + '%') + '</span></div>' +
+        '<div class="gv-clip-top"><span class="gv-clip-name" style="font-size:10px">' + ICO.musicSm + '<span>' + esc(au.name) + '</span></span><span class="gv-mini-pill" style="font-size:9px">' + (au.muted ? ICO.muteSm : Math.round(au.volume * 100) + '%') + '</span></div>' +
         '<div class="gv-wave-bars">' + barsHtml + '</div>' +
         '<div class="gv-handle gv-handle-r" data-drag="audio-r" data-id="' + esc(au.id) + '"></div>' +
       '</div>';
     }
     laneA1.innerHTML = aHtml;
 
-    playheadEl.style.transform = 'translateX(' + (playhead * pps).toFixed(1) + 'px)';
+    playheadEl.style.transform = 'translateX(' + (TL_PAD_L + playhead * pps).toFixed(1) + 'px)';
   }
 
   /* ── Render Right Inspector ── */
@@ -2865,7 +3153,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       var volPct = Math.round(selClip.volume * 100);
       $('gvInVol').value = String(volPct);
       $('gvValVol').textContent = volPct + '%';
-      $('gvMuteClipBtn').textContent = selClip.muted ? '🔇' : '🔊';
+      $('gvMuteClipBtn').innerHTML = selClip.muted ? ICO.mute : ICO.vol;
 
       $('gvInBright').value = String(selClip.brightness);
       $('gvValBright').textContent = selClip.brightness + '%';
@@ -2879,12 +3167,16 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       $('gvValHue').textContent = selClip.hue + '°';
       $('gvInVig').value = String(selClip.vignette);
       $('gvValVig').textContent = selClip.vignette + '%';
-      $('gvInSharp').value = String(selClip.sharpness);
-      $('gvValSharp').textContent = selClip.sharpness < 0 ? ('+' + Math.abs(selClip.sharpness) + ' резк.') : (selClip.sharpness > 0 ? (selClip.sharpness + 'px блюр') : '0');
+      var crispVal = Math.round(Number(selClip.crispness) || 0);
+      var blurVal = Number(selClip.blur) || 0;
+      $('gvInCrisp').value = String(crispVal);
+      $('gvValCrisp').textContent = crispVal + '%';
+      $('gvInBlur').value = String(blurVal);
+      $('gvValBlur').textContent = (blurVal > 0 ? blurVal.toFixed(1) : '0') + ' px';
     }
 
     if (selAudio) {
-      $('gvSelAudioName').textContent = '🎵 ' + selAudio.name;
+      $('gvSelAudioName').textContent = selAudio.name;
       var maxOff = Math.max(60, Math.ceil(totalDuration + 15));
       $('gvInAudOffset').max = String(maxOff);
       $('gvInAudOffset').value = String(selAudio.offset.toFixed(1));
@@ -2898,7 +3190,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       var aVol = Math.round(selAudio.volume * 100);
       $('gvInAudVol').value = String(aVol);
       $('gvValAudVol').textContent = aVol + '%';
-      $('gvMuteAudioBtn').textContent = selAudio.muted ? '🔇' : '🔊';
+      $('gvMuteAudioBtn').innerHTML = selAudio.muted ? ICO.mute : ICO.vol;
       $('gvInAudFi').value = String(selAudio.fadeIn);
       $('gvValAudFi').textContent = selAudio.fadeIn.toFixed(1) + 's';
       $('gvInAudFo').value = String(selAudio.fadeOut);
@@ -3008,6 +3300,52 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     exportOverlay.classList.remove('is-active');
   }
 
+  function recordLastExport(blob, filename) {
+    if (!blob) return;
+    lastExport = { blob: blob, filename: filename, size: blob.size };
+    var card = $('gvLastExportCard');
+    var nameEl = $('gvLastExportName');
+    var sizeEl = $('gvLastExportSize');
+    var trBtn = $('gvTransportDropBtn');
+    if (nameEl) nameEl.textContent = filename;
+    if (sizeEl) sizeEl.textContent = fmtBytes(blob.size);
+    if (card) card.classList.add('is-visible');
+    if (trBtn) trBtn.classList.remove('gv-btn-hidden');
+  }
+
+  function sendLastExportToDrop(btnEl) {
+    if (!lastExport || !lastExport.blob) {
+      toast('Сначала экспортируйте видео, GIF или аудио', 'info');
+      return;
+    }
+    if (!window.STUDIO_HANDOFF || typeof window.STUDIO_HANDOFF.save !== 'function') {
+      toast('Модуль STUDIO_HANDOFF недоступен — передайте скачанный файл вручную', 'error');
+      return;
+    }
+    var prevHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerHTML = ICO.clock + '<span>Передача...</span>';
+    }
+    var meta = {
+      name: lastExport.filename,
+      mimeType: lastExport.blob.type || 'video/webm',
+      size: lastExport.blob.size,
+      source: 'studio-video'
+    };
+    Promise.resolve(window.STUDIO_HANDOFF.save('drop', lastExport.blob, meta))
+      .then(function () {
+        window.location.href = '/studio/drop?handoff=1';
+      })
+      .catch(function (err) {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerHTML = prevHtml;
+        }
+        toast('Не удалось передать в P2P Drop: ' + (err && err.message ? err.message : 'ошибка хранилища'), 'error');
+      });
+  }
+
   /* ── 1 & 2. Real-Time Compositing Video Export (Normal & Discord <9.5 MB) ── */
   function runVideoExport(discordMode) {
     if (isExporting) return;
@@ -3042,8 +3380,8 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     hudStatusEl.textContent = discordMode ? 'ЭКСПОРТ DISCORD' : 'ЭКСПОРТ ВИДЕО';
     var startWall = Date.now();
     var titleText = discordMode
-      ? ('🎯 Экспорт для Discord (' + dims.w + '×' + dims.h + ', ' + disc.videoKbps + ' kbps)')
-      : ('🎬 Экспорт видео (' + dims.w + '×' + dims.h + ', ' + fps + ' FPS)');
+      ? ('Экспорт для Discord (' + dims.w + '×' + dims.h + ', ' + disc.videoKbps + ' kbps)')
+      : ('Экспорт видео (' + dims.w + '×' + dims.h + ', ' + fps + ' FPS)');
     showExportProgress(titleText, 'Подготовка дорожек...', 0, startWall);
 
     // Pre-seek first clip cleanly before starting capture
@@ -3111,12 +3449,13 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
         var blob = new Blob(chunks, { type: codec.mime || 'video/webm' });
         var fname = (discordMode ? 'gigastudio-discord-' : 'gigastudio-video-') +
           dims.w + 'x' + dims.h + '.' + codec.ext;
+        recordLastExport(blob, fname);
         downloadBlob(blob, fname);
         if (discordMode) {
           var mb = (blob.size / (1024 * 1024)).toFixed(2);
           toast('Готово для Discord: ' + mb + ' МБ (' + fname + ')', blob.size < 10 * 1024 * 1024 ? 'success' : 'info');
         } else {
-          toast('Видео экспортировано: ' + fmtBytes(blob.size), 'success');
+          toast('Видео экспортировано: ' + fmtBytes(blob.size) + ' — доступно «В P2P Drop»', 'success');
         }
         seekTo(0);
       };
@@ -3350,7 +3689,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     ]));
 
     var frameIndex = 0;
-    var titleText = '🎞️ Кодирование GIF (' + gifW + '×' + gifH + ', ' + totalFrames + ' кадров)';
+    var titleText = 'Кодирование GIF (' + gifW + '×' + gifH + ', ' + totalFrames + ' кадров)';
     showExportProgress(titleText, 'Захват и квантование кадров...', 0, startWall);
 
     function nextGifFrame() {
@@ -3368,6 +3707,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
         hideExportProgress();
         hudStatusEl.textContent = 'ГОТОВ';
         var fname = 'gigastudio-' + gifW + 'x' + gifH + '.gif';
+        recordLastExport(blob, fname);
         downloadBlob(blob, fname);
         toast('GIF готов: ' + fmtBytes(blob.size), 'success');
         seekTo(playhead);
@@ -3430,6 +3770,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
         return;
       }
       var fname = 'gigastudio-frame-' + fmtShort(playhead).replace(':', '-') + '.png';
+      recordLastExport(blob, fname);
       downloadBlob(blob, fname);
       toast('Кадр сохранён: ' + dims.w + '×' + dims.h + ' (' + fmtBytes(blob.size) + ')', 'success');
     }, 'image/png');
@@ -3489,7 +3830,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     isExporting = true;
     exportAbort = false;
     var startWall = Date.now();
-    showExportProgress('🎵 Выгрузка аудио (WAV 16-bit)', 'Декодирование аудиодорожек...', 25, startWall);
+    showExportProgress('Выгрузка аудио (WAV 16-bit)', 'Декодирование аудиодорожек...', 25, startWall);
 
     // Ensure all referenced media assets have decoded AudioBuffers
     var decodeJobs = [];
@@ -3508,13 +3849,13 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
         hideExportProgress();
         return;
       }
-      showExportProgress('🎵 Выгрузка аудио (WAV 16-bit)', 'Сведение V1 + A1 в OfflineAudioContext...', 65, startWall);
+      showExportProgress('Выгрузка аудио (WAV 16-bit)', 'Сведение V1 + A1 в OfflineAudioContext...', 65, startWall);
       var sr = 44100;
       var totalSamples = Math.max(1, Math.ceil(totalDuration * sr));
       var offCtx = new OfflineAC(2, totalSamples, sr);
       var scheduledCount = 0;
 
-      // Schedule V1 clip audio
+      // Schedule V1 clip audio (duration is in context/output time: c.tlDur!)
       for (var ci = 0; ci < state.clips.length; ci++) {
         var c = state.clips[ci];
         if (c.muted || c.volume <= 0) continue;
@@ -3527,8 +3868,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
         g.gain.value = clamp(c.volume, 0, 2);
         src.connect(g);
         g.connect(offCtx.destination);
-        var srcDur = Math.max(0.02, c.trimOut - c.trimIn);
-        src.start(c.tlStart, c.trimIn, srcDur);
+        src.start(c.tlStart, c.trimIn, Math.max(0.02, c.tlDur));
         scheduledCount += 1;
       }
 
@@ -3572,6 +3912,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
         var wavBlob = encodeWav16Stereo(rendered);
         isExporting = false;
         hideExportProgress();
+        recordLastExport(wavBlob, 'gigastudio-audio.wav');
         downloadBlob(wavBlob, 'gigastudio-audio.wav');
         toast('Звук выгружен в WAV: ' + fmtBytes(wavBlob.size), 'success');
       }).catch(function () {
@@ -3599,7 +3940,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     dCanvas.height = h;
     var dCtx = dCanvas.getContext('2d', { alpha: false });
 
-    showExportProgress('✨ Синтез тестового клипа (6 сек)', 'Генерация HD-анимации и синт-бита...', 0, startWall);
+    showExportProgress('Синтез тестового клипа (6 сек)', 'Генерация HD-анимации и синт-бита...', 0, startWall);
 
     var ac = ensureAudioCtx();
     var streamTracks = dCanvas.captureStream(30).getVideoTracks().slice();
@@ -3660,7 +4001,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
         if (!state.texts.length) {
           state.texts.push({
             id: uid('t'),
-            text: 'GIGASTUDIO PRO 🎬',
+            text: 'GIGASTUDIO PRO',
             start: 0.4,
             end: 2.6,
             pos: 'bottom',
@@ -3671,7 +4012,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
           });
           state.texts.push({
             id: uid('t'),
-            text: 'ЖМИ S ЧТОБЫ РЕЗАТЬ ✂️',
+            text: 'НАЖМИ S ДЛЯ РАЗРЕЗА',
             start: 3.1,
             end: 5.5,
             pos: 'top',
@@ -3777,7 +4118,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       dCtx.fillStyle = pal[2];
       dCtx.fillText(fmtTimecode(t), w - 224, 73);
 
-      showExportProgress('✨ Синтез тестового клипа (6 сек)', 'Запись кадра ' + fmtTimecode(t) + ' / 00:06.00', (t / demoDur) * 100, startWall);
+      showExportProgress('Синтез тестового клипа (6 сек)', 'Запись кадра ' + fmtTimecode(t) + ' / 00:06.00', (t / demoDur) * 100, startWall);
       requestAnimationFrame(drawDemo);
     }
 
@@ -3822,7 +4163,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
 
   function clientXToTime(clientX) {
     var rect = tlWrap.getBoundingClientRect();
-    var relX = clientX - rect.left;
+    var relX = clientX - rect.left - TL_PAD_L;
     return Math.max(0, relX / getPxPerSec());
   }
 
@@ -4101,7 +4442,8 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       target.sepia = sel.sepia;
       target.hue = sel.hue;
       target.vignette = sel.vignette;
-      target.sharpness = sel.sharpness;
+      target.crispness = sel.crispness || 0;
+      target.blur = sel.blur || 0;
     }
     renderTimeline();
     renderFrame(playhead);
@@ -4226,7 +4568,8 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
   bindClipSlider('gvInSepia', 'sepia', null);
   bindClipSlider('gvInHue', 'hue', null);
   bindClipSlider('gvInVig', 'vignette', null);
-  bindClipSlider('gvInSharp', 'sharpness', null);
+  bindClipSlider('gvInCrisp', 'crispness', null);
+  bindClipSlider('gvInBlur', 'blur', null);
 
   $('gvSpeedPills').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-speed]');
@@ -4564,12 +4907,14 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
 
     pausePlayback();
     isRunningAi = true;
+    var langSel = $('gvWhisperLang');
+    var selectedLang = langSel ? langSel.value : 'russian';
     var wBtn = $('gvAiWhisperBtn');
     if (wBtn) {
       wBtn.disabled = true;
-      wBtn.textContent = '⏳ Расшифровка Whisper...';
+      wBtn.innerHTML = ICO.clock + '<span>Расшифровка...</span>';
     }
-    showAiProgress('🎙️ AI-Субтитры (Whisper локально)', 'Декодирование аудиодорожки...', 4);
+    showAiProgress('AI-Субтитры (Whisper локально)', 'Декодирование аудиодорожки...', 4);
 
     resolveAiAudioSource(true).then(function (src) {
       if (!src || !src.buffer) {
@@ -4577,7 +4922,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       }
       var targetBuf = sliceAudioBuffer(src.buffer, src.trimIn, src.trimOut);
       return window.STUDIO_AI.transcribeAudioBuffer(targetBuf, {
-        language: 'russian',
+        language: selectedLang,
         onProgress: function (p) {
           if (!p) return;
           var label = 'Расшифровка речи (Whisper)...';
@@ -4626,7 +4971,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
         renderTimeline();
         renderInspector();
         seekTo(added[0].start + 0.05);
-        toast('🎙️ Добавлено ' + added.length + ' AI-субтитров!', 'success');
+        toast('Добавлено AI-субтитров: ' + added.length, 'success');
       });
     }).catch(function (err) {
       toast('Ошибка AI-субтитров: ' + (err && err.message ? err.message : 'не удалось обработать аудио'), 'error');
@@ -4635,7 +4980,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       hideAiProgress();
       if (wBtn) {
         wBtn.disabled = false;
-        wBtn.textContent = '🎙️ AI-Субтитры (Whisper локально)';
+        wBtn.innerHTML = ICO.subtitles + '<span>AI-Субтитры</span>';
       }
     });
   }
@@ -4656,7 +5001,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       var pk = peaks[i];
       var pct = Math.round(clamp((Number(pk.score) || 0) * 100, 1, 100));
       html += '<button type="button" class="gv-peak-chip" data-peak-idx="' + i + '" title="Обрезать клип к хайлайту ' + fmtMmSs(pk.startSec) + '–' + fmtMmSs(pk.endSec) + '">' +
-        '<span>🔥 ' + fmtMmSs(pk.startSec) + '–' + fmtMmSs(pk.endSec) + '</span>' +
+        '<span class="gv-peak-label">' + ICO.zapSm + '<span>' + fmtMmSs(pk.startSec) + '–' + fmtMmSs(pk.endSec) + '</span></span>' +
         '<span class="gv-peak-score">пик ' + fmtMmSs(pk.peakSec) + ' · ' + pct + '%</span>' +
       '</button>';
     }
@@ -4681,7 +5026,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
     var pBtn = $('gvAiPeaksBtn');
     if (pBtn) {
       pBtn.disabled = true;
-      pBtn.textContent = '⏳ Анализ громкости...';
+      pBtn.innerHTML = ICO.clock + '<span>Анализ громкости...</span>';
     }
 
     decodeAssetAudio(asset).then(function (buf) {
@@ -4695,7 +5040,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       if (!peaks.length) {
         toast('Явных пиков громкости не найдено (тихая дорожка)', 'warn');
       } else {
-        toast('⚡ Найдено хайлайтов: ' + peaks.length + ' — кликните по моменту!', 'success');
+        toast('Найдено хайлайтов: ' + peaks.length + ' — кликните по моменту', 'success');
       }
     }).catch(function (err) {
       toast((err && err.message) || 'Не удалось проанализировать звук клипа', 'error');
@@ -4703,7 +5048,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       isRunningAi = false;
       if (pBtn) {
         pBtn.disabled = false;
-        pBtn.textContent = '⚡ Найти хайлайты по громкости';
+        pBtn.innerHTML = ICO.zap + '<span>Найти хайлайты по громкости</span>';
       }
     });
   }
@@ -4751,7 +5096,7 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       renderTimeline();
       renderInspector();
       seekTo(clip.tlStart);
-      toast('🔥 Хайлайт ' + fmtMmSs(nextIn) + '–' + fmtMmSs(nextOut) + (switchedShorts ? ' · 9:16 Shorts' : ''), 'success');
+      toast('Хайлайт ' + fmtMmSs(nextIn) + '–' + fmtMmSs(nextOut) + (switchedShorts ? ' · 9:16 Shorts' : ''), 'success');
     });
   }
 
@@ -4778,6 +5123,17 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
   $('gvExportPngBtn').addEventListener('click', runPngSnapshot);
   $('gvExportWavBtn').addEventListener('click', runWavExport);
   $('gvExpCancelBtn').addEventListener('click', function () { exportAbort = true; });
+  if ($('gvSendDropBtn')) {
+    $('gvSendDropBtn').addEventListener('click', function () { sendLastExportToDrop($('gvSendDropBtn')); });
+  }
+  if ($('gvTransportDropBtn')) {
+    $('gvTransportDropBtn').addEventListener('click', function () { sendLastExportToDrop($('gvTransportDropBtn')); });
+  }
+  if ($('gvRedownloadBtn')) {
+    $('gvRedownloadBtn').addEventListener('click', function () {
+      if (lastExport && lastExport.blob) downloadBlob(lastExport.blob, lastExport.filename);
+    });
+  }
 
   // Timeline Zoom
   zoomRange.addEventListener('input', function () {
@@ -4887,6 +5243,16 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
   });
 
   /* ── Boot & Cross-Tool Handoff ── */
+  function clearHandoffQueryParam() {
+    try {
+      var u = new URL(location.href);
+      if (u.searchParams.has('handoff')) {
+        u.searchParams.delete('handoff');
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      }
+    } catch (_e) {}
+  }
+
   function checkVideoHandoff() {
     if (!window.STUDIO_HANDOFF || typeof window.STUDIO_HANDOFF.consume !== 'function') return;
     window.STUDIO_HANDOFF.consume('video').then(function (item) {
@@ -4894,6 +5260,27 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
       var blob = item.data;
       var meta = item.meta && typeof item.meta === 'object' ? item.meta : {};
       var mime = (typeof meta.mimeType === 'string' && meta.mimeType) || blob.type || 'video/webm';
+      var isAudio = meta.kind === 'audio' ||
+        mime.indexOf('audio/') === 0 ||
+        (typeof meta.name === 'string' && /\.(wav|mp3|ogg|m4a|flac|aac)$/i.test(meta.name));
+
+      if (isAudio) {
+        var aExt = mime.indexOf('ogg') !== -1 ? 'ogg' : (mime.indexOf('mpeg') !== -1 ? 'mp3' : 'wav');
+        var aName = (typeof meta.name === 'string' && meta.name.trim()) ? meta.name.trim() : ('studio-audio.' + aExt);
+        var aFile = (blob instanceof File && blob.name) ? blob : new File([blob], aName, { type: mime });
+        probeAudioAsset(aFile).then(function (asset) {
+          mediaBin.push(asset);
+          mediaById[asset.id] = asset;
+          renderMediaBin();
+          addAudioToTimeline(asset.id);
+          toast('Аудиодорожка загружена в Видеомонтаж (A1)', 'success');
+          clearHandoffQueryParam();
+        }).catch(function (err) {
+          toast('Не удалось загрузить аудио: ' + (err && err.message ? err.message : 'ошибка формата'), 'error');
+        });
+        return;
+      }
+
       var ext = mime.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
       var rawName = (typeof meta.name === 'string' && meta.name.trim()) ? meta.name.trim() : ('studio-record.' + ext);
       var file = (blob instanceof File && blob.name) ? blob : new File([blob], rawName, { type: mime });
@@ -4903,14 +5290,8 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
         mediaById[asset.id] = asset;
         renderMediaBin();
         addClipToTimeline(asset.id);
-        toast('⏺️ Запись загружена в Видеомонтаж!', 'success');
-        try {
-          var u = new URL(location.href);
-          if (u.searchParams.has('handoff')) {
-            u.searchParams.delete('handoff');
-            history.replaceState(null, '', u.pathname + u.search + u.hash);
-          }
-        } catch (_e) {}
+        toast('Запись загружена в Видеомонтаж', 'success');
+        clearHandoffQueryParam();
       }).catch(function (err) {
         toast('Не удалось загрузить запись: ' + (err && err.message ? err.message : 'ошибка формата'), 'error');
       });

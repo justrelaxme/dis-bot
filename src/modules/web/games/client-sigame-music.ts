@@ -110,6 +110,8 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     'box-shadow:0 0 24px rgba(236,72,153,0.16),inset 0 1px 0 rgba(255,255,255,0.12)}' +
     '.sig-music-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
     '.sig-music-form input{flex:1;min-width:210px}' +
+    '.sig-ico{width:14px;height:14px;flex-shrink:0;display:inline-block;vertical-align:-2px}' +
+    '.sig-media-status{padding:7px 12px;border-radius:10px;background:rgba(251,113,133,0.14);border:1px solid rgba(251,113,133,0.45);color:#fecdd3;font-size:12px;font-weight:700;text-align:center}' +
     '.sig-spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:sigSpin 0.7s linear infinite;vertical-align:-2px;margin-right:6px}' +
     '@keyframes sigSpin{to{transform:rotate(360deg)}}' +
     '.sig-studio-banner{position:relative;overflow:hidden;padding:12px 16px;border-radius:14px;' +
@@ -296,10 +298,36 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     { id: 'siq', label: 'Загруженные .siq' },
   ];
 
+  var SIG_ICON_PATHS = {
+    play: '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/>',
+    search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    refresh: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
+    bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+    spark: '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>',
+    skip: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
+    scale: '<line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M5 7l-3 7h6l-3-7z"/><path d="M19 7l-3 7h6l-3-7z"/><line x1="8" y1="21" x2="16" y2="21"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',
+    layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    flame: '<path d="M12 2c.5 4-3 6-3 10a5 5 0 0 0 10 0c0-3-2-5.5-3.5-7.5-.3 1.8-1.5 2.5-2.5 2.5 0-2-.2-3.8-1-5z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
+    coins: '<circle cx="9" cy="9" r="6"/><path d="M15 9a6 6 0 1 1-6 6"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
+    volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>',
+    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+  };
+
+  function sigIcon(name) {
+    var path = SIG_ICON_PATHS[name] || SIG_ICON_PATHS.play;
+    return '<svg class="sig-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  }
+
   var COMM_SORTS = [
-    { id: 'popular', label: '🔥 Популярные' },
-    { id: 'newest', label: '🆕 Новые' },
-    { id: 'small', label: '⚡ Лёгкие' },
+    { id: 'popular', icon: 'flame', label: 'Популярные' },
+    { id: 'newest', icon: 'clock', label: 'Новые' },
+    { id: 'small', icon: 'bolt', label: 'Лёгкие' },
   ];
 
   var COMM_QUICK_CHIPS = ['Аниме', 'Дота', 'Мемы', 'Фильмы', 'Музыка', 'Игры', 'Геншин', 'CS2'];
@@ -453,13 +481,13 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     if (commError) {
       return '<div class="sig-comm-state" style="border-color:rgba(251,113,133,0.45)">' +
         '<div style="color:#fecdd3;font-weight:700">' + API.esc(commError) + '</div>' +
-        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigCommRetryBtn">🔄 Повторить поиск</button>' +
+        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigCommRetryBtn">' + sigIcon('refresh') + ' Повторить поиск</button>' +
       '</div>';
     }
     if (!commItems.length) {
       return '<div class="sig-comm-state">' +
         '<div>По запросу ничего не найдено (отображаются паки до 32 МБ)</div>' +
-        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigCommResetBtn">🔥 Показать популярные паки</button>' +
+        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigCommResetBtn">' + sigIcon('flame') + ' Показать популярные паки</button>' +
       '</div>';
     }
 
@@ -488,11 +516,11 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
       if (isImporting) {
         btnHtml = '<span class="sig-spin"></span>Скачиваем .siq...';
       } else if (isSelected) {
-        btnHtml = '✓ Выбран в комнате';
+        btnHtml = sigIcon('check') + ' Выбран в комнате';
       } else if (hasImported) {
-        btnHtml = '✓ Выбрать загруженный';
+        btnHtml = sigIcon('check') + ' Выбрать загруженный';
       } else {
-        btnHtml = '⚡ Загрузить и выбрать';
+        btnHtml = sigIcon('bolt') + ' Загрузить и выбрать';
       }
 
       return '<div class="sig-comm-card' + (isSelected ? ' selected' : '') + '">' +
@@ -533,7 +561,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     var searchBtn = root.querySelector('#sigCommSearchBtn');
     if (searchBtn) {
       searchBtn.disabled = commLoading;
-      searchBtn.innerHTML = commLoading ? '<span class="sig-spin"></span>Ищем...' : '🔍 Найти';
+      searchBtn.innerHTML = commLoading ? '<span class="sig-spin"></span>Ищем...' : (sigIcon('search') + ' Найти');
     }
 
     root.querySelectorAll('[data-sig-comm-sort]').forEach(function (ch) {
@@ -608,7 +636,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     })
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (data) {
-          if (!res.ok || (data && data.ok === false)) {
+          if (!res.ok || (data && (data.ok === false || data.unavailable || data.error))) {
             throw new Error((data && data.error) || ('Ошибка каталога (' + res.status + ')'));
           }
           return data;
@@ -748,16 +776,20 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     var url = API.esc(q.mediaUrl);
     var volPct = Math.round(savedVol * 100);
     if (q.mediaType === 'image') {
-      return '<div class="sig-media-box"><img class="sig-media-img" src="' + url + '" alt="Медиа вопроса"></div>';
+      return '<div class="sig-media-box">' +
+        '<img class="sig-media-img" id="sigMediaImg" src="' + url + '" alt="Медиа вопроса">' +
+        '<div class="sig-media-status hidden" id="sigMediaStatus"></div>' +
+      '</div>';
     }
     var autoAttr = shouldAutoplay ? ' autoplay' : '';
     var volControl =
       '<div class="sig-vol-bar">' +
-        '<span>🔊 Громкость</span>' +
+        '<span style="display:inline-flex;align-items:center;gap:5px">' + sigIcon('volume') + ' Громкость</span>' +
         '<input type="range" id="sigVolRange" min="0" max="100" value="' + volPct + '">' +
         '<span id="sigVolLabel" style="font-family:var(--mono);min-width:34px;text-align:right">' + volPct + '%</span>' +
-        '<button type="button" class="p-btn p-btn-gold p-btn-sm hidden" id="sigMediaPlayBtn">▶️ Включить</button>' +
-      '</div>';
+        '<button type="button" class="p-btn p-btn-gold p-btn-sm hidden" id="sigMediaPlayBtn">' + sigIcon('play') + ' Включить</button>' +
+      '</div>' +
+      '<div class="sig-media-status hidden" id="sigMediaStatus"></div>';
     if (q.mediaType === 'audio') {
       return '<div class="sig-media-box">' +
         '<audio class="sig-media-audio" id="sigMediaEl" controls playsinline' + autoAttr + ' src="' + url + '"></audio>' +
@@ -774,6 +806,19 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function bindMediaControls(root, shouldAutoplay) {
+    var imgEl = root.querySelector('#sigMediaImg');
+    var statusEl = root.querySelector('#sigMediaStatus');
+    if (imgEl) {
+      imgEl.addEventListener('error', function () {
+        imgEl.style.display = 'none';
+        if (statusEl) {
+          statusEl.textContent = 'Изображение вопроса не удалось загрузить — внешний источник недоступен.';
+          statusEl.classList.remove('hidden');
+        }
+        API.toast('Изображение вопроса не загрузилось — внешний источник недоступен.');
+      });
+    }
+
     var mediaEl = root.querySelector('#sigMediaEl');
     var volRange = root.querySelector('#sigVolRange');
     var volLabel = root.querySelector('#sigVolLabel');
@@ -781,6 +826,66 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     if (!mediaEl) return;
 
     mediaEl.volume = savedVol;
+    var hadMediaErr = false;
+    var warnedThisEl = false;
+    var stallTimer = 0;
+
+    function clearStallTimer() {
+      if (stallTimer) {
+        clearTimeout(stallTimer);
+        stallTimer = 0;
+      }
+    }
+
+    function showMediaWarn(inlineText, toastText) {
+      if (statusEl) {
+        statusEl.textContent = inlineText;
+        statusEl.classList.remove('hidden');
+      }
+      if (playBtn) {
+        playBtn.innerHTML = sigIcon('refresh') + ' Повторить';
+        playBtn.classList.remove('hidden');
+      }
+      if (!warnedThisEl) {
+        warnedThisEl = true;
+        API.toast(toastText);
+      }
+    }
+
+    function clearMediaWarn() {
+      clearStallTimer();
+      hadMediaErr = false;
+      if (statusEl) statusEl.classList.add('hidden');
+    }
+
+    mediaEl.addEventListener('error', function () {
+      if (!mediaEl.getAttribute('src')) return;
+      clearStallTimer();
+      hadMediaErr = true;
+      showMediaWarn(
+        'Медиафайл не удалось загрузить — внешний превью-источник недоступен. Можно нажать «Повторить» или пропустить вопрос.',
+        'Медиа вопроса не загрузилось — внешний источник недоступен.'
+      );
+    });
+
+    function onMediaStalled() {
+      if (!mediaEl.getAttribute('src') || mediaEl.paused || mediaEl.ended || hadMediaErr) return;
+      clearStallTimer();
+      stallTimer = setTimeout(function () {
+        if (!mediaEl.isConnected || mediaEl.paused || mediaEl.ended || mediaEl.readyState >= 3) return;
+        showMediaWarn(
+          'Загрузка медиа задерживается — нажми «Повторить» для перезапуска потока.',
+          'Медиа вопроса грузится слишком медленно — попробуй нажать «Повторить».'
+        );
+      }, 4500);
+    }
+
+    mediaEl.addEventListener('stalled', onMediaStalled);
+    mediaEl.addEventListener('waiting', onMediaStalled);
+    mediaEl.addEventListener('playing', clearMediaWarn);
+    mediaEl.addEventListener('canplay', clearMediaWarn);
+    mediaEl.addEventListener('pause', clearStallTimer);
+    mediaEl.addEventListener('ended', clearStallTimer);
 
     if (volRange) {
       volRange.addEventListener('input', function () {
@@ -804,9 +909,16 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     if (playBtn) {
       playBtn.addEventListener('click', function () {
         mediaEl.volume = savedVol;
+        if (hadMediaErr) {
+          hadMediaErr = false;
+          try { mediaEl.load(); } catch (err) {}
+        }
         var pr = mediaEl.play();
         if (pr && pr.then) {
-          pr.then(function () { playBtn.classList.add('hidden'); }).catch(function () {});
+          pr.then(function () {
+            clearMediaWarn();
+            playBtn.classList.add('hidden');
+          }).catch(function () {});
         } else {
           playBtn.classList.add('hidden');
         }
@@ -818,11 +930,17 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         var p = mediaEl.play();
         if (p && p.catch) {
           p.catch(function () {
-            if (playBtn) playBtn.classList.remove('hidden');
+            if (playBtn) {
+              playBtn.innerHTML = sigIcon('play') + ' Включить';
+              playBtn.classList.remove('hidden');
+            }
           });
         }
       } catch (err) {
-        if (playBtn) playBtn.classList.remove('hidden');
+        if (playBtn) {
+          playBtn.innerHTML = sigIcon('play') + ' Включить';
+          playBtn.classList.remove('hidden');
+        }
       }
     }
   }
@@ -945,7 +1063,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         API.toast((err && err.message) || 'Не удалось загрузить .siq по ссылке.');
         if (btn && btn.isConnected) {
           btn.disabled = false;
-          btn.textContent = '🔗 Импортировать';
+          btn.innerHTML = sigIcon('link') + ' Импортировать';
         }
       });
   }
@@ -988,7 +1106,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         API.toast((err && err.message) || 'Не удалось сгенерировать музыкальный пак.');
         if (btn && btn.isConnected) {
           btn.disabled = false;
-          btn.textContent = '✨ Сгенерировать пак (25 треков)';
+          btn.innerHTML = sigIcon('spark') + ' Сгенерировать пак (25 треков)';
         }
       });
   }
@@ -1104,27 +1222,27 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         '<div class="sig-episode-cta">' +
           (isHost
-            ? '<button type="button" class="sig-air-btn" id="sigStartBtn">▶ В ЭФИР</button>'
-            : '<span class="p-badge" style="border-color:#facc15;color:#fef08a;padding:9px 14px;font-size:12px">👑 Ждём команду «В ЭФИР»</span>') +
+            ? '<button type="button" class="sig-air-btn" id="sigStartBtn">' + sigIcon('play') + ' В ЭФИР</button>'
+            : '<span class="p-badge" style="border-color:#facc15;color:#fef08a;padding:9px 14px;font-size:12px">Ждём команду «В ЭФИР»</span>') +
         '</div>' +
       '</div>' +
 
       '<div class="p-card p-card-glow" style="display:flex;flex-direction:column;gap:14px">' +
         '<div class="sig-catalog-wrap">' +
           '<div class="sig-pack-tabs" role="tablist" aria-label="Каталоги паков">' +
-            '<button type="button" role="tab" class="sig-pack-tab' + (packTab === 'local' ? ' active' : '') + '" data-sig-tab="local" aria-selected="' + (packTab === 'local' ? 'true' : 'false') + '">📚 Наши паки (10+)</button>' +
-            '<button type="button" role="tab" class="sig-pack-tab' + (packTab === 'community' ? ' active' : '') + '" data-sig-tab="community" aria-selected="' + (packTab === 'community' ? 'true' : 'false') + '">🌐 Каталог сообщества (10 900+ паков)</button>' +
+            '<button type="button" role="tab" class="sig-pack-tab' + (packTab === 'local' ? ' active' : '') + '" data-sig-tab="local" aria-selected="' + (packTab === 'local' ? 'true' : 'false') + '">' + sigIcon('layers') + ' Наши паки (10+)</button>' +
+            '<button type="button" role="tab" class="sig-pack-tab' + (packTab === 'community' ? ' active' : '') + '" data-sig-tab="community" aria-selected="' + (packTab === 'community' ? 'true' : 'false') + '">' + sigIcon('globe') + ' Каталог сообщества (10 900+ паков)</button>' +
           '</div>' +
 
           '<div class="sig-catalog-wrap' + (packTab === 'local' ? '' : ' hidden') + '" id="sigLocalPane">' +
             '<div class="p-between" style="gap:8px">' +
-              '<span class="p-label" style="margin:0">📦 Каталог паков (<span id="sigPackCount">' + countText + '</span>)</span>' +
+              '<span class="p-label" style="margin:0">Каталог паков (<span id="sigPackCount">' + countText + '</span>)</span>' +
               '<span style="font-size:11px;color:#9eb2cf">' + (isHost ? 'Выбери пак кликом' : 'Обзор паков комнаты') + '</span>' +
             '</div>' +
             '<div class="sig-toolbar">' +
               '<div class="sig-search-row">' +
                 '<div class="sig-search-box">' +
-                  '<span class="sig-search-ico">🔍</span>' +
+                  '<span class="sig-search-ico">' + sigIcon('search') + '</span>' +
                   '<input class="p-input" id="sigPackSearch" type="text" maxlength="64" placeholder="Поиск паков по названию, теме или тегу (Аниме, CS2, Рок, Мемы...)" value="' + API.esc(packSearch) + '" autocomplete="off">' +
                   '<button type="button" class="sig-search-clr' + (packSearch ? '' : ' hidden') + '" id="sigSearchClearBtn" aria-label="Очистить поиск">✕</button>' +
                 '</div>' +
@@ -1143,25 +1261,25 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
 
           '<div class="sig-comm-pane' + (packTab === 'community' ? '' : ' hidden') + '" id="sigCommPane">' +
             '<div class="p-between" style="gap:8px;flex-wrap:wrap">' +
-              '<span class="p-label" style="margin:0;color:#bae6fd">🌐 Живой каталог FirePacks</span>' +
+              '<span class="p-label" style="margin:0;color:#bae6fd">Живой каталог FirePacks</span>' +
               '<span class="sig-comm-stat" id="sigCommMeta">' + commMetaHtml() + '</span>' +
             '</div>' +
             '<div class="sig-toolbar">' +
               '<form class="sig-search-row" id="sigCommSearchForm">' +
                 '<div class="sig-search-box">' +
-                  '<span class="sig-search-ico">🔍</span>' +
+                  '<span class="sig-search-ico">' + sigIcon('search') + '</span>' +
                   '<input class="p-input" id="sigCommSearch" type="text" maxlength="80" placeholder="Поиск среди 10 900+ .siq паков (Аниме, Дота, Мемы, Фильмы...)" value="' + API.esc(commQuery) + '" autocomplete="off">' +
                   '<button type="button" class="sig-search-clr' + (commQuery ? '' : ' hidden') + '" id="sigCommClearBtn" aria-label="Очистить поиск">✕</button>' +
                 '</div>' +
-                '<button type="submit" class="p-btn p-btn-gold" id="sigCommSearchBtn"' + (commLoading ? ' disabled' : '') + '>' +
-                  (commLoading ? '<span class="sig-spin"></span>Ищем...' : '🔍 Найти') +
+                '<button type="submit" class="p-btn p-btn-gold" id="sigCommSearchBtn" style="white-space:nowrap;flex-shrink:0"' + (commLoading ? ' disabled' : '') + '>' +
+                  (commLoading ? '<span class="sig-spin"></span>Ищем...' : (sigIcon('search') + ' Найти')) +
                 '</button>' +
               '</form>' +
               '<div class="sig-comm-subbar">' +
                 '<div class="sig-chips" id="sigCommSortChips">' +
                   COMM_SORTS.map(function (st) {
                     var act = commSort === st.id ? ' active' : '';
-                    return '<button type="button" class="sig-chip' + act + '" data-sig-comm-sort="' + st.id + '">' + st.label + '</button>';
+                    return '<button type="button" class="sig-chip' + act + '" data-sig-comm-sort="' + st.id + '" style="display:inline-flex;align-items:center;gap:5px">' + sigIcon(st.icon) + ' ' + st.label + '</button>';
                   }).join('') +
                 '</div>' +
                 (!isHost ? '<span style="font-size:11px;color:#9eb2cf">Загружать паки может только хост</span>' : '') +
@@ -1181,11 +1299,11 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
 
         (isHost
           ? '<details class="p-rules-drawer sig-import-drawer" id="sigImportDrawer"' + (openImport ? ' open' : '') + '>' +
-              '<summary>📂 Загрузить .siq (файл / URL) или 🎵 Сгенерировать 25 муз-треков</summary>' +
+              '<summary>Загрузить .siq (файл / URL) или сгенерировать 25 муз-треков</summary>' +
               '<div class="p-rules-drawer-body">' +
                 '<div class="sig-dropzone' + (uploadingSiq ? ' uploading' : '') + '" id="sigDropZone">' +
                   '<input type="file" id="sigSiqInput" accept=".siq,.zip">' +
-                  '<div style="font-size:24px">📂</div>' +
+                  '<div style="color:#facc15">' + sigIcon('upload') + '</div>' +
                   '<div style="font-family:var(--display);font-size:13px;font-weight:700;color:#fef08a" id="sigUploadStatus">' +
                     API.esc(uploadStatusText || 'Перетащи сюда свой .siq пак или нажми для выбора файла') +
                   '</div>' +
@@ -1193,11 +1311,11 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
                 '</div>' +
 
                 '<div class="sig-url-bar">' +
-                  '<span class="p-label" style="margin:0;color:#bae6fd">🔗 Загрузить .siq по ссылке (URL)</span>' +
+                  '<span class="p-label" style="margin:0;color:#bae6fd">Загрузить .siq по ссылке (URL)</span>' +
                   '<form class="sig-url-form" id="sigUrlForm">' +
                     '<input class="p-input" id="sigUrlInput" type="url" maxlength="512" placeholder="https://example.com/pack.siq — прямая ссылка на .siq архив" value="' + API.esc(siqUrlDraft) + '" autocomplete="off">' +
-                    '<button type="submit" class="p-btn p-btn-primary" id="sigImportUrlBtn"' + (importingUrl ? ' disabled' : '') + '>' +
-                      (importingUrl ? '<span class="sig-spin"></span>Скачиваем...' : '🔗 Импортировать') +
+                    '<button type="submit" class="p-btn p-btn-primary" id="sigImportUrlBtn" style="white-space:nowrap;flex-shrink:0"' + (importingUrl ? ' disabled' : '') + '>' +
+                      (importingUrl ? '<span class="sig-spin"></span>Скачиваем...' : (sigIcon('link') + ' Импортировать')) +
                     '</button>' +
                   '</form>' +
                 '</div>' +
@@ -1205,21 +1323,21 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
                 '<div class="sig-music-gen">' +
                   '<div class="p-between" style="gap:8px;flex-wrap:wrap">' +
                     '<div>' +
-                      '<div style="font-family:var(--display);font-size:13.5px;font-weight:800;color:#fff">🎵 Авто-музыкальный пак (25 живых треков)</div>' +
+                      '<div style="font-family:var(--display);font-size:13.5px;font-weight:800;color:#fff">Авто-музыкальный пак (25 живых треков)</div>' +
                       '<div style="font-size:11px;color:#e9d5ff;margin-top:2px">5 тем × 5 вопросов (100–500) с настоящими 30-секундными аудио-превью iTunes!</div>' +
                     '</div>' +
                     '<span class="sig-pack-tag music">LIVE AUDIO</span>' +
                   '</div>' +
                   '<form class="sig-music-form" id="sigMusicGenForm">' +
                     '<input class="p-input" id="sigMusicQueryInput" maxlength="80" placeholder="Пусто = Микс 5 жанров, или впиши артиста: Король и Шут / Аниме / Рок" value="' + API.esc(musicQueryDraft) + '" autocomplete="off">' +
-                    '<button type="submit" class="p-btn p-btn-gold" id="sigGenMusicBtn"' + (generatingMusicPack ? ' disabled' : '') + '>' +
-                      (generatingMusicPack ? '<span class="sig-spin"></span>Подбираем 25 треков...' : '✨ Сгенерировать пак (25 треков)') +
+                    '<button type="submit" class="p-btn p-btn-gold" id="sigGenMusicBtn" style="white-space:nowrap;flex-shrink:0"' + (generatingMusicPack ? ' disabled' : '') + '>' +
+                      (generatingMusicPack ? '<span class="sig-spin"></span>Подбираем 25 треков...' : (sigIcon('spark') + ' Сгенерировать пак (25 треков)')) +
                     '</button>' +
                   '</form>' +
                 '</div>' +
               '</div>' +
             '</details>'
-          : '<div class="p-badge" style="justify-content:center;padding:8px 12px">📂 Хост комнаты может выбрать пак, сгенерировать 25 муз-треков или загрузить .siq</div>') +
+          : '<div class="p-badge" style="justify-content:center;padding:8px 12px">Хост комнаты может выбрать пак, сгенерировать 25 муз-треков или загрузить .siq</div>') +
 
         '<details class="p-rules-drawer" id="sigRulesDrawer"' + (rulesDrawerOpen ? ' open' : '') + '>' +
           '<summary>' + API.esc(rulesSummary) + '</summary>' +
@@ -1580,7 +1698,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '</div>' +
           '<div class="p-row">' +
             timerHtml(g.phaseEndsAtMs) +
-            (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigSkipBtn">⏭️ Пропустить</button>' : '') +
+            (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigSkipBtn">' + sigIcon('skip') + ' Пропустить</button>' : '') +
           '</div>' +
         '</div>' +
         '<div class="sig-progress"><div class="sig-progress-fill" id="sigTimeBar" style="width:' + computeProgressPct(g) + '%"></div></div>' +
@@ -1637,7 +1755,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '</div>' +
           '<div class="p-row">' +
             timerHtml(g.phaseEndsAtMs) +
-            (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigSkipBtn">⏭️ Пропустить</button>' : '') +
+            (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigSkipBtn">' + sigIcon('skip') + ' Пропустить</button>' : '') +
           '</div>' +
         '</div>' +
         '<div class="sig-progress"><div class="sig-progress-fill" id="sigTimeBar" style="width:' + computeProgressPct(g) + '%"></div></div>' +
@@ -1655,9 +1773,9 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
                   '<input type="number" class="p-input" id="sigStakeNum" min="' + range.min + '" max="' + range.max + '" value="' + stakeDraft + '" style="width:140px;text-align:center;font-family:var(--mono)">' +
                   '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-sig-quick="' + range.min + '">Мин (' + range.min + ')</button>' +
                   '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-sig-quick="' + defaultAmt + '">Номинал (' + defaultAmt + ')</button>' +
-                  '<button type="button" class="p-btn p-btn-red p-btn-sm" data-sig-quick="' + range.max + '">🔥 Ва-банк (' + range.max + ')</button>' +
+                  '<button type="button" class="p-btn p-btn-red p-btn-sm" data-sig-quick="' + range.max + '">' + sigIcon('flame') + ' Ва-банк (' + range.max + ')</button>' +
                 '</div>' +
-                '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="sigPlaceStakeBtn">💰 Сделать ставку!</button>' +
+                '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="sigPlaceStakeBtn">' + sigIcon('coins') + ' Сделать ставку!</button>' +
               '</div>'
             : '<span class="p-badge" style="padding:8px 14px;font-size:13px">⏳ ' + API.esc(chooserLabel) + ' выбирает размер ставки...</span>') +
         '</div>' +
@@ -1768,7 +1886,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '</div>' +
           '<div class="p-row">' +
             timerHtml(g.phaseEndsAtMs) +
-            (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigSkipBtn">⏭️ Пропустить</button>' : '') +
+            (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigSkipBtn">' + sigIcon('skip') + ' Пропустить</button>' : '') +
           '</div>' +
         '</div>' +
         '<div class="sig-progress"><div class="sig-progress-fill" id="sigTimeBar" style="width:' + computeProgressPct(g) + '%"></div></div>' +
@@ -1842,8 +1960,8 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
               '<b style="color:#fef08a">⚖️ Спорный ответ?</b> Игрок <b>' + API.esc(appeal.targetPlayerName) + '</b> ответил «<b>' + API.esc(appeal.answerText) + '</b>».' +
             '</div>' +
             (appeal.canVote
-              ? '<button type="button" class="p-btn p-btn-gold p-btn-sm" id="sigAppealBtn">⚖️ Засчитать спорный ответ (' + votesCount + '/' + needed + ')</button>'
-              : '<span class="p-badge" style="border-color:#34d399;color:#bbf7d0">✅ Голос учтён (' + votesCount + '/' + needed + ')</span>') +
+              ? '<button type="button" class="p-btn p-btn-gold p-btn-sm" id="sigAppealBtn">' + sigIcon('scale') + ' Засчитать спорный ответ (' + votesCount + '/' + needed + ')</button>'
+              : '<span class="p-badge" style="border-color:#34d399;color:#bbf7d0">' + sigIcon('check') + ' Голос учтён (' + votesCount + '/' + needed + ')</span>') +
           '</div>';
       }
     }
@@ -1964,7 +2082,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         (isHost
           ? '<div class="p-row" style="justify-content:center;padding-top:8px">' +
-              '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="sigRematchBtn">🔄 Реванш</button>' +
+              '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="sigRematchBtn">' + sigIcon('refresh') + ' Реванш</button>' +
               '<button type="button" class="p-btn p-btn-ghost p-btn-lg" id="sigLobbyBtn">В лобби</button>' +
             '</div>'
           : '<div style="text-align:center"><span class="p-badge">👑 Ждём решение хоста</span></div>') +
@@ -2148,62 +2266,80 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
   if (!API) return;
 
   API.injectStyle('musExtraCss',
+    /* ── Hi-Fi Vinyl Club Palette (Obsidian Charcoal + Warm Champagne Gold + Deep Ruby) ── */
+    'body[data-game="music"]{--bg:#0b090c;--ac:#e2b866 !important;--ac2:#b91c42 !important;--ink:#f7f1e8;--muted:#b9a99d;--line:rgba(212,162,76,0.34);--panel:rgba(20,16,19,0.92);--hud-bg:rgba(16,13,16,0.92);--hud-border:rgba(212,162,76,0.38)}' +
+    'body[data-game="music"] .mus-sun{background:radial-gradient(circle at 50% 42%,rgba(226,184,102,0.22),rgba(185,28,66,0.16) 52%,transparent 76%) !important;box-shadow:none !important;opacity:0.65}' +
+    'body[data-game="music"] .mus-grid{background-image:linear-gradient(to right,rgba(212,162,76,0.14) 1px,transparent 1px),linear-gradient(to bottom,rgba(185,28,66,0.14) 1px,transparent 1px) !important;opacity:0.28}' +
+    'body[data-game="music"] .mus-horizon{background:linear-gradient(90deg,transparent,rgba(212,162,76,0.5),rgba(185,28,66,0.55),rgba(212,162,76,0.5),transparent) !important;box-shadow:0 0 24px rgba(212,162,76,0.28) !important}' +
+    'body[data-game="music"] .mh-mus-eq i{background:linear-gradient(180deg,#f5deb0,#d4a24c,#9f1239) !important}' +
+    '.mus-ico{width:15px;height:15px;flex-shrink:0;display:inline-block;vertical-align:-2px}' +
+    '.mus-ico-lg{width:22px;height:22px;flex-shrink:0;display:inline-block}' +
+    '.mus-spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,0.28);border-top-color:currentColor;border-radius:50%;animation:musSpin 0.72s linear infinite;flex-shrink:0}' +
     '.mus-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}' +
-    '.mus-preset-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;' +
-    'border-radius:15px;border:2px solid rgba(255,255,255,0.16);color:#fff;cursor:pointer;text-align:left;' +
-    'transition:transform 0.13s,box-shadow 0.16s,border-color 0.16s,filter 0.14s}' +
-    '.mus-preset-card:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 12px 26px rgba(0,0,0,0.4)}' +
-    '.mus-preset-card.active{border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,0.42),0 14px 30px rgba(0,0,0,0.42)}' +
+    '.mus-preset-card{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 15px;' +
+    'border-radius:14px;border:1.5px solid rgba(212,162,76,0.24);color:#f7f1e8;cursor:pointer;text-align:left;' +
+    'background:linear-gradient(155deg,#1d171c 0%,#120e12 100%);' +
+    'box-shadow:inset 0 1px 0 rgba(245,222,176,0.1),0 8px 22px rgba(0,0,0,0.44);' +
+    'transition:transform 0.13s,box-shadow 0.16s,border-color 0.16s,background 0.16s}' +
+    '.mus-preset-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--mus-trim,#d4a24c);opacity:0.88}' +
+    '.mus-preset-card::after{content:"";position:absolute;right:-26px;bottom:-26px;width:82px;height:82px;border-radius:50%;pointer-events:none;' +
+    'background:repeating-radial-gradient(circle,rgba(245,222,176,0.06) 0 2px,transparent 2px 6px);opacity:0.75}' +
+    '.mus-preset-card:hover:not(:disabled){transform:translateY(-2px);border-color:rgba(230,194,122,0.72);background:linear-gradient(155deg,#261d23 0%,#161116 100%);box-shadow:0 12px 26px rgba(0,0,0,0.55)}' +
+    '.mus-preset-card.active{border-color:#e6c27a;background:linear-gradient(155deg,#2c161e 0%,#181115 68%,#130f12 100%);' +
+    'box-shadow:0 0 0 2px rgba(230,194,122,0.42),0 14px 30px rgba(0,0,0,0.58),inset 0 1px 0 rgba(245,222,176,0.28)}' +
     '.mus-preset-card:disabled{cursor:default;opacity:0.86}' +
-    '.mus-preset-card.p0{background:linear-gradient(135deg,#ec4899,#8b5cf6)}' +
-    '.mus-preset-card.p1{background:linear-gradient(135deg,#ef4444,#b45309)}' +
-    '.mus-preset-card.p2{background:linear-gradient(135deg,#2563eb,#0e7490)}' +
-    '.mus-preset-card.p3{background:linear-gradient(135deg,#7c3aed,#db2777)}' +
-    '.mus-preset-card.p4{background:linear-gradient(135deg,#f43f5e,#f59e0b)}' +
-    '.mus-preset-card.p5{background:linear-gradient(135deg,#10b981,#0284c7)}' +
+    '.mus-preset-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;' +
+    'background:rgba(212,162,76,0.12);border:1px solid rgba(212,162,76,0.34);color:var(--mus-trim,#e6c27a)}' +
+    '.mus-preset-card.active .mus-preset-icon{background:rgba(230,194,122,0.22);border-color:#e6c27a;color:#f5deb0}' +
+    '.mus-preset-card.p0{--mus-trim:#e2b866}' +
+    '.mus-preset-card.p1{--mus-trim:#c8324c}' +
+    '.mus-preset-card.p2{--mus-trim:#d48c46}' +
+    '.mus-preset-card.p3{--mus-trim:#b91c42}' +
+    '.mus-preset-card.p4{--mus-trim:#c9a45c}' +
+    '.mus-preset-card.p5{--mus-trim:#a84452}' +
     '.mus-stage-card{display:flex;flex-direction:column;align-items:center;gap:16px;padding:clamp(16px,2.6vw,26px);' +
-    'border-radius:20px;background:radial-gradient(circle at 50% 0%,rgba(168,85,247,0.22),rgba(10,16,38,0.92) 68%);' +
-    'border:1.5px solid rgba(168,85,247,0.45)}' +
+    'border-radius:20px;background:radial-gradient(circle at 50% 0%,rgba(212,162,76,0.14),rgba(15,11,14,0.96) 66%);' +
+    'border:1.5px solid rgba(212,162,76,0.34);box-shadow:0 16px 40px rgba(0,0,0,0.58),inset 0 1px 0 rgba(245,222,176,0.12)}' +
     '.mus-turntable{position:relative;width:244px;height:244px;display:grid;place-items:center;flex-shrink:0}' +
     '.mus-turntable-glow{position:absolute;inset:-8px;border-radius:50%;pointer-events:none;' +
-    'background:radial-gradient(circle,rgba(236,72,153,0.38) 0%,rgba(168,85,247,0.24) 46%,rgba(56,189,248,0.14) 68%,transparent 76%);' +
+    'background:radial-gradient(circle,rgba(212,162,76,0.34) 0%,rgba(185,28,66,0.24) 48%,rgba(120,24,44,0.12) 68%,transparent 76%);' +
     'filter:blur(8px);transition:opacity 0.35s ease,transform 0.35s ease}' +
-    '.mus-turntable-glow.idle{opacity:0.35;transform:scale(0.92)}' +
+    '.mus-turntable-glow.idle{opacity:0.32;transform:scale(0.92)}' +
     '.mus-vinyl-disc{position:relative;z-index:1;width:222px;height:222px;border-radius:50%;display:grid;place-items:center;' +
-    'background:repeating-radial-gradient(circle at 50% 50%,#111827 0px,#111827 2px,#050814 3px,#0a1020 5px);' +
-    'border:2.5px solid rgba(244,114,182,0.62);' +
-    'box-shadow:0 18px 42px rgba(0,0,0,0.68),0 0 28px rgba(168,85,247,0.34),inset 0 0 24px rgba(56,189,248,0.2);' +
+    'background:repeating-radial-gradient(circle at 50% 50%,#141115 0px,#141115 2px,#080608 3px,#0e0b0f 5px);' +
+    'border:2.5px solid rgba(212,162,76,0.58);' +
+    'box-shadow:0 18px 42px rgba(0,0,0,0.74),0 0 28px rgba(185,28,66,0.24),inset 0 0 24px rgba(212,162,76,0.14);' +
     'animation:musSpin 6.5s linear infinite;will-change:transform}' +
     '.mus-vinyl-disc::before{content:"";position:absolute;inset:2px;border-radius:50%;pointer-events:none;' +
-    'background:conic-gradient(from 25deg,rgba(255,255,255,0.16) 0deg,transparent 42deg,transparent 145deg,rgba(56,189,248,0.14) 185deg,transparent 230deg,rgba(236,72,153,0.14) 315deg,rgba(255,255,255,0.16) 360deg)}' +
+    'background:conic-gradient(from 25deg,rgba(245,222,176,0.18) 0deg,transparent 42deg,transparent 145deg,rgba(212,162,76,0.14) 185deg,transparent 230deg,rgba(185,28,66,0.16) 315deg,rgba(245,222,176,0.18) 360deg)}' +
     '.mus-vinyl-disc.paused{animation-play-state:paused}' +
     '.mus-vinyl-label{position:relative;z-index:2;width:124px;height:124px;border-radius:50%;overflow:hidden;' +
-    'border:3px solid rgba(250,204,21,0.74);box-shadow:0 0 0 4px rgba(4,9,24,0.92),0 0 22px rgba(236,72,153,0.44);background:#0c142a}' +
+    'border:3px solid rgba(230,194,122,0.8);box-shadow:0 0 0 4px rgba(10,8,10,0.94),0 0 22px rgba(185,28,66,0.36);background:#120d10}' +
     '.mus-vinyl-spindle{position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;' +
-    'background:radial-gradient(circle at 35% 35%,#f8fafc,#94a3b8 56%,#1e293b 100%);border:2px solid #020617;z-index:5;' +
+    'background:radial-gradient(circle at 35% 35%,#f5deb0,#b88c3e 56%,#2b1d0d 100%);border:2px solid #090708;z-index:5;' +
     'box-shadow:0 0 8px rgba(0,0,0,0.85);pointer-events:none}' +
     '.mus-tonearm{position:absolute;top:14px;right:8px;width:54px;height:126px;z-index:4;pointer-events:none;' +
     'transform-origin:38px 16px;transform:rotate(-8deg);transition:transform 0.55s cubic-bezier(0.22,1,0.36,1)}' +
     '.mus-tonearm.engaged{transform:rotate(19deg)}' +
     '.mus-tonearm-pivot{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;' +
-    'background:radial-gradient(circle at 35% 35%,#e2e8f0,#64748b 62%,#0f172a 100%);border:2px solid rgba(250,204,21,0.65);box-shadow:0 4px 12px rgba(0,0,0,0.6)}' +
+    'background:radial-gradient(circle at 35% 35%,#f5deb0,#9c7b43 62%,#1e1510 100%);border:2px solid rgba(230,194,122,0.72);box-shadow:0 4px 12px rgba(0,0,0,0.65)}' +
     '.mus-tonearm-rod{position:absolute;top:20px;right:14px;width:4px;height:90px;border-radius:999px;' +
-    'background:linear-gradient(180deg,#e2e8f0,#94a3b8,#cbd5e1);transform:rotate(12deg);transform-origin:top center;box-shadow:0 2px 6px rgba(0,0,0,0.5)}' +
+    'background:linear-gradient(180deg,#f5deb0,#bfa06a,#e5d0a3);transform:rotate(12deg);transform-origin:top center;box-shadow:0 2px 6px rgba(0,0,0,0.5)}' +
     '.mus-tonearm-head{position:absolute;bottom:6px;left:6px;width:14px;height:22px;border-radius:4px;' +
-    'background:linear-gradient(135deg,#f43f5e,#f59e0b);border:1px solid rgba(255,255,255,0.45);transform:rotate(24deg);box-shadow:0 0 12px rgba(244,63,94,0.65)}' +
+    'background:linear-gradient(135deg,#b91c42,#d4a24c);border:1px solid rgba(245,222,176,0.55);transform:rotate(24deg);box-shadow:0 0 12px rgba(185,28,66,0.55)}' +
     '.mus-cover-img{width:100%;height:100%;object-fit:cover;display:block;transition:filter 0.65s ease,transform 0.65s ease}' +
     '.mus-cover-img.blurred{filter:blur(16px);transform:scale(1.18)}' +
     '.mus-cover-img.unblurred{filter:blur(0px);transform:scale(1);animation:musUnblur 0.65s ease both}' +
     '@keyframes musUnblur{from{filter:blur(16px);transform:scale(1.18)}to{filter:blur(0px);transform:scale(1)}}' +
     '.mus-vinyl-fallback{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;' +
-    'background:radial-gradient(circle,#3b0764 10%,#1e1b4b 54%,#020617 100%);color:#e2ecff;font-size:40px}' +
+    'background:radial-gradient(circle,#5c1026 10%,#250b13 56%,#0d090b 100%);color:#f5deb0;font-size:38px}' +
     '@keyframes musSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}' +
     '.mus-cover-badge{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-size:34px;font-weight:800;' +
-    'color:rgba(255,255,255,0.92);text-shadow:0 4px 18px rgba(0,0,0,0.85);pointer-events:none;z-index:3}' +
+    'color:rgba(245,222,176,0.92);text-shadow:0 4px 18px rgba(0,0,0,0.85);pointer-events:none;z-index:3}' +
     '.mus-eq{display:flex;align-items:flex-end;justify-content:center;gap:5px;height:58px;padding:9px 15px;border-radius:14px;' +
-    'background:rgba(4,9,24,0.8);border:1px solid rgba(168,85,247,0.36);box-shadow:inset 0 0 22px rgba(0,0,0,0.58),0 0 20px rgba(236,72,153,0.16)}' +
+    'background:rgba(11,9,12,0.88);border:1px solid rgba(212,162,76,0.3);box-shadow:inset 0 0 22px rgba(0,0,0,0.65),0 0 18px rgba(185,28,66,0.14)}' +
     '.mus-eq-bar{position:relative;width:8px;height:14px;border-radius:4px 4px 2px 2px;overflow:hidden;will-change:height}' +
-    '.mus-eq-bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 4px,rgba(4,9,24,0.72) 4px 6px);pointer-events:none}' +
+    '.mus-eq-bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to top,transparent 0 4px,rgba(11,9,12,0.74) 4px 6px);pointer-events:none}' +
     '.mus-eq-bar.v0{animation:musVuA 0.62s ease-in-out infinite alternate}' +
     '.mus-eq-bar.v1{animation:musVuB 0.74s ease-in-out infinite alternate}' +
     '.mus-eq-bar.v2{animation:musVuC 0.56s ease-in-out infinite alternate}' +
@@ -2212,29 +2348,67 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     '@keyframes musVuB{0%{height:12px}40%{height:42px}72%{height:14px}100%{height:34px}}' +
     '@keyframes musVuC{0%{height:9px}30%{height:26px}65%{height:43px}100%{height:16px}}' +
     '.mus-player-bar{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' +
-    'padding:10px 14px;border-radius:14px;background:rgba(5,10,24,0.82);border:1px solid rgba(255,255,255,0.14)}' +
-    '.mus-vol-wrap{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}' +
-    '.mus-vol-wrap input[type=range]{width:115px;accent-color:#ec4899;cursor:pointer}' +
-    '.mus-progress{width:100%;height:7px;border-radius:999px;background:rgba(255,255,255,0.09);overflow:hidden}' +
-    '.mus-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#ec4899,#a855f7,#38bdf8);transition:width 0.45s linear}' +
+    'padding:10px 14px;border-radius:14px;background:rgba(14,10,13,0.9);border:1px solid rgba(212,162,76,0.28)}' +
+    '.mus-audio-warn{width:100%;max-width:560px;padding:8px 12px;border-radius:10px;background:rgba(185,28,66,0.16);border:1px solid rgba(225,29,72,0.48);color:#fecdd3;font-size:12px;font-weight:700;text-align:center}' +
+    '.mus-vol-wrap{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#e6c27a}' +
+    '.mus-vol-wrap input[type=range]{width:115px;accent-color:#d4a24c;cursor:pointer}' +
+    '.mus-progress{width:100%;height:7px;border-radius:999px;background:rgba(245,222,176,0.1);overflow:hidden}' +
+    '.mus-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#9f1239 0%,#d4a24c 64%,#f5deb0 100%);transition:width 0.45s linear}' +
     '.mus-final-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;' +
-    'background:linear-gradient(135deg,#fde047,#f97316);color:#1f1202;font-family:var(--mono);font-size:11px;font-weight:800;' +
-    'box-shadow:0 0 18px rgba(250,204,21,0.55);animation:pPulse 0.6s infinite alternate}' +
+    'background:linear-gradient(135deg,#f5deb0,#d4a24c);color:#1a1004;font-family:var(--mono);font-size:11px;font-weight:800;' +
+    'box-shadow:0 0 18px rgba(212,162,76,0.45);animation:pPulse 0.6s infinite alternate}' +
     '.mus-type-form{display:flex;gap:8px;width:100%;max-width:560px;flex-wrap:wrap}' +
     '.mus-type-form input{flex:1;min-width:210px;font-size:15px;padding:12px 14px}' +
     '.mus-reveal-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center;width:100%}' +
     '.mus-reveal-meta{display:flex;flex-direction:column;gap:6px;max-width:460px;text-align:left}' +
-    '.mus-shape{width:30px;height:30px;border-radius:9px;background:rgba(0,0,0,0.28);display:grid;place-items:center;font-size:15px;flex-shrink:0}' +
-    '.mus-count-pill{padding:3px 9px;border-radius:999px;background:rgba(0,0,0,0.34);font-family:var(--mono);font-size:12px;font-weight:800;flex-shrink:0}' +
-    '.mus-streak{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(251,146,60,0.22);border:1px solid #fb923c;color:#fed7aa;font-family:var(--mono);font-size:11px;font-weight:800}' +
+    '.mus-shape{width:30px;height:30px;border-radius:9px;background:rgba(0,0,0,0.34);display:grid;place-items:center;font-size:15px;flex-shrink:0;color:#f5deb0}' +
+    '.mus-count-pill{padding:3px 9px;border-radius:999px;background:rgba(0,0,0,0.38);font-family:var(--mono);font-size:12px;font-weight:800;flex-shrink:0}' +
+    '.mus-streak{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(212,162,76,0.2);border:1px solid #d4a24c;color:#f5deb0;font-family:var(--mono);font-size:11px;font-weight:800}' +
+    '#musStage .qz-opt{border-color:rgba(212,162,76,0.28)}' +
+    '#musStage .qz-opt.c0{background:linear-gradient(145deg,#881337,#4c0a1e)}' +
+    '#musStage .qz-opt.c1{background:linear-gradient(145deg,#2a2130,#17121b)}' +
+    '#musStage .qz-opt.c2{background:linear-gradient(145deg,#784e18,#3d260b)}' +
+    '#musStage .qz-opt.c3{background:linear-gradient(145deg,#193b32,#0e211c)}' +
     '.mus-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0}' +
-    '.mus-pod{border-radius:16px;padding:14px 10px;text-align:center;border:1.5px solid var(--line);background:rgba(255,255,255,0.05)}' +
-    '.mus-pod.r1{border-color:#facc15;background:linear-gradient(180deg,rgba(250,204,21,0.24),rgba(15,23,42,0.92));padding-top:24px}' +
-    '.mus-pod.r2{border-color:#cbd5e1;background:linear-gradient(180deg,rgba(203,213,225,0.16),rgba(15,23,42,0.92))}' +
-    '.mus-pod.r3{border-color:#fb923c;background:linear-gradient(180deg,rgba(251,146,60,0.16),rgba(15,23,42,0.92))}' +
+    '.mus-pod{border-radius:16px;padding:14px 10px;text-align:center;border:1.5px solid rgba(212,162,76,0.22);background:linear-gradient(180deg,#1a1419,#110d10)}' +
+    '.mus-pod.r1{border-color:#e6c27a;background:linear-gradient(180deg,rgba(212,162,76,0.22),rgba(17,13,16,0.96));padding-top:24px;box-shadow:0 0 28px rgba(212,162,76,0.2)}' +
+    '.mus-pod.r2{border-color:#cbd5e1;background:linear-gradient(180deg,rgba(203,213,225,0.14),rgba(17,13,16,0.96))}' +
+    '.mus-pod.r3{border-color:#c27848;background:linear-gradient(180deg,rgba(194,120,72,0.16),rgba(17,13,16,0.96))}' +
     '@media(max-width:720px){.mus-preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mus-podium{grid-template-columns:1fr}.mus-reveal-meta{text-align:center;align-items:center}}' +
     '@media(max-width:460px){.mus-preset-grid{grid-template-columns:1fr}}'
   );
+
+  var MUS_ICON_PATHS = {
+    play: '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/>',
+    pause: '<rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/>',
+    refresh: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
+    volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+    disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 7a5 5 0 0 1 5 5"/>',
+    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    flame: '<path d="M12 2c.5 4-3 6-3 10a5 5 0 0 0 10 0c0-3-2-5.5-3.5-7.5-.3 1.8-1.5 2.5-2.5 2.5 0-2-.2-3.8-1-5z"/>',
+    bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+    spark: '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>',
+    gamepad: '<rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/>',
+    wave: '<path d="M2 12h2l2-5 3 10 3-13 3 11 2-3h5"/>',
+    close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+  };
+
+  function musIcon(name, cls) {
+    var path = MUS_ICON_PATHS[name] || MUS_ICON_PATHS.disc;
+    return '<svg class="' + (cls || 'mus-ico') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  }
+
+  var PRESET_ICON_BY_ID = {
+    pop_hits: 'flame',
+    rock_classic: 'wave',
+    ru_rock: 'bolt',
+    ru_pop_rap: 'mic',
+    anime_ost: 'spark',
+    game_movie_ost: 'gamepad',
+  };
 
   var SHAPES = ['▲', '◆', '●', '■'];
   var LS_VOL = 'giga_music_vol_v1';
@@ -2248,6 +2422,9 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
   var activePreviewUrl = '';
   var autoplayBlocked = false;
   var isPlayingAudio = false;
+  var audioLoadError = '';
+  var audioStallTimer = 0;
+  var lastWarnedTrackKey = '';
   var isRevealPhase = false;
   var isPreparing = false;
   var localCustomQuery = null;
@@ -2362,6 +2539,13 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     return (root && root.querySelector('#musAudio')) || document.getElementById('musAudio');
   }
 
+  function clearAudioStallTimer() {
+    if (audioStallTimer) {
+      clearTimeout(audioStallTimer);
+      audioStallTimer = 0;
+    }
+  }
+
   function ensureShellDom(root) {
     var stage = root.querySelector('#musStage');
     var audioEl = root.querySelector('#musAudio');
@@ -2377,14 +2561,62 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
           autoplayBlocked = false;
           updateAudioUi(root);
         });
+        audioEl.addEventListener('playing', function () {
+          clearAudioStallTimer();
+          audioLoadError = '';
+          isPlayingAudio = true;
+          autoplayBlocked = false;
+          updateAudioUi(root);
+        });
+        audioEl.addEventListener('canplay', function () {
+          clearAudioStallTimer();
+          if (audioLoadError) {
+            audioLoadError = '';
+            updateAudioUi(root);
+          }
+        });
         audioEl.addEventListener('pause', function () {
+          clearAudioStallTimer();
           isPlayingAudio = false;
           updateAudioUi(root);
         });
         audioEl.addEventListener('ended', function () {
+          clearAudioStallTimer();
           isPlayingAudio = false;
           updateAudioUi(root);
         });
+        audioEl.addEventListener('error', function () {
+          if (!activePreviewUrl || activePreviewUrl.indexOf('synth:') === 0 || !audioEl.getAttribute('src')) return;
+          clearAudioStallTimer();
+          isPlayingAudio = false;
+          autoplayBlocked = false;
+          audioLoadError = 'Не удалось загрузить аудио-превью трека — нажми «Повторить» или отвечай по вариантам.';
+          updateAudioUi(root);
+          if (lastWarnedTrackKey !== activeTrackKey) {
+            lastWarnedTrackKey = activeTrackKey;
+            API.toast('Превью трека не загрузилось (внешний источник недоступен) — нажми «Повторить» или отвечай по вариантам!');
+          }
+        });
+        function onAudioStalled() {
+          if (!activePreviewUrl || activePreviewUrl.indexOf('synth:') === 0 || !audioEl.getAttribute('src')) return;
+          if (audioEl.paused || audioEl.ended || audioLoadError) return;
+          clearAudioStallTimer();
+          var trackKeyAtStall = activeTrackKey;
+          audioStallTimer = setTimeout(function () {
+            if (activeTrackKey !== trackKeyAtStall || !audioEl.getAttribute('src')) return;
+            if (audioEl.paused || audioEl.ended || audioEl.readyState >= 3) return;
+            isPlayingAudio = false;
+            autoplayBlocked = true;
+            audioLoadError = 'Аудио-превью буферизуется слишком долго — попробуй нажать «Повторить».';
+            updateAudioUi(root);
+            if (lastWarnedTrackKey !== activeTrackKey) {
+              lastWarnedTrackKey = activeTrackKey;
+              API.toast('Аудио-превью грузится медленно — нажми «Повторить» для перезапуска.');
+            }
+          }, 4500);
+        }
+        audioEl.addEventListener('stalled', onAudioStalled);
+        audioEl.addEventListener('waiting', onAudioStalled);
       }
       stage = root.querySelector('#musStage');
     }
@@ -2392,6 +2624,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function stopAllPlayback(root) {
+    clearAudioStallTimer();
     stopSynth();
     var audioEl = getAudioEl(root);
     if (audioEl) {
@@ -2405,6 +2638,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     activePreviewUrl = '';
     autoplayBlocked = false;
     isPlayingAudio = false;
+    audioLoadError = '';
   }
 
   function syncTrackPlayback(root, g) {
@@ -2417,9 +2651,11 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     var key = g.roundIndex + ':' + preview;
     if (key === activeTrackKey) return;
 
+    clearAudioStallTimer();
     activeTrackKey = key;
     activePreviewUrl = preview;
     autoplayBlocked = false;
+    audioLoadError = '';
 
     var audioEl = getAudioEl(root);
     if (preview.indexOf('synth:') === 0) {
@@ -2440,6 +2676,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
       if (pr && pr.then) {
         pr.then(function () {
           autoplayBlocked = false;
+          audioLoadError = '';
           isPlayingAudio = true;
           updateAudioUi(root);
         }).catch(function () {
@@ -2471,21 +2708,30 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     var audioEl = getAudioEl(root);
     if (!audioEl) return;
     audioEl.volume = savedVol;
-    if (!audioEl.paused && !forcePlay) {
+    if (!audioEl.paused && !forcePlay && !audioLoadError) {
       audioEl.pause();
       isPlayingAudio = false;
       updateAudioUi(root);
       return;
     }
-    if (audioEl.ended) audioEl.currentTime = 0;
+    if (audioLoadError || audioEl.error) {
+      audioLoadError = '';
+      try {
+        audioEl.src = activePreviewUrl;
+        audioEl.load();
+      } catch (err) {}
+    } else if (audioEl.ended) {
+      audioEl.currentTime = 0;
+    }
     var pr = audioEl.play();
     if (pr && pr.then) {
       pr.then(function () {
         autoplayBlocked = false;
+        audioLoadError = '';
         isPlayingAudio = true;
         updateAudioUi(root);
       }).catch(function () {
-        API.toast('Браузер заблокировал автозвук — нажми ещё раз!');
+        API.toast('Браузер заблокировал автозвук или поток недоступен — попробуй ещё раз!');
       });
     }
   }
@@ -2496,9 +2742,18 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     var eq = root.querySelector('#musEq');
     if (eq) eq.classList.toggle('paused', !isPlayingAudio);
     var unmuteBtn = root.querySelector('#musUnmuteBtn');
-    if (unmuteBtn) unmuteBtn.classList.toggle('hidden', !autoplayBlocked);
+    if (unmuteBtn) unmuteBtn.classList.toggle('hidden', !autoplayBlocked || Boolean(audioLoadError));
     var toggleBtn = root.querySelector('#musTogglePlayBtn');
-    if (toggleBtn) toggleBtn.textContent = isPlayingAudio ? '⏸ Пауза' : '▶️ Играть';
+    if (toggleBtn) {
+      toggleBtn.innerHTML = audioLoadError
+        ? (musIcon('refresh') + ' Повторить')
+        : (isPlayingAudio ? (musIcon('pause') + ' Пауза') : (musIcon('play') + ' Играть'));
+    }
+    var warnEl = root.querySelector('#musAudioWarn');
+    if (warnEl) {
+      warnEl.textContent = audioLoadError;
+      warnEl.classList.toggle('hidden', !audioLoadError);
+    }
     var disc = root.querySelector('#musVinylDisc');
     if (disc) disc.classList.toggle('paused', !shouldSpin);
     var arm = root.querySelector('#musTonearm');
@@ -2509,22 +2764,22 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
 
   function eqBarsHtml() {
     var bars = [
-      { dur: 0.44, grad: 'linear-gradient(180deg,#67e8f9,#06b6d4,#0284c7)', glow: 'rgba(34,211,238,0.55)' },
-      { dur: 0.62, grad: 'linear-gradient(180deg,#38bdf8,#3b82f6,#1d4ed8)', glow: 'rgba(56,189,248,0.55)' },
-      { dur: 0.50, grad: 'linear-gradient(180deg,#818cf8,#6366f1,#4338ca)', glow: 'rgba(129,140,248,0.55)' },
-      { dur: 0.72, grad: 'linear-gradient(180deg,#c084fc,#a855f7,#7e22ce)', glow: 'rgba(192,132,252,0.55)' },
-      { dur: 0.48, grad: 'linear-gradient(180deg,#e879f9,#d946ef,#a21caf)', glow: 'rgba(232,121,249,0.55)' },
-      { dur: 0.66, grad: 'linear-gradient(180deg,#f472b6,#ec4899,#be185d)', glow: 'rgba(244,114,182,0.6)' },
-      { dur: 0.54, grad: 'linear-gradient(180deg,#fb7185,#f43f5e,#be123c)', glow: 'rgba(251,113,133,0.6)' },
-      { dur: 0.78, grad: 'linear-gradient(180deg,#fde047,#f97316,#ea580c)', glow: 'rgba(250,204,21,0.6)' },
-      { dur: 0.46, grad: 'linear-gradient(180deg,#fde047,#f59e0b,#d97706)', glow: 'rgba(250,204,21,0.6)' },
-      { dur: 0.64, grad: 'linear-gradient(180deg,#fb7185,#ec4899,#be185d)', glow: 'rgba(244,114,182,0.6)' },
-      { dur: 0.52, grad: 'linear-gradient(180deg,#e879f9,#c026d3,#86198f)', glow: 'rgba(232,121,249,0.55)' },
-      { dur: 0.70, grad: 'linear-gradient(180deg,#c084fc,#9333ea,#6b21a8)', glow: 'rgba(192,132,252,0.55)' },
-      { dur: 0.56, grad: 'linear-gradient(180deg,#818cf8,#4f46e5,#3730a3)', glow: 'rgba(129,140,248,0.55)' },
-      { dur: 0.68, grad: 'linear-gradient(180deg,#38bdf8,#0284c7,#0369a1)', glow: 'rgba(56,189,248,0.55)' },
-      { dur: 0.49, grad: 'linear-gradient(180deg,#34d399,#10b981,#047857)', glow: 'rgba(52,211,153,0.55)' },
-      { dur: 0.60, grad: 'linear-gradient(180deg,#67e8f9,#22d3ee,#0891b2)', glow: 'rgba(34,211,238,0.55)' },
+      { dur: 0.44, grad: 'linear-gradient(180deg,#f5deb0,#d4a24c,#8a6220)', glow: 'rgba(212,162,76,0.48)' },
+      { dur: 0.62, grad: 'linear-gradient(180deg,#f5deb0,#d4a24c,#8a6220)', glow: 'rgba(212,162,76,0.48)' },
+      { dur: 0.50, grad: 'linear-gradient(180deg,#f3cf88,#c9943c,#7c5419)', glow: 'rgba(212,162,76,0.48)' },
+      { dur: 0.72, grad: 'linear-gradient(180deg,#f3cf88,#c9943c,#7c5419)', glow: 'rgba(212,162,76,0.48)' },
+      { dur: 0.48, grad: 'linear-gradient(180deg,#e8b45c,#be7f2d,#6d4414)', glow: 'rgba(212,162,76,0.48)' },
+      { dur: 0.66, grad: 'linear-gradient(180deg,#f5deb0,#d4a24c,#9f1239)', glow: 'rgba(212,162,76,0.5)' },
+      { dur: 0.54, grad: 'linear-gradient(180deg,#fda4af,#e11d48,#881337)', glow: 'rgba(185,28,66,0.55)' },
+      { dur: 0.78, grad: 'linear-gradient(180deg,#fecdd3,#be123c,#7f1d2e)', glow: 'rgba(185,28,66,0.58)' },
+      { dur: 0.46, grad: 'linear-gradient(180deg,#fecdd3,#be123c,#7f1d2e)', glow: 'rgba(185,28,66,0.58)' },
+      { dur: 0.64, grad: 'linear-gradient(180deg,#fda4af,#e11d48,#881337)', glow: 'rgba(185,28,66,0.55)' },
+      { dur: 0.52, grad: 'linear-gradient(180deg,#f5deb0,#d4a24c,#9f1239)', glow: 'rgba(212,162,76,0.5)' },
+      { dur: 0.70, grad: 'linear-gradient(180deg,#e8b45c,#be7f2d,#6d4414)', glow: 'rgba(212,162,76,0.48)' },
+      { dur: 0.56, grad: 'linear-gradient(180deg,#f3cf88,#c9943c,#7c5419)', glow: 'rgba(212,162,76,0.48)' },
+      { dur: 0.68, grad: 'linear-gradient(180deg,#f3cf88,#c9943c,#7c5419)', glow: 'rgba(212,162,76,0.48)' },
+      { dur: 0.49, grad: 'linear-gradient(180deg,#f5deb0,#d4a24c,#8a6220)', glow: 'rgba(212,162,76,0.48)' },
+      { dur: 0.60, grad: 'linear-gradient(180deg,#f5deb0,#d4a24c,#8a6220)', glow: 'rgba(212,162,76,0.48)' },
     ];
     var html = '<div class="mus-eq' + (isPlayingAudio ? '' : ' paused') + '" id="musEq" aria-hidden="true">';
     for (var i = 0; i < bars.length; i++) {
@@ -2539,15 +2794,18 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     var volPct = Math.round(savedVol * 100);
     return '<div class="mus-player-bar">' +
       '<div class="p-row">' +
-        '<button type="button" class="p-btn p-btn-gold p-btn-sm' + (autoplayBlocked ? '' : ' hidden') + '" id="musUnmuteBtn">▶️ Включить звук</button>' +
-        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="musTogglePlayBtn">' + (isPlayingAudio ? '⏸ Пауза' : '▶️ Играть') + '</button>' +
+        '<button type="button" class="p-btn p-btn-gold p-btn-sm' + (autoplayBlocked && !audioLoadError ? '' : ' hidden') + '" id="musUnmuteBtn">' + musIcon('play') + ' Включить звук</button>' +
+        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="musTogglePlayBtn">' +
+          (audioLoadError ? (musIcon('refresh') + ' Повторить') : (isPlayingAudio ? (musIcon('pause') + ' Пауза') : (musIcon('play') + ' Играть'))) +
+        '</button>' +
       '</div>' +
       '<div class="mus-vol-wrap">' +
-        '<span>🔊</span>' +
+        musIcon('volume') +
         '<input type="range" id="musVolRange" min="0" max="100" value="' + volPct + '">' +
-        '<span id="musVolVal" style="font-family:var(--mono);min-width:36px;text-align:right">' + volPct + '%</span>' +
+        '<span id="musVolVal" style="font-family:var(--mono);min-width:36px;text-align:right;color:#f5deb0">' + volPct + '%</span>' +
       '</div>' +
-    '</div>';
+    '</div>' +
+    '<div class="mus-audio-warn' + (audioLoadError ? '' : ' hidden') + '" id="musAudioWarn">' + API.esc(audioLoadError) + '</div>';
   }
 
   function bindAudioControls(stage, root) {
@@ -2644,28 +2902,29 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
       API.inviteBarHtml() +
       '<div class="p-card p-card-glow" style="display:flex;flex-direction:column;gap:16px">' +
         '<div>' +
-          '<h1 class="p-h1">🎵 Угадай мелодию · 30с Баттл</h1>' +
+          '<h1 class="p-h1">Угадай мелодию · Hi-Fi Винил-Клуб</h1>' +
           '<p class="p-sub">Реальные 30-секундные аудио-превью с обложками из iTunes (и чиптюн-резерв офлайн). Угадывай треки на скорость, копи стрики и забери ×2 в финале!</p>' +
         '</div>' +
 
         '<div>' +
-          '<span class="p-label">🎧 Выбери плейлист-пресет</span>' +
+          '<span class="p-label">Выбери виниловый плейлист-пресет</span>' +
           '<div class="mus-preset-grid">' +
             presets.map(function (pr, idx) {
               var active = !hasCustom && cfg.presetId === pr.id ? ' active' : '';
+              var icName = PRESET_ICON_BY_ID[pr.id] || 'disc';
               return '<button type="button" class="mus-preset-card p' + (idx % 6) + active + '" data-mus-preset="' + API.esc(pr.id) + '"' + (isHost ? '' : ' disabled') + '>' +
-                '<span style="font-size:24px;line-height:1">' + API.esc(pr.emoji) + '</span>' +
-                '<span style="font-family:var(--display);font-size:12px;font-weight:700;line-height:1.25">' + API.esc(pr.label) + '</span>' +
+                '<span class="mus-preset-icon">' + musIcon(icName, 'mus-ico-lg') + '</span>' +
+                '<span style="font-family:var(--display);font-size:12.5px;font-weight:700;line-height:1.25">' + API.esc(pr.label) + '</span>' +
               '</button>';
             }).join('') +
           '</div>' +
         '</div>' +
 
         '<div>' +
-          '<label class="p-label" for="musCustomQuery">🔎 Свой исполнитель, игра или жанр (необязательно)</label>' +
+          '<label class="p-label" for="musCustomQuery">Свой исполнитель, игра или жанр (необязательно)</label>' +
           '<div class="p-row">' +
             '<input class="p-input" id="musCustomQuery" maxlength="80" placeholder="Или введи любого артиста/жанр: Linkin Park, Цой, Genshin..." value="' + API.esc(queryVal) + '"' + (isHost ? '' : ' disabled') + ' style="flex:1;min-width:220px">' +
-            (isHost && hasCustom ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="musClearQueryBtn">✕ Очистить</button>' : '') +
+            (isHost && hasCustom ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="musClearQueryBtn">' + musIcon('close') + ' Очистить</button>' : '') +
           '</div>' +
         '</div>' +
 
@@ -2698,10 +2957,10 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="p-between" style="padding-top:8px;border-top:1px solid var(--line)">' +
           '<span class="p-sub" style="margin:0" id="musPlayersCount">Участников: <b>' + snap.players.length + '</b> · Можно играть одному или с друзьями!</span>' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-primary p-btn-lg" id="musStartBtn"' + (isPreparing ? ' disabled' : '') + '>' +
-                (isPreparing ? '⏳ Загружаем треки...' : '🎵 Загрузить треки и начать!') +
+            ? '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="musStartBtn"' + (isPreparing ? ' disabled' : '') + '>' +
+                (isPreparing ? '<span class="mus-spin"></span> Загружаем треки...' : (musIcon('disc') + ' Загрузить треки и начать!')) +
               '</button>'
-            : '<span class="p-badge">👑 Ждём запуск плейлиста от хоста</span>') +
+            : '<span class="p-badge">Ждём запуск плейлиста от хоста</span>') +
         '</div>' +
       '</div>';
 
@@ -2770,7 +3029,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
           if (isPreparing) return;
           isPreparing = true;
           startBtn.disabled = true;
-          startBtn.textContent = '⏳ Загружаем 30с треки...';
+          startBtn.innerHTML = '<span class="mus-spin"></span> Загружаем 30с треки...';
           API.sfx.pop();
 
           // Warm up WebAudio inside user gesture so fallback synth works seamlessly
@@ -2811,7 +3070,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
               }
               if (startBtn && startBtn.isConnected) {
                 startBtn.disabled = false;
-                startBtn.textContent = '🎵 Загрузить треки и начать!';
+                startBtn.innerHTML = musIcon('disc') + ' Загрузить треки и начать!';
               }
             })
             .catch(function (err) {
@@ -2819,7 +3078,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
               API.sfx.buzz();
               API.toast((err && err.message) || 'Не удалось подготовить плейлист.');
               startBtn.disabled = false;
-              startBtn.textContent = '🎵 Загрузить треки и начать!';
+              startBtn.innerHTML = musIcon('disc') + ' Загрузить треки и начать!';
             });
         });
       }
@@ -3026,8 +3285,8 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="p-between" style="padding-top:6px;border-top:1px solid var(--line)">' +
           '<span class="p-sub" style="margin:0">Автопереход по таймеру</span>' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-primary" id="musNextBtn">' + (g.isFinal ? '🏆 Итоги →' : 'Следующий трек →') + '</button>'
-            : '<span class="p-badge">⏳ Ждём следующий трек</span>') +
+            ? '<button type="button" class="p-btn p-btn-gold" id="musNextBtn">' + (g.isFinal ? (musIcon('trophy') + ' Итоги ' + musIcon('arrowRight')) : ('Следующий трек ' + musIcon('arrowRight'))) + '</button>'
+            : '<span class="p-badge">Ждём следующий трек</span>') +
         '</div>' +
       '</div>';
 
@@ -3078,10 +3337,10 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         (isHost
           ? '<div class="p-row" style="justify-content:center;padding-top:8px">' +
-              '<button type="button" class="p-btn p-btn-primary p-btn-lg" id="musRematchBtn">🔄 Реванш</button>' +
+              '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="musRematchBtn">' + musIcon('refresh') + ' Реванш</button>' +
               '<button type="button" class="p-btn p-btn-ghost p-btn-lg" id="musLobbyBtn">В лобби</button>' +
             '</div>'
-          : '<div style="text-align:center"><span class="p-badge">👑 Ждём решение хоста</span></div>') +
+          : '<div style="text-align:center"><span class="p-badge">Ждём решение хоста</span></div>') +
       '</div>';
 
     var rBtn = stage.querySelector('#musRematchBtn');

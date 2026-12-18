@@ -5,6 +5,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createInflateRaw } from 'node:zlib';
 import { FONT_FACE } from '../font.js';
+import { studioIcon, type StudioIconName } from './studio-icons.js';
 
 /**
  * On-demand локальный хостинг и русскоязычная оболочка для 11 открытых (Apache-2.0 / MIT)
@@ -49,7 +50,7 @@ export interface CraftProAppMeta {
   readonly winName: string;
   readonly sizeMb: number;
   readonly accent: string;
-  readonly icon: string;
+  readonly icon: StudioIconName;
   readonly quickHref: string;
 }
 
@@ -66,7 +67,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'photocraft-0.24.6-windows-x64.msi',
     sizeMb: 33.4,
     accent: '#38bdf8',
-    icon: '🎨',
+    icon: 'brush',
     quickHref: '/studio/photo',
   },
   {
@@ -81,7 +82,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'filmcraft-0.21.1-windows-x64.msi',
     sizeMb: 22.4,
     accent: '#f43f5e',
-    icon: '🎬',
+    icon: 'film',
     quickHref: '/studio/video',
   },
   {
@@ -96,7 +97,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'soundcraft-0.21.0-windows-x64.msi',
     sizeMb: 11.4,
     accent: '#a855f7',
-    icon: '🎧',
+    icon: 'waveform',
     quickHref: '/studio/audio',
   },
   {
@@ -111,7 +112,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'pdfcraft-0.23.2-windows-x64.msi',
     sizeMb: 47.2,
     accent: '#10b981',
-    icon: '📑',
+    icon: 'fileText',
     quickHref: '/studio/docs',
   },
   {
@@ -126,7 +127,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'wordcraft-0.21.0-windows-x64.msi',
     sizeMb: 42.0,
     accent: '#2563eb',
-    icon: '📝',
+    icon: 'type',
     quickHref: '/studio/docs',
   },
   {
@@ -141,7 +142,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'effectcraft-0.26.0-windows-x64.msi',
     sizeMb: 27.2,
     accent: '#ec4899',
-    icon: '✨',
+    icon: 'sparkles',
     quickHref: '/studio/video',
   },
   {
@@ -156,7 +157,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'figcraft-0.21.0-windows-x64.msi',
     sizeMb: 14.2,
     accent: '#f97316',
-    icon: '📐',
+    icon: 'layers',
     quickHref: '/studio/photo',
   },
   {
@@ -171,7 +172,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'gridcraft-0.20.0-windows-x64.msi',
     sizeMb: 13.8,
     accent: '#22c55e',
-    icon: '📊',
+    icon: 'grid',
     quickHref: '/studio/docs',
   },
   {
@@ -186,7 +187,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'deckcraft-0.20.0-windows-x64.msi',
     sizeMb: 13.5,
     accent: '#eab308',
-    icon: '📽️',
+    icon: 'monitor',
     quickHref: '/studio/docs',
   },
   {
@@ -201,7 +202,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'vectorcraft-0.26.0-windows-x64.msi',
     sizeMb: 84.4,
     accent: '#f59e0b',
-    icon: '✒️',
+    icon: 'penTool',
     quickHref: '/studio/photo',
   },
   {
@@ -216,7 +217,7 @@ export const CRAFT_PRO_APPS: readonly CraftProAppMeta[] = [
     winName: 'lightcraft-0.23.0-windows-x64.msi',
     sizeMb: 88.0,
     accent: '#06b6d4',
-    icon: '🌅',
+    icon: 'sun',
     quickHref: '/studio/photo',
   },
 ] as const;
@@ -1142,7 +1143,7 @@ export async function resolveCraftAppFile(
     return null;
   }
 
-  const trimmed = decoded.replace(/^\/+/, '').replace(/\/+$/, '');
+  const trimmed = decoded.replace(/^\/+/, '').replace(/\/+$/, '').replace(/\/{2,}/g, '/');
   const effectiveRel = trimmed === '' ? 'index.html' : trimmed;
   if (/^[a-zA-Z]:/.test(effectiveRel)) {
     return null;
@@ -1162,29 +1163,52 @@ export async function resolveCraftAppFile(
 
   const appRoot = getCraftAppDir(dataDir, appId);
   const appRootWithSep = appRoot.endsWith(path.sep) ? appRoot : appRoot + path.sep;
-  const absPath = path.resolve(appRoot, ...segments);
 
-  if (!absPath.startsWith(appRootWithSep)) {
-    return null;
-  }
-
-  try {
-    const st = await lstat(absPath);
-    if (!st.isFile()) {
-      return null;
+  // Storytold web zips place wasm-bindgen `snippets/` at the archive root while
+  // `app/<app>-web.js` imports `./snippets/...`, producing `/studio/craft/:id/app/app/snippets/...`.
+  // Check exact match first (e.g. `app/photocraft-web.js`), then normalize accidental leading `app/`
+  // segments so `snippets/...` and root assets never 404.
+  const candidates: (readonly string[])[] = [segments];
+  if (segments[0] === 'app' && segments.length > 1) {
+    let rest = segments.slice(1);
+    while (rest.length > 0) {
+      candidates.push(rest);
+      if (rest[0] === 'app' && rest.length > 1) {
+        rest = rest.slice(1);
+      } else {
+        break;
+      }
     }
-  } catch {
-    return null;
+  } else if (effectiveRel !== 'index.html') {
+    candidates.push(['app', ...segments]);
   }
 
-  if (effectiveRel === 'index.html') {
-    touchMarkerThrottled(dataDir, appId);
+  for (const cand of candidates) {
+    if (cand.length === 1 && cand[0] === READY_MARKER_FILE) {
+      continue;
+    }
+    const absPath = path.resolve(appRoot, ...cand);
+    if (!absPath.startsWith(appRootWithSep)) {
+      continue;
+    }
+    try {
+      const st = await lstat(absPath);
+      if (!st.isFile()) {
+        continue;
+      }
+      if (cand.length === 1 && cand[0] === 'index.html') {
+        touchMarkerThrottled(dataDir, appId);
+      }
+      return {
+        absPath,
+        mime: resolveMimeType(absPath),
+      };
+    } catch {
+      // Try next normalized candidate
+    }
   }
 
-  return {
-    absPath,
-    mime: resolveMimeType(absPath),
-  };
+  return null;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1231,7 +1255,8 @@ export const CRAFT_PRO_CLIENT_SCRIPT = `
   const licenseBtn = document.getElementById('craftLicenseBtn');
   const licensePopover = document.getElementById('craftLicensePopover');
   const fsBtn = document.getElementById('craftFullscreenBtn');
-  const fsIcon = document.getElementById('craftFullscreenIcon');
+  const fsEnterIcon = document.getElementById('craftFsEnterIcon');
+  const fsExitIcon = document.getElementById('craftFsExitIcon');
   const fsLabel = document.getElementById('craftFullscreenLabel');
   const stage = document.getElementById('craftStage');
 
@@ -1289,7 +1314,8 @@ export const CRAFT_PRO_CLIENT_SCRIPT = `
   function syncFullscreenButton() {
     if (!fsBtn) return;
     const isFs = Boolean(document.fullscreenElement);
-    if (fsIcon) fsIcon.textContent = isFs ? '✕' : '⛶';
+    if (fsEnterIcon) fsEnterIcon.hidden = isFs;
+    if (fsExitIcon) fsExitIcon.hidden = !isFs;
     if (fsLabel) fsLabel.textContent = isFs ? 'Выйти' : 'Полный экран';
     fsBtn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
   }
@@ -1369,6 +1395,22 @@ export const CRAFT_PRO_CLIENT_SCRIPT = `
       );
       stage.appendChild(iframe);
     }
+
+    const licenseLinks = document.getElementById('craftLicenseLinks');
+    const licensePending = document.getElementById('craftLicensePending');
+    if (licenseLinks && !licenseLinks.querySelector('[data-craft-lic]')) {
+      const base = '/studio/craft/' + encodeURIComponent(appId) + '/app/';
+      ['LICENSE-APACHE', 'LICENSE-MIT'].forEach((fname) => {
+        const link = document.createElement('a');
+        link.href = base + fname;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.dataset.craftLic = fname;
+        link.textContent = fname;
+        licenseLinks.appendChild(link);
+      });
+    }
+    if (licensePending) licensePending.hidden = true;
 
     if (splash) {
       splash.classList.add('is-done');
@@ -1516,6 +1558,9 @@ html, body {
 }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; }
+.st-ico { display: inline-block; vertical-align: -2px; flex-shrink: 0; }
+.cb-icon-wrap { display: inline-flex; align-items: center; justify-content: center; }
+.cb-icon-wrap[hidden] { display: none; }
 
 .craft-root {
   display: flex;
@@ -1612,7 +1657,10 @@ button { font: inherit; color: inherit; }
   font-weight: 600;
 }
 .cb-app-icon {
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
   line-height: 1;
 }
 .cb-pro-pill {
@@ -1627,9 +1675,11 @@ button { font: inherit; color: inherit; }
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .cb-caret {
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
   color: var(--dim);
   margin-left: 1px;
+  transform: rotate(90deg);
 }
 
 .craft-siblings {
@@ -1733,7 +1783,7 @@ button { font: inherit; color: inherit; }
   border-radius: 7px;
   display: grid;
   place-items: center;
-  font-size: 15px;
+  color: var(--item-accent);
   flex-shrink: 0;
   background: color-mix(in srgb, var(--item-accent) 16%, #0b101b);
   border: 1px solid color-mix(in srgb, var(--item-accent) 34%, transparent);
@@ -1808,6 +1858,9 @@ button { font: inherit; color: inherit; }
   margin-top: 10px;
 }
 .craft-popover-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11px;
   padding: 4px 8px;
   border-radius: 6px;
@@ -1818,6 +1871,16 @@ button { font: inherit; color: inherit; }
 .craft-popover-links a:hover {
   border-color: var(--border-hi);
   background: rgba(255, 255, 255, 0.09);
+}
+.craft-popover-note {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--dim);
+}
+.craft-popover-note[hidden] {
+  display: none;
 }
 
 /* ── Основная рабочая область (100vh - 42px) ────────────────────────────── */
@@ -1884,7 +1947,7 @@ button { font: inherit; color: inherit; }
   border-radius: 14px;
   display: grid;
   place-items: center;
-  font-size: 27px;
+  color: var(--accent);
   flex-shrink: 0;
   background: color-mix(in srgb, var(--accent) 18%, #0b111e);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
@@ -2010,6 +2073,9 @@ button { font: inherit; color: inherit; }
   margin-top: 10px;
 }
 .craft-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 30px;
   padding: 0 12px;
   border-radius: 7px;
@@ -2044,7 +2110,7 @@ function renderSwitcherMenuHtml(activeAppId: CraftProAppId): string {
         const isActive = item.id === activeAppId;
         const sizeStr = `${item.sizeMb.toFixed(1).replace('.', ',')} МБ`;
         return `<a class="craft-menu-item${isActive ? ' is-active' : ''}" href="/studio/craft/${escapeHtml(item.id)}" style="--item-accent:${escapeHtml(item.accent)}">
-          <span class="cmi-icon" aria-hidden="true">${escapeHtml(item.icon)}</span>
+          <span class="cmi-icon" aria-hidden="true">${studioIcon(item.icon, 15)}</span>
           <span class="cmi-meta">
             <span class="cmi-top">
               <span class="cmi-name">${escapeHtml(item.name)}</span>
@@ -2073,7 +2139,7 @@ function renderSiblingPillsHtml(app: CraftProAppMeta): string {
   const links = siblings
     .map(
       (item) =>
-        `<a class="cb-btn cb-sibling" href="/studio/craft/${escapeHtml(item.id)}" title="${escapeHtml(item.ruRole)}">${escapeHtml(item.icon)} ${escapeHtml(item.name)}</a>`,
+        `<a class="cb-btn cb-sibling" href="/studio/craft/${escapeHtml(item.id)}" title="${escapeHtml(item.ruRole)}">${studioIcon(item.icon, 13)}<span>${escapeHtml(item.name)}</span></a>`,
     )
     .join('');
   return `<div class="craft-siblings" aria-label="Похожие приложения">${links}</div>`;
@@ -2098,7 +2164,7 @@ export function renderCraftProAppPage(
     : `<div id="craftSplash" class="craft-splash" role="status" aria-live="polite">
         <div class="craft-card">
           <div class="craft-card-head">
-            <div class="craft-emblem" aria-hidden="true">${escapeHtml(app.icon)}</div>
+            <div class="craft-emblem" aria-hidden="true">${studioIcon(app.icon, 26)}</div>
             <div>
               <div class="craft-title-row">
                 <h1 class="craft-title">${escapeHtml(app.name)}</h1>
@@ -2111,7 +2177,7 @@ export function renderCraftProAppPage(
           <div class="craft-specs">
             <span class="craft-spec-chip">~${escapeHtml(sizeFormatted)}</span>
             <span class="craft-spec-chip">Rust / WebAssembly</span>
-            <span class="craft-spec-chip">100% локально в браузере</span>
+            <span class="craft-spec-chip">Локальный WASM-движок</span>
             <span class="craft-spec-chip">Apache-2.0 / MIT</span>
           </div>
           <div class="craft-progress-meta">
@@ -2127,9 +2193,9 @@ export function renderCraftProAppPage(
           <div id="craftErrorBox" class="craft-error" hidden>
             <div id="craftErrorMsg">Не удалось загрузить сборку.</div>
             <div class="craft-error-actions">
-              <button type="button" id="craftRetryBtn" class="craft-retry-btn">↻ Повторить загрузку</button>
-              <a class="cb-btn cb-btn-quick" href="${escapeHtml(app.quickHref)}">⚡ Быстрый режим</a>
-              <a class="cb-btn cb-btn-msi" href="${escapeHtml(winUrl)}" target="_blank" rel="noopener noreferrer">⬇ Windows .msi</a>
+              <button type="button" id="craftRetryBtn" class="craft-retry-btn">${studioIcon('rotateCw', 13)}<span>Повторить загрузку</span></button>
+              <a class="cb-btn cb-btn-quick" href="${escapeHtml(app.quickHref)}">${studioIcon('zap', 13)}<span>Быстрый режим</span></a>
+              <a class="cb-btn cb-btn-msi" href="${escapeHtml(winUrl)}" target="_blank" rel="noopener noreferrer">${studioIcon('download', 13)}<span>Windows .msi</span></a>
             </div>
           </div>
           <p class="craft-footnote">
@@ -2137,6 +2203,11 @@ export function renderCraftProAppPage(
           </p>
         </div>
       </div>`;
+
+  const licenseFilesHtml = installed
+    ? `<a href="${escapeHtml(appFrameSrc)}LICENSE-APACHE" target="_blank" rel="noopener noreferrer" data-craft-lic="LICENSE-APACHE">${studioIcon('fileText', 12)}<span>LICENSE-APACHE</span></a>
+              <a href="${escapeHtml(appFrameSrc)}LICENSE-MIT" target="_blank" rel="noopener noreferrer" data-craft-lic="LICENSE-MIT">${studioIcon('fileText', 12)}<span>LICENSE-MIT</span></a>`
+    : '';
 
   return `<!doctype html>
 <html lang="ru">
@@ -2160,7 +2231,7 @@ export function renderCraftProAppPage(
   >
     <header class="craft-bar">
       <div class="craft-bar-left">
-        <a class="cb-btn cb-btn-back" href="/studio" title="Вернуться в GigaStudio">← <span class="cb-hide-sm">GigaStudio</span></a>
+        <a class="cb-btn cb-btn-back" href="/studio" title="Вернуться в GigaStudio">${studioIcon('arrowLeft', 13)}<span class="cb-hide-sm">GigaStudio</span></a>
         <div id="craftSwitcher" class="craft-switcher">
           <button
             type="button"
@@ -2170,15 +2241,15 @@ export function renderCraftProAppPage(
             aria-expanded="false"
             title="Переключить приложение Craft Pro"
           >
-            <span class="cb-app-icon" aria-hidden="true">${escapeHtml(app.icon)}</span>
+            <span class="cb-app-icon" aria-hidden="true">${studioIcon(app.icon, 14)}</span>
             <span>${escapeHtml(app.name)}</span>
             <span class="cb-pro-pill">PRO</span>
-            <span class="cb-caret" aria-hidden="true">▾</span>
+            <span class="cb-caret" aria-hidden="true">${studioIcon('chevronRight', 12)}</span>
           </button>
           ${renderSwitcherMenuHtml(app.id)}
         </div>
         ${renderSiblingPillsHtml(app)}
-        <a class="cb-btn cb-btn-quick" href="${escapeHtml(app.quickHref)}" title="Открыть мгновенный облегчённый инструмент GigaStudio">⚡ <span class="cb-hide-sm">Быстрый режим</span></a>
+        <a class="cb-btn cb-btn-quick" href="${escapeHtml(app.quickHref)}" title="Открыть мгновенный облегчённый инструмент GigaStudio">${studioIcon('zap', 13)}<span class="cb-hide-sm">Быстрый режим</span></a>
       </div>
 
       <div class="craft-bar-right">
@@ -2188,8 +2259,8 @@ export function renderCraftProAppPage(
           target="_blank"
           rel="noopener noreferrer"
           title="Скачать официальный нативный установщик Windows (${escapeHtml(app.winName)})"
-        >⬇ <span class="cb-hide-sm">Windows .msi</span></a>
-        <button type="button" id="craftFullscreenBtn" class="cb-btn" aria-pressed="false" title="Переключить полноэкранный режим"><span id="craftFullscreenIcon" aria-hidden="true">⛶</span> <span id="craftFullscreenLabel" class="cb-hide-sm">Полный экран</span></button>
+        >${studioIcon('download', 13)}<span class="cb-hide-sm">Windows .msi</span></a>
+        <button type="button" id="craftFullscreenBtn" class="cb-btn" aria-pressed="false" title="Переключить полноэкранный режим"><span id="craftFsEnterIcon" class="cb-icon-wrap" aria-hidden="true">${studioIcon('maximize', 13)}</span><span id="craftFsExitIcon" class="cb-icon-wrap" aria-hidden="true" hidden>${studioIcon('close', 13)}</span><span id="craftFullscreenLabel" class="cb-hide-sm">Полный экран</span></button>
         <div id="craftLicenseWrap" class="craft-license-wrap">
           <button
             type="button"
@@ -2198,7 +2269,7 @@ export function renderCraftProAppPage(
             aria-haspopup="dialog"
             aria-expanded="false"
             title="Лицензия и исходный код"
-          >ⓘ <span class="cb-hide-sm">Apache-2.0 (storytold)</span></button>
+          >${studioIcon('shieldCheck', 13)}<span class="cb-hide-sm">Apache-2.0 (storytold)</span></button>
           <div id="craftLicensePopover" class="craft-popover" role="dialog" aria-label="Атрибуция и лицензия" hidden>
             <div class="craft-popover-title">
               <span>${escapeHtml(app.name)} · ${escapeHtml(app.ruRole)}</span>
@@ -2209,12 +2280,12 @@ export function renderCraftProAppPage(
               <strong>Apache-2.0 / MIT</strong>. Все файлы лицензий (<code>LICENSE-APACHE</code>, <code>LICENSE-MIT</code>,
               <code>NOTICE</code>, <code>ATTRIBUTION.md</code>) сохраняются в комплекте сборки.
             </div>
-            <div class="craft-popover-links">
-              <a href="${escapeHtml(repoUrl)}" target="_blank" rel="noopener noreferrer">GitHub репозиторий ↗</a>
-              <a href="${escapeHtml(winUrl)}" target="_blank" rel="noopener noreferrer">Windows .msi ↗</a>
-              <a href="${escapeHtml(appFrameSrc)}LICENSE-APACHE" target="_blank" rel="noopener noreferrer">LICENSE-APACHE</a>
-              <a href="${escapeHtml(appFrameSrc)}LICENSE-MIT" target="_blank" rel="noopener noreferrer">LICENSE-MIT</a>
+            <div id="craftLicenseLinks" class="craft-popover-links">
+              <a href="${escapeHtml(repoUrl)}" target="_blank" rel="noopener noreferrer">${studioIcon('link', 12)}<span>GitHub репозиторий</span></a>
+              <a href="${escapeHtml(winUrl)}" target="_blank" rel="noopener noreferrer">${studioIcon('download', 12)}<span>Windows .msi</span></a>
+              ${licenseFilesHtml}
             </div>
+            ${installed ? '' : '<div id="craftLicensePending" class="craft-popover-note">Локальные файлы <code>LICENSE-APACHE</code> и <code>LICENSE-MIT</code> станут доступны после завершения распаковки сборки. Полный текст лицензий доступен в GitHub-репозитории.</div>'}
           </div>
         </div>
       </div>

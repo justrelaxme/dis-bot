@@ -2,8 +2,18 @@ import { SERVER_CREDIT } from '../art.js';
 import { escape } from '../render.js';
 import { STUDIO_AI_CLIENT_SCRIPT } from './ai-client.js';
 import { CRAFT_PRO_APPS } from './craft-host.js';
+import { studioIcon, type StudioIconName } from './studio-icons.js';
 
-export type StudioToolId = 'hub' | 'video' | 'photo' | 'audio' | 'docs' | 'drop';
+export type StudioToolId =
+  | 'hub'
+  | 'video'
+  | 'photo'
+  | 'audio'
+  | 'docs'
+  | 'drop'
+  | 'record'
+  | 'thumb'
+  | 'toolkit';
 
 export interface StudioShellOptions {
   activeTool: StudioToolId;
@@ -19,16 +29,17 @@ export interface StudioShellOptions {
 interface StudioToolMeta {
   id: Exclude<StudioToolId, 'hub'>;
   href: string;
-  icon: string;
+  cover: string;
+  icon: StudioIconName;
   navLabel: string;
   title: string;
   badge: string;
   accent: string;
   accentInk: string;
   hotkey: string;
+  featured?: boolean;
   summary: string;
   features: readonly [string, string, string];
-  cta: string;
   shortcuts: readonly [string, string][];
 }
 
@@ -39,26 +50,31 @@ const STUDIO_TOOL_ACCENTS: Record<StudioToolId, { accent: string; ink: string }>
   audio: { accent: '#a855f7', ink: '#ffffff' },
   docs: { accent: '#10b981', ink: '#041710' },
   drop: { accent: '#f59e0b', ink: '#140c02' },
+  record: { accent: '#ef4444', ink: '#ffffff' },
+  thumb: { accent: '#06b6d4', ink: '#05161a' },
+  toolkit: { accent: '#14b8a6', ink: '#041715' },
 };
 
 const STUDIO_TOOLS: readonly StudioToolMeta[] = [
   {
     id: 'video',
     href: '/studio/video',
-    icon: '🎬',
+    cover: '/assets/studio/cover-video.jpg',
+    icon: 'film',
     navLabel: 'Монтаж',
     title: 'Видеомонтаж',
-    badge: 'NLE · WEBCODECS',
+    badge: 'NLE · TIMELINE',
     accent: '#f43f5e',
     accentInk: '#ffffff',
     hotkey: '1',
-    summary: 'Многодорожечный таймлайн, точная подрезка по кадрам, цветокоррекция и рендер прямо в браузере.',
+    featured: true,
+    summary:
+      'Нелинейный видеоредактор с многодорожечным таймлайном, цветокоррекцией LUT, титрами и экспортом в браузере.',
     features: [
-      'Обрезка, склейка, скорость, кадрирование 16:9 / 9:16 / 1:1',
-      'Цветокоррекция, LUT-пресеты, титры и оверлеи в реальном времени',
-      'Экспорт в WebM / MP4 / GIF без водяных знаков и ограничений',
+      'Обрезка, склейка, скорость и кадрирование 16:9 / 9:16 / 1:1',
+      '8 кино-LUT пресетов, субтитры, текст и оверлеи в реальном времени',
+      'Экспорт через MediaRecorder (WebM / MP4) и пресет под Discord < 10 МБ',
     ],
-    cta: 'Открыть Монтаж',
     shortcuts: [
       ['Space', 'Пуск / Пауза воспроизведения'],
       ['I / O', 'Отметить точку входа (In) и выхода (Out)'],
@@ -69,20 +85,22 @@ const STUDIO_TOOLS: readonly StudioToolMeta[] = [
   {
     id: 'photo',
     href: '/studio/photo',
-    icon: '🎨',
+    cover: '/assets/studio/cover-photo.jpg',
+    icon: 'camera',
     navLabel: 'Фото',
     title: 'Фото и Графика',
     badge: 'DARKROOM · LAYERS',
     accent: '#38bdf8',
     accentInk: '#06131c',
     hotkey: '2',
-    summary: 'Тёмная комната проявки: гистограмма, сравнение До/После, слои, ретушь и пакетный экспорт.',
+    featured: true,
+    summary:
+      'Тёмная комната проявки: RGB-гистограмма, сравнение До/После, слои, ретушь, пакетный конвертер и Pro PSD-режим.',
     features: [
-      'Экспозиция, контраст, баланс белого, кривые, резкость и виньетка',
-      'Сравнение До/После, кроп, поворот, водяные знаки и Pro PSD-режим',
-      'Оптимизация и конвертация в PNG / JPEG / WebP / AVIF на GPU',
+      'Экспозиция, контраст, баланс белого, чёткость, виньетка и фильтры',
+      'Сравнение До/После, кроп, поворот, кисть и встроенный Pro PSD-режим',
+      'Пакетная конвертация и сжатие в WebP, JPEG, PNG и иконки ICO',
     ],
-    cta: 'Открыть Фото',
     shortcuts: [
       ['\\', 'Переключить сравнение До / После'],
       ['+ / - / 0', 'Масштаб холста и сброс 100%'],
@@ -93,20 +111,21 @@ const STUDIO_TOOLS: readonly StudioToolMeta[] = [
   {
     id: 'audio',
     href: '/studio/audio',
-    icon: '🎧',
+    cover: '/assets/studio/cover-audio.jpg',
+    icon: 'headphones',
     navLabel: 'Аудио',
     title: 'Аудио и Битмейкер',
     badge: 'DAW · WEBAUDIO',
     accent: '#a855f7',
     accentInk: '#ffffff',
     hotkey: '3',
-    summary: 'Студийный редактор волны с WebAudio DSP-цепочкой, записью с микрофона и шаговым секвенсором.',
+    summary:
+      'Волновой аудиоредактор и 8-канальный синт-битмейкер на Web Audio API с записью с микрофона.',
     features: [
       'Точная обрезка волны, фейды, нормализация, реверс и лупы',
-      'Параметрический EQ, компрессор, реверб и изменение питча/темпа',
-      '16-шаговый драм-секвенсор, диктофон и экспорт в WAV / WebM',
+      'Эквалайзер, компрессор, реверберация и изменение питча/темпа',
+      '16-шаговый драм-секвенсор и оффлайн-рендер в WAV',
     ],
-    cta: 'Открыть Аудио',
     shortcuts: [
       ['Space', 'Воспроизведение / Стоп'],
       ['L', 'Включить или выключить цикл (Loop)'],
@@ -117,20 +136,21 @@ const STUDIO_TOOLS: readonly StudioToolMeta[] = [
   {
     id: 'docs',
     href: '/studio/docs',
-    icon: '📄',
-    navLabel: 'PDF & Доки',
-    title: 'PDF и Документы',
-    badge: 'PDF · VECTOR BOARD',
+    cover: '/assets/studio/cover-docs.jpg',
+    icon: 'fileText',
+    navLabel: 'Доки',
+    title: 'PDF, Документы и Доска',
+    badge: 'PDF · DOCS · BOARD',
     accent: '#10b981',
     accentInk: '#041710',
     hotkey: '4',
-    summary: 'Конструктор PDF-страниц, конвертация документов и векторная доска схем без облачных сервисов.',
+    summary:
+      'Конструктор PDF-страниц, текстовый редактор с AI-помощником и доска схем Excalidraw в одном окне.',
     features: [
       'Склейка, разделение, поворот, удаление и перестановка страниц PDF',
-      'Картинки ↔ PDF, нумерация, штампы, водяные знаки и сжатие',
-      'Векторная доска диаграмм и Markdown-редактор с экспортом',
+      'Картинки ↔ PDF, рендер страниц в HD PNG 2x, водяные знаки и подпись',
+      'Редактор документов (PDF / Word / HTML / MD) и векторная доска схем',
     ],
-    cta: 'Открыть Доки',
     shortcuts: [
       ['Ctrl + S', 'Экспортировать готовый PDF / документ'],
       ['Del / Backspace', 'Удалить выбранную страницу или элемент'],
@@ -141,24 +161,97 @@ const STUDIO_TOOLS: readonly StudioToolMeta[] = [
   {
     id: 'drop',
     href: '/studio/drop',
-    icon: '⚡',
-    navLabel: 'P2P Drop',
-    title: 'P2P Drop',
+    cover: '/assets/studio/cover-drop.jpg',
+    icon: 'send',
+    navLabel: 'Drop',
+    title: 'P2P AirDrop',
     badge: 'WEBRTC · DIRECT',
     accent: '#f59e0b',
     accentInk: '#140c02',
     hotkey: '5',
-    summary: 'Прямая зашифрованная передача файлов любого размера браузер → браузер без серверов хранения.',
+    summary:
+      'Прямая шифрованная передача файлов браузер → браузер через WebRTC DataChannel без загрузки на сервер.',
     features: [
-      'Без лимитов на размер: потоковая передача по WebRTC DataChannel',
-      'Сквозное DTLS-шифрование и нулевое хранение данных на сервере',
-      'Мгновенное подключение по короткому коду комнаты или QR/ссылке',
+      'Потоковая передача крупных файлов без облачных лимитов',
+      'Сквозное DTLS-шифрование и нулевое хранение файлов на сервере',
+      'Мгновенное подключение по короткому коду комнаты, ссылке или QR',
     ],
-    cta: 'Открыть P2P Drop',
     shortcuts: [
       ['Ctrl + V', 'Вставить файл или скриншот из буфера'],
       ['C', 'Скопировать ссылку-приглашение комнаты'],
       ['Esc', 'Отменить выделение или закрыть диалог'],
+    ],
+  },
+  {
+    id: 'record',
+    href: '/studio/record',
+    cover: '/assets/studio/cover-record.jpg',
+    icon: 'circleDot',
+    navLabel: 'Запись',
+    title: 'Запись экрана и Вебка',
+    badge: 'CAPTURE · PIP',
+    accent: '#ef4444',
+    accentInk: '#ffffff',
+    hotkey: '6',
+    summary:
+      'Захват экрана, окна и звука с кружочком веб-камеры, живым маркером поверх видео и быстрой подрезкой.',
+    features: [
+      'Экран, системный звук, микрофон и настраиваемый PiP-кружочек',
+      'Рисование маркером на лету и отправка записи в Видеомонтаж',
+      'Экспорт в WebM и пресет сжатия под Discord < 9.5 МБ',
+    ],
+    shortcuts: [
+      ['Space', 'Старт / пауза предпросмотра'],
+      ['R', 'Начать или остановить запись'],
+      ['M', 'Включить / выключить микрофон'],
+    ],
+  },
+  {
+    id: 'thumb',
+    href: '/studio/thumb',
+    cover: '/assets/studio/cover-thumb.jpg',
+    icon: 'image',
+    navLabel: 'Превью',
+    title: 'Превью и 3D Студия',
+    badge: 'CANVAS · THREE.JS',
+    accent: '#06b6d4',
+    accentInk: '#05161a',
+    hotkey: '7',
+    summary:
+      'Конструктор обложек YouTube и баннеров Discord с AI-фонами, вырезкой и встроенным 3D-просмотрщиком.',
+    features: [
+      'Холсты 16:9, Shorts и Discord с 3D-текстом и неоновой обводкой',
+      'Генерация и подбор AI-фонов прямо на холст без API-ключей',
+      'Просмотр и рендер 3D-моделей .glb / .gltf / .obj на Three.js',
+    ],
+    shortcuts: [
+      ['Ctrl + Z', 'Отменить действие на холсте'],
+      ['Del', 'Удалить выбранный слой'],
+      ['Ctrl + S', 'Экспортировать превью в PNG / JPEG'],
+    ],
+  },
+  {
+    id: 'toolkit',
+    href: '/studio/tools',
+    cover: '/assets/studio/cover-tools.jpg',
+    icon: 'sliders',
+    navLabel: 'Утилиты',
+    title: 'Файл-комбайн и OCR',
+    badge: '6 УТИЛИТ · OCR',
+    accent: '#14b8a6',
+    accentInk: '#041715',
+    hotkey: '8',
+    summary:
+      'Шесть повседневных утилит в браузере: AI-OCR (RU + EN), ZIP-архиватор, QR с логотипом, EXIF и Dev-инструменты.',
+    features: [
+      'Распознавание текста OCR со вставкой скриншотов через Ctrl+V',
+      'ZIP / .siq архиватор, генератор QR с лого и массовая очистка EXIF/GPS',
+      'Экстрактор цветовой палитры, JSON-форматтер, Diff, Hash и Base64',
+    ],
+    shortcuts: [
+      ['Ctrl + V', 'Вставить скриншот в OCR или логотип QR'],
+      ['1 – 6', 'Быстрое переключение вкладок комбайна'],
+      ['Esc', 'Закрыть модальное окно'],
     ],
   },
 ];
@@ -169,6 +262,9 @@ const STUDIO_TOOL_BY_ID: Record<Exclude<StudioToolId, 'hub'>, StudioToolMeta> = 
   audio: STUDIO_TOOLS[2]!,
   docs: STUDIO_TOOLS[3]!,
   drop: STUDIO_TOOLS[4]!,
+  record: STUDIO_TOOLS[5]!,
+  thumb: STUDIO_TOOLS[6]!,
+  toolkit: STUDIO_TOOLS[7]!,
 };
 
 const STUDIO_FONT_LINKS =
@@ -200,7 +296,7 @@ export const STUDIO_BASE_CSS = `
   --st-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --st-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --st-brand: 'Space Grotesk', 'Inter', sans-serif;
-  --st-topbar-h: 46px;
+  --st-topbar-h: 44px;
   --st-sidebar-w: 296px;
   --st-radius-xs: 4px;
   --st-radius-sm: 6px;
@@ -214,6 +310,9 @@ body[data-tool="photo"] { --st-accent: #38bdf8; --st-accent-ink: #06131c; }
 body[data-tool="audio"] { --st-accent: #a855f7; --st-accent-ink: #ffffff; }
 body[data-tool="docs"] { --st-accent: #10b981; --st-accent-ink: #041710; }
 body[data-tool="drop"] { --st-accent: #f59e0b; --st-accent-ink: #140c02; }
+body[data-tool="record"] { --st-accent: #ef4444; --st-accent-ink: #ffffff; }
+body[data-tool="thumb"] { --st-accent: #06b6d4; --st-accent-ink: #05161a; }
+body[data-tool="toolkit"] { --st-accent: #14b8a6; --st-accent-ink: #041715; }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -242,6 +341,7 @@ body.st-body {
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 img, svg, canvas, video { display: block; }
+.st-ico { display: inline-block; vertical-align: -2px; flex-shrink: 0; }
 
 :focus-visible {
   outline: 1.5px solid var(--st-accent);
@@ -258,15 +358,15 @@ img, svg, canvas, video { display: block; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
 * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
 
-/* ── Slim 46px Hardware Top Bar ── */
+/* ── Slim 44px Precision Darkroom Top Bar ── */
 .st-topbar {
   height: var(--st-topbar-h);
   flex: 0 0 var(--st-topbar-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 0 12px;
+  gap: 8px;
+  padding: 0 10px;
   background: var(--st-panel);
   border-bottom: 1px solid var(--st-line);
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
@@ -277,7 +377,7 @@ img, svg, canvas, video { display: block; }
 .st-top-l, .st-top-r {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   flex-shrink: 0;
 }
@@ -296,7 +396,7 @@ img, svg, canvas, video { display: block; }
 
 .st-back-link {
   height: 28px;
-  padding: 0 9px;
+  padding: 0 8px;
   border-radius: var(--st-radius-sm);
   border: 1px solid var(--st-line);
   background: var(--st-panel-2);
@@ -317,20 +417,20 @@ img, svg, canvas, video { display: block; }
 
 .st-vdiv {
   width: 1px;
-  height: 18px;
+  height: 16px;
   background: var(--st-line);
   flex-shrink: 0;
 }
 
 .st-brand {
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   border-radius: var(--st-radius-sm);
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-family: var(--st-brand);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.09em;
   color: var(--st-ink);
@@ -339,10 +439,10 @@ img, svg, canvas, video { display: block; }
 }
 .st-brand:hover { background: rgba(255, 255, 255, 0.05); }
 .st-brand-mark {
+  display: inline-flex;
+  align-items: center;
   color: var(--st-accent);
-  font-size: 13px;
   line-height: 1;
-  text-shadow: 0 0 12px color-mix(in srgb, var(--st-accent) 60%, transparent);
 }
 .st-brand.active {
   background: var(--st-accent-soft);
@@ -352,7 +452,7 @@ img, svg, canvas, video { display: block; }
 .st-tool-nav {
   display: inline-flex;
   align-items: stretch;
-  gap: 2px;
+  gap: 1px;
   height: 100%;
 }
 
@@ -360,11 +460,11 @@ img, svg, canvas, video { display: block; }
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 12px;
+  gap: 5px;
+  padding: 0 9px;
   height: 100%;
   color: var(--st-muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   white-space: nowrap;
   border-radius: 0;
@@ -375,16 +475,22 @@ img, svg, canvas, video { display: block; }
   background: rgba(255, 255, 255, 0.035);
 }
 .st-tool-tab-ic {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
   line-height: 1;
-  opacity: 0.85;
+  opacity: 0.78;
+  transition: opacity 0.12s, color 0.12s;
 }
+.st-tool-tab:hover .st-tool-tab-ic { opacity: 1; }
 .st-tool-tab.active {
   color: var(--st-ink);
   font-weight: 600;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), color-mix(in srgb, var(--tab-ac, var(--st-accent)) 9%, transparent));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), color-mix(in srgb, var(--tab-ac, var(--st-accent)) 9%, transparent));
 }
-.st-tool-tab.active .st-tool-tab-ic { opacity: 1; }
+.st-tool-tab.active .st-tool-tab-ic {
+  opacity: 1;
+  color: var(--tab-ac, var(--st-accent));
+}
 .st-tool-tab.active::after {
   content: '';
   position: absolute;
@@ -394,36 +500,37 @@ img, svg, canvas, video { display: block; }
   height: 2px;
   border-radius: 2px 2px 0 0;
   background: var(--tab-ac, var(--st-accent));
-  box-shadow: 0 0 10px var(--tab-ac, var(--st-accent)), 0 -1px 6px color-mix(in srgb, var(--tab-ac, var(--st-accent)) 55%, transparent);
+  box-shadow: 0 0 10px var(--tab-ac, var(--st-accent));
 }
 
-.st-privacy-pill {
-  height: 26px;
-  padding: 0 9px;
+.st-engine-pill {
+  height: 24px;
+  padding: 0 8px;
   border-radius: 999px;
-  border: 1px solid rgba(34, 197, 94, 0.24);
-  background: rgba(34, 197, 94, 0.08);
-  color: #a7f3d0;
+  border: 1px solid var(--st-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--st-muted);
   font-family: var(--st-mono);
-  font-size: 10.5px;
-  font-weight: 500;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
 }
-.st-privacy-dot {
-  width: 6px;
-  height: 6px;
+.st-engine-dot {
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--st-ok);
-  box-shadow: 0 0 7px rgba(34, 197, 94, 0.75);
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.7);
   flex-shrink: 0;
 }
 
 .st-nav-chip {
   height: 28px;
-  padding: 0 9px;
+  padding: 0 8px;
   border-radius: var(--st-radius-sm);
   border: 1px solid var(--st-line);
   background: transparent;
@@ -1236,8 +1343,11 @@ details.st-sec[open] > summary.st-sec-head::after {
 .st-toast.is-err { border-left-color: var(--st-danger); }
 
 /* ── Responsive Graceful Scroll (< 960px) ── */
-@media (max-width: 1200px) {
-  .st-privacy-pill { display: none; }
+@media (max-width: 1360px) {
+  .st-engine-pill { display: none; }
+}
+@media (max-width: 1120px) {
+  .st-nav-chip-lbl, .st-back-lbl { display: none; }
 }
 
 @media (max-width: 960px) {
@@ -1298,29 +1408,30 @@ details.st-sec[open] > summary.st-sec-head::after {
 
 const STUDIO_HUB_CSS = `
 .st-hub {
-  width: min(1240px, 100%);
+  width: min(1280px, 100%);
   margin: 0 auto;
-  padding: clamp(20px, 3vw, 36px) clamp(14px, 2.6vw, 28px) 32px;
+  padding: clamp(24px, 3.2vw, 40px) clamp(14px, 2.8vw, 32px) 44px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 32px;
 }
 
+/* ── Editorial Pro Hero Header ── */
 .st-hub-hero {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 20px;
+  gap: 24px;
   flex-wrap: wrap;
-  padding-bottom: 18px;
+  padding-bottom: 22px;
   border-bottom: 1px solid var(--st-line);
 }
 
 .st-hub-hero-l {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-width: 680px;
+  gap: 10px;
+  max-width: 660px;
 }
 
 .st-hub-eyebrow {
@@ -1328,35 +1439,34 @@ const STUDIO_HUB_CSS = `
   align-items: center;
   gap: 8px;
   font-family: var(--st-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--st-muted);
 }
 .st-hub-eyebrow-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
   background: var(--st-accent);
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.7);
 }
 
 .st-hub-title {
   margin: 0;
   font-family: var(--st-brand);
-  font-size: clamp(24px, 3vw, 34px);
+  font-size: clamp(28px, 3.4vw, 40px);
   font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.12;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
   color: var(--st-ink);
 }
 
 .st-hub-sub {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--st-muted);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .st-hub-caps {
@@ -1384,13 +1494,13 @@ const STUDIO_HUB_CSS = `
 }
 .st-cap-pill i {
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--st-muted);
 }
 .st-cap-pill.ok {
-  border-color: rgba(34, 197, 94, 0.25);
+  border-color: rgba(34, 197, 94, 0.24);
   color: #cbd5e1;
 }
 .st-cap-pill.ok i {
@@ -1403,11 +1513,11 @@ const STUDIO_HUB_CSS = `
 }
 .st-cap-pill.warn i { background: var(--st-warn); }
 
-/* ── Precision 2+3 Architectural Bento Grid ── */
+/* ── 8-Card Architectural Studio Gallery (2 Featured + 3×2 Grid) ── */
 .st-hub-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .st-tool-card {
@@ -1417,110 +1527,122 @@ const STUDIO_HUB_CSS = `
   flex-direction: column;
   background: var(--st-panel);
   border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-lg);
+  border-radius: 12px;
   overflow: hidden;
-  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  transition: border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background 0.2s ease;
 }
-.st-tool-card[data-card-id="video"],
-.st-tool-card[data-card-id="photo"] {
+.st-tool-card.is-featured {
   grid-column: span 3;
-}
-.st-tool-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
-  background: var(--card-ac);
-  opacity: 0.55;
-  transition: opacity 0.16s ease;
 }
 .st-tool-card:hover,
 .st-tool-card.is-focused {
   border-color: color-mix(in srgb, var(--card-ac) 52%, rgba(255, 255, 255, 0.16));
   background: #151820;
   transform: translateY(-2px);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 0 0 1px color-mix(in srgb, var(--card-ac) 24%, transparent);
-}
-.st-tool-card:hover::before,
-.st-tool-card.is-focused::before {
-  opacity: 1;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56);
 }
 
-/* ── Miniature Bespoke UI Stage inside each Card ── */
-.st-card-prev {
+/* ── Full-Bleed 16:9 Studio Cover Art ── */
+.st-card-media {
   position: relative;
-  height: 158px;
-  background: #0c0e13;
-  border-bottom: 1px solid var(--st-line);
-  padding: 12px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  background: #08090d;
+  border-bottom: 1px solid var(--st-line);
 }
-.st-tool-card[data-card-id="video"] .st-card-prev,
-.st-tool-card[data-card-id="photo"] .st-card-prev {
-  height: 174px;
+.st-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.001);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
 }
-
-.st-card-body {
-  flex: 1 1 auto;
-  padding: 14px 16px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.st-tool-card:hover .st-card-img,
+.st-tool-card.is-focused .st-card-img {
+  transform: scale(1.04);
 }
-
-.st-card-head {
+.st-card-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(11, 12, 15, 0.16) 0%, rgba(11, 12, 15, 0.04) 36%, rgba(15, 17, 23, 0.88) 100%);
+}
+.st-card-media-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-}
-.st-card-title-wrap {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
-  min-width: 0;
+  pointer-events: none;
 }
 .st-card-ic {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--st-radius-sm);
-  background: color-mix(in srgb, var(--card-ac) 14%, #0f1117);
-  border: 1px solid color-mix(in srgb, var(--card-ac) 34%, transparent);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(11, 13, 18, 0.76);
+  backdrop-filter: blur(10px);
+  border: 1px solid color-mix(in srgb, var(--card-ac) 42%, rgba(255, 255, 255, 0.14));
+  color: var(--card-ac);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
   flex-shrink: 0;
+  transition: background 0.18s ease, border-color 0.18s ease;
 }
-.st-card-title {
-  margin: 0;
-  font-family: var(--st-brand);
-  font-size: 15.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--st-ink);
+.st-tool-card:hover .st-card-ic,
+.st-tool-card.is-focused .st-card-ic {
+  background: color-mix(in srgb, var(--card-ac) 20%, rgba(11, 13, 18, 0.86));
+  border-color: color-mix(in srgb, var(--card-ac) 72%, rgba(255, 255, 255, 0.2));
 }
 .st-card-badge {
   font-family: var(--st-mono);
   font-size: 9.5px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  border: 1px solid var(--st-line);
-  background: #0e1015;
-  color: var(--st-muted);
+  letter-spacing: 0.07em;
+  padding: 3px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(11, 13, 18, 0.74);
+  backdrop-filter: blur(10px);
+  color: #dbe2ef;
   white-space: nowrap;
+}
+
+.st-card-body {
+  flex: 1 1 auto;
+  padding: 15px 17px 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.st-tool-card.is-featured .st-card-body {
+  padding: 18px 20px 19px;
+}
+
+.st-card-title {
+  margin: 0;
+  font-family: var(--st-brand);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--st-ink);
+  line-height: 1.2;
+}
+.st-tool-card.is-featured .st-card-title {
+  font-size: 18px;
 }
 
 .st-card-desc {
   margin: 0;
   font-size: 12.5px;
   color: var(--st-muted);
-  line-height: 1.48;
+  line-height: 1.5;
 }
 
 .st-card-list {
@@ -1533,10 +1655,10 @@ const STUDIO_HUB_CSS = `
 }
 .st-card-list li {
   position: relative;
-  padding-left: 13px;
-  font-size: 12px;
-  color: #cbd2e0;
-  line-height: 1.4;
+  padding-left: 12px;
+  font-size: 11.8px;
+  color: #c7cfde;
+  line-height: 1.42;
 }
 .st-card-list li::before {
   content: '';
@@ -1546,11 +1668,13 @@ const STUDIO_HUB_CSS = `
   width: 5px;
   height: 1.5px;
   background: var(--card-ac);
+  opacity: 0.85;
 }
 
 .st-card-foot {
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1558,18 +1682,18 @@ const STUDIO_HUB_CSS = `
 }
 
 .st-card-launch {
-  height: 32px;
-  padding: 0 13px;
+  height: 30px;
+  padding: 0 12px;
   border-radius: var(--st-radius-sm);
-  border: 1px solid color-mix(in srgb, var(--card-ac) 42%, transparent);
-  background: color-mix(in srgb, var(--card-ac) 14%, var(--st-panel-2));
+  border: 1px solid color-mix(in srgb, var(--card-ac) 38%, rgba(255, 255, 255, 0.1));
+  background: color-mix(in srgb, var(--card-ac) 12%, var(--st-panel-2));
   color: var(--st-ink);
   font-size: 12px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  transition: background 0.14s, border-color 0.14s, color 0.14s;
+  gap: 6px;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .st-tool-card:hover .st-card-launch,
 .st-tool-card.is-focused .st-card-launch {
@@ -1578,286 +1702,138 @@ const STUDIO_HUB_CSS = `
   color: var(--card-ac-ink, #ffffff);
 }
 
-/* ── Miniature Illustration: Video NLE ── */
-.st-mock-nle {
+/* ── Pro Rust/WASM 11-Engine Section ── */
+.st-craft-section {
   display: flex;
   flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--st-line);
+}
+.st-craft-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.st-craft-heading {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  height: 100%;
+  font-family: var(--st-brand);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--st-ink);
 }
-.st-mock-mon {
-  flex: 1 1 auto;
-  min-height: 0;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(180deg, #12151e 0%, #090b10 100%);
+.st-craft-heading .st-ico {
+  color: var(--st-accent);
+}
+.st-craft-meta {
+  font-family: var(--st-mono);
+  font-size: 10.5px;
+  color: var(--st-muted);
+}
+
+.st-craft-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.st-craft-tile {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px 14px 12px;
+  border-radius: 10px;
+  background: var(--st-panel);
+  border: 1px solid var(--st-line);
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+.st-craft-tile:hover,
+.st-craft-tile:focus-visible {
+  border-color: color-mix(in srgb, var(--craft-ac) 56%, rgba(255, 255, 255, 0.14));
+  background: #161922;
+  transform: translateY(-1px);
+}
+.st-craft-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.st-craft-tile-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.st-craft-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--craft-ac);
+  background: color-mix(in srgb, var(--craft-ac) 14%, #0d1016);
+  border: 1px solid color-mix(in srgb, var(--craft-ac) 34%, transparent);
+}
+.st-craft-name {
+  font-family: var(--st-brand);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--st-ink);
+  white-space: nowrap;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  text-overflow: ellipsis;
 }
-.st-mock-safe {
-  width: 72%;
-  height: 68%;
-  border: 1px dashed rgba(255, 255, 255, 0.12);
-  border-radius: 2px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.st-mock-tc {
-  position: absolute;
-  top: 6px;
-  left: 8px;
+.st-craft-ver {
   font-family: var(--st-mono);
   font-size: 10px;
   font-weight: 600;
-  color: #f8fafc;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--craft-ac) 34%, transparent);
+  background: color-mix(in srgb, var(--craft-ac) 10%, #0d1016);
+  color: color-mix(in srgb, var(--craft-ac) 78%, #ffffff);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.st-craft-role {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cdd5e3;
+}
+.st-craft-desc {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--st-muted);
+  line-height: 1.45;
+}
+.st-craft-foot {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--st-mono);
+  font-size: 10px;
+  color: var(--st-muted);
+}
+.st-craft-tile:hover .st-craft-open {
+  color: var(--craft-ac);
+}
+.st-craft-open {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-}
-.st-mock-rec {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #f43f5e;
-  box-shadow: 0 0 8px #f43f5e;
-}
-.st-mock-res {
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  font-family: var(--st-mono);
-  font-size: 9px;
-  color: var(--st-muted);
-}
-.st-mock-tl {
-  position: relative;
-  display: flex;
-  flex-direction: column;
   gap: 4px;
-  padding: 6px 8px;
-  border-radius: 5px;
-  background: #101219;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-}
-.st-mock-track {
-  display: grid;
-  grid-template-columns: 20px 1fr;
-  align-items: center;
-  gap: 6px;
-  height: 14px;
-}
-.st-mock-tlbl {
-  font-family: var(--st-mono);
-  font-size: 8.5px;
-  color: var(--st-muted);
-}
-.st-mock-lane {
-  position: relative;
-  height: 100%;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.03);
-}
-.st-mock-clip {
-  position: absolute;
-  top: 1px;
-  bottom: 1px;
-  border-radius: 3px;
-}
-.st-mock-playhead {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 56%;
-  width: 1.5px;
-  background: #f43f5e;
-  box-shadow: 0 0 8px rgba(244, 63, 94, 0.75);
-}
-.st-mock-playhead::before {
-  content: '';
-  position: absolute;
-  top: -3px;
-  left: -3.5px;
-  width: 8px;
-  height: 6px;
-  background: #f43f5e;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-}
-
-/* ── Miniature Illustration: Photo Darkroom ── */
-.st-mock-photo {
-  position: relative;
-  height: 100%;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.st-mock-before {
-  background: linear-gradient(135deg, #1b1e26 0%, #12141a 55%, #0d0f14 100%);
-  position: relative;
-  padding: 8px;
-}
-.st-mock-after {
-  background: linear-gradient(135deg, #102a3b 0%, #122130 52%, #0a141d 100%);
-  position: relative;
-  padding: 8px;
-}
-.st-mock-split-line {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 1.5px;
-  background: #38bdf8;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
-}
-.st-mock-split-knob {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #0f131b;
-  border: 1.5px solid #38bdf8;
-  color: #e0f2fe;
-  font-family: var(--st-mono);
-  font-size: 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.st-mock-tag {
-  display: inline-block;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: rgba(11, 12, 15, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  font-family: var(--st-mono);
-  font-size: 8.5px;
-  color: #cbd5e1;
-}
-.st-mock-histo {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  width: 112px;
-  height: 46px;
-  border-radius: 5px;
-  background: rgba(11, 12, 15, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  padding: 4px;
-}
-.st-mock-sliders {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  display: flex;
-  gap: 5px;
-}
-
-/* ── Miniature Illustration: Audio DAW ── */
-.st-mock-audio {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100%;
-}
-.st-mock-wave {
-  flex: 1 1 auto;
-  min-height: 0;
-  border-radius: 5px;
-  background: #101219;
-  border: 1px solid rgba(168, 85, 247, 0.24);
-  position: relative;
-  overflow: hidden;
-  padding: 6px;
-}
-.st-mock-pads {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 4px;
-  height: 26px;
-}
-.st-mock-pad {
-  border-radius: 4px;
-  background: #171a23;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-.st-mock-pad.on {
-  background: rgba(168, 85, 247, 0.34);
-  border-color: rgba(168, 85, 247, 0.85);
-  box-shadow: inset 0 0 8px rgba(168, 85, 247, 0.4);
-}
-
-/* ── Miniature Illustration: PDF & Vector Board ── */
-.st-mock-docs {
-  display: grid;
-  grid-template-columns: 74px 1fr;
-  gap: 8px;
-  height: 100%;
-}
-.st-mock-pages {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.st-mock-pg {
-  flex: 1 1 0;
-  border-radius: 4px;
-  background: #141720;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  padding: 4px 6px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.st-mock-pg.active {
-  border-color: rgba(16, 185, 129, 0.72);
-  background: rgba(16, 185, 129, 0.09);
-}
-.st-mock-ln {
-  height: 2px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.16);
-}
-.st-mock-board {
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background-color: #0e1117;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px);
-  background-size: 12px 12px;
-  position: relative;
-  overflow: hidden;
-}
-
-/* ── Miniature Illustration: P2P Drop Radar ── */
-.st-mock-drop {
-  position: relative;
-  height: 100%;
-  border-radius: 5px;
-  border: 1px solid rgba(245, 158, 11, 0.22);
-  background: radial-gradient(circle at 50% 52%, rgba(245, 158, 11, 0.11), #0b0d12 72%);
-  overflow: hidden;
-}
-.st-mock-drop-pill {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: rgba(11, 12, 15, 0.85);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  font-family: var(--st-mono);
-  font-size: 9.5px;
-  color: #fcd34d;
+  transition: color 0.15s ease;
 }
 
 /* ── Hub Footer Strip ── */
@@ -1867,7 +1843,7 @@ const STUDIO_HUB_CSS = `
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding-top: 14px;
+  padding-top: 16px;
   border-top: 1px solid var(--st-line);
   font-size: 11.5px;
   color: var(--st-muted);
@@ -1878,28 +1854,28 @@ const STUDIO_HUB_CSS = `
   gap: 6px;
   flex-wrap: wrap;
 }
+.st-hub-foot-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--st-mono);
+  font-size: 10.5px;
+  color: var(--st-muted);
+}
 
-@media (max-width: 1080px) {
+@media (max-width: 1040px) {
   .st-hub-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .st-tool-card,
-  .st-tool-card[data-card-id="video"],
-  .st-tool-card[data-card-id="photo"] {
+  .st-tool-card.is-featured {
     grid-column: span 1;
-  }
-  .st-tool-card[data-card-id="drop"] {
-    grid-column: 1 / -1;
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 640px) {
   .st-hub-grid {
     grid-template-columns: 1fr;
-  }
-  .st-tool-card,
-  .st-tool-card[data-card-id="drop"] {
-    grid-column: span 1;
   }
   .st-hub-caps {
     justify-content: flex-start;
@@ -2061,7 +2037,10 @@ const STUDIO_SHELL_SCRIPT = `(function () {
     '2': '/studio/photo',
     '3': '/studio/audio',
     '4': '/studio/docs',
-    '5': '/studio/drop'
+    '5': '/studio/drop',
+    '6': '/studio/record',
+    '7': '/studio/thumb',
+    '8': '/studio/tools'
   };
 
   document.addEventListener('keydown', function (ev) {
@@ -2103,7 +2082,7 @@ const STUDIO_SHELL_SCRIPT = `(function () {
 export const STUDIO_HUB_CLIENT_SCRIPT = `(function () {
   var capBar = document.getElementById('stCapBar');
   if (capBar) {
-    var hasWebCodecs = typeof window.VideoEncoder === 'function' && typeof window.VideoDecoder === 'function';
+    var hasRecorder = typeof window.MediaRecorder === 'function';
     var hasWebAudio = typeof window.AudioContext === 'function' || typeof window.webkitAudioContext === 'function';
     var hasWebRTC = typeof window.RTCPeerConnection === 'function';
     var hasWebGL = false;
@@ -2115,10 +2094,10 @@ export const STUDIO_HUB_CLIENT_SCRIPT = `(function () {
     }
     var cores = navigator.hardwareConcurrency || 0;
     var items = [
-      { label: 'WebCodecs', ok: hasWebCodecs, tip: hasWebCodecs ? 'Аппаратное кодирование видео доступно' : 'Fallback на MediaRecorder' },
-      { label: 'WebAudio', ok: hasWebAudio, tip: 'Локальный аудиодвижок DSP' },
+      { label: 'MediaRecorder', ok: hasRecorder, tip: hasRecorder ? 'Локальный рендер и запись видео/экрана доступны' : 'Ограниченная запись видео в текущем браузере' },
+      { label: 'WebAudio', ok: hasWebAudio, tip: 'Локальный аудиодвижок DSP и секвенсор' },
       { label: 'WebRTC', ok: hasWebRTC, tip: 'Прямые P2P каналы данных' },
-      { label: 'GPU WebGL', ok: hasWebGL, tip: 'Ускорение графики и фильтров' },
+      { label: 'GPU WebGL', ok: hasWebGL, tip: 'Ускорение 3D и графики' },
       { label: cores ? ('CPU · ' + cores + ' потоков') : 'CPU Local', ok: true, tip: 'Локальные вычислительные потоки браузера' }
     ];
     capBar.innerHTML = items.map(function (it) {
@@ -2155,7 +2134,7 @@ export const STUDIO_HUB_CLIENT_SCRIPT = `(function () {
     if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
     if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
 
-    if (ev.key >= '1' && ev.key <= '5') {
+    if (ev.key >= '1' && ev.key <= '8') {
       var n = Number(ev.key) - 1;
       if (cards[n] && cards[n].getAttribute('href')) {
         window.location.href = cards[n].getAttribute('href');
@@ -2177,11 +2156,13 @@ export const STUDIO_HUB_CLIENT_SCRIPT = `(function () {
 
 function renderHelpModal(activeTool: StudioToolId): string {
   const toolMeta = activeTool === 'hub' ? null : STUDIO_TOOL_BY_ID[activeTool];
-  const toolTitle = toolMeta ? `${toolMeta.icon} ${toolMeta.title}` : '◆ Навигация по студии';
+  const toolTitleHtml = toolMeta
+    ? `${studioIcon(toolMeta.icon, 13)} ${escape(toolMeta.title)}`
+    : `${studioIcon('grid', 13)} Навигация по студии`;
   const toolRows: readonly [string, string][] = toolMeta
     ? toolMeta.shortcuts
     : [
-        ['1 – 5', 'Мгновенный запуск инструмента'],
+        ['1 – 8', 'Мгновенный запуск инструмента'],
         ['← / →', 'Переключение между карточками'],
         ['Enter', 'Открыть выбранный инструмент'],
       ];
@@ -2189,7 +2170,7 @@ function renderHelpModal(activeTool: StudioToolId): string {
   const globalRows: readonly [string, string][] = [
     ['?', 'Показать / скрыть эту справку'],
     ['Esc', 'Закрыть модальное окно'],
-    ['Alt + 1..5', 'Перейти в другой инструмент'],
+    ['Alt + 1..8', 'Перейти в другой инструмент'],
     ['Alt + 0', 'Вернуться на главный экран студии'],
     ['DblClick', 'Сбросить любой слайдер к дефолту'],
   ];
@@ -2206,7 +2187,7 @@ function renderHelpModal(activeTool: StudioToolId): string {
   <div class="st-modal">
     <div class="st-modal-head">
       <h2 class="st-modal-title" id="stHelpTitle">Горячие клавиши и справка GigaStudio</h2>
-      <button type="button" class="st-icon-btn" id="stHelpClose" aria-label="Закрыть">✕</button>
+      <button type="button" class="st-icon-btn" id="stHelpClose" aria-label="Закрыть">${studioIcon('close', 14)}</button>
     </div>
     <div class="st-modal-body">
       <div class="st-hk-grid">
@@ -2215,13 +2196,13 @@ function renderHelpModal(activeTool: StudioToolId): string {
           ${renderRows(globalRows)}
         </div>
         <div class="st-hk-group">
-          <div class="st-hk-title">${escape(toolTitle)}</div>
+          <div class="st-hk-title">${toolTitleHtml}</div>
           ${renderRows(toolRows)}
         </div>
       </div>
       <div class="st-card st-between" style="background:#0f1116;gap:12px">
         <div style="font-size:12px;color:var(--st-muted)">
-          <strong style="color:var(--st-ink)">🔒 Приватность по умолчанию:</strong> видео, фото, аудио и документы обрабатываются локально в вашем браузере через WebCodecs, Canvas, WebAudio и WebRTC.
+          <strong style="color:var(--st-ink)">Локальный движок:</strong> монтаж, фото, аудио, PDF и утилиты выполняются в вашем браузере через Canvas, WebAudio, MediaRecorder и WebRTC. Сетевые запросы используются только для опциональных AI-функций.
         </div>
         <span class="st-badge st-badge-ok">LOCAL</span>
       </div>
@@ -2245,150 +2226,20 @@ function renderProgressModal(): string {
 </div>`;
 }
 
-function renderToolPreview(toolId: Exclude<StudioToolId, 'hub'>): string {
-  switch (toolId) {
-    case 'video':
-      return `<div class="st-mock-nle" aria-hidden="true">
-        <div class="st-mock-mon">
-          <span class="st-mock-tc"><i class="st-mock-rec"></i>00:01:14:08</span>
-          <span class="st-mock-res">4K · 60 FPS</span>
-          <div class="st-mock-safe">
-            <svg width="110" height="36" viewBox="0 0 110 36" fill="none">
-              <path d="M4 28L22 14L38 22L58 8L78 20L94 12L106 24" stroke="#f43f5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
-              <path d="M4 32L28 24L48 28L72 16L106 29" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-linecap="round"/>
-            </svg>
-          </div>
-        </div>
-        <div class="st-mock-tl">
-          <div class="st-mock-track"><span class="st-mock-tlbl">V1</span><div class="st-mock-lane"><span class="st-mock-clip" style="left:2%;width:38%;background:rgba(244,63,94,0.36);border:1px solid rgba(244,63,94,0.75)"></span><span class="st-mock-clip" style="left:42%;width:52%;background:rgba(244,63,94,0.26);border:1px solid rgba(244,63,94,0.65)"></span></div></div>
-          <div class="st-mock-track"><span class="st-mock-tlbl">FX</span><div class="st-mock-lane"><span class="st-mock-clip" style="left:16%;width:48%;background:rgba(245,158,11,0.28);border:1px solid rgba(245,158,11,0.7)"></span></div></div>
-          <div class="st-mock-track"><span class="st-mock-tlbl">A1</span><div class="st-mock-lane"><span class="st-mock-clip" style="left:2%;width:84%;background:rgba(56,189,248,0.22);border:1px solid rgba(56,189,248,0.58)"></span></div></div>
-          <div class="st-mock-playhead"></div>
-        </div>
-      </div>`;
-
-    case 'photo':
-      return `<div class="st-mock-photo" aria-hidden="true">
-        <div class="st-mock-before">
-          <span class="st-mock-tag">ДО</span>
-          <svg width="100%" height="84%" viewBox="0 0 140 90" fill="none" style="margin-top:6px;opacity:0.45">
-            <circle cx="96" cy="24" r="14" fill="#94a3b8" opacity="0.25"/>
-            <path d="M0 84L44 40L82 64L118 32L140 52V90H0Z" fill="#334155"/>
-          </svg>
-        </div>
-        <div class="st-mock-after">
-          <span class="st-mock-tag" style="border-color:rgba(56,189,248,0.45);color:#bae6fd">ПОСЛЕ</span>
-          <svg width="100%" height="84%" viewBox="0 0 140 90" fill="none" style="margin-top:6px">
-            <circle cx="48" cy="22" r="15" fill="#38bdf8" opacity="0.28"/>
-            <path d="M0 54L36 28L76 58L114 22L140 46V90H0Z" fill="#0ea5e9" opacity="0.26"/>
-            <path d="M0 54L36 28L76 58L114 22L140 46" stroke="#38bdf8" stroke-width="1.5" opacity="0.8"/>
-          </svg>
-        </div>
-        <div class="st-mock-split-line"></div>
-        <div class="st-mock-split-knob">↔</div>
-        <div class="st-mock-sliders">
-          <span class="st-mock-tag">EXP +0.4</span>
-          <span class="st-mock-tag">CLR +18</span>
-        </div>
-        <div class="st-mock-histo">
-          <svg width="100%" height="100%" viewBox="0 0 104 38" preserveAspectRatio="none">
-            <path d="M0 38 L8 32 L20 18 L34 26 L50 10 L68 22 L84 14 L96 28 L104 38 Z" fill="rgba(244,63,94,0.28)" stroke="#f43f5e" stroke-width="1"/>
-            <path d="M0 38 L12 30 L28 14 L46 20 L62 8 L78 24 L92 18 L104 38 Z" fill="rgba(34,197,94,0.24)" stroke="#22c55e" stroke-width="1"/>
-            <path d="M0 38 L16 26 L36 12 L56 18 L74 6 L88 20 L104 38 Z" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" stroke-width="1"/>
-          </svg>
-        </div>
-      </div>`;
-
-    case 'audio':
-      return `<div class="st-mock-audio" aria-hidden="true">
-        <div class="st-mock-wave">
-          <div class="st-between" style="margin-bottom:4px">
-            <span class="st-mock-tag" style="color:#d8b4fe;border-color:rgba(168,85,247,0.4)">124 BPM</span>
-            <span class="st-mock-tag">-1.2 dB</span>
-          </div>
-          <svg width="100%" height="62" viewBox="0 0 240 62" preserveAspectRatio="none">
-            <line x1="0" y1="31" x2="240" y2="31" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-            <path d="M0 31 L10 24 L18 39 L28 14 L38 48 L48 18 L58 44 L68 9 L78 52 L88 21 L98 41 L108 12 L118 50 L128 19 L138 43 L148 11 L158 51 L168 23 L178 39 L188 16 L198 46 L208 25 L218 37 L230 28 L240 31" fill="none" stroke="#a855f7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <line x1="132" y1="2" x2="132" y2="60" stroke="#e9d5ff" stroke-width="1.2" opacity="0.85"/>
-          </svg>
-        </div>
-        <div class="st-mock-pads">
-          <span class="st-mock-pad on"></span>
-          <span class="st-mock-pad"></span>
-          <span class="st-mock-pad on"></span>
-          <span class="st-mock-pad"></span>
-          <span class="st-mock-pad on"></span>
-          <span class="st-mock-pad on"></span>
-          <span class="st-mock-pad"></span>
-          <span class="st-mock-pad on"></span>
-        </div>
-      </div>`;
-
-    case 'docs':
-      return `<div class="st-mock-docs" aria-hidden="true">
-        <div class="st-mock-pages">
-          <div class="st-mock-pg active">
-            <span class="st-mono" style="font-size:8.5px;color:#6ee7b7">01 · PDF</span>
-            <span class="st-mock-ln" style="width:82%"></span>
-            <span class="st-mock-ln" style="width:58%"></span>
-          </div>
-          <div class="st-mock-pg">
-            <span class="st-mono" style="font-size:8.5px;color:var(--st-muted)">02</span>
-            <span class="st-mock-ln" style="width:74%"></span>
-          </div>
-          <div class="st-mock-pg">
-            <span class="st-mono" style="font-size:8.5px;color:var(--st-muted)">03</span>
-            <span class="st-mock-ln" style="width:65%"></span>
-          </div>
-        </div>
-        <div class="st-mock-board">
-          <svg width="100%" height="100%" viewBox="0 0 180 120" fill="none">
-            <rect x="16" y="18" width="58" height="28" rx="5" fill="#131922" stroke="#10b981" stroke-width="1.4"/>
-            <line x1="26" y1="32" x2="62" y2="32" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round"/>
-            <path d="M74 32 C98 32, 92 74, 110 74" stroke="#10b981" stroke-width="1.5" stroke-dasharray="3 2"/>
-            <polygon points="108,70 116,74 108,78" fill="#10b981"/>
-            <rect x="116" y="58" width="48" height="32" rx="5" fill="#141821" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
-            <line x1="125" y1="70" x2="154" y2="70" stroke="rgba(255,255,255,0.45)" stroke-width="1.8" stroke-linecap="round"/>
-            <line x1="125" y1="78" x2="146" y2="78" stroke="rgba(255,255,255,0.22)" stroke-width="1.8" stroke-linecap="round"/>
-            <circle cx="16" cy="18" r="2.5" fill="#10b981"/>
-            <circle cx="74" cy="46" r="2.5" fill="#10b981"/>
-          </svg>
-        </div>
-      </div>`;
-
-    case 'drop':
-      return `<div class="st-mock-drop" aria-hidden="true">
-        <svg width="100%" height="100%" viewBox="0 0 260 132" fill="none">
-          <circle cx="130" cy="66" r="52" stroke="rgba(245,158,11,0.18)" stroke-width="1" stroke-dasharray="3 3"/>
-          <circle cx="130" cy="66" r="32" stroke="rgba(245,158,11,0.28)" stroke-width="1"/>
-          <line x1="130" y1="66" x2="54" y2="42" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>
-          <line x1="130" y1="66" x2="206" y2="46" stroke="rgba(245,158,11,0.7)" stroke-width="1.4"/>
-          <circle cx="130" cy="66" r="10" fill="#18130a" stroke="#f59e0b" stroke-width="1.8"/>
-          <circle cx="130" cy="66" r="3.5" fill="#f59e0b"/>
-          <circle cx="54" cy="42" r="7" fill="#141720" stroke="#fcd34d" stroke-width="1.4"/>
-          <circle cx="206" cy="46" r="7" fill="#141720" stroke="#f59e0b" stroke-width="1.4"/>
-          <text x="54" y="29" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono,monospace" font-size="8">PEER-A</text>
-          <text x="206" y="33" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono,monospace" font-size="8">PEER-B</text>
-          <text x="130" y="90" text-anchor="middle" fill="#fcd34d" font-family="JetBrains Mono,monospace" font-size="8">DIRECT P2P</text>
-        </svg>
-        <span class="st-mock-drop-pill">DTLS · 84.2 MB/s</span>
-      </div>`;
-  }
-}
-
 export function renderStudioPage(options: StudioShellOptions): string {
   const theme = STUDIO_TOOL_ACCENTS[options.activeTool];
   const fullTitle = options.title.includes('GigaStudio')
     ? options.title
     : `${options.title} · GigaStudio`;
-  const toolPath = options.activeTool === 'hub' ? '/studio' : `/studio/${options.activeTool}`;
+  const toolPath =
+    options.activeTool === 'hub' ? '/studio' : STUDIO_TOOL_BY_ID[options.activeTool].href;
   const ogUrl = options.publicBaseUrl
     ? `${options.publicBaseUrl.replace(/\/$/, '')}${toolPath}`
     : '';
 
   const toolTabsHtml = STUDIO_TOOLS.map((tool) => {
     const isActive = options.activeTool === tool.id;
-    return `<a class="st-tool-tab${isActive ? ' active' : ''}" href="${tool.href}" data-tool-tab="${tool.id}" style="--tab-ac:${tool.accent}"${isActive ? ' aria-current="page"' : ''} title="${escape(tool.title)} (Alt+${tool.hotkey})"><span class="st-tool-tab-ic" aria-hidden="true">${tool.icon}</span><span>${escape(tool.navLabel)}</span></a>`;
+    return `<a class="st-tool-tab${isActive ? ' active' : ''}" href="${tool.href}" data-tool-tab="${tool.id}" style="--tab-ac:${tool.accent}"${isActive ? ' aria-current="page"' : ''} title="${escape(tool.title)} (Alt+${tool.hotkey})"><span class="st-tool-tab-ic" aria-hidden="true">${studioIcon(tool.icon, 14)}</span><span>${escape(tool.navLabel)}</span></a>`;
   }).join('');
 
   return `<!doctype html>
@@ -2412,17 +2263,17 @@ ${options.extraHead ?? ''}
 <body class="st-body" data-tool="${options.activeTool}" style="--st-accent:${theme.accent};--st-accent-ink:${theme.ink}">
 <header class="st-topbar">
   <div class="st-top-l">
-    <a class="st-back-link" href="/worlds" title="Вернуться на сайт">← <span class="st-back-lbl">На сайт</span></a>
+    <a class="st-back-link" href="/worlds" title="Вернуться на сайт">${studioIcon('arrowLeft', 13)}<span class="st-back-lbl">На сайт</span></a>
     <span class="st-vdiv" aria-hidden="true"></span>
-    <a class="st-brand${options.activeTool === 'hub' ? ' active' : ''}" href="/studio"${options.activeTool === 'hub' ? ' aria-current="page"' : ''} title="GigaStudio — все инструменты (Alt+0)"><span class="st-brand-mark" aria-hidden="true">◆</span><span>GIGASTUDIO</span></a>
+    <a class="st-brand${options.activeTool === 'hub' ? ' active' : ''}" href="/studio"${options.activeTool === 'hub' ? ' aria-current="page"' : ''} title="GigaStudio — все инструменты (Alt+0)"><span class="st-brand-mark" aria-hidden="true">${studioIcon('layers', 14)}</span><span>GIGASTUDIO</span></a>
   </div>
   <nav class="st-top-c" aria-label="Инструменты GigaStudio">
     <div class="st-tool-nav">${toolTabsHtml}</div>
   </nav>
   <div class="st-top-r">
-    <span class="st-privacy-pill" title="Файлы не загружаются на сервер — обработка идёт локально на вашем CPU/GPU"><span class="st-privacy-dot" aria-hidden="true"></span>🔒 100% в браузере · 0 лимитов</span>
-    <a class="st-nav-chip" href="/games" title="Игры и пати-комнаты">🎮 <span class="st-nav-chip-lbl">Игры</span></a>
-    <a class="st-nav-chip" href="/arcade" title="Аркада">🕹️ <span class="st-nav-chip-lbl">Аркада</span></a>
+    <span class="st-engine-pill" title="Локальный движок обработки медиа в браузере"><span class="st-engine-dot" aria-hidden="true"></span>LOCAL ENGINE</span>
+    <a class="st-nav-chip" href="/games" title="Игры и пати-комнаты">${studioIcon('gamepad', 14)}<span class="st-nav-chip-lbl">Игры</span></a>
+    <a class="st-nav-chip" href="/arcade" title="Аркада">${studioIcon('joystick', 14)}<span class="st-nav-chip-lbl">Аркада</span></a>
     <button type="button" class="st-help-btn" id="stHelpBtn" title="Горячие клавиши и справка (?)" aria-label="Горячие клавиши">?</button>
   </div>
 </header>
@@ -2443,94 +2294,82 @@ ${options.clientScript ? `<script>${options.clientScript}</script>` : ''}
 export function renderStudioHubPage(options?: {
   publicBaseUrl?: string | null | undefined;
 }): string {
-  const cardsHtml = STUDIO_TOOLS.map((tool) => {
+  const cardsHtml = STUDIO_TOOLS.map((tool, index) => {
     const items = tool.features.map((f) => `<li>${escape(f)}</li>`).join('');
-    return `<a class="st-tool-card" href="${tool.href}" data-hub-card data-card-id="${tool.id}" style="--card-ac:${tool.accent};--card-ac-ink:${tool.accentInk}">
-      <div class="st-card-prev">${renderToolPreview(tool.id)}</div>
-      <div class="st-card-body">
-        <div class="st-card-head">
-          <span class="st-card-title-wrap">
-            <span class="st-card-ic" aria-hidden="true">${tool.icon}</span>
-            <h2 class="st-card-title">${escape(tool.title)}</h2>
-          </span>
+    const loadingAttr = index < 2 ? 'eager' : 'lazy';
+    return `<a class="st-tool-card${tool.featured ? ' is-featured' : ''}" href="${tool.href}" data-hub-card data-card-id="${tool.id}" style="--card-ac:${tool.accent};--card-ac-ink:${tool.accentInk}">
+      <div class="st-card-media">
+        <img class="st-card-img" src="${tool.cover}" alt="${escape(tool.title)}" loading="${loadingAttr}" decoding="async">
+        <div class="st-card-vignette" aria-hidden="true"></div>
+        <div class="st-card-media-top">
+          <span class="st-card-ic" aria-hidden="true">${studioIcon(tool.icon, 15)}</span>
           <span class="st-card-badge">${escape(tool.badge)}</span>
         </div>
+      </div>
+      <div class="st-card-body">
+        <h2 class="st-card-title">${escape(tool.title)}</h2>
         <p class="st-card-desc">${escape(tool.summary)}</p>
         <ul class="st-card-list">${items}</ul>
         <div class="st-card-foot">
-          <span class="st-card-launch">${escape(tool.cta)} <span aria-hidden="true">→</span></span>
+          <span class="st-card-launch"><span>Открыть</span>${studioIcon('arrowRight', 13)}</span>
           <kbd class="st-kbd" title="Быстрый запуск клавишей ${tool.hotkey}">${tool.hotkey}</kbd>
         </div>
       </div>
     </a>`;
   }).join('');
 
-  const extraToolsHtml = [
-    { href: '/studio/record', icon: '⏺️', title: 'Запись экрана + Вебка', badge: 'LOOM WEB', desc: 'Экран, звук, кружочек веб-камеры, живой маркер и режим Discord <9.5 МБ.', ac: '#f43f5e' },
-    { href: '/studio/thumb', icon: '🖼️', title: 'Конструктор Превью + 3D', badge: 'AI + THREE.JS', desc: 'Обложки YouTube/Discord с неоновой обводкой, AI-фонами Pollinations и просмотрщик .glb/.obj.', ac: '#38bdf8' },
-    { href: '/studio/tools', icon: '🧰', title: 'Файл-комбайн & AI-OCR', badge: '6 УТИЛИТ', desc: 'AI-распознавание текста (RU+EN), ZIP-архиватор, QR с лого, очистка EXIF, палитра, JSON/Diff.', ac: '#10b981' },
-  ].map(
-    (t) => `<a class="st-card" href="${t.href}" style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;text-decoration:none;border-color:rgba(255,255,255,0.1);transition:border-color 0.15s,transform 0.15s" onmouseover="this.style.borderColor='${t.ac}';this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.1)';this.style.transform=''">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <strong style="font-size:14px;color:var(--st-ink)">${t.icon} ${escape(t.title)}</strong>
-        <span class="st-badge" style="color:${t.ac};border-color:${t.ac}55;background:${t.ac}18">${escape(t.badge)}</span>
+  const craftProCardsHtml = CRAFT_PRO_APPS.map((app) => {
+    const sizeStr = `${app.sizeMb.toFixed(1).replace('.', ',')} МБ`;
+    return `<a class="st-craft-tile" href="/studio/craft/${escape(app.id)}" style="--craft-ac:${app.accent}">
+      <div class="st-craft-tile-top">
+        <span class="st-craft-tile-id">
+          <span class="st-craft-ic" aria-hidden="true">${studioIcon(app.icon, 14)}</span>
+          <span class="st-craft-name">${escape(app.name)}</span>
+        </span>
+        <span class="st-craft-ver">${escape(app.tag)}</span>
       </div>
-      <p style="margin:0;font-size:12px;color:var(--st-muted);line-height:1.45">${escape(t.desc)}</p>
-    </a>`,
-  ).join('');
-
-  const craftProCardsHtml = CRAFT_PRO_APPS.map(
-    (app) => `<a class="st-card" href="/studio/craft/${escape(app.id)}" style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;text-decoration:none;border-color:rgba(255,255,255,0.09);transition:border-color 0.15s,transform 0.15s" onmouseover="this.style.borderColor='${app.accent}';this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.09)';this.style.transform=''">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-        <strong style="font-size:13px;color:var(--st-ink)">${app.icon} ${escape(app.name)}</strong>
-        <span class="st-mono" style="font-size:10px;color:${app.accent}">${escape(app.tag)}</span>
+      <div class="st-craft-role">${escape(app.ruRole)}</div>
+      <p class="st-craft-desc">${escape(app.desc)}</p>
+      <div class="st-craft-foot">
+        <span>~${escape(sizeStr)} · WASM</span>
+        <span class="st-craft-open"><span>Открыть</span>${studioIcon('arrowRight', 12)}</span>
       </div>
-      <div style="font-size:11px;font-weight:600;color:#cbd5e1">${escape(app.ruRole)}</div>
-      <p style="margin:0;font-size:11.5px;color:var(--st-muted);line-height:1.4">${escape(app.desc)}</p>
-    </a>`,
-  ).join('');
+    </a>`;
+  }).join('');
 
   const bodyHtml = `<main class="st-hub">
   <section class="st-hub-hero">
     <div class="st-hub-hero-l">
-      <div class="st-hub-eyebrow"><span class="st-hub-eyebrow-dot" aria-hidden="true"></span>LOCAL CREATIVE SUITE · ZERO CLOUD · KEYLESS AI</div>
+      <div class="st-hub-eyebrow"><span class="st-hub-eyebrow-dot" aria-hidden="true"></span>GIGASTUDIO · CREATIVE WORKSPACE</div>
       <h1 class="st-hub-title">GigaStudio</h1>
-      <p class="st-hub-sub">Профессиональная медиа-студия прямо в браузере · Без водяных знаков, рекламы и лимитов · Всё на твоём CPU/GPU</p>
+      <p class="st-hub-sub">Восемь студийных инструментов и одиннадцать Rust/WASM-движков в браузере — локальная обработка, без водяных знаков и регистрации.</p>
     </div>
     <div class="st-hub-caps" id="stCapBar" aria-label="Возможности вашего браузера">
       <span class="st-cap-pill"><i></i>Определение движка...</span>
     </div>
   </section>
 
-  <section class="st-hub-grid" aria-label="Основные инструменты GigaStudio">${cardsHtml}</section>
+  <section class="st-hub-grid" aria-label="Студийные инструменты GigaStudio">${cardsHtml}</section>
 
-  <section style="display:flex;flex-direction:column;gap:10px;margin-top:8px" aria-label="Дополнительные инструменты">
-    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap">
-      <h2 style="margin:0;font-family:var(--st-display);font-size:15px;letter-spacing:-0.01em">⚡ Спец-инструменты и Бесплатный ИИ (без ключей и VPN)</h2>
-      <span class="st-mono" style="font-size:10.5px;color:var(--st-muted)">Whisper WebGPU · Tesseract OCR · Pollinations AI · Three.js</span>
+  <section class="st-craft-section" aria-label="Pro Rust/WASM приложения storytold">
+    <div class="st-craft-head">
+      <h2 class="st-craft-heading">${studioIcon('cpu', 16)}<span>Pro Rust/WASM Движки · 11 программ storytold</span></h2>
+      <span class="st-craft-meta">Apache-2.0 / MIT · Кэшируются на сервере при первом запуске</span>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">${extraToolsHtml}</div>
-  </section>
-
-  <section style="display:flex;flex-direction:column;gap:10px;margin-top:10px" aria-label="Pro Rust/WASM приложения storytold">
-    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap">
-      <h2 style="margin:0;font-family:var(--st-display);font-size:15px;letter-spacing:-0.01em">🚀 Pro Rust/WASM Движки (11 программ storytold нативно на сайте)</h2>
-      <span class="st-mono" style="font-size:10.5px;color:var(--st-muted)">Apache-2.0 / MIT · Кэшируются на сервере по первому запуску</span>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">${craftProCardsHtml}</div>
+    <div class="st-craft-grid">${craftProCardsHtml}</div>
   </section>
 
   <footer class="st-hub-foot">
     <div class="st-hub-foot-keys">
       <span>Навигация:</span>
-      <kbd class="st-kbd">1</kbd>–<kbd class="st-kbd">5</kbd>
+      <kbd class="st-kbd">1</kbd>–<kbd class="st-kbd">8</kbd>
       <span>запуск инструмента ·</span>
       <kbd class="st-kbd">←</kbd><kbd class="st-kbd">→</kbd>
       <span>выбор ·</span>
       <kbd class="st-kbd">?</kbd>
       <span>справка</span>
     </div>
-    <span class="st-mono" style="font-size:10.5px" title="${escape(SERVER_CREDIT)}">🔒 Local-First Engine · GigaStudio</span>
+    <span class="st-hub-foot-brand" title="${escape(SERVER_CREDIT)}">${studioIcon('shieldCheck', 13)}<span>Local-First Engine · GigaStudio</span></span>
   </footer>
 </main>`;
 
@@ -2538,7 +2377,7 @@ export function renderStudioHubPage(options?: {
     activeTool: 'hub',
     title: 'GigaStudio — Профессиональная медиа-студия в браузере',
     subtitle:
-      'Профессиональная медиа-студия прямо в браузере · Видеомонтаж, Фото, Аудио, PDF и P2P Drop без водяных знаков и лимитов.',
+      'Профессиональная медиа-студия в браузере: видеомонтаж, фото, аудио, PDF, запись экрана, превью 3D, OCR-утилиты и 11 Rust/WASM-движков.',
     bodyHtml,
     extraCss: STUDIO_HUB_CSS,
     clientScript: STUDIO_HUB_CLIENT_SCRIPT,

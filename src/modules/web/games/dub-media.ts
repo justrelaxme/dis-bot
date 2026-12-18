@@ -840,38 +840,110 @@ export function getDubMediaStoreStats(): { count: number; totalBytes: number; ma
 
 const MAX_WHISPER_BYTES = 24 * 1024 * 1024;
 const WHISPER_TIMEOUT_MS = 28_000;
+const MAX_MEDIA_REDIRECTS = 3;
 
-function isPrivateOrLocalIp(ip: string): boolean {
-  const lower = ip.toLowerCase();
-  if (lower === '::1' || lower === '0.0.0.0' || lower.startsWith('fe80:') || lower.startsWith('fc') || lower.startsWith('fd')) {
-    return true;
-  }
-  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(lower);
-  if (!m) return false;
-  const a = Number(m[1]);
-  const b = Number(m[2]);
+function isPrivateOrLocalIpv4(ip: string): boolean {
+  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip);
+  if (!m) return true;
+  const nums = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b] = nums as [number, number, number, number];
   return (
     a === 0 ||
     a === 10 ||
     a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
     (a === 169 && b === 254) ||
     (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168)
+    (a === 192 && b === 168) ||
+    a >= 224
   );
 }
 
-async function fetchSafePublicMediaBuffer(rawUrl: string): Promise<{ buf: Buffer; mime: string; ext: string }> {
+function parseMediaIpv6Groups(rawIp: string): number[] | null {
+  const ip = rawIp.toLowerCase().split('%')[0] ?? '';
+  const doubleColon = ip.split('::');
+  if (doubleColon.length > 2) return null;
+
+  const parsePart = (part: string): number[] | null => {
+    if (!part) return [];
+    const tokens = part.split(':');
+    const out: number[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i]!;
+      if (tok.includes('.')) {
+        if (i !== tokens.length - 1) return null;
+        const v4 = tok.split('.').map((p) => Number(p));
+        if (v4.length !== 4 || v4.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+        out.push(((v4[0]! << 8) | v4[1]!) >>> 0);
+        out.push(((v4[2]! << 8) | v4[3]!) >>> 0);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+        out.push(parseInt(tok, 16));
+      }
+    }
+    return out;
+  };
+
+  const left = parsePart(doubleColon[0] ?? '');
+  if (!left) return null;
+  if (doubleColon.length === 1) {
+    return left.length === 8 ? left : null;
+  }
+  const right = parsePart(doubleColon[1] ?? '');
+  if (!right) return null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 1) return null;
+  return [...left, ...new Array<number>(missing).fill(0), ...right];
+}
+
+function isPrivateOrLocalIp(rawIp: string): boolean {
+  const ip = rawIp.trim().replace(/^\[|\]$/g, '');
+  const family = isIP(ip);
+  if (family === 4) return isPrivateOrLocalIpv4(ip);
+  if (family === 6) {
+    const g = parseMediaIpv6Groups(ip);
+    if (!g) return true;
+    if (g.every((v) => v === 0)) return true; // ::
+    if (g.slice(0, 7).every((v) => v === 0) && g[7] === 1) return true; // ::1
+    // IPv4-mapped ::ffff:a.b.c.d
+    if (g.slice(0, 5).every((v) => v === 0) && g[5] === 0xffff) {
+      const v4 = `${g[6]! >> 8}.${g[6]! & 0xff}.${g[7]! >> 8}.${g[7]! & 0xff}`;
+      return isPrivateOrLocalIpv4(v4);
+    }
+    // IPv4-compatible ::a.b.c.d
+    if (g.slice(0, 6).every((v) => v === 0) && (g[6]! !== 0 || g[7]! > 1)) {
+      const v4 = `${g[6]! >> 8}.${g[6]! & 0xff}.${g[7]! >> 8}.${g[7]! & 0xff}`;
+      return isPrivateOrLocalIpv4(v4);
+    }
+    const g0 = g[0]!;
+    if ((g0 & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+    if ((g0 & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+    if ((g0 & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+    return false;
+  }
+  return true;
+}
+
+async function assertSafePublicMediaUrl(rawUrl: string): Promise<URL> {
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl);
+    parsed = new URL(rawUrl.trim());
   } catch {
     throw new Error('Некорректный URL видео.');
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error('Разрешены только http/https ссылки на видео.');
   }
-  const host = parsed.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
     throw new Error('Локальные адреса запрещены.');
   }
   if (isIP(host) !== 0) {
@@ -882,23 +954,59 @@ async function fetchSafePublicMediaBuffer(rawUrl: string): Promise<{ buf: Buffer
       throw new Error('Не удалось безопасно разрешить адрес видео.');
     }
   }
+  return parsed;
+}
 
+async function fetchSafePublicMediaBuffer(rawUrl: string): Promise<{ buf: Buffer; mime: string; ext: string }> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 16_000);
   try {
-    const res = await fetch(parsed.toString(), {
-      signal: ac.signal,
-      headers: FETCH_HEADERS,
-    });
-    if (!res.ok) throw new Error(`Не удалось скачать видео для расшифровки (HTTP ${res.status}).`);
-    const cl = Number(res.headers.get('content-length') ?? 0);
+    let currentUrl = await assertSafePublicMediaUrl(rawUrl);
+    let response: Response | null = null;
+
+    for (let hop = 0; hop <= MAX_MEDIA_REDIRECTS; hop++) {
+      const res = await fetch(currentUrl.toString(), {
+        signal: ac.signal,
+        redirect: 'manual',
+        headers: FETCH_HEADERS,
+      });
+
+      if (res.status >= 300 && res.status < 400) {
+        await res.body?.cancel().catch(() => {});
+        const loc = res.headers.get('location');
+        if (!loc) {
+          throw new Error(`Сервер вернул редирект (${res.status}) без заголовка Location.`);
+        }
+        if (hop === MAX_MEDIA_REDIRECTS) {
+          throw new Error('Слишком много редиректов при загрузке видео (максимум 3).');
+        }
+        let nextUrl: URL;
+        try {
+          nextUrl = new URL(loc, currentUrl);
+        } catch {
+          throw new Error('Некорректный адрес редиректа при загрузке видео.');
+        }
+        currentUrl = await assertSafePublicMediaUrl(nextUrl.toString());
+        continue;
+      }
+
+      response = res;
+      break;
+    }
+
+    if (!response) {
+      throw new Error('Не удалось получить ответ от сервера видео.');
+    }
+    if (!response.ok) throw new Error(`Не удалось скачать видео для расшифровки (HTTP ${response.status}).`);
+    const cl = Number(response.headers.get('content-length') ?? 0);
     if (Number.isFinite(cl) && cl > MAX_WHISPER_BYTES) {
+      await response.body?.cancel().catch(() => {});
       throw new Error('Видео больше 24 МБ — выбери более короткий ролик или загрузи обрезанный .mp4.');
     }
     const chunks: Buffer[] = [];
     let total = 0;
-    if (res.body) {
-      const reader = res.body.getReader();
+    if (response.body) {
+      const reader = response.body.getReader();
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -911,12 +1019,12 @@ async function fetchSafePublicMediaBuffer(rawUrl: string): Promise<{ buf: Buffer
         chunks.push(Buffer.from(value));
       }
     } else {
-      const ab = await res.arrayBuffer();
+      const ab = await response.arrayBuffer();
       if (ab.byteLength > MAX_WHISPER_BYTES) throw new Error('Видео превышает лимит 24 МБ для Whisper.');
       total = ab.byteLength;
       chunks.push(Buffer.from(ab));
     }
-    const ct = (res.headers.get('content-type') ?? 'video/mp4').split(';')[0]?.trim().toLowerCase() ?? 'video/mp4';
+    const ct = (response.headers.get('content-type') ?? 'video/mp4').split(';')[0]?.trim().toLowerCase() ?? 'video/mp4';
     const ext = ct.includes('webm') ? 'webm' : ct.includes('ogg') ? 'ogg' : 'mp4';
     return { buf: Buffer.concat(chunks, total), mime: ct || 'video/mp4', ext };
   } finally {

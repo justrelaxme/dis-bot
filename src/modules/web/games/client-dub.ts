@@ -18,8 +18,13 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
   // ── 1. Inject Bespoke «● ON AIR» Warm Cinema-Booth Graphite CSS ──
   API.injectStyle('dubExtraCss',
     '.dub-studio-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' +
-    'padding:12px 16px;border-radius:14px;background:linear-gradient(135deg,#241419 0%,#161114 68%,#1e1518 100%);' +
+    'padding:9px 14px;border-radius:14px;background:linear-gradient(135deg,#241419 0%,#161114 68%,#1e1518 100%);' +
     'border:1.5px solid rgba(239,68,68,0.48);box-shadow:0 12px 30px rgba(0,0,0,0.52),inset 0 1px 0 rgba(245,158,11,0.18)}' +
+    '.dub-booth-wrap{display:flex;flex-direction:column;gap:8px}' +
+    '.dub-ico{width:15px;height:15px;flex-shrink:0;display:inline-block;vertical-align:-2px}' +
+    '.dub-ico-lg{width:18px;height:18px;flex-shrink:0;display:inline-block;vertical-align:-3px}' +
+    '.dub-spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,0.28);border-top-color:currentColor;border-radius:50%;animation:dubSpin 0.72s linear infinite;flex-shrink:0}' +
+    '@keyframes dubSpin{to{transform:rotate(360deg)}}' +
     '.dub-onair-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:999px;' +
     'background:rgba(239,68,68,0.18);border:1.5px solid #ef4444;color:#fecaca;font-family:var(--mono);' +
     'font-size:11.5px;font-weight:800;letter-spacing:0.08em;box-shadow:0 0 22px rgba(239,68,68,0.34)}' +
@@ -62,12 +67,15 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     '.dub-btn-dot{width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,0.28);display:inline-block;flex-shrink:0}' +
 
     '.dub-tabs{display:flex;gap:6px;flex-wrap:wrap}' +
-    '.dub-tab{padding:8px 14px;border-radius:10px;border:1.5px solid rgba(245,158,11,0.22);' +
+    '.dub-tab{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:10px;border:1.5px solid rgba(245,158,11,0.22);' +
     'background:#20171c;color:#e7d7d0;font-size:12px;font-weight:800;cursor:pointer;' +
     'transition:transform 0.1s,border-color 0.14s,background 0.14s,color 0.14s}' +
     '.dub-tab:hover{border-color:#f59e0b;color:#fef3c7;transform:translateY(-1px)}' +
     '.dub-tab.active{background:linear-gradient(135deg,#ef4444,#f59e0b);color:#160b08;border-color:transparent;' +
     'box-shadow:0 6px 18px rgba(239,68,68,0.32)}' +
+    '.dub-search-form{display:flex;align-items:stretch;gap:8px;flex-wrap:nowrap}' +
+    '.dub-search-form .p-input{flex:1;min-width:0;height:42px;padding:0 13px}' +
+    '.dub-search-btn{white-space:nowrap;flex-shrink:0;height:42px;padding:0 16px}' +
 
     '.dub-scene-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:9px;max-height:310px;overflow-y:auto;padding-right:4px}' +
     '.dub-scene-card{position:relative;display:flex;flex-direction:column;gap:5px;padding:11px 12px;' +
@@ -102,9 +110,22 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     '.dub-clip-card{display:flex;flex-direction:column;gap:7px;padding:10px;border-radius:12px;' +
     'background:#161114;border:1.5px solid rgba(245,158,11,0.2);transition:border-color 0.14s,transform 0.12s}' +
     '.dub-clip-card:hover{border-color:#f59e0b;transform:translateY(-2px)}' +
-    '.dub-clip-thumb{width:100%;aspect-ratio:16/9;border-radius:8px;object-fit:cover;background:#0d090b;border:1px solid rgba(255,255,255,0.1)}' +
-    '.dub-clip-thumb-ph{width:100%;aspect-ratio:16/9;border-radius:8px;display:grid;place-items:center;' +
-    'background:linear-gradient(135deg,#2a1820,#161114);font-size:30px;border:1px solid rgba(245,158,11,0.2)}' +
+    '.dub-clip-thumb-wrap{position:relative;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;' +
+    'background:radial-gradient(circle at 50% 45%,#2c1922 0%,#150e12 72%,#0d090b 100%);' +
+    'border:1px solid rgba(245,158,11,0.24);display:grid;place-items:center}' +
+    '.dub-clip-thumb-wrap::before,.dub-clip-thumb-wrap::after{content:"";position:absolute;left:0;right:0;height:6px;z-index:1;pointer-events:none;' +
+    'background:repeating-linear-gradient(90deg,transparent 0 6px,rgba(245,158,11,0.22) 6px 12px,transparent 12px 18px)}' +
+    '.dub-clip-thumb-wrap::before{top:3px}.dub-clip-thumb-wrap::after{bottom:3px}' +
+    '.dub-clip-thumb-wrap.loading .dub-reel-ph{animation:dubReelPulse 1.5s ease-in-out infinite}' +
+    '@keyframes dubReelPulse{0%,100%{opacity:0.48;transform:scale(0.96)}50%{opacity:0.95;transform:scale(1.04)}}' +
+    '.dub-reel-ph{display:flex;flex-direction:column;align-items:center;gap:4px;color:rgba(253,230,138,0.72);pointer-events:none;z-index:1}' +
+    '.dub-reel-ph span{font-family:var(--mono);font-size:9.5px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:rgba(245,158,11,0.68)}' +
+    '.dub-clip-thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:2;opacity:0;transition:opacity 0.28s ease}' +
+    '.dub-clip-thumb.loaded{opacity:1}' +
+    '.dub-yt-fallback{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;text-align:center;' +
+    'background:radial-gradient(circle at 50% 35%,rgba(239,68,68,0.16),rgba(13,9,11,0.95) 72%)}' +
+    '.dub-yt-fallback-title{font-family:var(--display);font-size:15px;font-weight:800;color:#fef3c7}' +
+    '.dub-yt-fallback-desc{max-width:460px;font-size:12px;color:#d6c4cc;line-height:1.45}' +
 
     '.dub-dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;' +
     'padding:16px 14px;border-radius:14px;text-align:center;cursor:pointer;' +
@@ -131,16 +152,16 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     '.dub-chair-empty{font-family:var(--mono);font-size:10.5px;font-weight:700;color:#8f7880;letter-spacing:0.04em}' +
 
     /* ── Physical «● REC / ON AIR» Studio Wall Lightbox ── */
-    '.dub-rec-lightbox{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;' +
-    'padding:10px 18px;border-radius:12px;' +
+    '.dub-rec-lightbox{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' +
+    'padding:6px 14px;border-radius:11px;' +
     'background:linear-gradient(180deg,#231a1e 0%,#140e11 100%);' +
-    'border:2px solid #3d2c33;box-shadow:0 12px 28px rgba(0,0,0,0.65),inset 0 1px 0 rgba(255,255,255,0.1)}' +
-    '.dub-rec-lens{flex:1;min-width:210px;display:flex;align-items:center;justify-content:center;gap:12px;' +
-    'padding:9px 18px;border-radius:8px;border:2px solid #3a191f;' +
+    'border:2px solid #3d2c33;box-shadow:0 10px 22px rgba(0,0,0,0.6),inset 0 1px 0 rgba(255,255,255,0.1)}' +
+    '.dub-rec-lens{flex:1;min-width:190px;display:flex;align-items:center;justify-content:center;gap:10px;' +
+    'padding:6px 14px;border-radius:7px;border:2px solid #3a191f;' +
     'background:linear-gradient(180deg,#241014 0%,#18090c 100%);' +
-    'color:rgba(239,68,68,0.38);font-family:var(--display);font-size:clamp(16px,2.2vw,22px);font-weight:700;letter-spacing:0.18em;text-transform:uppercase;' +
+    'color:rgba(239,68,68,0.38);font-family:var(--display);font-size:clamp(14px,1.9vw,19px);font-weight:700;letter-spacing:0.18em;text-transform:uppercase;' +
     'box-shadow:inset 0 3px 10px rgba(0,0,0,0.85);transition:background 0.2s,color 0.2s,box-shadow 0.22s,border-color 0.2s}' +
-    '.dub-rec-bulb{width:13px;height:13px;border-radius:50%;background:#4c151b;border:1.5px solid rgba(255,255,255,0.16);transition:background 0.2s,box-shadow 0.2s}' +
+    '.dub-rec-bulb{width:11px;height:11px;border-radius:50%;background:#4c151b;border:1.5px solid rgba(255,255,255,0.16);transition:background 0.2s,box-shadow 0.2s}' +
     '.dub-rec-lightbox.is-live{border-color:rgba(239,68,68,0.8)}' +
     '.dub-rec-lightbox.is-live .dub-rec-lens{border-color:#fca5a5;' +
     'background:linear-gradient(180deg,#ff3b3b 0%,#dc2626 58%,#991b1b 100%);color:#fff7f7;' +
@@ -154,13 +175,13 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     'background:#0d090b;border:1px solid rgba(245,158,11,0.32);color:#c7b5bd;text-transform:uppercase}' +
     '.dub-rec-lightbox.is-live .dub-rec-state-tag{border-color:#ef4444;color:#fecaca;background:rgba(127,29,29,0.55)}' +
 
-    '.dub-film-frame{position:relative;border-radius:16px;overflow:hidden;background:#0b0709;' +
-    'border:2px solid rgba(245,158,11,0.3);box-shadow:0 20px 48px rgba(0,0,0,0.68);padding:16px 0}' +
-    '.dub-film-frame::before,.dub-film-frame::after{content:"";position:absolute;left:0;right:0;height:14px;z-index:4;' +
+    '.dub-film-frame{position:relative;border-radius:14px;overflow:hidden;background:#0b0709;' +
+    'border:2px solid rgba(245,158,11,0.3);box-shadow:0 18px 42px rgba(0,0,0,0.68);padding:11px 0}' +
+    '.dub-film-frame::before,.dub-film-frame::after{content:"";position:absolute;left:0;right:0;height:10px;z-index:4;' +
     'background:repeating-linear-gradient(90deg,#0c080a 0px,#0c080a 10px,rgba(245,158,11,0.22) 10px,rgba(245,158,11,0.22) 22px,#0c080a 22px,#0c080a 34px);' +
     'border-top:1px solid rgba(255,255,255,0.08);border-bottom:1px solid rgba(255,255,255,0.08)}' +
     '.dub-film-frame::before{top:0}.dub-film-frame::after{bottom:0}' +
-    '.dub-stage-inner{position:relative;width:100%;aspect-ratio:16/9;background:#0a0608;overflow:hidden}' +
+    '.dub-stage-inner{position:relative;width:100%;height:clamp(230px,37vh,360px);background:#0a0608;overflow:hidden}' +
     '.dub-stage-inner canvas,.dub-stage-inner video,.dub-yt-host{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;background:#000}' +
     '.dub-stage-hud{position:absolute;top:10px;left:12px;right:12px;z-index:8;display:flex;justify-content:space-between;align-items:center;pointer-events:none}' +
     '.dub-tc{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:11px;font-weight:800;padding:4px 9px;border-radius:8px;' +
@@ -181,37 +202,39 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     'border:1.5px solid rgba(245,158,11,0.22);font-family:var(--display);font-size:clamp(13px,1.9vw,19px);' +
     'font-weight:700;color:#fff;line-height:1.35;text-shadow:0 2px 10px rgba(0,0,0,0.85)}' +
 
-    '.dub-prompter{position:relative;padding:15px 18px;border-radius:14px;' +
+    '.dub-prompter{position:relative;padding:10px 14px;border-radius:13px;' +
     'background:linear-gradient(160deg,#20171c 0%,#161114 100%);' +
-    'border:2px solid rgba(245,158,11,0.24);display:flex;flex-direction:column;gap:8px;transition:border-color 0.16s,box-shadow 0.16s}' +
+    'border:2px solid rgba(245,158,11,0.24);display:flex;flex-direction:column;gap:5px;transition:border-color 0.16s,box-shadow 0.16s}' +
     '.dub-prompter.my-turn{border-color:#ef4444;box-shadow:0 0 32px rgba(239,68,68,0.34)}' +
-    '.dub-prompter-main{font-family:var(--display);font-size:clamp(17px,2.4vw,25px);font-weight:700;line-height:1.32;color:#fef3c7;min-height:40px}' +
-    '.dub-prompter-next{font-size:12px;color:#c7b5bd;display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
-    '.dub-cue-bar{width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,0.09);overflow:hidden}' +
+    '.dub-prompter-main{font-family:var(--display);font-size:clamp(15px,2.1vw,22px);font-weight:700;line-height:1.28;color:#fef3c7;min-height:28px}' +
+    '.dub-prompter-next{font-size:11.5px;color:#c7b5bd;display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
+    '.dub-cue-bar{width:100%;height:5px;border-radius:999px;background:rgba(255,255,255,0.09);overflow:hidden}' +
     '.dub-cue-bar-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#ef4444,#f59e0b)}' +
 
-    '.dub-timeline{position:relative;padding:10px 12px;border-radius:14px;background:#140e11;' +
-    'border:1.5px solid rgba(245,158,11,0.2);display:flex;flex-direction:column;gap:6px;overflow:hidden}' +
+    '.dub-timeline{position:relative;padding:8px 10px;border-radius:13px;background:#140e11;' +
+    'border:1.5px solid rgba(245,158,11,0.2);display:flex;flex-direction:column;gap:4px;overflow:hidden}' +
     '.dub-tl-row{display:grid;grid-template-columns:148px minmax(0,1fr);gap:10px;align-items:center}' +
     '.dub-tl-track-lbl{min-width:0;max-width:148px;font-size:11px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:2px}' +
-    '.dub-tl-lane{position:relative;height:24px;border-radius:7px;background:rgba(255,244,230,0.04);overflow:hidden}' +
-    '.dub-tl-cue{position:absolute;top:2px;bottom:2px;border-radius:5px;padding:0 6px;font-size:10px;font-weight:800;' +
-    'color:#140c0f;display:block;line-height:20px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:0.92;cursor:default}' +
-    '.dub-tl-cue.active{opacity:1;box-shadow:0 0 0 2px #fff;z-index:2}' +
-    '.dub-tl-sfx-lane{position:relative;height:20px;border-radius:6px;background:rgba(245,158,11,0.08)}' +
-    '.dub-tl-sfx-dot{position:absolute;top:1px;transform:translateX(-50%);font-size:13px;line-height:18px;pointer-events:none}' +
-    '.dub-playhead-rail{position:absolute;top:0;bottom:0;left:170px;right:12px;pointer-events:none}' +
+    '.dub-tl-lane{position:relative;height:22px;border-radius:6px;background:rgba(255,244,230,0.04);overflow:hidden}' +
+    '.dub-tl-cue{position:absolute;top:2px;bottom:2px;border-radius:5px;padding:0 5px;font-family:var(--mono);font-size:10px;font-weight:800;' +
+    'color:#140c0f;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;opacity:0.92;cursor:default;' +
+    'transition:opacity 0.14s,transform 0.12s,box-shadow 0.14s}' +
+    '.dub-tl-cue:hover{opacity:1;z-index:4;box-shadow:0 0 0 1.5px rgba(255,255,255,0.85)}' +
+    '.dub-tl-cue.active{opacity:1;box-shadow:0 0 0 2px #fff;z-index:3}' +
+    '.dub-tl-sfx-lane{position:relative;height:18px;border-radius:6px;background:rgba(245,158,11,0.08)}' +
+    '.dub-tl-sfx-dot{position:absolute;top:0;transform:translateX(-50%);font-size:12px;line-height:18px;pointer-events:none}' +
+    '.dub-playhead-rail{position:absolute;top:0;bottom:0;left:168px;right:10px;pointer-events:none}' +
     '.dub-playhead{position:absolute;top:0;bottom:0;left:0%;width:2px;background:#ef4444;box-shadow:0 0 10px #ef4444;z-index:6;pointer-events:none}' +
 
     /* ── Warm Graphite Mixing Console + Akai MPC-Style Hardware SFX Pads ── */
-    '.dub-console{display:flex;flex-direction:column;gap:12px;padding:15px;border-radius:16px;' +
+    '.dub-console{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:14px;' +
     'background:linear-gradient(160deg,#20171c 0%,#161114 70%,#120d10 100%);border:1.5px solid rgba(245,158,11,0.28);' +
     'box-shadow:0 14px 34px rgba(0,0,0,0.52),inset 0 1px 0 rgba(254,243,199,0.1)}' +
-    '.dub-vu-wrap{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:11px;' +
+    '.dub-vu-wrap{display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:10px;' +
     'background:#110c0f;border:1px solid rgba(245,158,11,0.22);box-shadow:inset 0 2px 8px rgba(0,0,0,0.7)}' +
-    '.dub-vu-canvas{flex:1;height:24px;border-radius:5px;background:#0a0709;display:block}' +
+    '.dub-vu-canvas{flex:1;height:22px;border-radius:5px;background:#0a0709;display:block}' +
     '.dub-fx-grid{display:flex;gap:6px;flex-wrap:wrap}' +
-    '.dub-fx-btn{padding:7px 11px;border-radius:10px;border:1.5px solid rgba(245,158,11,0.22);' +
+    '.dub-fx-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;border:1.5px solid rgba(245,158,11,0.22);' +
     'background:#1a1216;color:#e7d7d0;font-size:12px;font-weight:800;cursor:pointer;transition:transform 0.1s,border-color 0.14s,background 0.14s}' +
     '.dub-fx-btn:hover{border-color:#f59e0b;color:#fef3c7;transform:translateY(-1px)}' +
     '.dub-fx-btn.active{background:linear-gradient(135deg,#ef4444,#f59e0b);color:#160b08;border-color:transparent}' +
@@ -266,22 +289,63 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     '@media(max-width:680px){.dub-clapper-cta{width:100%;align-items:stretch}.dub-motor-btn{width:100%}.dub-tl-row{grid-template-columns:112px minmax(0,1fr);gap:8px}.dub-tl-track-lbl{max-width:112px}.dub-playhead-rail{left:132px}}'
   );
 
-  // ── 2. Constants & Client State ──
+  // ── 2. Minimal Inline SVG Studio Icons & Constants ──
+  var DUB_ICON_PATHS = {
+    film: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="9" x2="7" y2="9"/><line x1="2" y1="15" x2="7" y2="15"/><line x1="17" y1="9" x2="22" y2="9"/><line x1="17" y1="15" x2="22" y2="15"/>',
+    search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+    shuffle: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
+    mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+    clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
+    headphones: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
+    keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6.01" y2="10"/><line x1="10" y1="10" x2="10.01" y2="10"/><line x1="14" y1="10" x2="14.01" y2="10"/><line x1="18" y1="10" x2="18.01" y2="10"/><line x1="8" y1="14" x2="16" y2="14"/>',
+    stop: '<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
+    play: '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/>',
+    refresh: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+    mute: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    spark: '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>',
+    home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+    arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+    arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+    trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    radio: '<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>',
+    wave: '<path d="M2 12h2l2-5 3 10 3-13 3 11 2-3h5"/>',
+    bass: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="3" x2="12" y2="5"/>',
+    pitch: '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
+    boom: '<polygon points="12 2 15 8.5 22 9.5 17 14 18.5 21 12 17.5 5.5 21 7 14 2 9.5 9 8.5 12 2"/>',
+    clap: '<path d="M7 11v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8"/><path d="M7 11V7a1 1 0 0 1 2 0v4"/><path d="M9 11V5a1 1 0 0 1 2 0v6"/><path d="M11 11V4a1 1 0 0 1 2 0v7"/><path d="M13 11V6a1 1 0 0 1 2 0v5"/>',
+    bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    alert: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+    reel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="6.8" r="1.2"/><circle cx="16.5" cy="14.5" r="1.2"/><circle cx="7.5" cy="14.5" r="1.2"/>',
+  };
+
+  function dubIcon(name, cls) {
+    var path = DUB_ICON_PATHS[name] || DUB_ICON_PATHS.film;
+    return '<svg class="' + (cls || 'dub-ico') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  }
+
   var VOICE_FX_LIST = [
-    { id: 'none', label: '🎙️ Обычный' },
-    { id: 'villain', label: '👹 Бас злодея' },
-    { id: 'chipmunk', label: '🐿️ Бурундук' },
-    { id: 'radio', label: '📻 Рация' },
-    { id: 'cave', label: '🏰 Эхо' },
+    { id: 'none', icon: 'mic', label: 'Обычный' },
+    { id: 'villain', icon: 'bass', label: 'Бас злодея' },
+    { id: 'chipmunk', icon: 'pitch', label: 'Бурундук' },
+    { id: 'radio', icon: 'radio', label: 'Рация' },
+    { id: 'cave', icon: 'wave', label: 'Эхо' },
   ];
 
   var SFX_LIST = [
-    { id: 'boom', emoji: '💥', label: 'Взрыв' },
-    { id: 'laugh', emoji: '👏', label: 'Смех' },
-    { id: 'slap', emoji: '🖐️', label: 'Пощёчина' },
-    { id: 'dun', emoji: '🎻', label: 'Дун-дун-дун' },
-    { id: 'scream', emoji: '😱', label: 'Крик' },
-    { id: 'fail', emoji: '🎺', label: 'Фейл' },
+    { id: 'boom', icon: 'boom', emoji: '💥', label: 'Взрыв' },
+    { id: 'laugh', icon: 'spark', emoji: '👏', label: 'Смех' },
+    { id: 'slap', icon: 'clap', emoji: '🖐️', label: 'Пощёчина' },
+    { id: 'dun', icon: 'bolt', emoji: '🎻', label: 'Дун-дун-дун' },
+    { id: 'scream', icon: 'wave', emoji: '😱', label: 'Крик' },
+    { id: 'fail', icon: 'alert', emoji: '🎺', label: 'Фейл' },
   ];
 
   var SFX_MAP = {};
@@ -291,14 +355,14 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
   VOICE_FX_LIST.forEach(function (item) { FX_LABEL_MAP[item.id] = item.label; });
 
   var SEARCH_TOPIC_CHIPS = [
-    { label: '🎬 Мультики', q: 'мультики' },
-    { label: '🚀 Космос', q: 'космос' },
-    { label: '🕵️ Нуар', q: 'нуар' },
-    { label: '😂 Комедия', q: 'комедия' },
-    { label: '🐱 Котики', q: 'котики' },
-    { label: '🤖 Фантастика', q: 'фантастика' },
-    { label: '📺 Ретро-реклама', q: 'реклама' },
-    { label: '⚔️ Экшен', q: 'экшен' },
+    { label: 'Мультики', q: 'мультики' },
+    { label: 'Космос', q: 'космос' },
+    { label: 'Нуар', q: 'нуар' },
+    { label: 'Комедия', q: 'комедия' },
+    { label: 'Котики', q: 'котики' },
+    { label: 'Фантастика', q: 'фантастика' },
+    { label: 'Ретро-реклама', q: 'реклама' },
+    { label: 'Экшен', q: 'экшен' },
   ];
 
   var SCRIPT_EMOTIONS = [
@@ -442,6 +506,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     spokenCueIds: {},
     ytPlayer: null,
     ytReady: false,
+    ytTimeoutTimer: 0,
     playStartPerfMs: 0,
     activeSfxPopTimer: 0,
   };
@@ -461,6 +526,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     spokenKeys: {},
     ytPlayer: null,
     ytReady: false,
+    ytTimeoutTimer: 0,
     sfxPopTimer: 0,
   };
 
@@ -469,7 +535,9 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
   var audioBufferCache = {};
   var ytApiLoaded = false;
   var ytApiLoading = false;
+  var ytApiFailed = false;
   var ytApiCallbacks = [];
+  var YT_API_TIMEOUT_MS = 6000;
 
   function getDubAudioCtx() {
     if (!dubAudioCtx) {
@@ -482,30 +550,86 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     return dubAudioCtx;
   }
 
-  function loadYoutubeApi(cb) {
+  function showYoutubeTimeoutNotice(hostId, isHost) {
+    var hostEl = document.getElementById(hostId);
+    if (!hostEl || hostEl.querySelector('.dub-yt-fallback')) return;
+    var notice = document.createElement('div');
+    notice.className = 'dub-yt-fallback';
+    notice.innerHTML =
+      '<div style="color:#f59e0b">' + dubIcon('alert', 'dub-ico-lg') + '</div>' +
+      '<div class="dub-yt-fallback-title">YouTube-плеер не ответил за 6 секунд</div>' +
+      '<div class="dub-yt-fallback-desc">В вашем регионе YouTube API может быть заблокирован или замедлен. Загрузи ролик файлом (<b>.mp4 / .webm</b>) или выбери одну из <b>10 встроенных сцен</b> в лобби — суфлёр и запись работают даже без видео!</div>' +
+      (isHost ? '<button type="button" class="p-btn p-btn-gold p-btn-sm" data-dub-yt-lobby="1">' + dubIcon('home') + ' Выбрать сцену или загрузить файл</button>' : '');
+    hostEl.appendChild(notice);
+    var lbBtn = notice.querySelector('[data-dub-yt-lobby]');
+    if (lbBtn) {
+      lbBtn.addEventListener('click', function () {
+        API.sfx.click();
+        API.act('back_to_lobby', {});
+      });
+    }
+    API.toast('YouTube API не отвечает (6с) — попробуй загрузку .mp4/.webm или встроенные сцены!');
+  }
+
+  function loadYoutubeApi(cb, onFail) {
     if (window.YT && window.YT.Player) {
       ytApiLoaded = true;
+      ytApiFailed = false;
       cb();
       return;
     }
-    ytApiCallbacks.push(cb);
+    if (ytApiFailed) {
+      if (typeof onFail === 'function') onFail();
+      return;
+    }
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled || ytApiLoaded) return;
+      settled = true;
+      if (typeof onFail === 'function') onFail();
+    }, YT_API_TIMEOUT_MS);
+
+    ytApiCallbacks.push({
+      ok: function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cb();
+      },
+      fail: function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (typeof onFail === 'function') onFail();
+      },
+    });
     if (ytApiLoading) return;
     ytApiLoading = true;
     var prev = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = function () {
       ytApiLoaded = true;
+      ytApiFailed = false;
       if (typeof prev === 'function') {
         try { prev(); } catch (e) {}
       }
       var list = ytApiCallbacks.slice();
       ytApiCallbacks = [];
-      list.forEach(function (fn) {
-        try { fn(); } catch (e) {}
+      list.forEach(function (entry) {
+        try { entry.ok(); } catch (e) {}
       });
     };
     var tag = document.createElement('script');
     tag.src = 'https://www.youtube.com/iframe_api';
     tag.async = true;
+    tag.onerror = function () {
+      ytApiLoading = false;
+      ytApiFailed = true;
+      var list = ytApiCallbacks.slice();
+      ytApiCallbacks = [];
+      list.forEach(function (entry) {
+        try { entry.fail(); } catch (e) {}
+      });
+    };
     document.head.appendChild(tag);
   }
 
@@ -1276,6 +1400,42 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     return '<span class="p-timer' + cls + '" data-countdown-ms="' + endsAtMs + '">⏱ ' + API.fmtTimer(sec) + '</span>';
   }
 
+  var TIMELINE_SHORT_EMOTION = {
+    'пафосное вступление': 'Пафос',
+    'резкое удивление': 'Удивление',
+    'подозрительный шёпот': 'Шёпот',
+    'бурный спор': 'Спор',
+    'неожиданное признание': 'Признание',
+    'драматическая пауза': 'Пауза',
+    'паника на максимуме': 'Паника',
+    'эпический финал': 'Финал',
+    'героический пафос': 'Пафос',
+    'ледяной робот': 'Робот',
+    'истеричная паника': 'Паника',
+    'командный крик': 'Приказ',
+    'вежливый сарказм': 'Сарказм',
+    'визг ужаса': 'Ужас',
+    'безумная отвага': 'Отвага',
+    'сухой отчёт': 'Отчёт',
+    'ироничный сарказм': 'Сарказм',
+    'шок и паника': 'Шок',
+  };
+
+  function formatTimelineCueLabel(cue, cueIdx, widthPct) {
+    var raw = String((cue && cue.emotion) || '').trim();
+    var numTag = '#' + (cueIdx + 1);
+    var maxChars = Math.floor((widthPct * 6.4 - 10) / 6.3);
+    if (!raw || maxChars < 4) return numTag;
+    if (raw.length <= maxChars) return raw;
+    var mapped = TIMELINE_SHORT_EMOTION[raw.toLowerCase()];
+    if (mapped && mapped.length <= maxChars) return mapped;
+    var words = raw.split(/\s+/).filter(function (w) { return w.length >= 3; });
+    for (var wi = words.length - 1; wi >= 0; wi--) {
+      if (words[wi].length <= maxChars) return words[wi];
+    }
+    return numTag;
+  }
+
   function timelineHtml(scene, myRoleIndex, sfxCues, playheadId) {
     var dur = Math.max(1, scene.durationSec || 25);
     var roles = scene.roles || [];
@@ -1285,12 +1445,14 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       var trackLabel = r.emoji + ' ' + r.name + mineTag;
       var blocks = cues
         .filter(function (c) { return c.roleIndex === r.index; })
-        .map(function (c) {
+        .map(function (c, cIdx) {
           var leftPct = ((c.startSec / dur) * 100).toFixed(2);
-          var widthPct = (Math.max(2, ((c.endSec - c.startSec) / dur) * 100)).toFixed(2);
+          var widthNum = Math.max(2.5, ((c.endSec - c.startSec) / dur) * 100);
+          var widthPct = widthNum.toFixed(2);
           var cueTip = r.name + ' (' + c.startSec.toFixed(1) + '–' + c.endSec.toFixed(1) + 'с) · ' + c.emotion + (c.text ? (' — ' + c.text) : '');
+          var pillLabel = formatTimelineCueLabel(c, cIdx, widthNum);
           return '<div class="dub-tl-cue" data-tl-cue="' + API.esc(c.id) + '" title="' + API.esc(cueTip) + '" style="left:' + leftPct + '%;width:' + widthPct + '%;background:' + API.esc(r.color) + '">' +
-            API.esc(r.emoji + ' ' + c.emotion) +
+            API.esc(pillLabel) +
           '</div>';
         }).join('');
       return '<div class="dub-tl-row">' +
@@ -1305,14 +1467,14 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       var info = SFX_MAP[st.sfx];
       var leftPct = Math.min(98, Math.max(2, (st.t / dur) * 100)).toFixed(2);
       return '<span class="dub-tl-sfx-dot" style="left:' + leftPct + '%" title="' + API.esc((info ? info.label : st.sfx) + ' @ ' + st.t + 'с') + '">' +
-        (info ? info.emoji : '🔊') +
+        (info ? info.emoji : '●') +
       '</span>';
     }).join('');
 
     return '<div class="dub-timeline">' +
       lanes +
       '<div class="dub-tl-row">' +
-        '<div class="dub-tl-track-lbl" style="font-size:10px;font-family:var(--mono);color:#fde68a">🔊 SFX-дорожка</div>' +
+        '<div class="dub-tl-track-lbl" style="font-size:10px;font-family:var(--mono);color:#fde68a">SFX-дорожка</div>' +
         '<div class="dub-tl-sfx-lane" id="' + API.esc(playheadId) + 'SfxLane">' + sfxDots + '</div>' +
       '</div>' +
       '<div class="dub-playhead-rail">' +
@@ -1348,6 +1510,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
   function stopRecordingSession(keepBlob) {
     if (recState.rafId) { cancelAnimationFrame(recState.rafId); recState.rafId = 0; }
     if (recState.countdownTimer) { clearTimeout(recState.countdownTimer); recState.countdownTimer = 0; }
+    if (!keepBlob && recState.ytTimeoutTimer) { clearTimeout(recState.ytTimeoutTimer); recState.ytTimeoutTimer = 0; }
     recState.isCountingDown = false;
     recState.isPreviewing = false;
     if (recState.mediaRecorder && recState.mediaRecorder.state !== 'inactive') {
@@ -1405,6 +1568,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       try { premState.ytPlayer.pauseVideo(); } catch (e) {}
     }
     if (destroyYt) {
+      if (premState.ytTimeoutTimer) { clearTimeout(premState.ytTimeoutTimer); premState.ytTimeoutTimer = 0; }
       if (premState.ytPlayer && premState.ytPlayer.destroy) {
         try { premState.ytPlayer.destroy(); } catch (e) {}
       }
@@ -1508,8 +1672,8 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       '<div class="dub-clapper-cta" id="dubLobbyFooter">' +
         (isHost
           ? '<button type="button" class="dub-motor-btn" id="dubStartBtn"' + (startingGame ? ' disabled' : '') + '><span class="dub-btn-dot" aria-hidden="true"></span>МОТОР!</button>' +
-            '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubAssignBtn">🎭 Кастинг ролей</button>'
-          : '<span class="p-badge" style="border-color:#f59e0b;color:#fde68a;padding:9px 14px">⏳ Ждём команду «МОТОР!» от хоста</span>') +
+            '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubAssignBtn">' + dubIcon('users') + ' Кастинг ролей</button>'
+          : '<span class="p-badge" style="border-color:#f59e0b;color:#fde68a;padding:9px 14px">Ждём команду «МОТОР!» от хоста</span>') +
       '</div>' +
     '</div>';
   }
@@ -1548,7 +1712,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
   function renderSearchResultsHtml(isHost) {
     if (searchLoading) {
-      return '<div class="p-badge" style="justify-content:center;padding:18px;width:100%">⏳ Ищем бесплатные видеоклипы в Internet Archive и Wikimedia Commons...</div>';
+      return '<div class="p-badge" style="justify-content:center;padding:18px;width:100%"><span class="dub-spin"></span> Ищем бесплатные видеоклипы в Internet Archive и Wikimedia Commons...</div>';
     }
     if (searchError) {
       return '<div class="p-badge" style="justify-content:center;padding:14px;width:100%;border-color:#ef4444;color:#fecaca">' + API.esc(searchError) + '</div>';
@@ -1559,9 +1723,16 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     return '<div class="dub-search-grid">' +
       searchResults.map(function (item, idx) {
         var srcBadge = item.source === 'archive' ? 'Archive.org' : 'Wikimedia';
-        var thumb = item.thumbUrl
-          ? '<img class="dub-clip-thumb" src="' + API.esc(item.thumbUrl) + '" alt="" loading="lazy">'
-          : '<div class="dub-clip-thumb-ph">🎞️</div>';
+        var reelPh =
+          '<div class="dub-reel-ph" aria-hidden="true">' +
+            '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + DUB_ICON_PATHS.reel + '</svg>' +
+            '<span>35MM REEL</span>' +
+          '</div>';
+        var thumb =
+          '<div class="dub-clip-thumb-wrap' + (item.thumbUrl ? ' loading' : '') + '">' +
+            reelPh +
+            (item.thumbUrl ? '<img class="dub-clip-thumb" src="' + API.esc(item.thumbUrl) + '" alt="" loading="lazy">' : '') +
+          '</div>';
         return '<div class="dub-clip-card">' +
           thumb +
           '<div class="p-between">' +
@@ -1570,7 +1741,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
           '</div>' +
           '<div style="font-size:12px;font-weight:800;color:#fff;line-height:1.3">' + API.esc(item.title) + '</div>' +
           (item.description ? '<div style="font-size:11px;color:#94a3b8;line-height:1.3">' + API.esc(item.description.slice(0, 72)) + '</div>' : '') +
-          '<button type="button" class="p-btn p-btn-gold p-btn-sm" data-dub-pick-search="' + idx + '"' + (isHost ? '' : ' disabled') + '>🎬 Выбрать клип</button>' +
+          '<button type="button" class="p-btn p-btn-gold p-btn-sm" data-dub-pick-search="' + idx + '"' + (isHost ? '' : ' disabled') + '>' + dubIcon('film') + ' Выбрать клип</button>' +
         '</div>';
       }).join('') +
     '</div>';
@@ -2064,14 +2235,14 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     transcribingWhisper = true;
-    function setBtnStatus(label, disabled) {
+    function setBtnStatus(label, disabled, loading) {
       var b = document.getElementById('dubWhisperBtn');
       if (b) {
         b.disabled = disabled;
-        b.textContent = label;
+        b.innerHTML = (loading ? '<span class="dub-spin"></span> ' : (dubIcon('mic') + ' ')) + API.esc(label);
       }
     }
-    setBtnStatus('⏳ Расшифровываем (Whisper)...', true);
+    setBtnStatus('Расшифровываем (Whisper)...', true, true);
 
     var reqBody = {
       videoUrl: sc.videoUrl,
@@ -2082,7 +2253,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
     function resetBtn() {
       transcribingWhisper = false;
-      setBtnStatus('🎙️ Авто-расшифровать речь (AI Whisper)', false);
+      setBtnStatus('Авто-расшифровать речь (AI Whisper)', false, false);
     }
 
     function applyRecognizedCues(cues, toastMsg) {
@@ -2113,6 +2284,24 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       });
     }
 
+    function runFallbackBrowserWhisper() {
+      setBtnStatus('Переключаемся на браузерный Whisper AI...', true, true);
+      return runLocalBrowserWhisper(
+        sc,
+        reqBody.startSec,
+        reqBody.durationSec,
+        reqBody.roleCount,
+        function (label) {
+          setBtnStatus(String(label || '').replace(/^⏳\s*/, ''), true, true);
+        }
+      ).then(function (localCues) {
+        return applyRecognizedCues(
+          localCues,
+          'Браузерный AI распознал ' + localCues.length + ' реплик (без ключей и VPN)!'
+        );
+      });
+    }
+
     fetch('/api/games/dub/transcribe', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -2122,30 +2311,16 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         return r.json().catch(function () { return {}; }).then(function (d) {
           return { ok: r.ok, status: r.status, data: d || {} };
         });
+      }, function () {
+        return { ok: false, status: 0, data: { networkError: true } };
       })
       .then(function (res) {
-        if (!res.ok) {
-          if (res.data.needsKey || res.status === 503) {
-            return runLocalBrowserWhisper(
-              sc,
-              reqBody.startSec,
-              reqBody.durationSec,
-              reqBody.roleCount,
-              function (label) { setBtnStatus(label, true); }
-            ).then(function (localCues) {
-              return applyRecognizedCues(
-                localCues,
-                '🎙️ Браузерный AI распознал ' + localCues.length + ' реплик (без ключей и VPN)!'
-              );
-            });
-          }
-          resetBtn();
-          API.sfx.buzz();
-          API.toast(res.data.error || ('Ошибка Whisper (' + res.status + ')'));
-          return;
+        if (!res.ok || res.data.needsKey) {
+          // Trigger local browser Whisper fallback on ANY Groq/server/network failure (403, 429, 500, 502, 503, needsKey, network)
+          return runFallbackBrowserWhisper();
         }
         var cues = Array.isArray(res.data.cues) ? res.data.cues : [];
-        return applyRecognizedCues(cues, '🎙️ Whisper распознал ' + cues.length + ' реплик!');
+        return applyRecognizedCues(cues, 'Whisper распознал ' + cues.length + ' реплик!');
       })
       .catch(function (err) {
         resetBtn();
@@ -2182,8 +2357,8 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       '<div>' +
         '<span class="p-label">Режим дубляжа</span>' +
         '<div class="p-seg">' +
-          '<button type="button" class="' + (cfg.mode === 'scripted' ? 'active' : '') + '" data-dub-mode="scripted"' + (isHost ? '' : ' disabled') + '>📖 По сценарию</button>' +
-          '<button type="button" class="' + (cfg.mode === 'improv' ? 'active' : '') + '" data-dub-mode="improv"' + (isHost ? '' : ' disabled') + '>🎭 Импровизация</button>' +
+          '<button type="button" class="' + (cfg.mode === 'scripted' ? 'active' : '') + '" data-dub-mode="scripted"' + (isHost ? '' : ' disabled') + '>' + dubIcon('book') + ' По сценарию</button>' +
+          '<button type="button" class="' + (cfg.mode === 'improv' ? 'active' : '') + '" data-dub-mode="improv"' + (isHost ? '' : ' disabled') + '>' + dubIcon('spark') + ' Импровизация</button>' +
         '</div>' +
       '</div>' +
       '<div>' +
@@ -2198,7 +2373,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         '<span class="p-label">Звук оригинала</span>' +
         '<div class="p-seg">' +
           [0, 15, 35].map(function (vol) {
-            return '<button type="button" class="' + (cfg.origVolume === vol ? 'active' : '') + '" data-dub-vol="' + vol + '"' + (isHost ? '' : ' disabled') + '>' + (vol === 0 ? '🔇 0%' : (vol + '%')) + '</button>';
+            return '<button type="button" class="' + (cfg.origVolume === vol ? 'active' : '') + '" data-dub-vol="' + vol + '"' + (isHost ? '' : ' disabled') + '>' + (vol === 0 ? (dubIcon('mute') + ' 0%') : (vol + '%')) + '</button>';
           }).join('') +
         '</div>' +
       '</div>' +
@@ -2246,6 +2421,24 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function bindSearchPickButtons(container) {
+    container.querySelectorAll('.dub-clip-thumb').forEach(function (img) {
+      var wrap = img.parentNode;
+      function markLoaded() {
+        img.classList.add('loaded');
+        if (wrap && wrap.classList) wrap.classList.remove('loading');
+      }
+      function markFailed() {
+        img.style.display = 'none';
+        if (wrap && wrap.classList) wrap.classList.remove('loading');
+      }
+      if (img.complete) {
+        if (img.naturalWidth > 0) markLoaded();
+        else markFailed();
+      } else {
+        img.addEventListener('load', markLoaded, { once: true });
+        img.addEventListener('error', markFailed, { once: true });
+      }
+    });
     container.querySelectorAll('[data-dub-pick-search]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var idx = Number(btn.getAttribute('data-dub-pick-search'));
@@ -2421,17 +2614,17 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       '<div class="p-card p-card-glow" style="display:flex;flex-direction:column;gap:14px">' +
         '<div>' +
           '<div class="p-between" style="margin-bottom:8px">' +
-            '<span class="p-label" style="margin:0">🪑 Режиссёрские кресла (займи свою роль кликом)</span>' +
-            (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubRandRolesBtn">🎲 Перемешать роли</button>' : '') +
+            '<span class="p-label" style="margin:0">Режиссёрские кресла (займи свою роль кликом)</span>' +
+            (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubRandRolesBtn">' + dubIcon('shuffle') + ' Перемешать роли</button>' : '') +
           '</div>' +
           '<div class="dub-role-grid" id="dubRoleGrid">' + renderRolesGridHtml(snap, g, meId) + '</div>' +
         '</div>' +
 
         '<div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:12px">' +
           '<div class="dub-tabs">' +
-            '<button type="button" class="dub-tab' + (lobbyTab === 'builtin' ? ' active' : '') + '" data-dub-tab="builtin">🎞️ Готовые сцены (10 хитов)</button>' +
-            '<button type="button" class="dub-tab' + (lobbyTab === 'search' ? ' active' : '') + '" data-dub-tab="search">🔍 Поиск в сети</button>' +
-            '<button type="button" class="dub-tab' + (lobbyTab === 'custom' ? ' active' : '') + '" data-dub-tab="custom">🔗 YouTube / MP4 / Свой файл</button>' +
+            '<button type="button" class="dub-tab' + (lobbyTab === 'builtin' ? ' active' : '') + '" data-dub-tab="builtin">' + dubIcon('film') + ' Готовые сцены (10 хитов)</button>' +
+            '<button type="button" class="dub-tab' + (lobbyTab === 'search' ? ' active' : '') + '" data-dub-tab="search">' + dubIcon('search') + ' Поиск в сети</button>' +
+            '<button type="button" class="dub-tab' + (lobbyTab === 'custom' ? ' active' : '') + '" data-dub-tab="custom">' + dubIcon('link') + ' YouTube / MP4 / Свой файл</button>' +
           '</div>' +
 
           // Panel 1: Builtin 10 scenes
@@ -2441,9 +2634,9 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
           // Panel 2: Internet clip search
           '<div id="dubTabSearch" class="' + (lobbyTab === 'search' ? '' : 'hidden') + '" style="display:flex;flex-direction:column;gap:10px">' +
-            '<form id="dubSearchForm" class="p-row" style="flex-wrap:nowrap">' +
+            '<form id="dubSearchForm" class="dub-search-form">' +
               '<input class="p-input" id="dubSearchInput" placeholder="Поиск видео (мультики, космос, нуар, котики, экшен или на английском...)" value="' + API.esc(searchQuery) + '" maxlength="80">' +
-              '<button type="submit" class="p-btn p-btn-gold">🔍 Найти</button>' +
+              '<button type="submit" class="p-btn p-btn-gold dub-search-btn">' + dubIcon('search') + ' Найти</button>' +
             '</form>' +
             '<div class="dub-topic-chips">' +
               SEARCH_TOPIC_CHIPS.map(function (chip) {
@@ -2458,7 +2651,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
           '<div id="dubTabCustom" class="' + (lobbyTab === 'custom' ? '' : 'hidden') + '" style="display:flex;flex-direction:column;gap:12px">' +
             (isHost
               ? '<div style="display:flex;flex-direction:column;gap:9px;padding:13px;border-radius:12px;background:#140e11;border:1px solid rgba(245,158,11,0.24)">' +
-                  '<span class="p-label" style="margin:0">🔗 Вставить ссылку на YouTube / Shorts / прямой MP4</span>' +
+                  '<span class="p-label" style="margin:0">Вставить ссылку на YouTube / Shorts / прямой MP4</span>' +
                   '<input class="p-input" id="dubUrlInput" placeholder="https://www.youtube.com/watch?v=... или https://.../clip.mp4" value="' + API.esc(customUrlVal) + '">' +
                   '<div class="p-grid-3">' +
                     '<div>' +
@@ -2474,17 +2667,17 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
                       '<input class="p-input" id="dubUrlDur" type="number" min="15" max="45" value="' + API.esc(customDurVal) + '">' +
                     '</div>' +
                   '</div>' +
-                  '<div><button type="button" class="p-btn p-btn-primary" id="dubApplyUrlBtn">🎬 Зарядить ссылку в студию</button></div>' +
+                  '<div><button type="button" class="p-btn p-btn-primary" id="dubApplyUrlBtn">' + dubIcon('film') + ' Зарядить ссылку в студию</button></div>' +
                 '</div>' +
                 '<div class="dub-dropzone" id="dubDropZone">' +
                   '<input type="file" id="dubFileInput" accept="video/mp4,video/webm,.mp4,.webm">' +
-                  '<div style="font-size:26px">📁</div>' +
+                  '<div style="color:#f59e0b">' + dubIcon('upload', 'dub-ico-lg') + '</div>' +
                   '<div id="dubUploadVidStatus" style="font-family:var(--display);font-size:13px;font-weight:700;color:#fde68a">' +
                     API.esc(uploadVideoStatus || 'Перетащи .mp4 / .webm сюда или кликни для загрузки (до 20 МБ)') +
                   '</div>' +
                   '<div style="font-size:11px;color:#c7b5bd">Тайминги реплик подстроятся автоматически под выбранную длительность!</div>' +
                 '</div>'
-              : '<div class="p-badge" style="justify-content:center;padding:12px">👑 Только хост комнаты может вставить ссылку YouTube/MP4 или загрузить видеофайл</div>') +
+              : '<div class="p-badge" style="justify-content:center;padding:12px">Только хост комнаты может вставить ссылку YouTube/MP4 или загрузить видеофайл</div>') +
           '</div>' +
         '</div>' +
 
@@ -2493,11 +2686,11 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
           '<div class="p-rules-drawer-body">' +
             '<div class="dub-script-hint" id="dubScriptTargetHint">' + renderScriptTargetHintHtml(g) + '</div>' +
             '<div class="p-row">' +
-              '<button type="button" class="p-btn p-btn-gold p-btn-sm" id="dubScriptRandomBtn"' + (isHost ? '' : ' disabled') + '>🎲 Натянуть случайный комедийный сценарий</button>' +
+              '<button type="button" class="p-btn p-btn-gold p-btn-sm" id="dubScriptRandomBtn"' + (isHost ? '' : ' disabled') + '>' + dubIcon('shuffle') + ' Случайный комедийный сценарий</button>' +
               '<button type="button" class="p-btn p-btn-blue p-btn-sm" id="dubWhisperBtn"' + (isHost && !transcribingWhisper ? '' : ' disabled') + '>' +
-                (transcribingWhisper ? '⏳ Расшифровываем (Whisper)...' : '🎙️ Авто-расшифровать речь (AI Whisper)') +
+                (transcribingWhisper ? '<span class="dub-spin"></span> Расшифровываем (Whisper)...' : (dubIcon('mic') + ' Авто-расшифровать речь (AI Whisper)')) +
               '</button>' +
-              '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubScriptLoadBtn">📋 Взять текущие (.srt)</button>' +
+              '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubScriptLoadBtn">' + dubIcon('clipboard') + ' Взять текущие (.srt)</button>' +
             '</div>' +
             '<textarea class="dub-script-area" id="dubScriptInput" rows="7" placeholder="' +
               API.esc('Вставь субтитры .srt / .vtt (00:00:02,000 --> 00:00:05,500) ИЛИ просто реплики с новой строки:\n1: Коллеги, вы меня слышите?\n2: Почему за тобой бежит гусь?!\nГолос за кадром: И тут начался хаос...') +
@@ -2505,8 +2698,8 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
             '<div class="p-between">' +
               '<span id="dubScriptParseMeta" style="font-family:var(--mono);font-size:11px;color:#c7b5bd">' + API.esc(getScriptParseMetaText(scriptDraft, g.scene)) + '</span>' +
               (isHost
-                ? '<button type="button" class="p-btn p-btn-green p-btn-sm" id="dubScriptApplyBtn">✅ Применить к сцене</button>'
-                : '<span class="p-badge">👑 Применить сценарий может только хост</span>') +
+                ? '<button type="button" class="p-btn p-btn-green p-btn-sm" id="dubScriptApplyBtn">' + dubIcon('check') + ' Применить к сцене</button>'
+                : '<span class="p-badge">Применить сценарий может только хост</span>') +
             '</div>' +
           '</div>' +
         '</details>' +
@@ -2754,18 +2947,18 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       '<div class="dub-studio-head">' +
         '<div>' +
           '<span class="dub-onair-pill"><span class="dub-onair-dot"></span> КАСТИНГ РОЛЕЙ</span>' +
-          '<h1 class="p-h1" style="margin-top:8px">🎭 Выберите своих персонажей</h1>' +
+          '<h1 class="p-h1" style="margin-top:8px">Выберите своих персонажей</h1>' +
           '<p class="p-sub">Сцена: <b>' + API.esc(g.scene.thumbnailEmoji + ' ' + g.scene.title) + '</b> (' + g.scene.durationSec + 'с)</p>' +
         '</div>' +
-        (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubBackLobBtn">← Назад в лобби</button>' : '') +
+        (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubBackLobBtn">' + dubIcon('arrowLeft') + ' Назад в лобби</button>' : '') +
       '</div>' +
       '<div class="p-card p-card-glow" style="display:flex;flex-direction:column;gap:14px">' +
         '<div class="dub-role-grid">' + renderRolesGridHtml(snap, g, meId) + '</div>' +
         '<div class="p-between" style="border-top:1px solid var(--line);padding-top:12px">' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-ghost" id="dubCastRandBtn">🎲 Перемешать случайно</button>' +
+            ? '<button type="button" class="p-btn p-btn-ghost" id="dubCastRandBtn">' + dubIcon('shuffle') + ' Перемешать случайно</button>' +
               '<button type="button" class="p-btn p-btn-red p-btn-lg" id="dubCastStartBtn"><span class="dub-btn-dot" aria-hidden="true"></span>МОТОР! В СТУДИЮ</button>'
-            : '<span class="p-badge">⏳ Хост скоро начнёт запись дубля</span>') +
+            : '<span class="p-badge">Хост скоро начнёт запись дубля</span>') +
         '</div>' +
       '</div>';
 
@@ -2999,13 +3192,13 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
     if (recBtn) {
       if (recState.isRecording) {
-        recBtn.textContent = '⏹ Стоп запись';
+        recBtn.innerHTML = dubIcon('stop') + ' Стоп запись';
         recBtn.className = 'p-btn p-btn-gold p-btn-lg';
       } else if (recState.isCountingDown) {
-        recBtn.textContent = '⏳ Отсчёт...';
+        recBtn.innerHTML = '<span class="dub-spin"></span> Отсчёт...';
         recBtn.className = 'p-btn p-btn-ghost p-btn-lg';
       } else if (recState.recordedBlob) {
-        recBtn.textContent = '🔁 Перезаписать дубль';
+        recBtn.innerHTML = dubIcon('refresh') + ' Перезаписать дубль';
         recBtn.className = 'p-btn p-btn-red p-btn-lg';
       } else {
         recBtn.innerHTML = '<span class="dub-btn-dot" aria-hidden="true"></span>НАЧАТЬ ЗАПИСЬ';
@@ -3014,14 +3207,16 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       recBtn.disabled = recState.isCountingDown || recState.uploadingTake;
     }
     if (prevBtn) {
-      prevBtn.textContent = recState.isPreviewing ? '⏹ Стоп превью' : '🎧 Прослушать дубль';
+      prevBtn.innerHTML = recState.isPreviewing
+        ? (dubIcon('stop') + ' Стоп превью')
+        : (dubIcon('headphones') + ' Прослушать дубль');
       prevBtn.disabled = recState.isRecording || recState.isCountingDown || (!recState.recordedBlob && recState.mode === 'mic' && recState.sfxCues.length === 0);
     }
     if (subBtn) {
       subBtn.disabled = recState.isRecording || recState.isCountingDown || recState.uploadingTake;
-      subBtn.textContent = recState.uploadingTake
-        ? '⏳ Загрузка дубля...'
-        : (recState.submitted ? '✅ Обновить дубль в премьере' : '✅ Отправить в премьеру');
+      subBtn.innerHTML = recState.uploadingTake
+        ? '<span class="dub-spin"></span> Загрузка дубля...'
+        : (dubIcon('check') + ' ' + (recState.submitted ? 'Обновить дубль в премьере' : 'Отправить в премьеру'));
     }
     if (stText) {
       if (recState.submitted) {
@@ -3325,7 +3520,9 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     var toggleBtn = document.getElementById('dubNoMicBtn');
     if (drawer) drawer.classList.toggle('hidden', !openText);
     if (toggleBtn) {
-      toggleBtn.textContent = openText ? '🎙️ Вернуться к микрофону' : '⌨️ Без микрофона (Текст/TTS)';
+      toggleBtn.innerHTML = openText
+        ? (dubIcon('mic') + ' Вернуться к микрофону')
+        : (dubIcon('keyboard') + ' Без микрофона (Текст/TTS)');
       toggleBtn.classList.toggle('p-btn-gold', openText);
       toggleBtn.classList.toggle('p-btn-ghost', !openText);
     }
@@ -3362,15 +3559,16 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     }).join('');
 
     root.innerHTML =
+      '<div class="dub-booth-wrap">' +
       '<div class="dub-studio-head">' +
         '<div class="p-row">' +
           '<span class="dub-onair-pill"><span class="dub-onair-dot"></span> ON AIR · ЗАПИСЬ ДУБЛЯ</span>' +
           '<span class="p-badge" style="border-color:' + API.esc(myRole.color) + ';color:' + API.esc(myRole.color) + '">Твоя роль: ' + API.esc(myRole.emoji + ' ' + myRole.name) + '</span>' +
-          '<span class="p-badge">' + (g.config.mode === 'improv' ? '🎭 Импровизация' : '📖 По сценарию') + '</span>' +
+          '<span class="p-badge">' + (g.config.mode === 'improv' ? 'Импровизация' : 'По сценарию') + '</span>' +
         '</div>' +
         '<div class="p-row">' +
           timerPillHtml(g.phaseEndsAtMs) +
-          (isHost ? '<button type="button" class="p-btn p-btn-gold p-btn-sm" id="dubForcePremBtn">🎬 На премьеру →</button>' : '') +
+          (isHost ? '<button type="button" class="p-btn p-btn-gold p-btn-sm" id="dubForcePremBtn">На премьеру ' + dubIcon('arrowRight') + '</button>' : '') +
         '</div>' +
       '</div>' +
 
@@ -3385,7 +3583,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       stageHtml(scene, 'dubRec', '● STUDIO BOOTH') +
 
       '<div class="dub-prompter" id="dubPrompterBox">' +
-        '<div class="p-row" id="dubPrompterTag"><span class="p-badge">🎬 Суфлёр готов</span></div>' +
+        '<div class="p-row" id="dubPrompterTag"><span class="p-badge">Суфлёр готов</span></div>' +
         '<div class="dub-prompter-main" id="dubPrompterMain">Нажми «НАЧАТЬ ЗАПИСЬ», чтобы запустить сцену и суфлёр!</div>' +
         '<div class="dub-cue-bar"><div class="dub-cue-bar-fill" id="dubPrompterBar"></div></div>' +
         '<div class="dub-prompter-next" id="dubPrompterNext">Твоих реплик в сцене: ' + myCues.length + '</div>' +
@@ -3397,44 +3595,44 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="p-between">' +
           '<div class="p-row">' +
             '<button type="button" class="p-btn p-btn-red p-btn-lg" id="dubRecToggleBtn"><span class="dub-btn-dot" aria-hidden="true"></span>НАЧАТЬ ЗАПИСЬ</button>' +
-            '<button type="button" class="p-btn p-btn-ghost" id="dubPreviewBtn" disabled>🎧 Прослушать дубль</button>' +
-            '<button type="button" class="p-btn p-btn-green p-btn-lg" id="dubSubmitTakeBtn">✅ Отправить в премьеру</button>' +
+            '<button type="button" class="p-btn p-btn-ghost" id="dubPreviewBtn" disabled>' + dubIcon('headphones') + ' Прослушать дубль</button>' +
+            '<button type="button" class="p-btn p-btn-green p-btn-lg" id="dubSubmitTakeBtn">' + dubIcon('check') + ' Отправить в премьеру</button>' +
           '</div>' +
-          '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubNoMicBtn">⌨️ Без микрофона (Текст/TTS)</button>' +
+          '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubNoMicBtn">' + dubIcon('keyboard') + ' Без микрофона (Текст/TTS)</button>' +
         '</div>' +
 
         '<div id="dubTakeStatusText" style="font-size:12px;color:#e7d7d0"></div>' +
 
         '<div class="dub-vu-wrap">' +
-          '<span style="font-family:var(--mono);font-size:11px;font-weight:800;color:#c7b5bd">🎙️ MIC VU</span>' +
+          '<span style="font-family:var(--mono);font-size:11px;font-weight:800;color:#c7b5bd;display:inline-flex;align-items:center;gap:5px">' + dubIcon('mic') + ' MIC VU</span>' +
           '<canvas class="dub-vu-canvas" id="dubVuCanvas"></canvas>' +
         '</div>' +
 
         '<div id="dubTextFallbackBox" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:#140e11;border:1.5px solid rgba(245,158,11,0.45)">' +
-          '<span class="p-label" style="margin:0;color:#fde68a">⌨️ Твои реплики (будут озвучены TTS прямо по таймингам на премьере!)</span>' +
+          '<span class="p-label" style="margin:0;color:#fde68a">Твои реплики (будут озвучены TTS прямо по таймингам на премьере!)</span>' +
           (textInputsHtml || '<div style="font-size:12px;color:#c7b5bd">У этой роли нет текстовых реплик — используй SFX-саундборд ниже!</div>') +
         '</div>' +
 
         '<div>' +
-          '<span class="p-label">🎛️ Фильтр голоса (WebAudio FX)</span>' +
+          '<span class="p-label">Фильтр голоса (WebAudio FX)</span>' +
           '<div class="dub-fx-grid">' +
             VOICE_FX_LIST.map(function (fx) {
-              return '<button type="button" class="dub-fx-btn' + (recState.voiceFx === fx.id ? ' active' : '') + '" data-dub-fx="' + fx.id + '">' + fx.label + '</button>';
+              return '<button type="button" class="dub-fx-btn' + (recState.voiceFx === fx.id ? ' active' : '') + '" data-dub-fx="' + fx.id + '">' + dubIcon(fx.icon) + ' ' + fx.label + '</button>';
             }).join('') +
           '</div>' +
         '</div>' +
 
         '<div>' +
           '<div class="p-between" style="margin-bottom:6px">' +
-            '<span class="p-label" style="margin:0">🎹 SFX-пэды (клавиши 1–6 — штампы попадут в премьеру!)</span>' +
-            '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubClearSfxBtn">Очистить SFX</button>' +
+            '<span class="p-label" style="margin:0">SFX-пэды (клавиши 1–6 — штампы попадут в премьеру!)</span>' +
+            '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubClearSfxBtn">' + dubIcon('trash') + ' Очистить SFX</button>' +
           '</div>' +
           '<div class="dub-sfx-bank">' +
             '<div class="dub-sfx-grid">' +
               SFX_LIST.map(function (s, idx) {
                 return '<button type="button" class="dub-sfx-pad" data-dub-sfx="' + s.id + '" data-dub-pad-idx="' + idx + '">' +
                   '<span class="dub-pad-key">' + (idx + 1) + '</span>' +
-                  '<span class="dub-pad-em">' + s.emoji + '</span>' +
+                  '<span class="dub-pad-em" style="color:#fbbf24">' + dubIcon(s.icon, 'dub-ico-lg') + '</span>' +
                   '<span class="dub-pad-lbl">' + s.label + '</span>' +
                 '</button>';
               }).join('') +
@@ -3445,10 +3643,11 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
       '<div class="p-card" style="padding:12px 14px">' +
         '<div class="p-between" style="margin-bottom:8px">' +
-          '<span class="p-label" style="margin:0">🎬 Готовность актёров (<span id="dubReadyCountVal">' + g.readyCount + '</span>/' + (snap.players || []).length + ')</span>' +
+          '<span class="p-label" style="margin:0">Готовность актёров (<span id="dubReadyCountVal">' + g.readyCount + '</span>/' + (snap.players || []).length + ')</span>' +
           '<span style="font-size:11px;color:#94a3b8">Премьера начнётся автоматически, когда все сдадут дубли</span>' +
         '</div>' +
         '<div class="dub-cast-strip" id="dubActorsReadyStrip">' + actorsReadyHtml(snap, g) + '</div>' +
+      '</div>' +
       '</div>';
 
     // Draw initial cinema canvas frame & VU meter
@@ -3464,8 +3663,13 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       });
     }
 
-    // Initialize YouTube iframe if needed
+    // Initialize YouTube iframe if needed (with 6s timeout fallback notice)
     if (scene.sourceType === 'youtube' && scene.youtubeId) {
+      recState.ytReady = false;
+      if (recState.ytTimeoutTimer) clearTimeout(recState.ytTimeoutTimer);
+      recState.ytTimeoutTimer = setTimeout(function () {
+        if (!recState.ytReady) showYoutubeTimeoutNotice('dubRecYtHost', isHost);
+      }, YT_API_TIMEOUT_MS);
       loadYoutubeApi(function () {
         var hostEl = document.getElementById('dubRecYtHost');
         if (!hostEl || !window.YT || !window.YT.Player) return;
@@ -3481,9 +3685,21 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
             start: Math.floor(scene.startSec || 0),
           },
           events: {
-            onReady: function () { recState.ytReady = true; },
+            onReady: function () {
+              recState.ytReady = true;
+              if (recState.ytTimeoutTimer) { clearTimeout(recState.ytTimeoutTimer); recState.ytTimeoutTimer = 0; }
+              var fb = hostEl && hostEl.querySelector('.dub-yt-fallback');
+              if (fb && fb.parentNode) fb.parentNode.removeChild(fb);
+            },
+            onError: function () {
+              if (recState.ytTimeoutTimer) { clearTimeout(recState.ytTimeoutTimer); recState.ytTimeoutTimer = 0; }
+              showYoutubeTimeoutNotice('dubRecYtHost', isHost);
+            },
           },
         });
+      }, function () {
+        if (recState.ytTimeoutTimer) { clearTimeout(recState.ytTimeoutTimer); recState.ytTimeoutTimer = 0; }
+        showYoutubeTimeoutNotice('dubRecYtHost', isHost);
       });
     }
 
@@ -3650,7 +3866,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
             cdEl.innerHTML =
               '<div style="font-size:40px">🔊</div>' +
               '<div style="font-family:var(--display);font-size:17px;font-weight:800;color:#fff">Нажми, чтобы включить звук премьеры!</div>' +
-              '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="dubUnlockPremBtn">▶️ СМОТРЕТЬ СО ЗВУКОМ</button>';
+              '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="dubUnlockPremBtn">' + dubIcon('play') + ' СМОТРЕТЬ СО ЗВУКОМ</button>';
             var uBtn = document.getElementById('dubUnlockPremBtn');
             if (uBtn) {
               uBtn.addEventListener('click', function () {
@@ -3819,11 +4035,15 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   // ── 11b. CLIENT-SIDE ZERO-SERVER-CPU WEBM VIDEO EXPORTER ──
+  function renderExportBtnInner(label, busy) {
+    return (busy ? '<span class="dub-spin"></span> ' : (dubIcon('download') + ' ')) + API.esc(label);
+  }
+
   function updateExportBtnUi(label, disabled) {
-    exportState.label = label || '⬇️ Скачать озвученный ролик (.webm)';
+    exportState.label = label || 'Скачать озвученный ролик (.webm)';
     var btn = document.getElementById('dubExportWebmBtn');
     if (btn) {
-      btn.textContent = exportState.label;
+      btn.innerHTML = renderExportBtnInner(exportState.label, Boolean(disabled));
       btn.disabled = Boolean(disabled);
     }
   }
@@ -3835,7 +4055,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       try { fn(); } catch (e) {}
     }
     exportState.active = false;
-    updateExportBtnUi('⬇️ Скачать озвученный ролик (.webm)', false);
+    updateExportBtnUi('Скачать озвученный ролик (.webm)', false);
   }
 
   function wrapCanvasLines(ctx, text, maxWidth, maxLines) {
@@ -4144,7 +4364,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       cleanupResources();
     };
 
-    updateExportBtnUi('⏳ Готовим дорожки...', true);
+    updateExportBtnUi('Готовим дорожки...', true);
 
     var takes = g.takes || [];
     var roles = scene.roles || [];
@@ -4254,7 +4474,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         cleanupResources();
         exportState.active = false;
         exportState.cancel = null;
-        updateExportBtnUi('⬇️ Скачать озвученный ролик (.webm)', false);
+        updateExportBtnUi('Скачать озвученный ролик (.webm)', false);
         API.sfx.buzz();
         API.toast('Не удалось запустить рендер ролика: ' + ((err && err.message) || 'ошибка кодека'));
         return;
@@ -4268,7 +4488,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         cleanupResources();
         exportState.active = false;
         exportState.cancel = null;
-        updateExportBtnUi('⬇️ Скачать озвученный ролик (.webm)', false);
+        updateExportBtnUi('Скачать озвученный ролик (.webm)', false);
         if (cancelled) return;
         var blob = new Blob(chunks, { type: mimeType || 'video/webm' });
         if (!blob.size) {
@@ -4325,7 +4545,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       });
 
       var tStart = performance.now();
-      updateExportBtnUi('🎬 Рендерим ролик... 0%', true);
+      updateExportBtnUi('Рендерим ролик... 0%', true);
 
       function renderExportFrame() {
         if (cancelled) return;
@@ -4371,7 +4591,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         var pct = Math.min(100, Math.round((clampedT / dur) * 100));
         if (pct !== lastPct) {
           lastPct = pct;
-          updateExportBtnUi('🎬 Рендерим ролик... ' + pct + '%', true);
+          updateExportBtnUi('Рендерим ролик... ' + pct + '%', true);
         }
 
         if (t >= dur) {
@@ -4388,7 +4608,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       cleanupResources();
       exportState.active = false;
       exportState.cancel = null;
-      updateExportBtnUi('⬇️ Скачать озвученный ролик (.webm)', false);
+      updateExportBtnUi('Скачать озвученный ролик (.webm)', false);
       API.sfx.buzz();
       API.toast('Не удалось экспортировать ролик.');
     });
@@ -4412,9 +4632,9 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         '<div class="p-row">' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubPremReplayBtn">🔄 Пересмотреть</button>' +
-              '<button type="button" class="p-btn p-btn-gold" id="dubPremVoteBtn">🏆 К голосованию за Оскар →</button>'
-            : '<span class="p-badge">🍿 Смотрим общий дубляж!</span>') +
+            ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubPremReplayBtn">' + dubIcon('refresh') + ' Пересмотреть</button>' +
+              '<button type="button" class="p-btn p-btn-gold" id="dubPremVoteBtn">' + dubIcon('trophy') + ' К голосованию за Оскар ' + dubIcon('arrowRight') + '</button>'
+            : '<span class="p-badge">Смотрим общий дубляж!</span>') +
         '</div>' +
       '</div>' +
 
@@ -4424,12 +4644,12 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
       '<div class="p-card" style="display:flex;flex-direction:column;gap:12px;padding:14px">' +
         '<div class="p-between">' +
-          '<span class="p-label" style="margin:0">🎭 В ролях (подсвечиваются во время своей реплики)</span>' +
+          '<span class="p-label" style="margin:0">В ролях (подсвечиваются во время своей реплики)</span>' +
           '<div class="p-row">' +
             '<button type="button" class="p-btn p-btn-gold p-btn-sm" id="dubExportWebmBtn"' + (exportState.active ? ' disabled' : '') + '>' +
-              API.esc(exportState.active ? exportState.label : '⬇️ Скачать озвученный ролик (.webm)') +
+              renderExportBtnInner(exportState.active ? exportState.label : 'Скачать озвученный ролик (.webm)', exportState.active) +
             '</button>' +
-            '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubLocalPlayBtn">🔊 Запустить у себя</button>' +
+            '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubLocalPlayBtn">' + dubIcon('volume') + ' Запустить у себя</button>' +
           '</div>' +
         '</div>' +
         '<div class="dub-cast-strip">' + premiereCastStripHtml(snap, g, null) + '</div>' +
@@ -4451,6 +4671,11 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     if (scene.sourceType === 'youtube' && scene.youtubeId) {
+      premState.ytReady = false;
+      if (premState.ytTimeoutTimer) clearTimeout(premState.ytTimeoutTimer);
+      premState.ytTimeoutTimer = setTimeout(function () {
+        if (!premState.ytReady) showYoutubeTimeoutNotice('dubPremYtHost', isHost);
+      }, YT_API_TIMEOUT_MS);
       loadYoutubeApi(function () {
         var hostEl = document.getElementById('dubPremYtHost');
         if (!hostEl || !window.YT || !window.YT.Player) return;
@@ -4466,9 +4691,21 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
             start: Math.floor(scene.startSec || 0),
           },
           events: {
-            onReady: function () { premState.ytReady = true; },
+            onReady: function () {
+              premState.ytReady = true;
+              if (premState.ytTimeoutTimer) { clearTimeout(premState.ytTimeoutTimer); premState.ytTimeoutTimer = 0; }
+              var fb = hostEl && hostEl.querySelector('.dub-yt-fallback');
+              if (fb && fb.parentNode) fb.parentNode.removeChild(fb);
+            },
+            onError: function () {
+              if (premState.ytTimeoutTimer) { clearTimeout(premState.ytTimeoutTimer); premState.ytTimeoutTimer = 0; }
+              showYoutubeTimeoutNotice('dubPremYtHost', isHost);
+            },
           },
         });
+      }, function () {
+        if (premState.ytTimeoutTimer) { clearTimeout(premState.ytTimeoutTimer); premState.ytTimeoutTimer = 0; }
+        showYoutubeTimeoutNotice('dubPremYtHost', isHost);
       });
     }
 
@@ -4535,7 +4772,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         '<div class="p-row">' +
           timerPillHtml(g.phaseEndsAtMs) +
-          (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubVoteReplayBtn">🔁 Пересмотреть</button>' : '') +
+          (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubVoteReplayBtn">' + dubIcon('refresh') + ' Пересмотреть</button>' : '') +
         '</div>' +
       '</div>' +
 
@@ -4564,7 +4801,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
       (isHost
         ? '<div style="display:flex;justify-content:center;gap:10px">' +
-            '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="dubFinishVoteBtn">🏆 Подвести итоги Оскара</button>' +
+            '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="dubFinishVoteBtn">' + dubIcon('trophy') + ' Подвести итоги Оскара</button>' +
           '</div>'
         : '');
 
@@ -4641,13 +4878,13 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
         '<div class="p-row" style="justify-content:center;padding-top:6px">' +
           '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="dubExportWebmBtn"' + (exportState.active ? ' disabled' : '') + '>' +
-            API.esc(exportState.active ? exportState.label : '⬇️ Скачать озвученный ролик (.webm)') +
+            renderExportBtnInner(exportState.active ? exportState.label : 'Скачать озвученный ролик (.webm)', exportState.active) +
           '</button>' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-ghost p-btn-lg" id="dubResReplayBtn">🔁 Пересмотреть дубль</button>' +
-              '<button type="button" class="p-btn p-btn-red p-btn-lg" id="dubNextRoundBtn">🎬 Следующая сцена →</button>' +
-              '<button type="button" class="p-btn p-btn-ghost" id="dubResLobbyBtn">🏠 В лобби</button>'
-            : '<span class="p-badge">👑 Ждём следующую сцену от хоста</span>') +
+            ? '<button type="button" class="p-btn p-btn-ghost p-btn-lg" id="dubResReplayBtn">' + dubIcon('refresh') + ' Пересмотреть дубль</button>' +
+              '<button type="button" class="p-btn p-btn-red p-btn-lg" id="dubNextRoundBtn">' + dubIcon('film') + ' Следующая сцена ' + dubIcon('arrowRight') + '</button>' +
+              '<button type="button" class="p-btn p-btn-ghost" id="dubResLobbyBtn">' + dubIcon('home') + ' В лобби</button>'
+            : '<span class="p-badge">Ждём следующую сцену от хоста</span>') +
         '</div>' +
       '</div>';
 

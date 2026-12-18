@@ -3253,6 +3253,276 @@ export const WORLD_CANVAS_SCRIPT: string = String.raw`(function () {
     };
   }
 
+  /* ── 26. KARAOKE — Shibuya Velvet & Smoked Brass VIP KTV Lounge ── */
+  function createKaraokeScene() {
+    var rng = createRng(2604);
+
+    function makeBokehSprite(r, g, b) {
+      var size = 128;
+      var off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      var octx = off.getContext('2d');
+      if (!octx) return null;
+      var half = size * 0.5;
+      var grad = octx.createRadialGradient(half, half, 0, half, half, half);
+      grad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.30)');
+      grad.addColorStop(0.54, 'rgba(' + r + ',' + g + ',' + b + ',0.17)');
+      grad.addColorStop(0.76, 'rgba(' + r + ',' + g + ',' + b + ',0.22)');
+      grad.addColorStop(0.89, 'rgba(' + r + ',' + g + ',' + b + ',0.06)');
+      grad.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, size, size);
+      return off;
+    }
+
+    var bokehSprites = [
+      makeBokehSprite(240, 198, 116), // warm tungsten amber
+      makeBokehSprite(217, 155, 67),  // smoked brass
+      makeBokehSprite(225, 29, 72),   // deep velvet ruby
+      makeBokehSprite(250, 240, 224), // warm bone-ivory champagne
+    ];
+
+    // Out-of-focus ambient lounge bokeh orbs biased softly toward outer edges
+    var bokeh = [];
+    for (var bi = 0; bi < 18; bi++) {
+      var sideBias = rng();
+      var bx = sideBias < 0.42
+        ? rng() * 0.34
+        : sideBias < 0.84
+          ? 0.66 + rng() * 0.34
+          : 0.28 + rng() * 0.44;
+      var spRoll = rng();
+      var spIdx = spRoll < 0.45 ? 0 : spRoll < 0.72 ? 1 : spRoll < 0.90 ? 2 : 3;
+      bokeh.push({
+        x: bx,
+        y: rng(),
+        r: 22 + rng() * 52,
+        vy: 0.0045 + rng() * 0.0075,
+        swayAmp: 8 + rng() * 18,
+        swaySpd: 0.22 + rng() * 0.28,
+        phase: rng() * TAU,
+        alpha: 0.14 + rng() * 0.18,
+        spriteIdx: spIdx,
+      });
+    }
+
+    // Fine warm gold & ivory dust motes drifting gently upward
+    var motes = [];
+    for (var mi = 0; mi < 54; mi++) {
+      var toneRoll = rng();
+      motes.push({
+        x: rng(),
+        y: rng(),
+        r: 0.65 + rng() * 1.45,
+        vx: (rng() - 0.5) * 0.005,
+        vy: 0.0065 + rng() * 0.0125,
+        phase: rng() * TAU,
+        twinkleSpd: 0.75 + rng() * 1.15,
+        tone: toneRoll < 0.56 ? 0 : toneRoll < 0.84 ? 1 : 2,
+      });
+    }
+
+    var coneScales = [1.0, 0.78, 0.58, 0.40, 0.24];
+    var coneAlphas = [0.015, 0.017, 0.019, 0.020, 0.017];
+
+    function drawSpotlightCone(ox, oy, angle, spread, len, outerRgb, innerRgb, intensity) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(ox, oy);
+      ctx.rotate(angle);
+      for (var li = 0; li < coneScales.length; li++) {
+        var sc = coneScales[li];
+        var halfEnd = Math.tan(spread * sc) * len;
+        var halfTop = 14 + 26 * sc;
+        var rgb = li >= 3 ? innerRgb : outerRgb;
+        var aPeak = coneAlphas[li] * intensity;
+        var g = ctx.createLinearGradient(0, 0, 0, len);
+        g.addColorStop(0, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (aPeak * 0.95).toFixed(4) + ')');
+        g.addColorStop(0.26, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (aPeak * 0.70).toFixed(4) + ')');
+        g.addColorStop(0.60, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (aPeak * 0.24).toFixed(4) + ')');
+        g.addColorStop(0.86, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (aPeak * 0.04).toFixed(4) + ')');
+        g.addColorStop(1, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(-halfTop, 0);
+        ctx.lineTo(halfTop, 0);
+        ctx.lineTo(halfEnd, len);
+        ctx.lineTo(-halfEnd, len);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    return {
+      draw: function (W, H, t, dt, isStatic) {
+        // 1. Deep obsidian velvet & smoked plum-espresso backdrop
+        var baseGrad = ctx.createLinearGradient(0, 0, 0, H);
+        baseGrad.addColorStop(0, '#130e19');
+        baseGrad.addColorStop(0.42, '#0c0911');
+        baseGrad.addColorStop(0.82, '#09070c');
+        baseGrad.addColorStop(1, '#07050a');
+        ctx.fillStyle = baseGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle warm smoked-plum ambient lounge heart
+        var coreHalo = ctx.createRadialGradient(
+          W * 0.50,
+          H * 0.38,
+          Math.min(W, H) * 0.04,
+          W * 0.50,
+          H * 0.44,
+          Math.max(W, H) * 0.68,
+        );
+        coreHalo.addColorStop(0, 'rgba(34, 23, 44, 0.36)');
+        coreHalo.addColorStop(0.55, 'rgba(18, 14, 23, 0.16)');
+        coreHalo.addColorStop(1, 'rgba(9, 7, 12, 0)');
+        ctx.fillStyle = coreHalo;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Two slow-breathing volumetric stage spotlight cones (warm tungsten left, deep velvet ruby right)
+        var coneLen = Math.hypot(W, H) * 0.92;
+        var sweepL = Math.sin(t * 0.23 + 0.4);
+        var sweepR = Math.sin(t * 0.19 + 2.5);
+        var breathL = 0.80 + 0.20 * Math.sin(t * 0.39);
+        var breathR = 0.78 + 0.22 * Math.sin(t * 0.33 + 1.8);
+
+        // Top-left recessed warm tungsten sconce glow
+        var sconceR = clamp(Math.min(W, H) * 0.36, 150, 360);
+        var sconceL = ctx.createRadialGradient(W * 0.08, -H * 0.02, 4, W * 0.08, H * 0.02, sconceR);
+        sconceL.addColorStop(0, 'rgba(240, 198, 116,' + (0.14 * breathL).toFixed(4) + ')');
+        sconceL.addColorStop(0.45, 'rgba(217, 155, 67,' + (0.05 * breathL).toFixed(4) + ')');
+        sconceL.addColorStop(1, 'rgba(217, 155, 67, 0)');
+        ctx.fillStyle = sconceL;
+        ctx.fillRect(0, 0, W, H);
+
+        // Top-right recessed velvet ruby sconce glow
+        var sconceRg = ctx.createRadialGradient(W * 0.92, -H * 0.02, 4, W * 0.92, H * 0.02, sconceR);
+        sconceRg.addColorStop(0, 'rgba(244, 63, 94,' + (0.13 * breathR).toFixed(4) + ')');
+        sconceRg.addColorStop(0.45, 'rgba(190, 18, 60,' + (0.055 * breathR).toFixed(4) + ')');
+        sconceRg.addColorStop(1, 'rgba(190, 18, 60, 0)');
+        ctx.fillStyle = sconceRg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Sweeping feathered volumetric cones (negative angle = points down-right; positive = down-left)
+        drawSpotlightCone(
+          W * 0.06,
+          -H * 0.07,
+          -0.46 + sweepL * 0.13,
+          0.32,
+          coneLen,
+          [217, 155, 67],
+          [245, 212, 146],
+          breathL,
+        );
+        drawSpotlightCone(
+          W * 0.94,
+          -H * 0.07,
+          0.46 + sweepR * 0.12,
+          0.31,
+          coneLen,
+          [190, 18, 60],
+          [244, 63, 94],
+          breathR,
+        );
+
+        // 3. Soft out-of-focus lounge bokeh circles drifting gently upward
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (var j = 0; j < bokeh.length; j++) {
+          var bk = bokeh[j];
+          if (!isStatic) {
+            bk.y -= bk.vy * dt;
+            if (bk.y < -0.14) {
+              bk.y = 1.14;
+            }
+          }
+          var sprite = bokehSprites[bk.spriteIdx];
+          if (!sprite) continue;
+          var bpx = bk.x * W + Math.sin(t * bk.swaySpd + bk.phase) * bk.swayAmp;
+          var bpy = bk.y * H;
+          var pulse = 0.72 + 0.28 * Math.sin(t * 0.65 + bk.phase);
+          var edgeFade = clamp(Math.min(bk.y + 0.12, 1.12 - bk.y) * 3.2, 0, 1);
+          ctx.globalAlpha = bk.alpha * pulse * edgeFade;
+          ctx.drawImage(sprite, bpx - bk.r, bpy - bk.r, bk.r * 2, bk.r * 2);
+        }
+        ctx.restore();
+
+        // 4. Subtle warm velvet floor reflection glow at the very bottom (zero grid lines)
+        var floorY = H * 0.78;
+        var amberFloorX = W * (0.34 + sweepL * 0.05);
+        var rubyFloorX = W * (0.68 - sweepR * 0.05);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        var flAmber = ctx.createRadialGradient(amberFloorX, H * 1.03, 10, amberFloorX, H * 1.03, W * 0.42);
+        flAmber.addColorStop(0, 'rgba(217, 155, 67,' + (0.085 * breathL).toFixed(4) + ')');
+        flAmber.addColorStop(0.48, 'rgba(240, 198, 116,' + (0.032 * breathL).toFixed(4) + ')');
+        flAmber.addColorStop(1, 'rgba(217, 155, 67, 0)');
+        ctx.fillStyle = flAmber;
+        ctx.fillRect(0, floorY, W, H - floorY);
+
+        var flRuby = ctx.createRadialGradient(rubyFloorX, H * 1.04, 10, rubyFloorX, H * 1.04, W * 0.40);
+        flRuby.addColorStop(0, 'rgba(190, 18, 60,' + (0.095 * breathR).toFixed(4) + ')');
+        flRuby.addColorStop(0.50, 'rgba(244, 63, 94,' + (0.032 * breathR).toFixed(4) + ')');
+        flRuby.addColorStop(1, 'rgba(190, 18, 60, 0)');
+        ctx.fillStyle = flRuby;
+        ctx.fillRect(0, floorY, W, H - floorY);
+
+        // Whisper-soft smoked brass reflection sheen hugging the bottom edge
+        var sheen = ctx.createLinearGradient(0, H - 56, 0, H);
+        sheen.addColorStop(0, 'rgba(240, 198, 116, 0)');
+        sheen.addColorStop(0.85, 'rgba(240, 198, 116, 0.028)');
+        sheen.addColorStop(1, 'rgba(250, 246, 239, 0.045)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, H - 56, W, 56);
+        ctx.restore();
+
+        // 5. Drifting warm gold & bone-ivory dust motes
+        for (var k = 0; k < motes.length; k++) {
+          var dm = motes[k];
+          if (!isStatic) {
+            dm.x = (dm.x + dm.vx * dt + 1) % 1;
+            dm.y -= dm.vy * dt;
+            if (dm.y < -0.02) dm.y = 1.02;
+          }
+          var dx = dm.x * W + Math.sin(t * 0.55 + dm.phase) * 8;
+          var dy = dm.y * H;
+          var shimmer = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * dm.twinkleSpd + dm.phase));
+          // Gently brighten motes catching the upper lounge light
+          var upperBoost = dm.y < 0.55 ? 1.25 : 0.88;
+          var ma = clamp(shimmer * 0.34 * upperBoost, 0.05, 0.46);
+          if (dm.tone === 0) {
+            ctx.fillStyle = 'rgba(240, 198, 116,' + ma.toFixed(3) + ')';
+          } else if (dm.tone === 1) {
+            ctx.fillStyle = 'rgba(217, 155, 67,' + (ma * 0.92).toFixed(3) + ')';
+          } else {
+            ctx.fillStyle = 'rgba(250, 246, 239,' + (ma * 0.78).toFixed(3) + ')';
+          }
+          ctx.beginPath();
+          ctx.arc(dx, dy, dm.r, 0, TAU);
+          ctx.fill();
+        }
+
+        // 6. Deep cinema velvet radial vignette framing the center stage
+        var vig = ctx.createRadialGradient(
+          W * 0.5,
+          H * 0.46,
+          Math.min(W, H) * 0.26,
+          W * 0.5,
+          H * 0.5,
+          Math.max(W, H) * 0.76,
+        );
+        vig.addColorStop(0, 'rgba(9, 7, 12, 0)');
+        vig.addColorStop(0.72, 'rgba(9, 7, 12, 0.22)');
+        vig.addColorStop(1, 'rgba(5, 3, 8, 0.62)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, W, H);
+      },
+    };
+  }
+
   /* ── Fallback scene for any unknown game id ── */
   function createFallbackScene() {
     var rng = createRng(999);
@@ -3285,8 +3555,8 @@ export const WORLD_CANVAS_SCRIPT: string = String.raw`(function () {
       case 'mafia': return createMafiaScene();
       case 'battleship': return createBattleshipScene();
       case 'dub': return createDubScene();
-      case 'music':
-      case 'karaoke': return createMusicScene();
+      case 'music': return createMusicScene();
+      case 'karaoke': return createKaraokeScene();
       case 'sigame': return createSigameScene();
       case 'quiz': return createQuizScene();
       case 'bluff': return createBluffScene();

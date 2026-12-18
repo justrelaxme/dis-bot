@@ -1,54 +1,85 @@
 import { renderStudioPage } from './studio-shell.js';
+import { studioIcon } from './studio-icons.js';
+
+const SKIP_START_SVG =
+  '<svg class="st-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5v14"/><polygon points="19,5 9,12 19,19" fill="currentColor" stroke="none"/></svg>';
+const FADE_IN_SVG =
+  '<svg class="st-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19h18"/><path d="M4 19c4 0 8-3 15-14v14"/></svg>';
+const FADE_OUT_SVG =
+  '<svg class="st-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19h18"/><path d="M20 19c-4 0-8-3-15-14v14"/></svg>';
+const RADIO_SVG =
+  '<svg class="st-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M6 8 15 3"/><circle cx="8.5" cy="14" r="2.2"/><path d="M14 12h4"/><path d="M14 16h4"/></svg>';
+const GAUGE_SVG =
+  '<svg class="st-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/></svg>';
 
 export interface RenderStudioAudioOptions {
   publicBaseUrl?: string | null | undefined;
 }
 
 const STUDIO_AUDIO_CSS = `
+.st-ico {
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
 .au-root {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--st-bg);
+  background: var(--st-bg, #0b0c0f);
 }
 
 .au-hidden {
   display: none !important;
 }
 
-/* ── Top Studio Mode Switcher ── */
+/* ── Top Studio Mode & Primary Export Bar ── */
 .au-modebar {
-  min-height: 42px;
-  padding: 5px 12px;
-  background: linear-gradient(180deg, #161820 0%, #12141a 100%);
+  min-height: 40px;
+  padding: 4px 12px;
+  background: #12141a;
   border-bottom: 1px solid var(--st-line);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
   flex-shrink: 0;
 }
 
 .au-mode-tabs .st-tab {
-  height: 28px;
-  padding: 0 13px;
+  height: 27px;
+  padding: 0 11px;
   font-size: 12px;
+  gap: 6px;
 }
 .au-mode-tabs .st-tab.active {
-  background: color-mix(in srgb, var(--st-accent) 22%, var(--st-panel-2));
-  border-color: color-mix(in srgb, var(--st-accent) 55%, transparent);
-  color: #f8f5ff;
-  box-shadow: 0 0 14px color-mix(in srgb, var(--st-accent) 24%, transparent);
+  background: var(--st-panel-2);
+  border-color: var(--st-line-hi);
+  color: #ffffff;
+  box-shadow: inset 0 -2px 0 #10b981;
 }
 
 .au-mode-right {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex-wrap: wrap;
+}
+
+.au-btn-export-top {
+  background: #10b981;
+  border-color: #34d399;
+  color: #04150e;
+  font-weight: 700;
+}
+.au-btn-export-top:hover:not(:disabled) {
+  background: #34d399;
+  border-color: #6ee7b7;
+  color: #04150e;
 }
 
 .au-rec-pill {
@@ -56,9 +87,9 @@ const STUDIO_AUDIO_CSS = `
   align-items: center;
   gap: 6px;
   padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(239, 68, 68, 0.16);
-  border: 1px solid rgba(239, 68, 68, 0.55);
+  border-radius: 5px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.5);
   color: #fecaca;
   font-family: var(--st-mono);
   font-size: 11px;
@@ -69,12 +100,11 @@ const STUDIO_AUDIO_CSS = `
   height: 7px;
   border-radius: 50%;
   background: #ef4444;
-  box-shadow: 0 0 10px #ef4444;
   animation: auPulse 0.85s ease-in-out infinite alternate;
 }
 @keyframes auPulse {
-  from { opacity: 0.35; transform: scale(0.8); }
-  to { opacity: 1; transform: scale(1.2); }
+  from { opacity: 0.35; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1.15); }
 }
 
 /* ── Main Workspace Layout ── */
@@ -93,25 +123,13 @@ const STUDIO_AUDIO_CSS = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--st-bg);
+  background: var(--st-bg, #0b0c0f);
 }
 
-/* ── Waveform Stage & Transport ── */
-.au-source-bar {
-  padding: 7px 12px;
-  background: #101218;
-  border-bottom: 1px solid var(--st-line);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-}
-
-.au-edit-bar {
-  padding: 6px 12px;
-  background: var(--st-panel);
+/* ── Compact Single-Row DAW Source + Surgical Edit Strip ── */
+.au-daw-bar {
+  padding: 5px 10px;
+  background: #0f1117;
   border-bottom: 1px solid var(--st-line);
   display: flex;
   align-items: center;
@@ -120,40 +138,58 @@ const STUDIO_AUDIO_CSS = `
   flex-wrap: wrap;
   flex-shrink: 0;
 }
+.au-daw-bar .st-toolbar-group {
+  gap: 4px;
+}
+.au-daw-bar .st-btn-sm {
+  height: 26px;
+  padding: 0 7px;
+  font-size: 11px;
+  gap: 4px;
+}
 
 .au-btn-rec.recording {
   background: #dc2626;
   border-color: #f87171;
   color: #ffffff;
-  box-shadow: 0 0 18px rgba(239, 68, 68, 0.45);
 }
 
 .au-btn-discord {
-  background: rgba(88, 101, 242, 0.18);
-  border-color: rgba(129, 140, 248, 0.48);
+  background: rgba(88, 101, 242, 0.16);
+  border-color: rgba(129, 140, 248, 0.44);
   color: #e0e7ff;
 }
-.au-btn-discord:hover {
-  background: rgba(88, 101, 242, 0.34);
+.au-btn-discord:hover:not(:disabled) {
+  background: rgba(88, 101, 242, 0.3);
   border-color: #818cf8;
+  color: #ffffff;
+}
+
+.au-btn-handoff {
+  background: var(--st-panel-2);
+  border-color: var(--st-line-hi);
+  color: var(--st-ink);
+  font-weight: 600;
+}
+.au-btn-handoff:hover:not(:disabled) {
+  background: var(--st-panel-3);
+  border-color: #f59e0b;
   color: #ffffff;
 }
 
 .au-stage-wrap {
   flex: 1 1 auto;
-  min-height: 220px;
+  min-height: 240px;
   position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background:
-    radial-gradient(65% 60% at 50% 0%, rgba(168, 85, 247, 0.08), transparent 68%),
-    #090b10;
+  background: #090b0f;
 }
 
 .au-stage-wrap.is-drag {
-  box-shadow: inset 0 0 0 2px var(--st-accent);
-  background: color-mix(in srgb, var(--st-accent) 9%, #090b10);
+  box-shadow: inset 0 0 0 2px #10b981;
+  background: rgba(16, 185, 129, 0.06);
 }
 
 .au-empty-overlay {
@@ -167,10 +203,10 @@ const STUDIO_AUDIO_CSS = `
 }
 
 .au-drop-card {
-  width: min(560px, 100%);
-  padding: 28px 24px;
-  gap: 12px;
-  background: rgba(15, 17, 24, 0.94);
+  width: min(540px, 100%);
+  padding: 26px 22px;
+  gap: 11px;
+  background: rgba(16, 18, 24, 0.95);
   backdrop-filter: blur(8px);
 }
 
@@ -207,19 +243,18 @@ const STUDIO_AUDIO_CSS = `
   z-index: 4;
   padding: 3px 8px;
   border-radius: 5px;
-  background: rgba(11, 13, 19, 0.86);
-  border: 1px solid rgba(168, 85, 247, 0.42);
+  background: rgba(15, 17, 22, 0.9);
+  border: 1px solid rgba(16, 185, 129, 0.48);
   font-family: var(--st-mono);
   font-size: 10.5px;
-  color: #e9d5ff;
+  color: #d1fae5;
   pointer-events: none;
-  backdrop-filter: blur(6px);
 }
 
 .au-scroll-strip {
-  height: 28px;
-  padding: 0 12px;
-  background: #0e1017;
+  height: 26px;
+  padding: 0 10px;
+  background: #0d0f15;
   border-top: 1px solid var(--st-line);
   display: flex;
   align-items: center;
@@ -238,13 +273,13 @@ const STUDIO_AUDIO_CSS = `
 
 /* ── Bottom Transport & Live VU Console ── */
 .au-transport {
-  padding: 10px 12px;
-  background: linear-gradient(180deg, #141720 0%, #101218 100%);
+  padding: 8px 12px;
+  background: #12141a;
   border-top: 1px solid var(--st-line);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
   flex-shrink: 0;
 }
@@ -253,18 +288,17 @@ const STUDIO_AUDIO_CSS = `
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  padding: 5px 11px;
-  border-radius: 6px;
-  background: #090b10;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: #090b0f;
   border: 1px solid var(--st-line-hi);
   font-family: var(--st-mono);
   font-variant-numeric: tabular-nums;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 .au-tc-cur {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  color: #e9d5ff;
+  color: #f1f3f7;
   letter-spacing: 0.02em;
 }
 .au-tc-sep {
@@ -272,7 +306,7 @@ const STUDIO_AUDIO_CSS = `
   color: var(--st-muted);
 }
 .au-tc-dur {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--st-muted);
 }
 
@@ -280,25 +314,27 @@ const STUDIO_AUDIO_CSS = `
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  background: #090b10;
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: #090b0f;
   border: 1px solid var(--st-line);
-  min-width: 210px;
+  min-width: 206px;
 }
 .au-vu-lbl {
   font-family: var(--st-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   color: var(--st-muted);
   display: flex;
   flex-direction: column;
   line-height: 1.25;
 }
+.au-vu-lbl span:first-child { color: #34d399; }
+.au-vu-lbl span:last-child { color: #fbbf24; }
 .au-vu-canvas {
   width: 156px;
-  height: 26px;
-  border-radius: 3px;
+  height: 24px;
+  border-radius: 2px;
 }
 .au-vu-clip {
   font-family: var(--st-mono);
@@ -306,18 +342,23 @@ const STUDIO_AUDIO_CSS = `
   font-weight: 700;
   padding: 2px 5px;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--st-muted);
   border: 1px solid var(--st-line);
 }
 .au-vu-clip.hot {
-  background: rgba(239, 68, 68, 0.28);
+  background: rgba(239, 68, 68, 0.24);
   border-color: #ef4444;
   color: #fecaca;
-  box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
 }
 
-/* ── FX Sidebar Presets & Cards ── */
+/* ── FX Sidebar Presets (Symmetrical 2x4 Grid) & Export ── */
+.au-sec-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .au-preset-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -332,8 +373,8 @@ const STUDIO_AUDIO_CSS = `
   text-overflow: ellipsis;
 }
 .au-preset-btn.active {
-  background: color-mix(in srgb, var(--st-accent) 24%, var(--st-panel-2));
-  border-color: var(--st-accent);
+  background: rgba(16, 185, 129, 0.16);
+  border-color: #10b981;
   color: #ffffff;
   font-weight: 600;
 }
@@ -353,6 +394,20 @@ const STUDIO_AUDIO_CSS = `
   border: 1px solid var(--st-line);
   line-height: 1.45;
 }
+.au-format-note {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  line-height: 1.4;
+}
+.au-handoff-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
 .au-check-row {
   display: flex;
   align-items: center;
@@ -363,21 +418,21 @@ const STUDIO_AUDIO_CSS = `
   user-select: none;
 }
 .au-check-row input {
-  accent-color: var(--st-accent);
+  accent-color: #10b981;
   cursor: pointer;
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   TAB 2 — BEATMAKER & SYNTH SEQUENCER (ABLETON / FL STUDIO LITE)
+   TAB 2 — BEATMAKER & SYNTH SEQUENCER (ABLETON / TE HARDWARE)
    ═══════════════════════════════════════════════════════════════ */
 .au-seq-top {
-  padding: 8px 12px;
+  padding: 7px 12px;
   background: #101218;
   border-bottom: 1px solid var(--st-line);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
   flex-shrink: 0;
 }
@@ -401,8 +456,8 @@ const STUDIO_AUDIO_CSS = `
   flex-wrap: wrap;
 }
 .au-pat-btn.active {
-  background: color-mix(in srgb, var(--st-accent) 24%, var(--st-panel-2));
-  border-color: var(--st-accent);
+  background: rgba(245, 158, 11, 0.16);
+  border-color: #f59e0b;
   color: #ffffff;
   font-weight: 600;
 }
@@ -444,10 +499,10 @@ const STUDIO_AUDIO_CSS = `
   color: var(--st-ink);
 }
 .au-note-chip.active {
-  background: var(--st-accent);
-  border-color: #d8b4fe;
-  color: #ffffff;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--st-accent) 45%, transparent);
+  background: #10b981;
+  border-color: #34d399;
+  color: #04150e;
+  font-weight: 700;
 }
 
 .au-seq-grid-scroll {
@@ -455,16 +510,14 @@ const STUDIO_AUDIO_CSS = `
   min-height: 0;
   overflow: auto;
   padding: 12px;
-  background:
-    radial-gradient(60% 50% at 50% 0%, rgba(168, 85, 247, 0.06), transparent 70%),
-    #090b10;
+  background: #090b0f;
 }
 
 .au-seq-matrix {
   min-width: 820px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .au-seq-header-row {
@@ -482,16 +535,16 @@ const STUDIO_AUDIO_CSS = `
   font-weight: 600;
   color: var(--st-muted);
   padding: 2px 0;
-  border-radius: 4px;
+  border-radius: 3px;
   transition: background 0.06s, color 0.06s;
 }
 .au-step-num.beat-start {
-  color: #cbd5e1;
+  color: #d4d8e2;
 }
 .au-step-num.playing {
-  background: var(--st-accent);
-  color: #ffffff;
-  box-shadow: 0 0 12px rgba(168, 85, 247, 0.7);
+  background: #f59e0b;
+  color: #140c02;
+  font-weight: 700;
 }
 
 .au-seq-row {
@@ -506,17 +559,22 @@ const STUDIO_AUDIO_CSS = `
   align-items: center;
   gap: 5px;
   padding: 4px 7px;
-  height: 38px;
-  border-radius: 6px;
-  background: #131620;
+  height: 36px;
+  border-radius: 5px;
+  background: #13161e;
   border: 1px solid var(--st-line);
-  border-left: 3px solid var(--ch-c, #a855f7);
+  border-left: 3px solid var(--ch-c, #10b981);
   min-width: 0;
 }
 .au-ch-ctrl.is-muted {
-  opacity: 0.48;
+  opacity: 0.45;
 }
-
+.au-ch-idx {
+  font-family: var(--st-mono);
+  font-size: 9.5px;
+  color: var(--st-muted);
+  flex-shrink: 0;
+}
 .au-ch-name {
   flex: 1 1 auto;
   min-width: 0;
@@ -551,12 +609,12 @@ const STUDIO_AUDIO_CSS = `
   flex-shrink: 0;
 }
 .au-ms-btn.m-on {
-  background: rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.24);
   border-color: #ef4444;
   color: #fecaca;
 }
 .au-ms-btn.s-on {
-  background: rgba(245, 158, 11, 0.28);
+  background: rgba(245, 158, 11, 0.24);
   border-color: #f59e0b;
   color: #fde68a;
 }
@@ -568,10 +626,10 @@ const STUDIO_AUDIO_CSS = `
 
 .au-pad {
   position: relative;
-  height: 38px;
-  border-radius: 5px;
+  height: 36px;
+  border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #141720;
+  background: #14171f;
   cursor: pointer;
   user-select: none;
   display: flex;
@@ -581,29 +639,25 @@ const STUDIO_AUDIO_CSS = `
   font-size: 9.5px;
   font-weight: 700;
   color: transparent;
-  transition: transform 0.06s, background 0.08s, border-color 0.08s, box-shadow 0.08s;
+  transition: background 0.08s, border-color 0.08s;
 }
 .au-pad.beat-alt {
-  background: #181c27;
+  background: #191d27;
 }
 .au-pad:hover {
   border-color: rgba(255, 255, 255, 0.24);
 }
 .au-pad.on {
-  background: color-mix(in srgb, var(--ch-c, #a855f7) 72%, #0b0c10);
-  border-color: color-mix(in srgb, var(--ch-c, #a855f7) 85%, #ffffff);
+  background: color-mix(in srgb, var(--ch-c, #10b981) 62%, #0e1015);
+  border-color: color-mix(in srgb, var(--ch-c, #10b981) 85%, #ffffff);
   color: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 0 12px color-mix(in srgb, var(--ch-c, #a855f7) 42%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 .au-pad.accent {
-  background: var(--ch-c, #a855f7);
+  background: var(--ch-c, #10b981);
   border-color: #ffffff;
-  color: #090b10;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.6),
-    0 0 18px color-mix(in srgb, var(--ch-c, #a855f7) 75%, transparent);
+  color: #090b0f;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 .au-pad.accent::after {
   content: '';
@@ -616,16 +670,15 @@ const STUDIO_AUDIO_CSS = `
   background: #ffffff;
 }
 .au-pad.selected-cell {
-  outline: 2px solid #ffffff;
+  outline: 1.5px solid #ffffff;
   outline-offset: -2px;
 }
 .au-pad.playing {
   border-color: #ffffff;
-  filter: brightness(1.22);
-  transform: scale(1.03);
+  filter: brightness(1.18);
 }
 .au-pad.playing:not(.on):not(.accent) {
-  background: rgba(168, 85, 247, 0.16);
+  background: rgba(245, 158, 11, 0.14);
 }
 
 .au-bpm-box {
@@ -633,16 +686,16 @@ const STUDIO_AUDIO_CSS = `
   align-items: center;
   gap: 6px;
   padding: 3px 8px;
-  border-radius: 6px;
-  background: #0a0c12;
+  border-radius: 5px;
+  background: #0a0c10;
   border: 1px solid var(--st-line);
 }
 .au-bpm-val {
   font-family: var(--st-mono);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  color: #d8b4fe;
-  min-width: 58px;
+  color: #f59e0b;
+  min-width: 56px;
   text-align: center;
 }
 
@@ -671,7 +724,7 @@ const STUDIO_AUDIO_CSS = `
     max-height: none;
   }
   .au-stage-wrap {
-    min-height: 270px;
+    min-height: 260px;
   }
 }
 `;
@@ -709,6 +762,62 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   };
 
   function byId(id) { return document.getElementById(id); }
+
+  function svgIco(path, sz) {
+    var s = sz || 13;
+    return '<svg class="st-ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  }
+  var ICO = {
+    play: svgIco('<polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"/>', 12),
+    pause: svgIco('<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>', 12),
+    stop: svgIco('<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/>', 11),
+    mic: svgIco('<rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/>', 13),
+    vol: svgIco('<polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>', 13),
+    mute: svgIco('<polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="M22 9l-6 6"/><path d="M16 9l6 6"/>', 13),
+    undo: svgIco('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', 13),
+    redo: svgIco('<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>', 13),
+    clock: svgIco('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>', 13),
+    download: svgIco('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/>', 13)
+  };
+
+  function slugifyTrackName(raw) {
+    var s = String(raw || '').trim();
+    if (!s || s === 'Нет трека') return 'studio-audio';
+    s = s.replace(/\.[a-z0-9]{2,5}$/i, '');
+    s = s.toLowerCase()
+      .replace(/[^a-z0-9а-яё_-]+/gi, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+    return (s || 'studio-audio').slice(0, 48);
+  }
+
+  function buildExportFilename(ext, extraSuffix) {
+    var slug = slugifyTrackName(editor.trackName);
+    var presetTag = (editor.activePreset && editor.activePreset !== 'original')
+      ? ('-' + editor.activePreset)
+      : '';
+    var suf = extraSuffix ? ('-' + extraSuffix) : '';
+    return slug + presetTag + suf + '.' + (ext || 'wav');
+  }
+
+  function detectDiscordOpusMime() {
+    var candidates = [
+      'audio/ogg;codecs=opus',
+      'audio/ogg',
+      'audio/webm;codecs=opus',
+      'audio/webm'
+    ];
+    if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
+      for (var i = 0; i < candidates.length; i++) {
+        if (MediaRecorder.isTypeSupported(candidates[i])) {
+          var m = candidates[i];
+          var isOgg = m.indexOf('ogg') >= 0;
+          return { mime: m, ext: isOgg ? 'ogg' : 'webm', isOgg: isOgg };
+        }
+      }
+    }
+    return { mime: '', ext: 'wav', isOgg: false };
+  }
 
   function clamp(v, lo, hi) {
     return v < lo ? lo : v > hi ? hi : v;
@@ -961,13 +1070,14 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   };
 
   var FX_PRESETS = {
-    original: { label: 'Оригинал', speed: 1.00, volume: 100, bass: 0, mid: 0, treble: 0, reverb: 0, lpfHz: 20000 },
-    slowed:   { label: 'Slowed + Reverb', speed: 0.82, volume: 106, bass: 4, mid: -1, treble: -2, reverb: 52, lpfHz: 11500 },
-    nightcore:{ label: 'Nightcore', speed: 1.28, volume: 105, bass: 3, mid: 1, treble: 4, reverb: 12, lpfHz: 20000 },
-    bass:     { label: 'Bass Boosted', speed: 1.00, volume: 125, bass: 12, mid: -2, treble: 1, reverb: 4, lpfHz: 20000 },
-    lofi:     { label: 'Lo-Fi Radio', speed: 0.94, volume: 102, bass: -5, mid: 5, treble: -10, reverb: 24, lpfHz: 3100 },
-    villain:  { label: 'Бас злодея', speed: 0.72, volume: 118, bass: 10, mid: -3, treble: -5, reverb: 38, lpfHz: 8500 },
-    chipmunk: { label: 'Бурундук', speed: 1.45, volume: 106, bass: -4, mid: 3, treble: 5, reverb: 8, lpfHz: 20000 }
+    original:  { label: 'Оригинал',        speed: 1.00, volume: 100, bass: 0,  mid: 0,  treble: 0,   reverb: 0,  lpfHz: 20000 },
+    slowed:    { label: 'Slowed + Reverb', speed: 0.82, volume: 106, bass: 4,  mid: -1, treble: -2,  reverb: 52, lpfHz: 11500 },
+    nightcore: { label: 'Nightcore',       speed: 1.28, volume: 105, bass: 3,  mid: 1,  treble: 4,   reverb: 12, lpfHz: 20000 },
+    bass:      { label: 'Bass Boosted',    speed: 1.00, volume: 125, bass: 12, mid: -2, treble: 1,   reverb: 4,  lpfHz: 20000 },
+    lofi:      { label: 'Lo-Fi Radio',     speed: 0.94, volume: 102, bass: -5, mid: 5,  treble: -10, reverb: 24, lpfHz: 3100 },
+    villain:   { label: 'Бас злодея',      speed: 0.72, volume: 118, bass: 10, mid: -3, treble: -5,  reverb: 38, lpfHz: 8500 },
+    chipmunk:  { label: 'Бурундук',        speed: 1.45, volume: 106, bass: -4, mid: 3,  treble: 5,   reverb: 8,  lpfHz: 20000 },
+    broadcast: { label: 'Голос / Студия',  speed: 1.00, volume: 114, bass: -3, mid: 4,  treble: 3,   reverb: 6,  lpfHz: 15500 }
   };
 
   // DOM refs (Editor)
@@ -1003,6 +1113,9 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   var exportMetaEl = byId('auExportMeta');
   var exportSelOnlyEl = byId('auExportSelOnly');
   var masterMuteBtn = byId('auMasterMuteBtn');
+  var topExportWavBtn = byId('auTopExportWavBtn');
+  var discordFormatNoteEl = byId('auDiscordFormatNote');
+  var exportOpusBtn = byId('auExportOpusBtn');
 
   function hasSelection() {
     return !!(editor.buffer && Math.abs(editor.selEnd - editor.selStart) > 0.01);
@@ -1063,11 +1176,11 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   function updateUndoButtons() {
     if (undoBtn) {
       undoBtn.disabled = editor.undoStack.length === 0;
-      undoBtn.textContent = editor.undoStack.length ? ('↩ (' + editor.undoStack.length + ')') : '↩';
+      undoBtn.innerHTML = ICO.undo + (editor.undoStack.length ? ('<span>' + editor.undoStack.length + '</span>') : '');
     }
     if (redoBtn) {
       redoBtn.disabled = editor.redoStack.length === 0;
-      redoBtn.textContent = editor.redoStack.length ? ('↪ (' + editor.redoStack.length + ')') : '↪';
+      redoBtn.innerHTML = ICO.redo + (editor.redoStack.length ? ('<span>' + editor.redoStack.length + '</span>') : '');
     }
     updateStatusBar();
   }
@@ -1146,15 +1259,15 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       if (editor.buffer) {
         var srKhz = (editor.buffer.sampleRate / 1000).toFixed(1);
         statusLeftEl.textContent =
-          '🎚️ ' + editor.trackName + ' · ' + srKhz + ' kHz · Stereo · ' +
+          editor.trackName + ' · ' + srKhz + ' kHz · Stereo · ' +
           fmtTimeMs(editor.buffer.duration) + ' · Undo ' + editor.undoStack.length + '/' + MAX_UNDO;
       } else {
-        statusLeftEl.textContent = '🎚️ Волновой редактор · Перетащите аудио/видео, запишите микрофон или создайте сэмпл';
+        statusLeftEl.textContent = 'Волновой редактор · Перетащите аудио/видео, запишите микрофон или создайте сэмпл';
       }
       statusRightEl.textContent = 'Space: Старт/Пауза · L: Цикл · R: Микрофон · Ctrl+Z: Отмена · DblClick: Сброс слайдера';
     } else {
       statusLeftEl.textContent =
-        '🎹 Битмейкер · ' + seq.bpm + ' BPM · Swing ' + seq.swing + '% · 8 каналов · 16 шагов · Lookahead 0ms jitter';
+        'Битмейкер · ' + seq.bpm + ' BPM · Swing ' + seq.swing + '% · 8 каналов · 16 шагов · Lookahead 0ms';
       statusRightEl.textContent = 'ЛКМ: Шаг · ПКМ / Shift+клик: Акцент · Колесо / Alt+клик: Нота · Space: Старт/Стоп';
     }
   }
@@ -1162,7 +1275,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   function updateExportMeta() {
     if (!exportMetaEl) return;
     if (!editor.buffer) {
-      exportMetaEl.textContent = 'Загрузите аудио для расчёта длительности и размера WAV / Opus.';
+      exportMetaEl.textContent = 'Загрузите аудио для расчёта длительности и размера WAV / Discord Soundboard.';
       return;
     }
     var useSel = !!(exportSelOnlyEl && exportSelOnlyEl.checked && hasSelection());
@@ -1170,10 +1283,25 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     var srcDur = useSel ? (b.end - b.start) : editor.buffer.duration;
     var outDur = (srcDur / editor.fx.speed) + (editor.fx.reverb > 0 ? 1.85 : 0.04);
     var wavBytes = 44 + Math.ceil(outDur * editor.buffer.sampleRate) * 4;
-    var opusBytes = Math.round(Math.min(outDur, 5.0) * 12000);
+    var mono22kBytes = 44 + Math.ceil(Math.min(outDur, 5.0) * 22050) * 2;
+    var fname = buildExportFilename('wav');
     exportMetaEl.innerHTML =
-      'Итого с FX: <strong style="color:#f1f3f7">' + outDur.toFixed(2) + ' с</strong> (' + editor.fx.speed.toFixed(2) + 'x)<br>' +
-      'WAV 16-bit: ~' + API.fmtBytes(wavBytes) + ' · Discord Opus 5с: ~' + API.fmtBytes(opusBytes);
+      'Файл: <strong style="color:#f1f3f7">' + (API.esc ? API.esc(fname) : fname) + '</strong><br>' +
+      'С FX: <strong style="color:#f1f3f7">' + outDur.toFixed(2) + ' с</strong> (' + editor.fx.speed.toFixed(2) + 'x) · WAV: ~' + API.fmtBytes(wavBytes) + '<br>' +
+      'Discord 5с Mono WAV (22 kHz): ~' + API.fmtBytes(mono22kBytes);
+  }
+
+  function syncTopExportButton() {
+    if (!topExportWavBtn) return;
+    if (activeTab === 'sequencer') {
+      topExportWavBtn.disabled = false;
+      topExportWavBtn.title = 'Офлайн-рендер 4 тактов бита в 16-bit Stereo WAV';
+      topExportWavBtn.innerHTML = ICO.download + '<span>Экспорт бита WAV</span>';
+    } else {
+      topExportWavBtn.disabled = !editor.buffer;
+      topExportWavBtn.title = 'Офлайн-рендер трека с FX в 16-bit Stereo WAV';
+      topExportWavBtn.innerHTML = ICO.download + '<span>Экспорт WAV</span>';
+    }
   }
 
   function refreshEditorUI() {
@@ -1204,6 +1332,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     for (var i = 0; i < editBtns.length; i++) {
       editBtns[i].disabled = !hasBuf;
     }
+    syncTopExportButton();
     updateExportMeta();
     updateStatusBar();
     drawWaveform();
@@ -1333,14 +1462,14 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       editor.fxNodes = null;
     }
     if (playBtn) {
-      playBtn.textContent = '▶ Играть';
+      playBtn.innerHTML = ICO.play + '<span>Играть</span>';
       playBtn.classList.remove('active');
     }
   }
 
   function startEditorPlayback(fromSec) {
     if (!editor.buffer) {
-      API.toast('Сначала загрузите аудио или нажмите «✨ Тестовый сэмпл»', 'warn');
+      API.toast('Сначала загрузите аудио или нажмите «Тестовый сэмпл»', 'warn');
       return;
     }
     if (seq.isPlaying) stopSequencer();
@@ -1401,7 +1530,8 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       src.start(0, startPos);
     } else {
       editor.loopBounds = null;
-      var playLen = hasSel ? Math.max(0.01, b.end - startPos) : Math.max(0.01, dur - startPos);
+      var targetEnd = hasSel ? b.end : dur;
+      var playLen = Math.max(0.01, (targetEnd - startPos) / Math.max(0.25, editor.fx.speed));
       src.start(0, startPos, playLen);
       src.onended = function () {
         if (editor.playNode !== src) return;
@@ -1409,7 +1539,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
         editor.playNode = null;
         editor.playhead = hasSel ? b.start : 0;
         if (playBtn) {
-          playBtn.textContent = '▶ Играть';
+          playBtn.innerHTML = ICO.play + '<span>Играть</span>';
           playBtn.classList.remove('active');
         }
         if (tcCurEl) tcCurEl.textContent = fmtTimeMs(editor.playhead);
@@ -1418,7 +1548,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (playBtn) {
-      playBtn.textContent = '⏸ Пауза';
+      playBtn.innerHTML = ICO.pause + '<span>Пауза</span>';
       playBtn.classList.add('active');
     }
   }
@@ -1511,13 +1641,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     g.lineTo(w, rulerH + laneH + 0.5);
     g.stroke();
 
-    // Subtle zero lines & -6dB guides
-    g.strokeStyle = 'rgba(255,255,255,0.055)';
-    g.beginPath();
-    g.moveTo(0, midL); g.lineTo(w, midL);
-    g.moveTo(0, midR); g.lineTo(w, midR);
-    g.stroke();
-
+    // Subtle -6dB guides
     g.strokeStyle = 'rgba(255,255,255,0.03)';
     g.setLineDash([3, 4]);
     g.beginPath();
@@ -1529,12 +1653,21 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     g.setLineDash([]);
 
     // L / R channel labels
-    g.font = '600 10px "JetBrains Mono", monospace';
-    g.fillStyle = 'rgba(148,163,184,0.65)';
+    g.font = '700 10px "JetBrains Mono", monospace';
+    g.fillStyle = 'rgba(52, 211, 153, 0.85)';
     g.fillText('L', 8, rulerH + 14);
+    g.fillStyle = 'rgba(251, 191, 36, 0.85)';
     g.fillText('R', 8, rulerH + laneH + 14);
 
-    if (!editor.buffer || !editor.peaks) return;
+    if (!editor.buffer || !editor.peaks) {
+      g.strokeStyle = 'rgba(255,255,255,0.12)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(0, Math.floor(midL) + 0.5); g.lineTo(w, Math.floor(midL) + 0.5);
+      g.moveTo(0, Math.floor(midR) + 0.5); g.lineTo(w, Math.floor(midR) + 0.5);
+      g.stroke();
+      return;
+    }
 
     var buf = editor.buffer;
     var dur = buf.duration;
@@ -1558,7 +1691,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       g.lineTo(tx, rulerH);
       g.stroke();
 
-      g.strokeStyle = 'rgba(255,255,255,0.035)';
+      g.strokeStyle = 'rgba(255,255,255,0.03)';
       g.beginPath();
       g.moveTo(tx, rulerH);
       g.lineTo(tx, h);
@@ -1566,7 +1699,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
 
       g.fillStyle = '#8b93a6';
       var lbl = tickStep < 1 ? t.toFixed(1) + 's' : API.fmtTime(t, false);
-      g.fillText(lbl, tx + 3, 15);
+      g.fillText(lbl, tx + 4, 15);
     }
 
     // Selection Region Underlay
@@ -1577,14 +1710,14 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       var rx = Math.max(0, sx1);
       var rw = Math.min(w, sx2) - rx;
       if (rw > 0) {
-        g.fillStyle = 'rgba(168, 85, 247, 0.18)';
+        g.fillStyle = 'rgba(16, 185, 129, 0.14)';
         g.fillRect(rx, rulerH, rw, bodyH);
-        g.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        g.fillStyle = 'rgba(16, 185, 129, 0.22)';
         g.fillRect(rx, 0, rw, rulerH);
       }
     }
 
-    // Stereo Waveform Peaks Rendering
+    // Stereo Waveform Peaks Rendering (Studio Emerald L + Warm Amber R)
     var sr = buf.sampleRate;
     var startSample = Math.floor(v.start * sr);
     var endSample = Math.ceil(v.end * sr);
@@ -1595,14 +1728,14 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     var pk = editor.peaks;
 
     var gradL = g.createLinearGradient(0, rulerH, 0, rulerH + laneH);
-    gradL.addColorStop(0, '#38bdf8');
-    gradL.addColorStop(0.5, '#a855f7');
-    gradL.addColorStop(1, '#38bdf8');
+    gradL.addColorStop(0, '#059669');
+    gradL.addColorStop(0.5, '#10b981');
+    gradL.addColorStop(1, '#059669');
 
     var gradR = g.createLinearGradient(0, rulerH + laneH, 0, h);
-    gradR.addColorStop(0, '#c084fc');
-    gradR.addColorStop(0.5, '#ec4899');
-    gradR.addColorStop(1, '#c084fc');
+    gradR.addColorStop(0, '#d97706');
+    gradR.addColorStop(0.5, '#f59e0b');
+    gradR.addColorStop(1, '#d97706');
 
     var useBlocks = samplesPerPx >= pk.block * 0.75;
 
@@ -1649,43 +1782,49 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       g.fillRect(px, yTopR, 1, barHR);
     }
 
+    // Crisp hairline zero-crossing center axes
+    g.strokeStyle = 'rgba(255,255,255,0.16)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(0, Math.floor(midL) + 0.5); g.lineTo(w, Math.floor(midL) + 0.5);
+    g.moveTo(0, Math.floor(midR) + 0.5); g.lineTo(w, Math.floor(midR) + 0.5);
+    g.stroke();
+
     // Selection Handles Overlay
     if (hasSelection()) {
       var sb2 = getSelectionBounds();
       var hx1 = timeToX(sb2.start, w);
       var hx2 = timeToX(sb2.end, w);
-      g.strokeStyle = '#38bdf8';
-      g.lineWidth = 1.6;
+      g.strokeStyle = '#34d399';
+      g.lineWidth = 1.5;
       if (hx1 >= -2 && hx1 <= w + 2) {
         g.beginPath(); g.moveTo(hx1, 0); g.lineTo(hx1, h); g.stroke();
-        g.fillStyle = '#38bdf8';
+        g.fillStyle = '#10b981';
         g.fillRect(hx1 - 4, 2, 8, 12);
       }
       if (hx2 >= -2 && hx2 <= w + 2) {
         g.beginPath(); g.moveTo(hx2, 0); g.lineTo(hx2, h); g.stroke();
-        g.fillStyle = '#38bdf8';
+        g.fillStyle = '#10b981';
         g.fillRect(hx2 - 4, 2, 8, 12);
       }
     }
 
-    // Glowing Neon-Violet Playhead
+    // Precision Hardware Playhead
     var ph = editor.isPlaying ? getLivePlayhead() : editor.playhead;
     var phX = timeToX(ph, w);
     if (phX >= -4 && phX <= w + 4) {
       g.save();
-      g.shadowColor = '#c084fc';
-      g.shadowBlur = 12;
-      g.strokeStyle = '#f5d0fe';
-      g.lineWidth = 2;
+      g.strokeStyle = '#f8fafc';
+      g.lineWidth = 1.5;
       g.beginPath();
       g.moveTo(phX, 0);
       g.lineTo(phX, h);
       g.stroke();
-      g.fillStyle = '#a855f7';
+      g.fillStyle = '#f59e0b';
       g.beginPath();
-      g.moveTo(phX - 6, 0);
-      g.lineTo(phX + 6, 0);
-      g.lineTo(phX, 10);
+      g.moveTo(phX - 5, 0);
+      g.lineTo(phX + 5, 0);
+      g.lineTo(phX, 9);
       g.closePath();
       g.fill();
       g.restore();
@@ -2188,7 +2327,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       mr.start(100);
       if (recBtn) {
         recBtn.classList.add('recording');
-        recBtn.textContent = '⏹ Стоп запись';
+        recBtn.innerHTML = ICO.stop + '<span>Стоп</span>';
       }
       if (recPill) recPill.classList.remove('au-hidden');
       API.toast('Идёт запись с микрофона... Нажмите R или кнопку ещё раз для остановки', 'ok');
@@ -2212,7 +2351,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     editor.recMediaRecorder = null;
     if (recBtn) {
       recBtn.classList.remove('recording');
-      recBtn.textContent = '🎙️ Микрофон';
+      recBtn.innerHTML = ICO.mic + '<span>Запись</span>';
     }
     if (recPill) recPill.classList.add('au-hidden');
   }
@@ -2456,14 +2595,14 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       }
     }
     applyNormalizeToRange(out, 0, newLen, -1.0);
-    setBuffer(out, 'discord-soundboard-5s.wav', 'Обрезка 5с Discord Soundboard');
+    setBuffer(out, slugifyTrackName(editor.trackName) + '-5s.wav', 'Обрезка 5с Discord Soundboard');
     editor.selStart = 0;
     editor.selEnd = out.duration;
     refreshEditorUI();
-    API.toast('🔔 Готово для Discord Soundboard (' + out.duration.toFixed(2) + ' с · -1 dB)! Жми «WebM Opus» или «WAV»', 'ok');
+    API.toast('Готово для Discord Soundboard (' + out.duration.toFixed(2) + ' с · -1 dB) — скачайте 5с Mono WAV или Opus', 'ok');
   }
 
-  // ── Offline FX Render + WAV & Discord Soundboard WebM Opus Export ─────────────
+  // ── Offline FX Render + WAV, Discord Soundboard & Cross-Tool Handoff ─────────
   async function renderEditorOffline(options) {
     if (!editor.buffer) return null;
     var opts = options || {};
@@ -2502,49 +2641,81 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     return await off.startRendering();
   }
 
+  async function renderMono22kBuffer(stereoBuf, maxSec) {
+    var targetSr = 22050;
+    var dur = Math.min(stereoBuf.duration, maxSec || 5.0);
+    var len = Math.max(1, Math.ceil(dur * targetSr));
+    var OffCtor = getOfflineAudioCtor();
+    var off = new OffCtor(1, len, targetSr);
+    var src = off.createBufferSource();
+    src.buffer = stereoBuf;
+    src.connect(off.destination);
+    src.start(0);
+    return await off.startRendering();
+  }
+
   async function exportEditorWav() {
     if (!editor.buffer) return;
     var t0 = performance.now();
     var selOnly = !!(exportSelOnlyEl && exportSelOnlyEl.checked && hasSelection());
+    var fname = buildExportFilename('wav');
     API.progress.show('Offline рендер WAV...', 'Применение Speed / EQ / Reverb через OfflineAudioContext', 35);
     try {
       var rendered = await renderEditorOffline({ selectionOnly: selOnly });
       if (!rendered) { API.progress.hide(); return; }
       API.progress.update(80, 'Кодирование 16-bit PCM Stereo WAV...');
       var wavBlob = encodeWav16Bit(rendered);
-      API.progress.update(100, 'Готово!');
-      API.downloadBlob(wavBlob, 'studio-audio.wav');
+      API.progress.update(100, 'Готово');
+      API.downloadBlob(wavBlob, fname);
       var ms = Math.round(performance.now() - t0);
       setTimeout(function () { API.progress.hide(); }, 200);
-      API.toast('⬇️ Скачан studio-audio.wav · ' + API.fmtBytes(wavBlob.size) + ' (' + ms + ' мс)', 'ok');
+      API.toast('Скачан ' + fname + ' · ' + API.fmtBytes(wavBlob.size) + ' (' + ms + ' мс)', 'ok');
     } catch (err) {
       API.progress.hide();
       API.toast('Ошибка офлайн-рендера WAV', 'err');
     }
   }
 
+  async function exportDiscordSoundboardMonoWav() {
+    if (!editor.buffer) return;
+    var t0 = performance.now();
+    var selOnly = !!(exportSelOnlyEl && exportSelOnlyEl.checked && hasSelection());
+    var fname = buildExportFilename('wav', 'discord-5s-22k');
+    API.progress.show('Рендер 5с Mono WAV (Discord)...', 'Офлайн-рендер FX + 22.05 kHz Mono (<= 220 KB)', 35);
+    try {
+      var rendered = await renderEditorOffline({ selectionOnly: selOnly, maxSeconds: 5.0 });
+      if (!rendered) { API.progress.hide(); return; }
+      API.progress.update(70, 'Даунмикс в 22.05 kHz 16-bit Mono WAV...');
+      var monoBuf = await renderMono22kBuffer(rendered, 5.0);
+      var wavBlob = encodeWav16Bit(monoBuf);
+      API.progress.update(100, 'Готово');
+      API.downloadBlob(wavBlob, fname);
+      var ms = Math.round(performance.now() - t0);
+      setTimeout(function () { API.progress.hide(); }, 200);
+      var okLimit = wavBlob.size <= 512 * 1024;
+      API.toast(
+        'Скачан ' + fname + ' · ' + API.fmtBytes(wavBlob.size) + (okLimit ? ' (проходит лимит Discord <= 512 KB, ' + ms + ' мс)' : ' (>512 KB)'),
+        okLimit ? 'ok' : 'warn'
+      );
+    } catch (err) {
+      API.progress.hide();
+      API.toast('Ошибка экспорта 5с Mono WAV', 'err');
+    }
+  }
+
   async function exportDiscordSoundboardWebm() {
     if (!editor.buffer) return;
     var selOnly = !!(exportSelOnlyEl && exportSelOnlyEl.checked && hasSelection());
+    var opusInfo = detectDiscordOpusMime();
+    if (!opusInfo.mime) {
+      await exportDiscordSoundboardMonoWav();
+      return;
+    }
+
     API.progress.show('Рендер Discord Soundboard...', 'Обработка FX через OfflineAudioContext (макс 5.0с)', 15);
     try {
       var rendered = await renderEditorOffline({ selectionOnly: selOnly, maxSeconds: 5.0 });
       if (!rendered) { API.progress.hide(); return; }
-
-      var mime = '';
-      var candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
-      if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
-        for (var i = 0; i < candidates.length; i++) {
-          if (MediaRecorder.isTypeSupported(candidates[i])) { mime = candidates[i]; break; }
-        }
-      }
-      if (!mime) {
-        var fallbackWav = encodeWav16Bit(rendered);
-        API.progress.hide();
-        API.downloadBlob(fallbackWav, 'soundboard.wav');
-        API.toast('Opus WebM недоступен в этом браузере — скачан soundboard.wav (' + API.fmtBytes(fallbackWav.size) + ')', 'warn');
-        return;
-      }
 
       var ctx = ensureAudioCtx();
       var dest = ctx.createMediaStreamDestination();
@@ -2552,7 +2723,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       src.buffer = rendered;
       src.connect(dest);
 
-      var recorder = new MediaRecorder(dest.stream, { mimeType: mime, audioBitsPerSecond: 96000 });
+      var recorder = new MediaRecorder(dest.stream, { mimeType: opusInfo.mime, audioBitsPerSecond: 96000 });
       var chunks = [];
       recorder.ondataavailable = function (ev) {
         if (ev.data && ev.data.size > 0) chunks.push(ev.data);
@@ -2560,15 +2731,16 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
 
       var totalMs = Math.max(200, Math.round(rendered.duration * 1000));
       var startedAt = performance.now();
+      var fmtLabel = opusInfo.isOgg ? 'OGG Opus' : 'WebM Opus';
       var ticker = setInterval(function () {
         var frac = clamp((performance.now() - startedAt) / totalMs, 0, 0.98);
-        API.progress.update(20 + frac * 76, 'Кодирование Opus для Discord (<512 KB)... ' + Math.round(frac * 100) + '%');
+        API.progress.update(20 + frac * 76, 'Кодирование ' + fmtLabel + ' (<512 KB)... ' + Math.round(frac * 100) + '%');
       }, 60);
 
       var doneBlob = await new Promise(function (resolve) {
         recorder.onstop = function () {
           clearInterval(ticker);
-          resolve(new Blob(chunks, { type: mime }));
+          resolve(new Blob(chunks, { type: opusInfo.mime }));
         };
         src.onended = function () {
           setTimeout(function () {
@@ -2579,19 +2751,97 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
         src.start(0);
       });
 
-      var ext = mime.indexOf('ogg') >= 0 ? 'ogg' : 'webm';
-      var fname = 'soundboard.' + ext;
+      var fname = buildExportFilename(opusInfo.ext, 'soundboard');
       API.progress.update(100, 'Готово · ' + API.fmtBytes(doneBlob.size));
       API.downloadBlob(doneBlob, fname);
       setTimeout(function () { API.progress.hide(); }, 200);
       var okLimit = doneBlob.size <= 512 * 1024;
-      API.toast(
-        '🔔 Скачан ' + fname + ' · ' + API.fmtBytes(doneBlob.size) + (okLimit ? ' (проходит лимит Discord <512 KB!)' : ' (>512 KB, обрежьте короче)'),
-        okLimit ? 'ok' : 'warn'
-      );
+      var suffix = opusInfo.isOgg
+        ? (okLimit ? ' (OGG Opus · лимит Discord <= 512 KB)' : ' (>512 KB, обрежьте короче)')
+        : ' (WebM Opus — если Discord отклонит .webm, нажмите «5с Mono WAV»)';
+      API.toast('Скачан ' + fname + ' · ' + API.fmtBytes(doneBlob.size) + suffix, okLimit && opusInfo.isOgg ? 'ok' : 'warn');
     } catch (err) {
       API.progress.hide();
-      API.toast('Не удалось закодировать WebM Opus', 'err');
+      API.toast('Не удалось закодировать Opus', 'err');
+    }
+  }
+
+  async function handoffRenderedAudio(kind, targetUrl, renderFn, fname, btnEl) {
+    if (!window.STUDIO_HANDOFF || typeof window.STUDIO_HANDOFF.save !== 'function') {
+      API.toast('Модуль STUDIO_HANDOFF недоступен — скачайте WAV и откройте инструмент вручную', 'warn');
+      return;
+    }
+    var prevHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerHTML = ICO.clock + '<span>Рендер...</span>';
+    }
+    API.progress.show('Подготовка передачи...', 'Офлайн-рендер WAV для ' + (kind === 'video' ? 'Видеомонтажа' : 'P2P Drop'), 45);
+    try {
+      var rendered = await renderFn();
+      if (!rendered) {
+        API.progress.hide();
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = prevHtml; }
+        return;
+      }
+      var wavBlob = encodeWav16Bit(rendered);
+      API.progress.update(85, 'Сохранение в GigaStudio Handoff...');
+      await Promise.resolve(window.STUDIO_HANDOFF.save(kind, wavBlob, {
+        name: fname,
+        mimeType: 'audio/wav',
+        kind: 'audio',
+        duration: rendered.duration,
+        size: wavBlob.size,
+        source: 'studio-audio'
+      }));
+      API.progress.hide();
+      window.location.href = targetUrl;
+    } catch (err) {
+      API.progress.hide();
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = prevHtml;
+      }
+      API.toast('Не удалось передать аудио: ' + (err && err.message ? err.message : 'ошибка хранилища'), 'err');
+    }
+  }
+
+  function handoffEditorTo(kind, targetUrl, btnEl) {
+    if (!editor.buffer) {
+      API.toast('Сначала загрузите или синтезируйте аудио', 'warn');
+      return;
+    }
+    var selOnly = !!(exportSelOnlyEl && exportSelOnlyEl.checked && hasSelection());
+    var fname = buildExportFilename('wav');
+    handoffRenderedAudio(kind, targetUrl, function () {
+      return renderEditorOffline({ selectionOnly: selOnly });
+    }, fname, btnEl);
+  }
+
+  function handoffBeatTo(kind, targetUrl, btnEl) {
+    var fname = 'gigastudio-beat-' + seq.bpm + 'bpm.wav';
+    handoffRenderedAudio(kind, targetUrl, function () {
+      return renderBeatOffline(4);
+    }, fname, btnEl);
+  }
+
+  function initDiscordFormatIndicator() {
+    var info = detectDiscordOpusMime();
+    if (exportOpusBtn) {
+      if (info.mime) {
+        exportOpusBtn.innerHTML = ICO.download + '<span>Discord Soundboard (' + (info.isOgg ? 'OGG Opus' : 'WebM Opus') + ')</span>';
+      } else {
+        exportOpusBtn.innerHTML = ICO.download + '<span>Discord Soundboard (5с WAV)</span>';
+      }
+    }
+    if (discordFormatNoteEl) {
+      if (info.isOgg) {
+        discordFormatNoteEl.textContent = 'Формат: OGG Opus (.ogg) поддерживается нативно — или 5с Mono WAV (22 kHz, ~215 KB).';
+      } else if (info.mime) {
+        discordFormatNoteEl.textContent = 'Браузер пишет WebM Opus (без .ogg). Для 100% загрузки в Discord используйте 5с Mono WAV (~215 KB, <= 512 KB).';
+      } else {
+        discordFormatNoteEl.textContent = 'Opus недоступен — используется 5с Mono WAV (22 kHz, <= 220 KB, 100% совместим).';
+      }
     }
   }
 
@@ -2654,6 +2904,14 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   }
 
   bindFxSlider('auFxSpeed', function (v) { editor.fx.speed = clamp(v, 0.5, 1.8); });
+  var speedEl = byId('auFxSpeed');
+  if (speedEl) {
+    speedEl.addEventListener('change', function () {
+      if (editor.isPlaying && !editor.loop) {
+        startEditorPlayback(getLivePlayhead());
+      }
+    });
+  }
   bindFxSlider('auFxVol', function (v) { editor.fx.volume = clamp(v, 0, 250); });
   bindFxSlider('auFxBass', function (v) { editor.fx.bass = clamp(v, -18, 18); });
   bindFxSlider('auFxMid', function (v) { editor.fx.mid = clamp(v, -18, 18); });
@@ -2709,14 +2967,14 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   ];
 
   var SEQ_CHANNELS = [
-    { id: 'kick',    name: '🥁 Kick 808',     color: '#f43f5e', melodic: false, defaultVol: 0.96 },
-    { id: 'snare',   name: '🪘 Snare',        color: '#fb923c', melodic: false, defaultVol: 0.84 },
-    { id: 'hihat',   name: '🎩 Hi-Hat',       color: '#facc15', melodic: false, defaultVol: 0.68 },
-    { id: 'openhat', name: '✨ Open Hat',     color: '#a3e635', melodic: false, defaultVol: 0.62 },
-    { id: 'clap',    name: '👏 Clap',         color: '#34d399', melodic: false, defaultVol: 0.78 },
-    { id: 'bass',    name: '🎸 808 Bass',     color: '#38bdf8', melodic: 'bass', defaultVol: 0.90 },
-    { id: 'chords',  name: '🎹 Synth Chords', color: '#a855f7', melodic: 'chord', defaultVol: 0.68 },
-    { id: 'melody',  name: '🔔 Melody Pluck', color: '#ec4899', melodic: 'melody', defaultVol: 0.72 }
+    { id: 'kick',    name: 'Kick 808',     color: '#f43f5e', melodic: false, defaultVol: 0.96 },
+    { id: 'snare',   name: 'Snare',        color: '#fb923c', melodic: false, defaultVol: 0.84 },
+    { id: 'hihat',   name: 'Hi-Hat',       color: '#facc15', melodic: false, defaultVol: 0.68 },
+    { id: 'openhat', name: 'Open Hat',     color: '#a3e635', melodic: false, defaultVol: 0.62 },
+    { id: 'clap',    name: 'Clap',         color: '#10b981', melodic: false, defaultVol: 0.78 },
+    { id: 'bass',    name: '808 Bass',     color: '#38bdf8', melodic: 'bass', defaultVol: 0.90 },
+    { id: 'chords',  name: 'Synth Chords', color: '#f59e0b', melodic: 'chord', defaultVol: 0.68 },
+    { id: 'melody',  name: 'Melody Pluck', color: '#e879f9', melodic: 'melody', defaultVol: 0.72 }
   ];
 
   function createEmptyTracks() {
@@ -2755,7 +3013,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
 
   var SEQ_PATTERNS = {
     phonk: {
-      label: '🔥 Phonk Drift (130 BPM)',
+      label: 'Phonk Drift (130 BPM)',
       bpm: 130, swing: 10, filterHz: 16500, reverb: 24,
       steps: [
         [2,0,0,1, 0,0,2,0, 1,0,0,0, 0,0,1,0], // Kick
@@ -2774,7 +3032,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       }
     },
     lofi: {
-      label: '🌙 Lo-Fi Study (82 BPM)',
+      label: 'Lo-Fi Study (82 BPM)',
       bpm: 82, swing: 28, filterHz: 5200, reverb: 38,
       steps: [
         [2,0,0,0, 0,0,0,1, 0,0,1,0, 0,0,0,0],
@@ -2793,7 +3051,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       }
     },
     trap: {
-      label: '💎 Trap 808 (140 BPM)',
+      label: 'Trap 808 (140 BPM)',
       bpm: 140, swing: 6, filterHz: 18500, reverb: 22,
       steps: [
         [2,0,0,0, 0,0,1,0, 0,0,2,0, 0,0,0,0],
@@ -2812,7 +3070,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       }
     },
     synthwave: {
-      label: '🌆 Synthwave 80s (112 BPM)',
+      label: 'Synthwave 80s (112 BPM)',
       bpm: 112, swing: 0, filterHz: 14500, reverb: 40,
       steps: [
         [2,0,0,0, 2,0,0,0, 2,0,0,0, 2,0,0,0],
@@ -2831,7 +3089,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       }
     },
     house: {
-      label: '🕺 Deep House (124 BPM)',
+      label: 'Deep House (124 BPM)',
       bpm: 124, swing: 16, filterHz: 11200, reverb: 30,
       steps: [
         [2,0,0,0, 2,0,0,0, 2,0,0,0, 2,0,0,0],
@@ -2850,7 +3108,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       }
     },
     dnb: {
-      label: '⚡ Drum & Bass (172 BPM)',
+      label: 'Drum & Bass (172 BPM)',
       bpm: 172, swing: 4, filterHz: 19000, reverb: 26,
       steps: [
         [2,0,0,0, 0,0,0,0, 0,0,2,0, 0,0,0,0],
@@ -2891,7 +3149,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     var noise = createNoiseBuffer(ctx);
 
     if (chIdx === 0) {
-      // 🥁 Kick 808: pitch-swept sub punch + transient click + warm drive
+      // Kick 808: pitch-swept sub punch + transient click + warm drive
       var osc = ctx.createOscillator();
       var g = ctx.createGain();
       var shaper = ctx.createWaveShaper();
@@ -2919,7 +3177,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (chIdx === 1) {
-      // 🪘 Snare: crisp bandpass noise + pitched triangle body
+      // Snare: crisp bandpass noise + pitched triangle body
       var nSrc = ctx.createBufferSource();
       nSrc.buffer = noise;
       var bp = ctx.createBiquadFilter();
@@ -2946,7 +3204,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (chIdx === 2 || chIdx === 3) {
-      // 🎩 Hi-Hat / ✨ Open Hat: metallic high-pass noise + inharmonic shimmer
+      // Hi-Hat / Open Hat: metallic high-pass noise + inharmonic shimmer
       var isOpen = chIdx === 3;
       var decay = isOpen ? 0.29 : 0.046;
       var hSrc = ctx.createBufferSource();
@@ -2981,7 +3239,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (chIdx === 4) {
-      // 👏 Clap: classic 4-burst stereo staggered filtered noise
+      // Clap: classic 4-burst stereo staggered filtered noise
       var bursts = [0, 0.011, 0.022, 0.034];
       for (var bi = 0; bi < bursts.length; bi++) {
         var bt = time + bursts[bi];
@@ -3003,7 +3261,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (chIdx === 5) {
-      // 🎸 808 Bass: warm saturated sub-bass with punchy attack
+      // 808 Bass: warm saturated sub-bass with punchy attack
       var bInfo = BASS_NOTES[clamp(noteIdx, 0, BASS_NOTES.length - 1)];
       var dur = Math.max(0.24, stepDur * 2.6);
       var sub = ctx.createOscillator();
@@ -3034,7 +3292,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (chIdx === 6) {
-      // 🎹 Synth Chords: lush detuned warm saw pad triad/7th with filter envelope
+      // Synth Chords: lush detuned warm saw pad triad/7th with filter envelope
       var chInfo = CHORD_PRESETS[clamp(noteIdx, 0, CHORD_PRESETS.length - 1)];
       var cDur = Math.max(0.45, stepDur * 4.5);
       var cFlt = ctx.createBiquadFilter();
@@ -3067,7 +3325,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     if (chIdx === 7) {
-      // 🔔 Melody Pluck: crisp FM bell / phonk-synth pluck lead
+      // Melody Pluck: crisp FM bell / phonk-synth pluck lead
       var mInfo = MELODY_NOTES[clamp(noteIdx, 0, MELODY_NOTES.length - 1)];
       var mDur = Math.max(0.22, stepDur * 2.1);
       var car = ctx.createOscillator();
@@ -3216,7 +3474,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
 
     var btn = byId('auSeqPlayBtn');
     if (btn) {
-      btn.textContent = '⏹ Стоп';
+      btn.innerHTML = ICO.stop + '<span>Стоп</span>';
       btn.classList.add('active');
     }
   }
@@ -3231,7 +3489,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     setVisualStepColumn(-1);
     var btn = byId('auSeqPlayBtn');
     if (btn) {
-      btn.textContent = '▶ Играть бит';
+      btn.innerHTML = ICO.play + '<span>Играть бит</span>';
       btn.classList.remove('active');
     }
   }
@@ -3283,10 +3541,10 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       var blob = encodeWav16Bit(rendered);
       var fname = 'gigastudio-beat-' + seq.bpm + 'bpm.wav';
       API.downloadBlob(blob, fname);
-      API.progress.update(100, 'Готово!');
+      API.progress.update(100, 'Готово');
       var ms = Math.round(performance.now() - t0);
       setTimeout(function () { API.progress.hide(); }, 200);
-      API.toast('⬇️ Скачан ' + fname + ' · ' + API.fmtBytes(blob.size) + ' (' + ms + ' мс)', 'ok');
+      API.toast('Скачан ' + fname + ' · ' + API.fmtBytes(blob.size) + ' (' + ms + ' мс)', 'ok');
     } catch (err) {
       API.progress.hide();
       API.toast('Ошибка экспорта бита', 'err');
@@ -3301,7 +3559,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       API.progress.hide();
       setBuffer(rendered, 'beat-' + seq.bpm + 'bpm-4bars.wav', 'Бит из Секвенсора');
       switchTab('editor');
-      API.toast('📤 Бит открыт в Волновом редакторе! Попробуйте Slowed+Reverb или обрезку', 'ok');
+      API.toast('Бит открыт в Волновом редакторе — попробуйте Slowed+Reverb или обрезку', 'ok');
     } catch (err) {
       API.progress.hide();
       API.toast('Не удалось перенести бит в редактор', 'err');
@@ -3387,7 +3645,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     if (SEQ_CHANNELS[chIdx].melodic && val > 0) {
       pad.textContent = getStepNoteLabel(chIdx, seq.tracks[chIdx].notes[stepIdx]);
     } else {
-      pad.textContent = val === 2 ? '★' : '';
+      pad.textContent = val === 2 ? 'A' : '';
     }
   }
 
@@ -3403,8 +3661,10 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     for (var c = 0; c < SEQ_CHANNELS.length; c++) {
       var meta = SEQ_CHANNELS[c];
       var tr = seq.tracks[c];
+      var chNum = '0' + (c + 1);
       html += '<div class="au-seq-row" style="--ch-c:' + meta.color + '">';
       html += '<div class="au-ch-ctrl' + (tr.muted ? ' is-muted' : '') + '" data-ch-ctrl="' + c + '">' +
+        '<span class="au-ch-idx">' + chNum + '</span>' +
         '<button type="button" class="au-ch-name" data-audition-ch="' + c + '" title="Нажмите, чтобы послушать инструмент">' + meta.name + '</button>' +
         '<button type="button" class="au-ms-btn' + (tr.muted ? ' m-on' : '') + '" data-mute-ch="' + c + '" title="Mute">M</button>' +
         '<button type="button" class="au-ms-btn' + (tr.solo ? ' s-on' : '') + '" data-solo-ch="' + c + '" title="Solo">S</button>' +
@@ -3415,7 +3675,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
         var val = tr.steps[st];
         var beatAlt = Math.floor(st / 4) % 2 === 1 ? ' beat-alt' : '';
         var stateCls = val === 2 ? ' accent' : val === 1 ? ' on' : '';
-        var lbl = meta.melodic && val > 0 ? getStepNoteLabel(c, tr.notes[st]) : (val === 2 ? '★' : '');
+        var lbl = meta.melodic && val > 0 ? getStepNoteLabel(c, tr.notes[st]) : (val === 2 ? 'A' : '');
         html += '<button type="button" class="au-pad' + beatAlt + stateCls + '" data-ch="' + c + '" data-step="' + st + '" data-seq-col="' + st + '">' + lbl + '</button>';
       }
       html += '</div>';
@@ -3680,7 +3940,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
 
     buildSeqMatrixDOM();
     syncSeqControlsUI();
-    API.toast('🎲 Сгенерирован новый грув!', 'ok');
+    API.toast('Сгенерирован новый грув', 'ok');
   }
 
   // ── Tab Switching & Master Mute ───────────────────────────────────────────────
@@ -3699,6 +3959,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     if (activeTab === 'editor') {
       requestAnimationFrame(drawWaveform);
     }
+    syncTopExportButton();
     updateStatusBar();
   }
 
@@ -3708,7 +3969,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       masterOutGain.gain.setTargetAtTime(masterMuted ? 0 : 1, audioCtx.currentTime, 0.01);
     }
     if (masterMuteBtn) {
-      masterMuteBtn.textContent = masterMuted ? '🔇 Mute' : '🔊 Мастер';
+      masterMuteBtn.innerHTML = masterMuted ? (ICO.mute + '<span>Mute</span>') : (ICO.vol + '<span>Мастер</span>');
       masterMuteBtn.classList.toggle('active', masterMuted);
     }
     API.toast(masterMuted ? 'Мастер-канал приглушён (Mute)' : 'Звук включён', masterMuted ? 'warn' : 'ok');
@@ -3808,7 +4069,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       loopBtn.classList.toggle('active', editor.loop);
       loopBtn.setAttribute('aria-pressed', editor.loop ? 'true' : 'false');
       if (editor.isPlaying) startEditorPlayback(getLivePlayhead());
-      API.toast(editor.loop ? '🔁 Цикл включён' : 'Цикл выключен', 'ok');
+      API.toast(editor.loop ? 'Цикл включён' : 'Цикл выключен', 'ok');
     });
   }
 
@@ -3837,8 +4098,15 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   bindClick('auFadeOutBtn', function () { editFade('out'); });
   bindClick('auReverseBtn', editReverse);
   bindClick('auDiscord5sBtn', editDiscordSoundboard5s);
+  bindClick('auTopExportWavBtn', function () {
+    if (activeTab === 'sequencer') exportBeatWav();
+    else exportEditorWav();
+  });
   bindClick('auExportWavBtn', exportEditorWav);
+  bindClick('auExportDiscordWavBtn', exportDiscordSoundboardMonoWav);
   bindClick('auExportOpusBtn', exportDiscordSoundboardWebm);
+  bindClick('auSendVideoBtn', function () { handoffEditorTo('video', '/studio/video?handoff=1', byId('auSendVideoBtn')); });
+  bindClick('auSendDropBtn', function () { handoffEditorTo('drop', '/studio/drop?handoff=1', byId('auSendDropBtn')); });
   bindClick('auResetFxBtn', function () { applyFxPreset('original'); });
   if (exportSelOnlyEl) exportSelOnlyEl.addEventListener('change', updateExportMeta);
 
@@ -3850,6 +4118,8 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   bindClick('auSeqToEditorBtn', sendBeatToWaveformEditor);
   bindClick('auSeqExportBtnSide', exportBeatWav);
   bindClick('auSeqToEditorBtnSide', sendBeatToWaveformEditor);
+  bindClick('auSeqSendVideoBtn', function () { handoffBeatTo('video', '/studio/video?handoff=1', byId('auSeqSendVideoBtn')); });
+  bindClick('auSeqSendDropBtn', function () { handoffBeatTo('drop', '/studio/drop?handoff=1', byId('auSeqSendDropBtn')); });
   bindClick('auBpmMinus', function () { seq.bpm = clamp(seq.bpm - 5, 65, 185); syncSeqControlsUI(); });
   bindClick('auBpmPlus', function () { seq.bpm = clamp(seq.bpm + 5, 65, 185); syncSeqControlsUI(); });
 
@@ -3958,11 +4228,32 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     if (activeTab === 'editor') drawWaveform();
   });
 
+  function checkAudioHandoff() {
+    if (!window.STUDIO_HANDOFF || typeof window.STUDIO_HANDOFF.consume !== 'function') return;
+    window.STUDIO_HANDOFF.consume('audio').then(function (item) {
+      if (!item || !item.data || !(item.data instanceof Blob)) return;
+      var meta = item.meta && typeof item.meta === 'object' ? item.meta : {};
+      var mime = (typeof meta.mimeType === 'string' && meta.mimeType) || item.data.type || 'audio/wav';
+      var rawName = (typeof meta.name === 'string' && meta.name.trim()) ? meta.name.trim() : 'studio-audio.wav';
+      var file = (item.data instanceof File && item.data.name) ? item.data : new File([item.data], rawName, { type: mime });
+      loadFileIntoEditor(file);
+      try {
+        var u = new URL(location.href);
+        if (u.searchParams.has('handoff')) {
+          u.searchParams.delete('handoff');
+          history.replaceState(null, '', u.pathname + u.search + u.hash);
+        }
+      } catch (_e) {}
+    }).catch(function () {});
+  }
+
   // ── Boot Studio ───────────────────────────────────────────────────────────────
   loadSeqPattern('phonk', true);
   syncFxControlsFromState();
+  initDiscordFormatIndicator();
   refreshEditorUI();
   updateUndoButtons();
+  checkAudioHandoff();
   requestAnimationFrame(animFrame);
 })();`;
 
@@ -3972,51 +4263,47 @@ function buildAudioBodyHtml(): string {
   <input type="file" id="auFileInput" accept=".mp3,.wav,.ogg,.m4a,.flac,.webm,.mp4,.aac,audio/*,video/*" hidden>
   <input type="file" id="auAppendInput" accept=".mp3,.wav,.ogg,.m4a,.flac,.webm,.mp4,.aac,audio/*,video/*" hidden>
 
-  <!-- Studio Mode Header -->
+  <!-- Studio Mode & Top Primary Export Header -->
   <div class="au-modebar">
     <div class="st-tabs au-mode-tabs" role="tablist" aria-label="Режимы аудио-студии">
-      <button type="button" class="st-tab active" id="auTabEditor" role="tab" aria-selected="true">🎚️ Волновой Аудио-редактор</button>
-      <button type="button" class="st-tab" id="auTabSeq" role="tab" aria-selected="false">🎹 Битмейкер и Синт-Секвенсор</button>
+      <button type="button" class="st-tab active" id="auTabEditor" role="tab" aria-selected="true">${studioIcon('waveform', 14)}<span>Волновой редактор</span></button>
+      <button type="button" class="st-tab" id="auTabSeq" role="tab" aria-selected="false">${studioIcon('grid', 14)}<span>Битмейкер</span></button>
     </div>
 
     <div class="au-mode-right">
       <span class="au-rec-pill au-hidden" id="auRecPill"><span class="au-rec-dot"></span>REC <span id="auRecTimer">00:00.0</span></span>
-      <span class="st-badge st-badge-accent" id="auTrackBadge">Нет файла</span>
-      <button type="button" class="st-btn st-btn-sm" id="auMasterMuteBtn" title="Приглушить мастер-канал (M)">🔊 Мастер</button>
+      <span class="st-badge" id="auTrackBadge">Нет файла</span>
+      <button type="button" class="st-btn st-btn-sm" id="auMasterMuteBtn" title="Приглушить мастер-канал (M)">${studioIcon('volume', 13)}<span>Мастер</span></button>
+      <button type="button" class="st-btn st-btn-sm au-btn-export-top" id="auTopExportWavBtn" disabled title="Офлайн-рендер трека с FX в 16-bit Stereo WAV">${studioIcon('download', 13)}<span>Экспорт WAV</span></button>
     </div>
   </div>
 
   <!-- ════════════════════════════════════════════════════════════════════════
-       TAB 1 — WAVEFORM AUDIO EDITOR (AUDACITY WEB)
+       TAB 1 — WAVEFORM AUDIO EDITOR (MATTE DAW)
        ════════════════════════════════════════════════════════════════════════ -->
   <div class="au-workspace st-workspace" id="auPaneEditor">
     <div class="au-main-col">
-      <!-- Source & Capture Bar -->
-      <div class="au-source-bar">
+      <!-- Unified Compact DAW Source & Surgical Edit Strip -->
+      <div class="au-daw-bar">
         <div class="st-toolbar-group">
-          <button type="button" class="st-btn st-btn-sm st-btn-accent" id="auOpenFileBtn">📂 Открыть аудио / видео</button>
-          <button type="button" class="st-btn st-btn-sm au-btn-rec" id="auRecBtn" title="Записать с микрофона (R)">🎙️ Микрофон</button>
-          <button type="button" class="st-btn st-btn-sm" id="auSampleBtn" title="Синтезировать 8-сек стерео сэмпл">✨ Тестовый сэмпл</button>
-          <button type="button" class="st-btn st-btn-sm" id="auAppendBtn" data-au-needs-buf disabled title="Доклеить другой трек в конец таймлайна">➕ Доклеить в конец</button>
-        </div>
-        <div class="st-toolbar-group">
-          <button type="button" class="st-btn st-btn-sm au-btn-discord" id="auDiscord5sBtn" data-au-needs-buf disabled title="Обрезать ровно 5.0с от плейхеда и нормализовать к -1 dB для Discord Soundboard">🔔 5с Discord Soundboard</button>
-        </div>
-      </div>
-
-      <!-- Surgical Audio Editing Toolbar -->
-      <div class="au-edit-bar">
-        <div class="st-toolbar-group">
-          <button type="button" class="st-btn st-btn-sm" id="auUndoBtn" disabled title="Отменить (Ctrl+Z)">↩</button>
-          <button type="button" class="st-btn st-btn-sm" id="auRedoBtn" disabled title="Повторить (Ctrl+Shift+Z)">↪</button>
+          <button type="button" class="st-btn st-btn-sm st-btn-accent" id="auOpenFileBtn" title="Открыть аудио или видео файл">${studioIcon('folder', 13)}<span>Открыть</span></button>
+          <button type="button" class="st-btn st-btn-sm au-btn-rec" id="auRecBtn" title="Записать с микрофона (R)">${studioIcon('mic', 13)}<span>Запись</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="auSampleBtn" title="Синтезировать 8-сек стерео сэмпл">${studioIcon('music', 13)}<span>Сэмпл</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="auAppendBtn" data-au-needs-buf disabled title="Доклеить другой трек в конец таймлайна">${studioIcon('plus', 13)}<span>Доклеить</span></button>
           <span class="st-vdiv" aria-hidden="true"></span>
-          <button type="button" class="st-btn st-btn-sm" id="auTrimBtn" data-au-needs-buf disabled title="Оставить только выделенную область">✂️ Оставить (Trim)</button>
-          <button type="button" class="st-btn st-btn-sm" id="auCutBtn" data-au-needs-buf disabled title="Вырезать выделенную область и склеить">🗑 Вырезать (Cut)</button>
-          <button type="button" class="st-btn st-btn-sm" id="auSilenceBtn" data-au-needs-buf disabled title="Заглушить выделенную область">🔇 Тишина</button>
-          <button type="button" class="st-btn st-btn-sm" id="auNormBtn" data-au-needs-buf disabled title="Нормализовать громкость до -1.0 dBFS">📈 Нормализовать -1 dB</button>
-          <button type="button" class="st-btn st-btn-sm" id="auFadeInBtn" data-au-needs-buf disabled title="Плавное появление">🌅 Fade In</button>
-          <button type="button" class="st-btn st-btn-sm" id="auFadeOutBtn" data-au-needs-buf disabled title="Плавное затухание">🌇 Fade Out</button>
-          <button type="button" class="st-btn st-btn-sm" id="auReverseBtn" data-au-needs-buf disabled title="Развернуть задом наперёд">🔄 Реверс</button>
+          <button type="button" class="st-btn st-btn-sm" id="auUndoBtn" disabled title="Отменить (Ctrl+Z)" aria-label="Отменить">${studioIcon('undo', 13)}</button>
+          <button type="button" class="st-btn st-btn-sm" id="auRedoBtn" disabled title="Повторить (Ctrl+Shift+Z)" aria-label="Повторить">${studioIcon('redo', 13)}</button>
+          <span class="st-vdiv" aria-hidden="true"></span>
+          <button type="button" class="st-btn st-btn-sm" id="auTrimBtn" data-au-needs-buf disabled title="Оставить только выделенную область">${studioIcon('scissors', 13)}<span>Trim</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="auCutBtn" data-au-needs-buf disabled title="Вырезать выделенную область и склеить">${studioIcon('trash', 13)}<span>Cut</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="auSilenceBtn" data-au-needs-buf disabled title="Заглушить выделенную область">${studioIcon('volumeMute', 13)}<span>Тишина</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="auNormBtn" data-au-needs-buf disabled title="Нормализовать громкость до -1.0 dBFS">${GAUGE_SVG}<span>-1 dB</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="auFadeInBtn" data-au-needs-buf disabled title="Плавное появление">${FADE_IN_SVG}<span>Fade In</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="auFadeOutBtn" data-au-needs-buf disabled title="Плавное затухание">${FADE_OUT_SVG}<span>Fade Out</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="auReverseBtn" data-au-needs-buf disabled title="Развернуть задом наперёд">${studioIcon('rotateCw', 13)}<span>Реверс</span></button>
+        </div>
+        <div class="st-toolbar-group">
+          <button type="button" class="st-btn st-btn-sm au-btn-discord" id="auDiscord5sBtn" data-au-needs-buf disabled title="Обрезать ровно 5.0с от плейхеда и нормализовать к -1 dB для Discord Soundboard">${studioIcon('zap', 13)}<span>5с Discord</span></button>
         </div>
       </div>
 
@@ -4024,13 +4311,13 @@ function buildAudioBodyHtml(): string {
       <div class="au-stage-wrap st-stage" id="auStageWrap">
         <div class="au-empty-overlay" id="auEmptyOverlay">
           <div class="st-dropzone au-drop-card" id="auDropzone">
-            <div class="st-dropzone-ic">🎧</div>
+            <div class="st-dropzone-ic">${studioIcon('headphones', 20)}</div>
             <div class="st-dropzone-title">Перетащите аудио или видео файл сюда</div>
             <div class="st-dropzone-sub">MP3 · WAV · OGG · M4A · FLAC · WebM · MP4 (автоизвлечение звука 100% локально)</div>
             <div class="au-drop-actions">
-              <button type="button" class="st-btn st-btn-accent" id="auDropPickBtn">📂 Выбрать файл</button>
-              <button type="button" class="st-btn" id="auDropSampleBtn">✨ Тестовый сэмпл (8с)</button>
-              <button type="button" class="st-btn" id="auDropRecBtn">🎙️ Записать микрофон</button>
+              <button type="button" class="st-btn st-btn-accent" id="auDropPickBtn">${studioIcon('folder', 14)}<span>Выбрать файл</span></button>
+              <button type="button" class="st-btn" id="auDropSampleBtn">${studioIcon('music', 14)}<span>Тестовый сэмпл (8с)</span></button>
+              <button type="button" class="st-btn" id="auDropRecBtn">${studioIcon('mic', 14)}<span>Записать микрофон</span></button>
             </div>
           </div>
         </div>
@@ -4059,10 +4346,10 @@ function buildAudioBodyHtml(): string {
       <!-- Transport & Live Stereo VU Meter -->
       <div class="au-transport">
         <div class="st-toolbar-group">
-          <button type="button" class="st-btn st-btn-sm" id="auToStartBtn" data-au-needs-buf disabled title="В начало">⏮</button>
-          <button type="button" class="st-btn st-btn-accent" id="auPlayBtn" data-au-needs-buf disabled title="Воспроизведение / Пауза (Space)">▶ Играть</button>
-          <button type="button" class="st-btn st-btn-sm" id="auStopBtn" data-au-needs-buf disabled title="Стоп">⏹</button>
-          <button type="button" class="st-btn st-btn-sm" id="auLoopBtn" aria-pressed="false" title="Цикл выделения или всего трека (L)">🔁 Цикл</button>
+          <button type="button" class="st-btn st-btn-sm" id="auToStartBtn" data-au-needs-buf disabled title="В начало" aria-label="В начало">${SKIP_START_SVG}</button>
+          <button type="button" class="st-btn st-btn-accent" id="auPlayBtn" data-au-needs-buf disabled title="Воспроизведение / Пауза (Space)">${studioIcon('play', 12)}<span>Играть</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="auStopBtn" data-au-needs-buf disabled title="Стоп" aria-label="Стоп">${studioIcon('stop', 11)}</button>
+          <button type="button" class="st-btn st-btn-sm" id="auLoopBtn" aria-pressed="false" title="Цикл выделения или всего трека (L)">${studioIcon('rotateCw', 13)}<span>Цикл</span></button>
         </div>
 
         <div class="au-tc-display" aria-label="Таймкод">
@@ -4073,36 +4360,37 @@ function buildAudioBodyHtml(): string {
 
         <div class="au-vu-box" title="Стерео пиковый VU-метр в реальном времени">
           <div class="au-vu-lbl"><span>L</span><span>R</span></div>
-          <canvas class="au-vu-canvas" id="auVuCanvas" width="156" height="26"></canvas>
+          <canvas class="au-vu-canvas" id="auVuCanvas" width="156" height="24"></canvas>
           <span class="au-vu-clip" id="auVuClip">CLIP</span>
         </div>
       </div>
     </div>
 
-    <!-- Right Mastering, Viral FX & Offline Export Sidebar -->
+    <!-- Right Mastering, FX & Offline Export Sidebar -->
     <aside class="st-sidebar st-sidebar-wide" aria-label="Эффекты мастеринга и экспорт">
       <div class="st-sidebar-head">
-        <span>🎛️ МАСТЕРИНГ И ВИРУСНЫЕ FX</span>
+        <span class="au-sec-title">${studioIcon('sliders', 13)}<span>МАСТЕРИНГ И FX</span></span>
         <button type="button" class="st-btn st-btn-sm st-btn-ghost" id="auResetFxBtn" title="Сбросить все эффекты">Сброс</button>
       </div>
 
       <details class="st-sec" open>
-        <summary class="st-sec-head">⚡ Вирусные 1-клик пресеты</summary>
+        <summary class="st-sec-head"><span class="au-sec-title">${studioIcon('zap', 12)}<span>Пресеты FX (8)</span></span></summary>
         <div class="st-sec-body">
           <div class="au-preset-grid">
-            <button type="button" class="st-btn au-preset-btn active" data-au-preset="original">🎛️ Оригинал</button>
-            <button type="button" class="st-btn au-preset-btn" data-au-preset="slowed">🌙 Slowed+Rev</button>
-            <button type="button" class="st-btn au-preset-btn" data-au-preset="nightcore">⚡ Nightcore</button>
-            <button type="button" class="st-btn au-preset-btn" data-au-preset="bass">🔊 Bass Boost</button>
-            <button type="button" class="st-btn au-preset-btn" data-au-preset="lofi">📻 Lo-Fi Radio</button>
-            <button type="button" class="st-btn au-preset-btn" data-au-preset="villain">👹 Бас злодея</button>
-            <button type="button" class="st-btn au-preset-btn" data-au-preset="chipmunk">🐿️ Бурундук</button>
+            <button type="button" class="st-btn au-preset-btn active" data-au-preset="original">${studioIcon('sliders', 12)}<span>Оригинал</span></button>
+            <button type="button" class="st-btn au-preset-btn" data-au-preset="slowed">${studioIcon('clock', 12)}<span>Slowed + Rev</span></button>
+            <button type="button" class="st-btn au-preset-btn" data-au-preset="nightcore">${studioIcon('zap', 12)}<span>Nightcore</span></button>
+            <button type="button" class="st-btn au-preset-btn" data-au-preset="bass">${studioIcon('volume', 12)}<span>Bass Boost</span></button>
+            <button type="button" class="st-btn au-preset-btn" data-au-preset="lofi">${RADIO_SVG}<span>Lo-Fi Radio</span></button>
+            <button type="button" class="st-btn au-preset-btn" data-au-preset="villain">${studioIcon('waveform', 12)}<span>Бас злодея</span></button>
+            <button type="button" class="st-btn au-preset-btn" data-au-preset="chipmunk">${studioIcon('sparkles', 12)}<span>Бурундук</span></button>
+            <button type="button" class="st-btn au-preset-btn" data-au-preset="broadcast">${studioIcon('mic', 12)}<span>Голос / Студия</span></button>
           </div>
         </div>
       </details>
 
       <details class="st-sec" open>
-        <summary class="st-sec-head">🎚️ Скорость, 3-Band EQ и Пространство</summary>
+        <summary class="st-sec-head"><span class="au-sec-title">${studioIcon('sliders', 12)}<span>Скорость, 3-Band EQ и Пространство</span></span></summary>
         <div class="st-sec-body">
           <div class="st-slider-row">
             <div class="st-slider-head">
@@ -4167,7 +4455,7 @@ function buildAudioBodyHtml(): string {
       </details>
 
       <details class="st-sec" open>
-        <summary class="st-sec-head">⬇️ Offline Экспорт (с FX)</summary>
+        <summary class="st-sec-head"><span class="au-sec-title">${studioIcon('download', 12)}<span>Экспорт и Передача</span></span></summary>
         <div class="st-sec-body">
           <div class="au-export-box">
             <label class="au-check-row">
@@ -4175,8 +4463,15 @@ function buildAudioBodyHtml(): string {
               <span>Экспортировать только выделение</span>
             </label>
             <div class="au-export-meta" id="auExportMeta">Загрузите аудио для расчёта длительности и размера.</div>
-            <button type="button" class="st-btn st-btn-accent st-btn-block" id="auExportWavBtn" data-au-needs-buf disabled>⬇️ Скачать studio-audio.wav</button>
-            <button type="button" class="st-btn au-btn-discord st-btn-block" id="auExportOpusBtn" data-au-needs-buf disabled title="Компактный Opus WebM до 5с (<512 KB для Discord Soundboard)">🔔 Скачать soundboard.webm (Opus)</button>
+            <button type="button" class="st-btn st-btn-accent st-btn-block" id="auExportWavBtn" data-au-needs-buf disabled>${studioIcon('download', 13)}<span>Скачать Stereo WAV</span></button>
+            <div class="au-format-note" id="auDiscordFormatNote">Проверка поддержки OGG Opus...</div>
+            <button type="button" class="st-btn au-btn-discord st-btn-block" id="auExportDiscordWavBtn" data-au-needs-buf disabled title="Мгновенный 5с Mono WAV 22.05 kHz (~215 KB <= 512 KB, 100% совместим с Discord)">${studioIcon('zap', 13)}<span>5с Mono WAV (22 kHz · &lt;220 KB)</span></button>
+            <button type="button" class="st-btn st-btn-block" id="auExportOpusBtn" data-au-needs-buf disabled title="Офлайн рендер + Opus кодирование до 5с">${studioIcon('download', 13)}<span>Discord Soundboard (Opus)</span></button>
+            <div class="st-divider"></div>
+            <div class="au-handoff-row">
+              <button type="button" class="st-btn st-btn-sm au-btn-handoff" id="auSendVideoBtn" data-au-needs-buf disabled title="Передать WAV с эффектами в Видеомонтаж на дорожку A1">${studioIcon('film', 13)}<span>В Видео</span></button>
+              <button type="button" class="st-btn st-btn-sm au-btn-handoff" id="auSendDropBtn" data-au-needs-buf disabled title="Передать WAV с эффектами в P2P Drop">${studioIcon('send', 13)}<span>В P2P Drop</span></button>
+            </div>
           </div>
         </div>
       </details>
@@ -4184,14 +4479,14 @@ function buildAudioBodyHtml(): string {
   </div>
 
   <!-- ════════════════════════════════════════════════════════════════════════
-       TAB 2 — BEATMAKER & SYNTH SEQUENCER (ABLETON / FL STUDIO LITE)
+       TAB 2 — BEATMAKER & SYNTH SEQUENCER (ABLETON / TE HARDWARE)
        ════════════════════════════════════════════════════════════════════════ -->
   <div class="au-workspace st-workspace au-hidden" id="auPaneSeq">
     <div class="au-main-col">
       <!-- Beatmaker Transport & Master Controls -->
       <div class="au-seq-top">
         <div class="st-toolbar-group">
-          <button type="button" class="st-btn st-btn-accent" id="auSeqPlayBtn" title="Старт / Стоп бита (Space)">▶ Играть бит</button>
+          <button type="button" class="st-btn st-btn-accent" id="auSeqPlayBtn" title="Старт / Стоп бита (Space)">${studioIcon('play', 12)}<span>Играть бит</span></button>
           <div class="au-bpm-box">
             <button type="button" class="st-btn st-btn-sm st-btn-ghost" id="auBpmMinus" title="-5 BPM">−5</button>
             <span class="au-bpm-val" id="auSeqBpmVal">130 BPM</span>
@@ -4201,35 +4496,35 @@ function buildAudioBodyHtml(): string {
         </div>
 
         <div class="st-toolbar-group">
-          <button type="button" class="st-btn st-btn-sm" id="auSeqRandBtn" title="Сгенерировать случайный музыкальный грув">🎲 Случайный грув</button>
-          <button type="button" class="st-btn st-btn-sm st-btn-ghost" id="auSeqClearBtn" title="Очистить все шаги">🧹 Очистить</button>
-          <button type="button" class="st-btn st-btn-sm" id="auSeqToEditorBtn" title="Отрендерить 4 такта и открыть в Волновом редакторе для Slowed+Reverb / нарезки">📤 Открыть бит в Редакторе</button>
-          <button type="button" class="st-btn st-btn-sm st-btn-accent" id="auSeqExportBtn" title="Офлайн-рендер 4 тактов в студийный стерео WAV">⬇️ Экспорт бита (4 такта · WAV)</button>
+          <button type="button" class="st-btn st-btn-sm" id="auSeqRandBtn" title="Сгенерировать случайный музыкальный грув">${studioIcon('sparkles', 13)}<span>Случайный грув</span></button>
+          <button type="button" class="st-btn st-btn-sm st-btn-ghost" id="auSeqClearBtn" title="Очистить все шаги">${studioIcon('trash', 13)}<span>Очистить</span></button>
+          <button type="button" class="st-btn st-btn-sm" id="auSeqToEditorBtn" title="Отрендерить 4 такта и открыть в Волновом редакторе для Slowed+Reverb / нарезки">${studioIcon('waveform', 13)}<span>В Редактор</span></button>
+          <button type="button" class="st-btn st-btn-sm st-btn-accent" id="auSeqExportBtn" title="Офлайн-рендер 4 тактов в студийный стерео WAV">${studioIcon('download', 13)}<span>Экспорт WAV (4 такта)</span></button>
         </div>
       </div>
 
-      <!-- 6 Instant Banger Starter Patterns -->
+      <!-- 6 Instant Starter Patterns -->
       <div class="au-pattern-bar">
         <div class="au-pattern-chips">
           <span class="st-label" style="margin:0 4px 0 0">Паттерны:</span>
-          <button type="button" class="st-btn st-btn-sm au-pat-btn active" data-seq-pat="phonk">🔥 Phonk Drift (130)</button>
-          <button type="button" class="st-btn st-btn-sm au-pat-btn" data-seq-pat="lofi">🌙 Lo-Fi Study (82)</button>
-          <button type="button" class="st-btn st-btn-sm au-pat-btn" data-seq-pat="trap">💎 Trap 808 (140)</button>
-          <button type="button" class="st-btn st-btn-sm au-pat-btn" data-seq-pat="synthwave">🌆 Synthwave 80s (112)</button>
-          <button type="button" class="st-btn st-btn-sm au-pat-btn" data-seq-pat="house">🕺 Deep House (124)</button>
-          <button type="button" class="st-btn st-btn-sm au-pat-btn" data-seq-pat="dnb">⚡ Drum &amp; Bass (172)</button>
+          <button type="button" class="st-btn st-btn-sm au-pat-btn active" data-seq-pat="phonk">Phonk Drift (130)</button>
+          <button type="button" class="st-btn st-btn-sm au-pat-btn" data-seq-pat="lofi">Lo-Fi Study (82)</button>
+          <button type="button" class="st-btn st-btn-sm au-pat-btn" data-seq-pat="trap">Trap 808 (140)</button>
+          <button type="button" class="st-btn st-btn-sm au-pat-btn" data-seq-pat="synthwave">Synthwave 80s (112)</button>
+          <button type="button" class="st-btn st-btn-sm au-pat-btn" data-seq-pat="house">Deep House (124)</button>
+          <button type="button" class="st-btn st-btn-sm au-pat-btn" data-seq-pat="dnb">Drum &amp; Bass (172)</button>
         </div>
       </div>
 
       <!-- Interactive Note / Chord Selector Bar for Melodic Channels -->
       <div class="au-pitch-bar" id="auPitchBar"></div>
 
-      <!-- 8-Channel x 16-Step Neon Sequencer Matrix -->
+      <!-- 8-Channel x 16-Step Hardware Sequencer Matrix -->
       <div class="au-seq-grid-scroll">
         <div class="au-seq-matrix" id="auSeqMatrix"></div>
         <div class="au-seq-hint">
-          <span>💡 <strong>ЛКМ / перетягивание</strong> — рисовать шаги · <strong>ПКМ или Shift+клик</strong> — акцент (★ громче) · <strong>Колесо / Alt+клик</strong> на басе, аккордах и мелодии — сменить ноту</span>
-          <span class="st-mono">100% WebAudio Synth · 0 сэмплов с сервера</span>
+          <span><strong>ЛКМ / протяжка</strong> — рисовать шаги · <strong>ПКМ / Shift+клик</strong> — акцент (A) · <strong>Колесо / Alt+клик</strong> на басе, аккордах и мелодии — сменить ноту</span>
+          <span class="st-mono">100% WebAudio Synth · 0 внешних сэмплов</span>
         </div>
       </div>
     </div>
@@ -4237,11 +4532,11 @@ function buildAudioBodyHtml(): string {
     <!-- Right Beatmaker Master Rack Sidebar -->
     <aside class="st-sidebar st-sidebar-narrow" aria-label="Мастер-секция битмейкера">
       <div class="st-sidebar-head">
-        <span>🎛️ МАСТЕР-ШИНА БИТА</span>
+        <span class="au-sec-title">${studioIcon('sliders', 13)}<span>МАСТЕР-ШИНА БИТА</span></span>
       </div>
 
       <details class="st-sec" open>
-        <summary class="st-sec-head">🌊 Грув и Мастер FX</summary>
+        <summary class="st-sec-head"><span class="au-sec-title">${studioIcon('waveform', 12)}<span>Грув и Мастер FX</span></span></summary>
         <div class="st-sec-body">
           <div class="st-slider-row">
             <div class="st-slider-head">
@@ -4270,23 +4565,27 @@ function buildAudioBodyHtml(): string {
       </details>
 
       <details class="st-sec" open>
-        <summary class="st-sec-head">📊 Уровень мастер-шины</summary>
+        <summary class="st-sec-head"><span class="au-sec-title">${GAUGE_SVG}<span>Уровень мастер-шины</span></span></summary>
         <div class="st-sec-body">
           <div class="au-vu-box" style="min-width:0;width:100%;justify-content:space-between">
             <div class="au-vu-lbl"><span>L</span><span>R</span></div>
-            <canvas class="au-vu-canvas" id="auSeqVuCanvas" width="190" height="26" style="flex:1 1 auto;width:100%"></canvas>
+            <canvas class="au-vu-canvas" id="auSeqVuCanvas" width="190" height="24" style="flex:1 1 auto;width:100%"></canvas>
           </div>
         </div>
       </details>
 
       <details class="st-sec" open>
-        <summary class="st-sec-head">🚀 Экспорт и Ремикс</summary>
+        <summary class="st-sec-head"><span class="au-sec-title">${studioIcon('download', 12)}<span>Экспорт и Передача</span></span></summary>
         <div class="st-sec-body">
           <div class="au-export-meta">
             Рендерит 4 полных такта (64 шага) со свингом, микшером, фильтром и ревербом через <strong>OfflineAudioContext</strong>.
           </div>
-          <button type="button" class="st-btn st-btn-accent st-btn-block" id="auSeqExportBtnSide">⬇️ Экспорт 4 тактов (WAV)</button>
-          <button type="button" class="st-btn st-btn-block" id="auSeqToEditorBtnSide">📤 В Волновой редактор</button>
+          <button type="button" class="st-btn st-btn-accent st-btn-block" id="auSeqExportBtnSide">${studioIcon('download', 13)}<span>Экспорт 4 тактов (WAV)</span></button>
+          <button type="button" class="st-btn st-btn-block" id="auSeqToEditorBtnSide">${studioIcon('waveform', 13)}<span>В Волновой редактор</span></button>
+          <div class="au-handoff-row">
+            <button type="button" class="st-btn st-btn-sm au-btn-handoff" id="auSeqSendVideoBtn" title="Отрендерить бит и передать в Видеомонтаж">${studioIcon('film', 13)}<span>В Видео</span></button>
+            <button type="button" class="st-btn st-btn-sm au-btn-handoff" id="auSeqSendDropBtn" title="Отрендерить бит и передать в P2P Drop">${studioIcon('send', 13)}<span>В P2P Drop</span></button>
+          </div>
         </div>
       </details>
     </aside>
@@ -4294,7 +4593,7 @@ function buildAudioBodyHtml(): string {
 
   <!-- Studio Status Bar -->
   <div class="st-statusbar">
-    <span id="auStatusLeft">🎚️ GigaStudio Audio · WebAudio Engine</span>
+    <span id="auStatusLeft">GigaStudio Audio · WebAudio Engine</span>
     <span id="auStatusRight">Space: Старт/Пауза · L: Цикл · M: Mute · R: Запись</span>
   </div>
 </div>`;
@@ -4303,9 +4602,9 @@ function buildAudioBodyHtml(): string {
 export function renderStudioAudioPage(options?: RenderStudioAudioOptions): string {
   return renderStudioPage({
     activeTool: 'audio',
-    title: '🎧 Аудио и Битмейкер — GigaStudio Audio',
+    title: 'Аудио и Битмейкер — GigaStudio Audio',
     subtitle:
-      'Студийный волновой аудиоредактор (Audacity Web) и 8-канальный синт-битмейкер (Ableton Lite) на Web Audio API — без водяных знаков и загрузок на сервер.',
+      'Студийный волновой аудиоредактор и 8-канальный синт-битмейкер на Web Audio API — без водяных знаков и загрузок на сервер.',
     bodyHtml: buildAudioBodyHtml(),
     extraCss: STUDIO_AUDIO_CSS,
     clientScript: STUDIO_AUDIO_CLIENT_SCRIPT,
