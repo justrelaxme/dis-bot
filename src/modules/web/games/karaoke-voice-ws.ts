@@ -22,14 +22,14 @@ const VOICE_WS_PATH_RE = /^\/api\/games\/karaoke\/rooms\/([^/]+)\/(?:voice-ws|vo
 
 const MAX_WS_ROOMS = 40;
 const MAX_WS_PEERS_PER_ROOM = 12;
-const MAX_WS_PAYLOAD_BYTES = 4096;
-const MAX_RX_BUFFER_BYTES = 16_384;
-const MAX_SOCKET_BACKPRESSURE_BYTES = 32_768;
+const MAX_WS_PAYLOAD_BYTES = 8192;
+const MAX_RX_BUFFER_BYTES = 32_768;
+const MAX_SOCKET_BACKPRESSURE_BYTES = 65_536;
 const WS_KEEPALIVE_INTERVAL_MS = 20_000;
 const WS_DEAD_PEER_TIMEOUT_MS = 45_000;
 
-const MIN_AUDIO_FRAME_BYTES = 23; // 1 (type) + 4 (seq) + 2 (sampleRate) + 16 (min ulaw)
-const MAX_AUDIO_FRAME_BYTES = 2055; // 1 (type) + 4 (seq) + 2 (sampleRate) + 2048 (max ulaw)
+const MIN_AUDIO_FRAME_BYTES = 23; // 1 (type) + 4 (seq) + 2 (sampleRate) + 16 (min audio)
+const MAX_AUDIO_FRAME_BYTES = 4103; // 1 (type) + 4 (seq) + 2 (sampleRate) + 4096 (max ulaw/pcm16)
 const MIN_SAMPLE_RATE = 8000;
 const MAX_SAMPLE_RATE = 48_000;
 const MAX_META_JSON_BYTES = 256;
@@ -45,6 +45,7 @@ export const KARAOKE_WS_MSG_AUDIO = 0x01;
 export const KARAOKE_WS_MSG_PING = 0x02;
 export const KARAOKE_WS_MSG_PONG = 0x03;
 export const KARAOKE_WS_MSG_META = 0x04;
+export const KARAOKE_WS_MSG_PCM16 = 0x05;
 
 interface WsPeer {
   readonly roomId: string;
@@ -182,7 +183,7 @@ export function attachKaraokeVoiceWs(server: FastifyInstance): () => void {
     if (payload.length === 0) return;
     const msgType = payload[0];
 
-    if (msgType === KARAOKE_WS_MSG_AUDIO) {
+    if (msgType === KARAOKE_WS_MSG_AUDIO || msgType === KARAOKE_WS_MSG_PCM16) {
       if (payload.length < MIN_AUDIO_FRAME_BYTES || payload.length > MAX_AUDIO_FRAME_BYTES) {
         return;
       }
@@ -193,7 +194,7 @@ export function attachKaraokeVoiceWs(server: FastifyInstance): () => void {
       const idLen = peer.peerIdBuf.length;
       const bodyLen = payload.length - 1;
       const outPayload = Buffer.allocUnsafe(2 + idLen + bodyLen);
-      outPayload[0] = KARAOKE_WS_MSG_AUDIO;
+      outPayload[0] = msgType;
       outPayload[1] = idLen;
       peer.peerIdBuf.copy(outPayload, 2);
       payload.copy(outPayload, 2 + idLen, 1);

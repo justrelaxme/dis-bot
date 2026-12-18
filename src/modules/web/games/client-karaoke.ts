@@ -180,13 +180,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '}' +
     '.gm-wave-canvas{' +
       'position:absolute;left:50%;top:43%;transform:translate(-50%,-50%) translateZ(0);' +
-      'width:min(540px,84vw);height:min(540px,84vw);pointer-events:none;z-index:1;will-change:transform' +
+      'width:min(580px,88vw);height:min(580px,88vw);pointer-events:none;z-index:1;will-change:transform' +
     '}' +
     '.gm-wave-fg{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;width:100%;max-width:600px}' +
     '.gm-wave-h1{' +
-      'margin:0 0 22px;font-family:var(--display);font-size:clamp(40px,5.2vw,68px);font-weight:900;' +
-      'letter-spacing:-0.028em;line-height:1.04;color:#ffdb4d;' +
-      'text-shadow:0 8px 36px rgba(0,0,0,0.55);user-select:none' +
+      'margin:0 0 24px;font-family:var(--body),"Manrope",system-ui,-apple-system,sans-serif;font-size:clamp(46px,5.6vw,74px);font-weight:900;' +
+      'letter-spacing:-0.04em;line-height:1.02;color:#ffdb4d;' +
+      'text-shadow:0 6px 28px rgba(0,0,0,0.45);user-select:none' +
     '}' +
     '.gm-wave-cover-wrap{' +
       'width:112px;height:112px;border-radius:14px;overflow:hidden;margin-bottom:22px;' +
@@ -536,21 +536,22 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'background:rgba(8,8,10,0.56);backdrop-filter:blur(4px);' +
       'font-family:var(--display);font-size:72px;font-weight:900;color:#ffdb4d;text-shadow:0 8px 32px rgba(0,0,0,0.65)' +
     '}' +
-    '.gm-stage-meta{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;width:100%;margin-bottom:14px}' +
-    '.gm-stage-title{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:18px;font-weight:800;color:#ffffff;line-height:1.25;max-width:100%}' +
+    '.gm-stage-meta{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;width:100%;margin-bottom:12px}' +
+    '.gm-stage-title{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:16px;font-weight:800;color:#ffffff;line-height:1.25;max-width:100%}' +
     '.gm-stage-title span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.gm-stage-artist{' +
-      'font-size:14px;font-weight:500;color:rgba(255,255,255,0.65);background:none;border:none;padding:0;cursor:pointer' +
+      'font-size:13.5px;font-weight:500;color:rgba(255,255,255,0.62);background:none;border:none;padding:0;cursor:pointer' +
     '}' +
     '.gm-stage-artist:hover{color:#ffffff;text-decoration:underline}' +
 
     /* Signature Razor-Thin Seekable Progress Bar (Screenshot 1!) */
     '.gm-seek-hit{width:100%;padding:8px 0;cursor:pointer}' +
-    '.gm-seek-track{position:relative;width:100%;height:3px;border-radius:999px;background:rgba(255,255,255,0.22);overflow:hidden;transition:height 0.14s ease}' +
-    '.gm-seek-hit:hover .gm-seek-track{height:6px}' +
+    '.gm-seek-track{position:relative;width:100%;height:3px;border-radius:999px;background:rgba(255,255,255,0.20);overflow:hidden;transition:height 0.14s ease}' +
+    '.gm-seek-hit:hover .gm-seek-track{height:5px}' +
     '.gm-seek-fill{height:100%;width:0%;border-radius:999px;background:#ffffff;pointer-events:none;transition:width 0.08s linear}' +
-    '.gm-stage-times{width:100%;display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:rgba(255,255,255,0.48);margin-top:2px}' +
-    '.gm-stage-ctrl{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap}' +
+    '.gm-stage-times{width:100%;display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:rgba(255,255,255,0.42);margin-top:1px}' +
+    '.gm-stage-ctrl{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;flex-wrap:wrap;opacity:0.42;transition:opacity 0.2s ease}' +
+    '.gm-stage-left:hover .gm-stage-ctrl,.gm-stage-ctrl:focus-within{opacity:1}' +
     '.gm-st-btn{' +
       'width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,0.10);color:#ffffff;' +
       'display:grid;place-items:center;cursor:pointer;transition:background 0.14s,transform 0.14s,color 0.14s' +
@@ -588,32 +589,31 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '.gm-lrow:hover{opacity:0.65}' +
     '.gm-lrow.is-past{opacity:0.20;transform:scale(0.96)}' +
     '.gm-lrow.is-active{opacity:1;transform:scale(1);padding:8px 14px}' +
-    '.gm-lrow.is-active.is-mine{text-shadow:0 0 28px rgba(255,219,77,0.32)}' +
-    '.gm-lrow.is-next-1{opacity:0.42;transform:scale(0.985)}' +
-    '.gm-lrow.is-next-1.is-soon{opacity:0.68}' +
-    '.gm-lrow.is-next-2{opacity:0.25;transform:scale(0.97)}' +
-    '.gm-lrow.is-next-3{opacity:0.14;transform:scale(0.96)}' +
-    '.gm-lrow.is-far{opacity:0.08;transform:scale(0.95)}' +
+    '.gm-lrow.is-active.is-mine{text-shadow:0 2px 18px rgba(0,0,0,0.22)}' +
+    '.gm-lrow.is-next-1{opacity:0.36;transform:scale(0.985)}' +
+    '.gm-lrow.is-next-1.is-soon{opacity:0.60}' +
+    '.gm-lrow.is-next-2{opacity:0.20;transform:scale(0.97)}' +
+    '.gm-lrow.is-next-3{opacity:0.11;transform:scale(0.96)}' +
+    '.gm-lrow.is-far{opacity:0.06;transform:scale(0.95)}' +
     '.gm-ltag{' +
-      'display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;font-weight:800;' +
-      'letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.72)' +
+      'display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;font-weight:700;' +
+      'letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.62)' +
     '}' +
     '.gm-ltag.mine{color:#ffdb4d}' +
     '.gm-ltag.chorus{color:#ffe675}' +
     '.gm-ltag-fx{padding:1px 7px;border-radius:999px;background:#ffdb4d;color:#08080a;font-size:9.5px;font-weight:900}' +
     '.gm-ltext{' +
-      'font-family:var(--display);font-size:clamp(22px,2.5vw,32px);font-weight:800;line-height:1.25;letter-spacing:-0.015em' +
+      'font-family:var(--body),"Manrope",system-ui,-apple-system,sans-serif;font-size:clamp(24px,2.7vw,34px);font-weight:800;line-height:1.22;letter-spacing:-0.024em' +
     '}' +
-    '.gm-lrow.is-active .gm-ltext{font-size:clamp(26px,3.1vw,42px);line-height:1.20}' +
-    '.kar-word{display:inline-block;margin:0 0.12em;color:inherit;transition:transform 0.1s ease}' +
-    '.gm-lrow.is-active .kar-word{color:rgba(255,255,255,0.44)}' +
+    '.gm-lrow.is-active .gm-ltext{font-size:clamp(28px,3.3vw,44px);line-height:1.18;font-weight:900;letter-spacing:-0.028em}' +
+    '.kar-word{display:inline-block;margin:0 0.11em;color:inherit;transition:transform 0.1s ease}' +
+    '.gm-lrow.is-active .kar-word{color:rgba(255,255,255,0.40)}' +
     '.gm-lrow.is-active .kar-word.sweeping{' +
-      'background-image:linear-gradient(90deg,#ffffff 0%,#fff6cc max(0%,calc(var(--wfill,0%) - 5%)),#ffffff var(--wfill,0%),rgba(255,255,255,0.44) calc(var(--wfill,0%) + 1.5%));' +
-      '-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;' +
-      'transform:translateY(-1px)' +
+      'background-image:linear-gradient(90deg,#ffffff 0%,#ffffff var(--wfill,0%),rgba(255,255,255,0.40) calc(var(--wfill,0%) + 1.5%));' +
+      '-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent' +
     '}' +
     '.gm-lrow.is-active .kar-word.done{color:#ffffff}' +
-    '.gm-lrow.is-active.is-mine .kar-word.done{color:#fff9db}' +
+    '.gm-lrow.is-active.is-mine .kar-word.done{color:#ffffff}' +
     '.gm-prompter-empty{height:100%;display:grid;place-items:center;text-align:center;font-family:var(--display);font-size:clamp(20px,2.6vw,30px);font-weight:800;color:rgba(255,255,255,0.72)}' +
     '.gm-prompter-finale{margin-top:14px;font-family:var(--display);font-size:24px;font-weight:800;color:#ffdb4d;opacity:0.16;transition:opacity 0.35s}' +
     '.gm-prompter-finale.is-active{opacity:1}' +
@@ -1809,6 +1809,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     relayWorkletNode: null,
     relayWorkletUrl: '',
     relayWorkletLoadedCtx: null,
+    relayConnectedTap: null,
     relayStartSeq: 0,
     relaySilentGain: null,
     relayBuf: [],
@@ -1817,6 +1818,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     relaySilentRun: 0,
     relayEvalTimer: null,
     relayMasterGain: null,
+    relayPlayerNode: null,
+    relayPlayerUrl: '',
+    relayPlayerLoadedCtx: null,
+    relayPlayerLoading: false,
+    relayPlayerScript: null,
+    relayPlayerPeers: {},
+    relayPendingFrames: [],
     relayPlayHeads: {},
     relayPeerState: {},
     relayLastRxAt: {},
@@ -2192,8 +2200,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
     if (rtc.fxComp) {
       try {
-        rtc.fxComp.threshold.setTargetAtTime(fx === 'radio' ? -24 : -18, now, 0.02);
-        rtc.fxComp.ratio.setTargetAtTime(fx === 'radio' ? 8 : 4, now, 0.02);
+        rtc.fxComp.threshold.setTargetAtTime(fx === 'radio' ? -24 : (fx === 'clean' ? -6 : -16), now, 0.02);
+        rtc.fxComp.ratio.setTargetAtTime(fx === 'radio' ? 8 : (fx === 'clean' ? 1.5 : 3.5), now, 0.02);
       } catch (e) {}
     }
 
@@ -2204,6 +2212,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     updateMicRoutingGains();
+    rebindVoiceRelayTap();
   }
 
   function setVoiceFx(fxId, opts) {
@@ -2485,48 +2494,100 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
-  // ── Clean 40ms/60ms Binary Voice Relay (Persistent WSS + HTTP/2 Fallback + Adaptive NetEQ & Soft PLC) ──
+  // ── Studio-Grade Continuous 20ms 24kHz 16-bit PCM Binary Voice Relay + Continuous Lock-Free Ring-Buffer Player ──
+  // Zero 25Hz fade-chopping, real 2-pole Butterworth anti-aliasing lowpass, zero μ-law noise over WSS, smooth ±0.6% NetEQ drift sync!
   var KAR_ULAW_WORKLET_CODE =
     'class KarUlawRelayProcessor extends AudioWorkletProcessor{' +
       'constructor(){' +
-        'super();this.ratio=sampleRate/16000;this.phase=0;this.chunkSize=960;this.buf=new Float32Array(960);this.pos=0;this.silentRun=0;' +
+        'super();' +
+        'this.mode="pcm16";' +
+        'this.targetSr=24000;' +
+        'this.chunkSize=480;' +
+        'this.ratio=sampleRate/24000;' +
+        'this.phase=0;' +
+        'this.buf=new Float32Array(1024);' +
+        'this.pos=0;' +
+        'this.silentRun=0;' +
+        'this.b0=1;this.b1=0;this.b2=0;this.a1=0;this.a2=0;' +
+        'this.x1=0;this.x2=0;this.y1=0;this.y2=0;' +
+        'this.updateFilter(9200);' +
         'var self=this;' +
         'this.port.onmessage=function(e){' +
-          'var d=e&&e.data;if(d&&typeof d.chunkSamples==="number"){' +
-            'var next=Math.max(320,Math.min(960,Math.round(d.chunkSamples)));' +
-            'self.chunkSize=next;' +
+          'var d=e&&e.data;if(!d)return;' +
+          'if(d.mode==="pcm16"||d.mode==="ulaw"){' +
+            'self.mode=d.mode;' +
+            'self.targetSr=d.mode==="pcm16"?24000:16000;' +
+            'self.ratio=sampleRate/self.targetSr;' +
+            'self.updateFilter(d.mode==="pcm16"?9200:6800);' +
+          '}' +
+          'if(typeof d.chunkSamples==="number"){' +
+            'self.chunkSize=Math.max(240,Math.min(960,Math.round(d.chunkSamples)));' +
           '}' +
         '};' +
+      '}' +
+      'updateFilter(fc){' +
+        'var f=Math.min(fc,sampleRate*0.44);' +
+        'var K=Math.tan(Math.PI*f/sampleRate);' +
+        'var norm=1/(1+Math.SQRT2*K+K*K);' +
+        'this.b0=K*K*norm;this.b1=2*this.b0;this.b2=this.b0;' +
+        'this.a1=2*(K*K-1)*norm;this.a2=(1-Math.SQRT2*K+K*K)*norm;' +
       '}' +
       'process(inputs){' +
         'var ch=inputs&&inputs[0]&&inputs[0][0];' +
         'if(!ch||!ch.length)return true;' +
         'var len=ch.length;' +
+        'var flt=new Float32Array(len);' +
+        'var b0=this.b0,b1=this.b1,b2=this.b2,a1=this.a1,a2=this.a2;' +
+        'var x1=this.x1,x2=this.x2,y1=this.y1,y2=this.y2;' +
+        'for(var k=0;k<len;k++){' +
+          'var x0=ch[k]||0;' +
+          'var y0=b0*x0+b1*x1+b2*x2-a1*y1-a2*y2;' +
+          'x2=x1;x1=x0;y2=y1;y1=y0;' +
+          'flt[k]=y0;' +
+        '}' +
+        'this.x1=x1;this.x2=x2;this.y1=y1;this.y2=y2;' +
         'while(this.phase<len){' +
           'var i0=Math.floor(this.phase);' +
           'var f=this.phase-i0;' +
-          'var s0=ch[i0]||0;' +
-          'var s1=ch[i0+1<len?i0+1:len-1]||s0;' +
+          'var s0=flt[i0]||0;' +
+          'var s1=flt[i0+1<len?i0+1:len-1]||s0;' +
           'this.buf[this.pos++]=s0+(s1-s0)*f;' +
           'this.phase+=this.ratio;' +
           'if(this.pos>=this.chunkSize){' +
             'var csz=this.pos;' +
-            'var sumSq=0;var out=new Uint8Array(csz);' +
-            'for(var i=0;i<csz;i++){' +
-              'var v=this.buf[i];sumSq+=v*v;' +
-              'var s=v<-1?-1:(v>1?1:v);' +
-              'var pcm=Math.round(s*32767);var sign=0;' +
-              'if(pcm<0){sign=128;pcm=-pcm;}' +
-              'if(pcm>32635)pcm=32635;' +
-              'pcm+=132;var exp=7;' +
-              'for(var mask=16384;(pcm&mask)===0&&exp>0;mask>>=1){exp--;}' +
-              'var mant=(pcm>>(exp+3))&15;' +
-              'out[i]=(~(sign|(exp<<4)|mant))&255;' +
-            '}' +
-            'this.pos=0;' +
+            'var sumSq=0;' +
+            'for(var q=0;q<csz;q++){var vq=this.buf[q];sumSq+=vq*vq;}' +
             'var rms=Math.sqrt(sumSq/csz);' +
-            'if(rms<0.0035){this.silentRun+=1;if(this.silentRun<=3){this.port.postMessage(out.buffer,[out.buffer]);}}' +
-            'else{this.silentRun=0;this.port.postMessage(out.buffer,[out.buffer]);}' +
+            'this.pos=0;' +
+            'if(rms<0.0014){' +
+              'this.silentRun+=1;' +
+              'if(this.silentRun>25)continue;' +
+            '}else{' +
+              'this.silentRun=0;' +
+            '}' +
+            'if(this.mode==="pcm16"){' +
+              'var out16=new Int16Array(csz);' +
+              'for(var i=0;i<csz;i++){' +
+                'var v=this.buf[i];' +
+                'if(v<-1)v=-1;else if(v>1)v=1;' +
+                'out16[i]=Math.round(v*32767);' +
+              '}' +
+              'this.port.postMessage({mode:"pcm16",sr:this.targetSr,buf:out16.buffer},[out16.buffer]);' +
+            '}else{' +
+              'var out8=new Uint8Array(csz);' +
+              'for(var j=0;j<csz;j++){' +
+                'var vj=this.buf[j];' +
+                'var s=vj<-1?-1:(vj>1?1:vj);' +
+                'var pcm=Math.round(s*32767);var sign=0;' +
+                'if(pcm<0){sign=128;pcm=-pcm;}' +
+                'if(pcm>32635)pcm=32635;' +
+                'pcm+=132;var exp=7;' +
+                'for(var mask=16384;(pcm&mask)===0&&exp>0;mask>>=1){exp--;}' +
+                'var mant=(pcm>>(exp+3))&15;' +
+                'out8[j]=(~(sign|(exp<<4)|mant))&255;' +
+              '}' +
+              'this.port.postMessage({mode:"ulaw",sr:this.targetSr,buf:out8.buffer},[out8.buffer]);' +
+            '}' +
           '}' +
         '}' +
         'this.phase-=len;' +
@@ -2534,6 +2595,95 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       '}' +
     '}' +
     'registerProcessor("kar-ulaw-relay",KarUlawRelayProcessor);';
+
+  var KAR_RELAY_PLAYER_WORKLET_CODE =
+    'class KarRelayPlayerProcessor extends AudioWorkletProcessor{' +
+      'constructor(){' +
+        'super();' +
+        'this.peers=Object.create(null);' +
+        'var self=this;' +
+        'this.port.onmessage=function(e){' +
+          'var d=e&&e.data;if(!d)return;' +
+          'if(d.cmd==="clear"){' +
+            'if(d.peerId&&self.peers[d.peerId])delete self.peers[d.peerId];' +
+            'else if(!d.peerId)self.peers=Object.create(null);' +
+            'return;' +
+          '}' +
+          'if(d.cmd==="push"&&d.peerId&&d.samples){' +
+            'var pid=d.peerId;' +
+            'var arr=new Float32Array(d.samples);' +
+            'var sr=Math.max(8000,Math.min(48000,d.sr||24000));' +
+            'var targetMs=Math.max(40,Math.min(260,d.targetMs||80));' +
+            'var p=self.peers[pid];' +
+            'if(!p){' +
+              'p={ring:new Float32Array(32768),w:0,r:0,frac:0,srcSr:sr,targetSamples:Math.round((targetMs/1000)*sr),playing:false,fadeGain:0,lastSample:0,idleBlocks:0};' +
+              'self.peers[pid]=p;' +
+            '}' +
+            'p.srcSr=sr;' +
+            'p.targetSamples=Math.max(Math.round(sr*0.035),Math.min(Math.round(sr*0.32),Math.round((targetMs/1000)*sr)));' +
+            'p.idleBlocks=0;' +
+            'var avail=p.w-p.r;' +
+            'var maxKeep=p.targetSamples+Math.round(sr*0.24);' +
+            'if(avail>maxKeep){p.r=p.w-p.targetSamples;p.frac=0;}' +
+            'for(var i=0;i<arr.length;i++){' +
+              'p.ring[p.w&32767]=arr[i];' +
+              'p.w+=1;' +
+            '}' +
+            'if(p.w-p.r>30000){p.r=p.w-p.targetSamples;p.frac=0;}' +
+          '}' +
+        '};' +
+      '}' +
+      'process(inputs,outputs){' +
+        'var out=outputs&&outputs[0]&&outputs[0][0];' +
+        'if(!out)return true;' +
+        'var n=out.length;' +
+        'for(var z=0;z<n;z++)out[z]=0;' +
+        'var fadeInc=1/Math.max(1,Math.round(sampleRate*0.006));' +
+        'var keys=Object.keys(this.peers);' +
+        'for(var k=0;k<keys.length;k++){' +
+          'var pid=keys[k];var p=this.peers[pid];if(!p)continue;' +
+          'var avail=p.w-p.r;' +
+          'if(!p.playing){' +
+            'if(avail>=p.targetSamples){p.playing=true;p.fadeGain=0;}' +
+            'else{' +
+              'if(Math.abs(p.lastSample)>0.0001){' +
+                'for(var d0=0;d0<n;d0++){p.lastSample*=0.955;out[d0]+=p.lastSample;}' +
+              '}else{p.idleBlocks+=1;if(p.idleBlocks>1200)delete this.peers[pid];}' +
+              'continue;' +
+            '}' +
+          '}' +
+          'var baseStep=p.srcSr/sampleRate;' +
+          'var step=baseStep;' +
+          'if(avail>p.targetSamples+p.srcSr*0.065)step=baseStep*1.006;' +
+          'else if(avail<p.targetSamples*0.42)step=baseStep*0.994;' +
+          'for(var i=0;i<n;i++){' +
+            'if(p.r+2<p.w){' +
+              'var s0=p.ring[p.r&32767];' +
+              'var s1=p.ring[(p.r+1)&32767];' +
+              'var val=s0+(s1-s0)*p.frac;' +
+              'if(p.fadeGain<1){p.fadeGain=Math.min(1,p.fadeGain+fadeInc);val*=p.fadeGain;}' +
+              'p.lastSample=val;' +
+              'out[i]+=val;' +
+              'p.frac+=step;' +
+              'var adv=Math.floor(p.frac);' +
+              'if(adv>0){p.r+=adv;p.frac-=adv;}' +
+            '}else{' +
+              'p.lastSample*=0.955;' +
+              'out[i]+=p.lastSample;' +
+              'if(Math.abs(p.lastSample)<0.0002){p.lastSample=0;p.playing=false;}' +
+            '}' +
+          '}' +
+        '}' +
+        'for(var m=0;m<n;m++){' +
+          'var v=out[m];' +
+          'if(v>0.96)out[m]=0.96+(v-0.96)*0.15;' +
+          'else if(v<-0.96)out[m]=-0.96+(v+0.96)*0.15;' +
+          'if(out[m]>0.995)out[m]=0.995;else if(out[m]<-0.995)out[m]=-0.995;' +
+        '}' +
+        'return true;' +
+      '}' +
+    '}' +
+    'registerProcessor("kar-relay-player",KarRelayPlayerProcessor);';
 
   function utf8Encode(str) {
     var s = String(str || '');
@@ -2556,10 +2706,31 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     try { return decodeURIComponent(escape(bin)); } catch (e2) { return bin; }
   }
 
+  function getRelayTapNode() {
+    var needFx = rtc.reverbOn || rtc.autoGateOn || rtc.voiceFx !== 'clean';
+    return needFx ? (rtc.micMixBus || rtc.micGateGain) : (rtc.micGateGain || rtc.micMixBus);
+  }
+
+  function rebindVoiceRelayTap() {
+    var sink = rtc.relayWorkletNode || rtc.relayProc;
+    if (!sink || !rtc.relaySending) return;
+    var desired = getRelayTapNode();
+    if (!desired || desired === rtc.relayConnectedTap) return;
+    try { if (rtc.relayConnectedTap) rtc.relayConnectedTap.disconnect(sink); } catch (e) {}
+    try {
+      desired.connect(sink);
+      rtc.relayConnectedTap = desired;
+    } catch (e2) {}
+  }
+
   function syncRelayWorkletChunkSize() {
     if (!rtc.relayWorkletNode || !rtc.relayWorkletNode.port) return;
     try {
-      rtc.relayWorkletNode.port.postMessage({ chunkSamples: rtc.wsReady ? 640 : 960 });
+      if (rtc.wsReady) {
+        rtc.relayWorkletNode.port.postMessage({ mode: 'pcm16', chunkSamples: 480 });
+      } else {
+        rtc.relayWorkletNode.port.postMessage({ mode: 'ulaw', chunkSamples: 960 });
+      }
     } catch (e) {}
   }
 
@@ -2723,7 +2894,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       rtc.wsReconnectDelay = 1500;
       rtc.lastSentMetaSig = '';
       syncRelayWorkletChunkSize();
+      // Rapid 3-ping burst to lock sub-5ms server clock & live RTT immediately on connect
       sendVoiceWsPing();
+      setTimeout(sendVoiceWsPing, 160);
+      setTimeout(sendVoiceWsPing, 340);
       sendVoiceWsMeta(true);
       if (rtc.wsPingTimer) clearInterval(rtc.wsPingTimer);
       rtc.wsPingTimer = setInterval(sendVoiceWsPing, 2500);
@@ -2764,7 +2938,21 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         return;
       }
 
-      // 0x01 Binary Audio: [0x01][1B peerIdLen][peerId UTF-8][uint32BE seq][uint16BE sampleRate][ulaw Uint8Array]
+      // 0x05 HD 24kHz 16-bit Linear PCM Audio: [0x05][1B peerIdLen][peerId UTF-8][uint32BE seq][uint16BE sampleRate][Int16LE]
+      if (type === 0x05 && buf.byteLength >= 10) {
+        var pidLen5 = view.getUint8(1);
+        var hdrLen5 = 8 + pidLen5;
+        if (pidLen5 > 0 && buf.byteLength > hdrLen5) {
+          var fromPeerId5 = utf8Decode(new Uint8Array(buf, 2, pidLen5));
+          var seq5 = view.getUint32(2 + pidLen5, false);
+          var sr5 = view.getUint16(6 + pidLen5, false);
+          var rawBytes5 = new Uint8Array(buf, hdrLen5);
+          playRelayAudioPcm16(fromPeerId5, seq5, sr5, rawBytes5);
+        }
+        return;
+      }
+
+      // 0x01 Binary Audio (ulaw8 fallback): [0x01][1B peerIdLen][peerId UTF-8][uint32BE seq][uint16BE sampleRate][ulaw Uint8Array]
       if (type === 0x01 && buf.byteLength >= 10) {
         var pidLen = view.getUint8(1);
         var hdrLen = 8 + pidLen;
@@ -2828,33 +3016,35 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     return false;
   }
 
-  function sendRelayChunk(ulawBytes, targetSr) {
+  function sendRelayChunk(payloadBytes, targetSr, mode) {
     var forceWss = rtc.serverProfile === 'wss';
     if (!rtc.micEnabled || rtc.micMuted) return;
     if (!rtc.relaySending && !forceWss) return;
     if (!forceWss && !hasPeerNeedingRelay()) return;
     if (rtc.autoGateOn && !rtc.autoGateOpen) return;
-    if (!ulawBytes || !ulawBytes.length) return;
+    if (!payloadBytes || !payloadBytes.length) return;
 
-    var sr = Math.max(8000, Math.min(48000, Number(targetSr) || 16000));
+    var isPcm16 = mode === 'pcm16';
+    var sr = Math.max(8000, Math.min(48000, Number(targetSr) || (isPcm16 ? 24000 : 16000)));
 
-    // Primary ultra-low-latency path: Persistent Binary WebSocket (0x01)
+    // Primary ultra-low-latency studio path: Persistent Binary WebSocket (0x05 = 24kHz PCM16, 0x01 = ulaw)
     if (rtc.wsReady && rtc.ws && rtc.ws.readyState === 1) {
-      if (rtc.ws.bufferedAmount > 24576) return;
+      if (rtc.ws.bufferedAmount > 32768) return;
       rtc.relaySeq += 1;
       try {
-        var packet = new Uint8Array(7 + ulawBytes.length);
+        var packet = new Uint8Array(7 + payloadBytes.length);
         var view = new DataView(packet.buffer);
-        view.setUint8(0, 0x01);
+        view.setUint8(0, isPcm16 ? 0x05 : 0x01);
         view.setUint32(1, rtc.relaySeq >>> 0, false);
         view.setUint16(5, sr, false);
-        packet.set(ulawBytes, 7);
+        packet.set(payloadBytes, 7);
         rtc.ws.send(packet.buffer);
         return;
       } catch (e) {}
     }
 
-    // Automatic HTTP/2 binary relay fallback (/rtc-audio-bin with relayInFlight < 8)
+    // Automatic HTTP/2 binary relay fallback (/rtc-audio-bin expects ulaw8)
+    if (isPcm16) return;
     if (!rtc.sseReady || rtc.relayInFlight >= 8) return;
     var roomId = API.boot && API.boot.roomId;
     var meId = API.me().playerId;
@@ -2870,7 +3060,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       {
         method: 'POST',
         headers: { 'content-type': 'application/octet-stream' },
-        body: ulawBytes,
+        body: payloadBytes,
       }
     ).then(releaseSlot, releaseSlot);
   }
@@ -2881,6 +3071,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     rtc.relayBuf = [];
     rtc.relayInFlight = 0;
     rtc.relaySilentRun = 0;
+    if (rtc.relayConnectedTap && (rtc.relayWorkletNode || rtc.relayProc)) {
+      try { rtc.relayConnectedTap.disconnect(rtc.relayWorkletNode || rtc.relayProc); } catch (e) {}
+    }
+    rtc.relayConnectedTap = null;
     if (rtc.relayWorkletNode) {
       try {
         if (rtc.relayWorkletNode.port) rtc.relayWorkletNode.port.onmessage = null;
@@ -2899,16 +3093,15 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function startVoiceRelayScriptFallback(ctx, startSeq) {
-    var tapNode = rtc.micMixBus || rtc.micGateGain;
+    var tapNode = getRelayTapNode();
     if (!rtc.relaySending || startSeq !== rtc.relayStartSeq || !rtc.micEnabled || !tapNode) return;
     if (!ctx || typeof ctx.createScriptProcessor !== 'function') {
       stopVoiceRelaySender();
       return;
     }
-    var TARGET_SR = 16000;
     var srcRate = ctx.sampleRate || 48000;
-    var ratio = srcRate / TARGET_SR;
     var phase = 0;
+    var lp = 0;
 
     try {
       var proc = ctx.createScriptProcessor(1024, 1, 1);
@@ -2918,6 +3111,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       proc.connect(silent);
       silent.connect(ctx.destination);
       rtc.relayProc = proc;
+      rtc.relayConnectedTap = tapNode;
       rtc.relaySilentGain = silent;
       rtc.relayBuf = [];
       rtc.relaySilentRun = 0;
@@ -2925,14 +3119,23 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       proc.onaudioprocess = function (ev) {
         if (!rtc.relaySending || !rtc.micEnabled || rtc.micMuted || (!rtc.wsReady && !rtc.sseReady)) return;
         if (rtc.autoGateOn && !rtc.autoGateOpen) return;
-        var chunkSamples = rtc.wsReady ? 640 : 960;
+        var usePcm16 = Boolean(rtc.wsReady);
+        var targetSr = usePcm16 ? 24000 : 16000;
+        var chunkSamples = usePcm16 ? 480 : 960;
+        var ratio = srcRate / targetSr;
+        var alpha = usePcm16 ? 0.65 : 0.48;
         var input = ev.inputBuffer.getChannelData(0);
         var inLen = input.length;
+        var flt = new Float32Array(inLen);
+        for (var k = 0; k < inLen; k++) {
+          lp = lp + alpha * ((input[k] || 0) - lp);
+          flt[k] = lp;
+        }
         while (phase < inLen) {
           var idx0 = Math.floor(phase);
           var frac = phase - idx0;
-          var s0 = input[idx0] || 0;
-          var s1 = input[Math.min(idx0 + 1, inLen - 1)] || s0;
+          var s0 = flt[idx0] || 0;
+          var s1 = flt[Math.min(idx0 + 1, inLen - 1)] || s0;
           rtc.relayBuf.push(s0 + (s1 - s0) * frac);
           phase += ratio;
         }
@@ -2944,22 +3147,33 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
         while (rtc.relayBuf.length >= chunkSamples) {
           var frame = rtc.relayBuf.splice(0, chunkSamples);
-          if (!rtc.wsReady && rtc.relayInFlight >= 8) break;
+          if (!usePcm16 && rtc.relayInFlight >= 8) break;
           var sumSq = 0;
-          var encoded = new Uint8Array(chunkSamples);
           for (var i = 0; i < chunkSamples; i++) {
-            var v = frame[i] || 0;
-            sumSq += v * v;
-            encoded[i] = encodeUlawSample(v);
+            var v0 = frame[i] || 0;
+            sumSq += v0 * v0;
           }
           var rms = Math.sqrt(sumSq / chunkSamples);
-          if (rms < 0.0035) {
+          if (rms < 0.0014) {
             rtc.relaySilentRun += 1;
-            if (rtc.relaySilentRun > 3) continue;
+            if (rtc.relaySilentRun > 25) continue;
           } else {
             rtc.relaySilentRun = 0;
           }
-          sendRelayChunk(encoded, TARGET_SR);
+          if (usePcm16) {
+            var pcm16 = new Int16Array(chunkSamples);
+            for (var p = 0; p < chunkSamples; p++) {
+              var vp = frame[p] || 0;
+              if (vp < -1) vp = -1;
+              else if (vp > 1) vp = 1;
+              pcm16[p] = Math.round(vp * 32767);
+            }
+            sendRelayChunk(new Uint8Array(pcm16.buffer), targetSr, 'pcm16');
+          } else {
+            var encoded = new Uint8Array(chunkSamples);
+            for (var u = 0; u < chunkSamples; u++) encoded[u] = encodeUlawSample(frame[u] || 0);
+            sendRelayChunk(encoded, targetSr, 'ulaw');
+          }
         }
       };
       refreshVoiceUiBadges();
@@ -2969,7 +3183,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function startVoiceRelaySender() {
-    var tapNode = rtc.micMixBus || rtc.micGateGain;
+    var tapNode = getRelayTapNode();
     if (rtc.relaySending || !rtc.micEnabled || !tapNode) return;
     var ctx = getAudioCtx();
     if (!ctx) return;
@@ -2997,7 +3211,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     var mountWorklet = function () {
-      var curTap = rtc.micMixBus || rtc.micGateGain;
+      var curTap = getRelayTapNode();
       if (!rtc.relaySending || mySeq !== rtc.relayStartSeq || !rtc.micEnabled || !curTap) return;
       try {
         var node = new window.AudioWorkletNode(ctx, 'kar-ulaw-relay', {
@@ -3009,13 +3223,19 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         silent.gain.value = 0.0;
         node.port.onmessage = function (ev) {
           if (!rtc.relaySending || mySeq !== rtc.relayStartSeq) return;
-          var ab = ev && ev.data;
-          if (ab) sendRelayChunk(new Uint8Array(ab), 16000);
+          var msg = ev && ev.data;
+          if (!msg) return;
+          if (msg.buf) {
+            sendRelayChunk(new Uint8Array(msg.buf), msg.sr || 24000, msg.mode || 'pcm16');
+          } else if (msg instanceof ArrayBuffer) {
+            sendRelayChunk(new Uint8Array(msg), 16000, 'ulaw');
+          }
         };
         curTap.connect(node);
         node.connect(silent);
         silent.connect(ctx.destination);
         rtc.relayWorkletNode = node;
+        rtc.relayConnectedTap = curTap;
         rtc.relaySilentGain = silent;
         syncRelayWorkletChunkSize();
         refreshVoiceUiBadges();
@@ -3045,17 +3265,162 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
-  function computeNetEqCushionSec(jitterMs) {
-    if (rtc.jitterProfile === 'ultra') return 0.035;
-    if (rtc.jitterProfile === 'balanced') return 0.065;
-    if (rtc.jitterProfile === 'stable') return 0.130;
-    return Math.max(0.045, Math.min(0.160, 0.045 + ((jitterMs || 0) * 2.2) / 1000));
+  function computeNetEqCushionMs(jitterMs) {
+    if (rtc.jitterProfile === 'ultra') return 50;
+    if (rtc.jitterProfile === 'balanced') return 90;
+    if (rtc.jitterProfile === 'stable') return 155;
+    var rttExtra = (rtc.wsRttMs !== null && rtc.wsRttMs > 120) ? 28 : 0;
+    return Math.round(Math.max(60, Math.min(185, 62 + (jitterMs || 0) * 2.2 + rttExtra)));
   }
 
-  function playRelayAudioBinary(fromPeerId, seqNum, sampleRate, ulawBytes) {
+  function clearRelayPeerBuffer(peerId) {
+    if (peerId && rtc.relayPeerState[peerId]) {
+      rtc.relayPeerState[peerId].lastSeq = 0;
+    }
+    if (peerId && rtc.relayPlayerPeers[peerId]) {
+      delete rtc.relayPlayerPeers[peerId];
+    }
+    if (rtc.relayPlayerNode && rtc.relayPlayerNode.port) {
+      try { rtc.relayPlayerNode.port.postMessage({ cmd: 'clear', peerId: peerId || '' }); } catch (e) {}
+    }
+  }
+
+  function ensureRelayPlayerScriptFallback(ctx) {
+    if (rtc.relayPlayerScript || !ctx || typeof ctx.createScriptProcessor !== 'function') return;
+    try {
+      var sp = ctx.createScriptProcessor(512, 0, 1);
+      var outRate = ctx.sampleRate || 48000;
+      var fadeInc = 1 / Math.max(1, Math.round(outRate * 0.006));
+      sp.onaudioprocess = function (ev) {
+        var out = ev.outputBuffer.getChannelData(0);
+        var n = out.length;
+        for (var z = 0; z < n; z++) out[z] = 0;
+        var keys = Object.keys(rtc.relayPlayerPeers);
+        for (var k = 0; k < keys.length; k++) {
+          var pid = keys[k];
+          var p = rtc.relayPlayerPeers[pid];
+          if (!p) continue;
+          var avail = p.w - p.r;
+          if (!p.playing) {
+            if (avail >= p.targetSamples) {
+              p.playing = true;
+              p.fadeGain = 0;
+            } else {
+              if (Math.abs(p.lastSample) > 0.0001) {
+                for (var d0 = 0; d0 < n; d0++) { p.lastSample *= 0.955; out[d0] += p.lastSample; }
+              }
+              continue;
+            }
+          }
+          var baseStep = p.srcSr / outRate;
+          var step = baseStep;
+          if (avail > p.targetSamples + p.srcSr * 0.065) step = baseStep * 1.006;
+          else if (avail < p.targetSamples * 0.42) step = baseStep * 0.994;
+          for (var i = 0; i < n; i++) {
+            if (p.r + 2 < p.w) {
+              var s0 = p.ring[p.r & 32767];
+              var s1 = p.ring[(p.r + 1) & 32767];
+              var val = s0 + (s1 - s0) * p.frac;
+              if (p.fadeGain < 1) { p.fadeGain = Math.min(1, p.fadeGain + fadeInc); val *= p.fadeGain; }
+              p.lastSample = val;
+              out[i] += val;
+              p.frac += step;
+              var adv = Math.floor(p.frac);
+              if (adv > 0) { p.r += adv; p.frac -= adv; }
+            } else {
+              p.lastSample *= 0.955;
+              out[i] += p.lastSample;
+              if (Math.abs(p.lastSample) < 0.0002) { p.lastSample = 0; p.playing = false; }
+            }
+          }
+        }
+        for (var m = 0; m < n; m++) {
+          if (out[m] > 0.98) out[m] = 0.98;
+          else if (out[m] < -0.98) out[m] = -0.98;
+        }
+      };
+      sp.connect(rtc.relayMasterGain);
+      rtc.relayPlayerScript = sp;
+    } catch (e) {}
+  }
+
+  function ensureRelayPlayerReady(ctx) {
+    if (!ctx) return;
+    if (!rtc.relayMasterGain) {
+      rtc.relayMasterGain = ctx.createGain();
+      rtc.relayMasterGain.gain.value = stageState.voicesVolume;
+      rtc.relayMasterGain.connect(ctx.destination);
+    }
+    if (rtc.relayPlayerNode && rtc.relayPlayerLoadedCtx === ctx) return;
+    if (rtc.relayPlayerScript) return;
+    if (rtc.relayPlayerLoading) return;
+
+    var canWorklet = Boolean(
+      ctx.audioWorklet &&
+      typeof ctx.audioWorklet.addModule === 'function' &&
+      typeof window.AudioWorkletNode === 'function' &&
+      typeof window.Blob === 'function' &&
+      typeof URL !== 'undefined' &&
+      typeof URL.createObjectURL === 'function'
+    );
+    if (!canWorklet) {
+      ensureRelayPlayerScriptFallback(ctx);
+      return;
+    }
+
+    var mountPlayer = function () {
+      try {
+        var node = new window.AudioWorkletNode(ctx, 'kar-relay-player', {
+          numberOfInputs: 0,
+          numberOfOutputs: 1,
+          outputChannelCount: [1],
+        });
+        node.connect(rtc.relayMasterGain);
+        rtc.relayPlayerNode = node;
+        rtc.relayPlayerLoadedCtx = ctx;
+        rtc.relayPlayerLoading = false;
+        if (rtc.relayPendingFrames.length) {
+          var queued = rtc.relayPendingFrames.splice(0, rtc.relayPendingFrames.length);
+          for (var i = 0; i < queued.length; i++) {
+            var qf = queued[i];
+            try {
+              node.port.postMessage({ cmd: 'push', peerId: qf.peerId, sr: qf.sr, targetMs: qf.targetMs, samples: qf.samples.buffer }, [qf.samples.buffer]);
+            } catch (e) {}
+          }
+        }
+      } catch (e) {
+        rtc.relayPlayerLoading = false;
+        ensureRelayPlayerScriptFallback(ctx);
+      }
+    };
+
+    if (rtc.relayPlayerLoadedCtx === ctx) {
+      mountPlayer();
+      return;
+    }
+
+    rtc.relayPlayerLoading = true;
+    try {
+      if (!rtc.relayPlayerUrl) {
+        var blob = new window.Blob([KAR_RELAY_PLAYER_WORKLET_CODE], { type: 'application/javascript' });
+        rtc.relayPlayerUrl = URL.createObjectURL(blob);
+      }
+      ctx.audioWorklet.addModule(rtc.relayPlayerUrl).then(function () {
+        mountPlayer();
+      }).catch(function () {
+        rtc.relayPlayerLoading = false;
+        ensureRelayPlayerScriptFallback(ctx);
+      });
+    } catch (e) {
+      rtc.relayPlayerLoading = false;
+      ensureRelayPlayerScriptFallback(ctx);
+    }
+  }
+
+  function pushRelaySamplesToPlayer(fromPeerId, seqNum, sampleRate, samplesFloat) {
     var meId = API.me().playerId;
     var fromId = String(fromPeerId || '');
-    if (!fromId || fromId === meId || !ulawBytes || !ulawBytes.length) return;
+    if (!fromId || fromId === meId || !samplesFloat || !samplesFloat.length) return;
 
     // If direct WebRTC P2P/TURN is already connected, actively playing, and unmuted for this peer (and not forced WSS), skip relay to prevent echo
     if (rtc.serverProfile !== 'wss') {
@@ -3068,6 +3433,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         !peerEntry.audioEl.paused &&
         !rtc.autoplayBlocked
       ) {
+        clearRelayPeerBuffer(fromId);
         return;
       }
     }
@@ -3086,93 +3452,86 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       }
     }
 
+    ensureRelayPlayerReady(ctx);
+
     try {
       var st = rtc.relayPeerState[fromId];
       if (!st) {
-        st = { lastSeq: 0, lastArrivalMs: 0, jitterMs: 10, nextTime: 0, lastTail: null };
+        st = { lastSeq: 0, lastArrivalMs: 0, jitterMs: 8 };
         rtc.relayPeerState[fromId] = st;
       }
 
       var seq = typeof seqNum === 'number' && isFinite(seqNum) ? seqNum : 0;
-      if (seq > 0 && st.lastSeq > 0 && seq <= st.lastSeq && st.lastSeq - seq < 40) {
+      if (seq > 0 && st.lastSeq > 0 && seq <= st.lastSeq && st.lastSeq - seq < 60) {
         return;
       }
       if (seq > 0) st.lastSeq = seq;
 
-      var sr = Math.max(8000, Math.min(48000, Number(sampleRate) || 16000));
-      var len = ulawBytes.length;
+      var sr = Math.max(8000, Math.min(48000, Number(sampleRate) || 24000));
+      var len = samplesFloat.length;
       var expectedChunkMs = (len / sr) * 1000;
       var arrivalMs = performance.now();
       if (st.lastArrivalMs > 0) {
         var delta = arrivalMs - st.lastArrivalMs;
-        if (delta < 500) {
-          st.jitterMs = st.jitterMs * 0.8 + Math.min(180, Math.abs(delta - expectedChunkMs)) * 0.2;
+        if (delta < 450) {
+          st.jitterMs = st.jitterMs * 0.82 + Math.min(140, Math.abs(delta - expectedChunkMs)) * 0.18;
         }
       }
       st.lastArrivalMs = arrivalMs;
 
-      var buf = ctx.createBuffer(1, len, sr);
-      var ch = buf.getChannelData(0);
       var sumSq = 0;
-      var fadeIn = Math.min(40, Math.floor(len / 6));
-      var fadeOut = Math.min(28, Math.floor(len / 8));
-      var tailLen = Math.min(Math.round(sr * 0.02), len);
-      var nextTail = new Float32Array(tailLen);
-      var tailStart = len - tailLen;
-
-      for (var i = 0; i < len; i++) {
-        var raw = ULAW_DECODE_TABLE[ulawBytes[i]] || 0;
-        if (i >= tailStart) nextTail[i - tailStart] = raw;
-        var s = raw;
-        if (i < fadeIn) {
-          s *= (0.5 - 0.5 * Math.cos((Math.PI * i) / fadeIn));
-        } else if (i >= len - fadeOut) {
-          var outIdx = len - 1 - i;
-          s *= (0.5 - 0.5 * Math.cos((Math.PI * outIdx) / fadeOut));
-        }
-        ch[i] = s;
-        sumSq += raw * raw;
+      for (var i = 0; i < len; i += 2) {
+        var sv = samplesFloat[i];
+        sumSq += sv * sv;
       }
-
-      var rms = Math.sqrt(sumSq / len);
+      var rms = Math.sqrt(sumSq / Math.max(1, Math.ceil(len / 2)));
       rtc.remoteLevels[fromId] = (rtc.remoteLevels[fromId] || 0) * 0.5 + Math.min(1, rms * 6.5) * 0.5;
       rtc.relayLastRxAt[fromId] = Date.now();
 
-      if (!rtc.relayMasterGain) {
-        rtc.relayMasterGain = ctx.createGain();
-        rtc.relayMasterGain.gain.value = stageState.voicesVolume;
-        rtc.relayMasterGain.connect(ctx.destination);
-      }
+      var targetMs = computeNetEqCushionMs(st.jitterMs);
 
-      var now = ctx.currentTime;
-      var targetCushion = computeNetEqCushionSec(st.jitterMs);
-
-      // Soft PLC: bridge tiny packet-arrival underrun gaps with a 20ms cosine-decayed tail so there is never a harsh click/buzz
-      if (st.nextTime > 0 && st.nextTime < now - 0.01 && now - st.nextTime < 0.24 && st.lastTail && st.lastTail.length > 16) {
-        var plcLen = st.lastTail.length;
-        var plcBuf = ctx.createBuffer(1, plcLen, sr);
-        var plcCh = plcBuf.getChannelData(0);
-        for (var p = 0; p < plcLen; p++) {
-          var decay = Math.pow(1 - p / plcLen, 1.8) * 0.6;
-          plcCh[p] = st.lastTail[plcLen - 1 - p] * decay;
+      if (rtc.relayPlayerNode && rtc.relayPlayerNode.port) {
+        rtc.relayPlayerNode.port.postMessage(
+          { cmd: 'push', peerId: fromId, sr: sr, targetMs: targetMs, samples: samplesFloat.buffer },
+          [samplesFloat.buffer]
+        );
+      } else if (rtc.relayPlayerScript) {
+        var rp = rtc.relayPlayerPeers[fromId];
+        if (!rp) {
+          rp = { ring: new Float32Array(32768), w: 0, r: 0, frac: 0, srcSr: sr, targetSamples: Math.round((targetMs / 1000) * sr), playing: false, fadeGain: 0, lastSample: 0 };
+          rtc.relayPlayerPeers[fromId] = rp;
         }
-        var plcSrc = ctx.createBufferSource();
-        plcSrc.buffer = plcBuf;
-        plcSrc.connect(rtc.relayMasterGain);
-        plcSrc.start(now);
-        st.nextTime = now + targetCushion;
-      } else if (st.nextTime < now + 0.004 || st.nextTime > now + Math.max(0.32, targetCushion + 0.20)) {
-        st.nextTime = now + targetCushion;
+        rp.srcSr = sr;
+        rp.targetSamples = Math.max(Math.round(sr * 0.035), Math.min(Math.round(sr * 0.32), Math.round((targetMs / 1000) * sr)));
+        if (rp.w - rp.r > rp.targetSamples + Math.round(sr * 0.24)) { rp.r = rp.w - rp.targetSamples; rp.frac = 0; }
+        for (var j = 0; j < len; j++) { rp.ring[rp.w & 32767] = samplesFloat[j]; rp.w += 1; }
+      } else {
+        if (rtc.relayPendingFrames.length < 16) {
+          rtc.relayPendingFrames.push({ peerId: fromId, sr: sr, targetMs: targetMs, samples: samplesFloat });
+        }
       }
-
-      var src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(rtc.relayMasterGain);
-      src.start(st.nextTime);
-      st.nextTime += buf.duration;
-      st.lastTail = nextTail;
-      rtc.relayPlayHeads[fromId] = st.nextTime;
     } catch (e) {}
+  }
+
+  function playRelayAudioPcm16(fromPeerId, seqNum, sampleRate, rawBytes) {
+    if (!rawBytes || rawBytes.byteLength < 2) return;
+    var count = Math.floor(rawBytes.byteLength / 2);
+    var dv = new DataView(rawBytes.buffer, rawBytes.byteOffset, count * 2);
+    var floats = new Float32Array(count);
+    for (var i = 0; i < count; i++) {
+      floats[i] = dv.getInt16(i * 2, true) / 32768;
+    }
+    pushRelaySamplesToPlayer(fromPeerId, seqNum, sampleRate || 24000, floats);
+  }
+
+  function playRelayAudioBinary(fromPeerId, seqNum, sampleRate, ulawBytes) {
+    if (!ulawBytes || !ulawBytes.length) return;
+    var len = ulawBytes.length;
+    var floats = new Float32Array(len);
+    for (var i = 0; i < len; i++) {
+      floats[i] = ULAW_DECODE_TABLE[ulawBytes[i]] || 0;
+    }
+    pushRelaySamplesToPlayer(fromPeerId, seqNum, sampleRate || 16000, floats);
   }
 
   function handleIncomingVoiceChunk(msg) {
@@ -3228,11 +3587,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     var elapsed = Date.now() - (rtc.micEnabledAtMs || 0);
-    if (anyFailed || elapsed >= 1800) {
+    if (anyFailed || elapsed >= 1200) {
       startVoiceRelaySender();
       refreshVoiceUiBadges();
     } else {
-      rtc.relayEvalTimer = setTimeout(evaluateVoiceRelayNeed, Math.max(300, 1900 - elapsed));
+      rtc.relayEvalTimer = setTimeout(evaluateVoiceRelayNeed, Math.max(250, 1250 - elapsed));
     }
   }
 
@@ -3534,29 +3893,33 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function applyLowLatencyReceiverHints(pc, rttMs, jitterMs, lossPct) {
     if (!pc || typeof pc.getReceivers !== 'function') return;
-    var targetMs;
+    // In 'auto' mode let Chrome's native Discord-grade NetEQ adapt freely (no artificial low cap that starves high-RTT links!)
+    var targetMs = null;
     if (rtc.jitterProfile === 'ultra') {
-      targetMs = 30;
+      targetMs = 35;
     } else if (rtc.jitterProfile === 'balanced') {
-      targetMs = 60;
+      targetMs = 70;
     } else if (rtc.jitterProfile === 'stable') {
-      targetMs = 120;
-    } else {
-      var r = typeof rttMs === 'number' && isFinite(rttMs) ? rttMs : 40;
-      var j = typeof jitterMs === 'number' && isFinite(jitterMs) ? jitterMs : 5;
-      var l = typeof lossPct === 'number' && isFinite(lossPct) ? lossPct : 0;
-      targetMs = Math.round(Math.max(25, Math.min(150, 25 + Math.min(45, r * 0.28) + Math.min(55, j * 2.5) + Math.min(35, l * 6))));
+      targetMs = 140;
+    } else if (typeof lossPct === 'number' && lossPct > 2) {
+      targetMs = Math.min(180, Math.round(90 + lossPct * 8 + (jitterMs || 0) * 2));
     }
     var recs = pc.getReceivers();
     for (var i = 0; i < recs.length; i++) {
       var rec = recs[i];
       if (!rec) continue;
       if (rec.track && rec.track.kind && rec.track.kind !== 'audio') continue;
-      if ('playoutDelayHint' in rec) {
-        try { rec.playoutDelayHint = targetMs / 1000; } catch (e) {}
-      }
-      if ('jitterBufferTarget' in rec) {
-        try { rec.jitterBufferTarget = targetMs; } catch (e) {}
+      if (targetMs !== null) {
+        if ('playoutDelayHint' in rec) {
+          try { rec.playoutDelayHint = targetMs / 1000; } catch (e) {}
+        }
+        if ('jitterBufferTarget' in rec) {
+          try { rec.jitterBufferTarget = targetMs; } catch (e) {}
+        }
+      } else {
+        if ('jitterBufferTarget' in rec) {
+          try { rec.jitterBufferTarget = null; } catch (e) {}
+        }
       }
     }
   }
@@ -5253,21 +5616,21 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 320, 320);
 
-    // 2) Three soft drifting cloud lobes (exact Yandex Music luminous cloud look)
+    // 2) Five feathered drifting misty cloud lobes (exact Yandex Music luminous soft nebula look — zero hard polygon edge!)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (var L = 0; L < 3; L++) {
-      var ang = t * (0.42 + L * 0.14) + L * 2.094;
-      var dist = (28 + Math.sin(t * 0.8 + L * 1.7) * 14) * pulse;
+    for (var L = 0; L < 5; L++) {
+      var ang = t * (0.34 + L * 0.11) + L * 1.2566;
+      var dist = (22 + Math.sin(t * 0.72 + L * 1.6) * 18) * pulse;
       var lx = cx + Math.cos(ang) * dist;
-      var ly = cy + Math.sin(ang * 1.15) * dist;
-      var rad = (82 + Math.sin(t * 1.1 + L) * 14) * pulse;
-      var lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, rad);
-      var r2 = Math.min(255, r + (L === 1 ? 38 : 16));
-      var g2 = Math.min(255, g + (L === 2 ? 42 : 22));
-      var b2 = Math.min(255, b + (L === 0 ? 45 : 28));
-      lg.addColorStop(0, 'rgba(' + r2 + ',' + g2 + ',' + b2 + ',0.32)');
-      lg.addColorStop(0.55, 'rgba(' + r + ',' + g + ',' + b + ',0.12)');
+      var ly = cy + Math.sin(ang * 1.12 + L * 0.4) * dist;
+      var rad = (76 + Math.sin(t * 0.95 + L * 1.3) * 18) * pulse;
+      var lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, rad);
+      var r2 = Math.min(255, r + (L % 2 === 0 ? 28 : 48));
+      var g2 = Math.min(255, g + (L % 3 === 0 ? 34 : 52));
+      var b2 = Math.min(255, b + (L % 2 === 1 ? 58 : 36));
+      lg.addColorStop(0, 'rgba(' + r2 + ',' + g2 + ',' + b2 + ',0.30)');
+      lg.addColorStop(0.45, 'rgba(' + r + ',' + g + ',' + b + ',0.14)');
       lg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = lg;
       ctx.beginPath();
@@ -5275,30 +5638,21 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       ctx.fill();
     }
 
-    // 3) Organic closed bezier cloud body + glowing inner electric contour filament
-    var N = 10;
+    // 3) Soft glowing inner energy contour ribbon (delicate blurred Yandex Wave filament)
+    var N = 12;
     for (var i = 0; i < N; i++) {
       var a = (i / N) * 6.2831853;
-      var wob1 = Math.sin(a * 2 + t * 1.05) * 18 + Math.cos(a * 3 - t * 0.78) * 12;
-      var radOut = (86 + wob1) * pulse;
-      waveAnim.ptsX[i] = cx + Math.cos(a) * radOut;
-      waveAnim.ptsY[i] = cy + Math.sin(a) * radOut;
-
-      var wob2 = Math.sin(a * 3 - t * 1.35 + 1.2) * 15 + Math.cos(a * 2 + t * 0.92) * 11;
-      var radIn = (54 + wob2) * pulse;
-      waveAnim.inX[i] = cx + Math.cos(a + 0.18 * Math.sin(t)) * radIn;
-      waveAnim.inY[i] = cy + Math.sin(a + 0.18 * Math.sin(t)) * radIn;
+      var wob2 = Math.sin(a * 2 - t * 1.15 + 1.0) * 18 + Math.cos(a * 3 + t * 0.85) * 12;
+      var radIn = (58 + wob2) * pulse;
+      waveAnim.inX[i] = cx + Math.cos(a + 0.15 * Math.sin(t)) * radIn;
+      waveAnim.inY[i] = cy + Math.sin(a + 0.15 * Math.sin(t)) * radIn;
     }
 
-    drawClosedSmoothLoop(ctx, waveAnim.ptsX, waveAnim.ptsY, N);
-    ctx.fillStyle = 'rgba(' + Math.min(255, r + 35) + ',' + Math.min(255, g + 38) + ',' + Math.min(255, b + 48) + ',0.20)';
-    ctx.fill();
-
     drawClosedSmoothLoop(ctx, waveAnim.inX, waveAnim.inY, N);
-    ctx.strokeStyle = 'rgba(' + Math.min(255, r + 115) + ',' + Math.min(255, g + 125) + ',' + Math.min(255, b + 135) + ',' + (0.48 + waveAnim.energy * 0.35).toFixed(2) + ')';
-    ctx.lineWidth = 2.2;
-    ctx.shadowColor = 'rgba(' + Math.min(255, r + 130) + ',' + Math.min(255, g + 140) + ',' + Math.min(255, b + 150) + ',0.75)';
-    ctx.shadowBlur = 16;
+    ctx.strokeStyle = 'rgba(' + Math.min(255, r + 125) + ',' + Math.min(255, g + 135) + ',' + Math.min(255, b + 150) + ',' + (0.34 + waveAnim.energy * 0.30).toFixed(2) + ')';
+    ctx.lineWidth = 3.2;
+    ctx.shadowColor = 'rgba(' + Math.min(255, r + 140) + ',' + Math.min(255, g + 150) + ',' + Math.min(255, b + 165) + ',0.85)';
+    ctx.shadowBlur = 24;
     ctx.stroke();
     ctx.restore();
 

@@ -319,15 +319,6 @@ const DEFAULT_STUN_SERVERS: readonly IceServerConfig[] = [
   STUN_ZADARMA,
 ];
 
-const PUBLIC_TURN_FALLBACK: IceServerConfig = {
-  urls: [
-    'turn:openrelay.metered.ca:80?transport=tcp',
-    'turns:openrelay.metered.ca:443?transport=tcp',
-  ],
-  username: 'openrelayproject',
-  credential: 'openrelayproject',
-};
-
 const TURN_URL_RE = /^turns?:[^\s,]+$/i;
 
 function cloneIceServer(entry: IceServerConfig): IceServerConfig {
@@ -374,17 +365,13 @@ function buildWebRtcIceConfig(): {
     }
   }
 
-  const disablePublicTurn = (process.env['DISABLE_PUBLIC_TURN'] ?? '').trim().toLowerCase() === 'true';
-  if (!disablePublicTurn) {
-    turnServers.push(cloneIceServer(PUBLIC_TURN_FALLBACK));
-  }
-
+  const hasTurn = turnServers.length > 0;
   const allIceServers = cloneIceServers([...DEFAULT_STUN_SERVERS, ...turnServers]);
   const profiles: VoiceServerProfile[] = [
     {
       id: 'auto',
       label: 'Авто (лучший)',
-      desc: 'Умный выбор: P2P → TURN → WSS',
+      desc: hasTurn ? 'Умный выбор: P2P → TURN → WSS HD' : 'Умный выбор: P2P → WSS HD (24 кГц PCM)',
       transportPolicy: 'all',
       mode: 'auto',
       iceServers: cloneIceServers([...DEFAULT_STUN_SERVERS, ...turnServers]),
@@ -418,16 +405,16 @@ function buildWebRtcIceConfig(): {
     },
     {
       id: 'relay',
-      label: 'TURN Реле (как Discord)',
-      desc: 'Обход строгого NAT и мобильных сетей',
-      transportPolicy: 'relay',
-      mode: 'webrtc',
-      iceServers: cloneIceServers([...turnServers, STUN_CLOUDFLARE]),
+      label: hasTurn ? 'TURN Реле (как Discord)' : 'Реле · HD 24 кГц (WSS)',
+      desc: hasTurn ? 'Обход строгого NAT и мобильных сетей (Opus TURN)' : 'Обход строгого CGNAT (непрерывный 24 кГц PCM по WSS)',
+      transportPolicy: hasTurn ? 'relay' : 'all',
+      mode: hasTurn ? 'webrtc' : 'wss',
+      iceServers: hasTurn ? cloneIceServers([...turnServers, STUN_CLOUDFLARE]) : [],
     },
     {
       id: 'wss',
-      label: 'Сервер · WSS (TCP)',
-      desc: 'Прямой бинарный поток через сервер сайта',
+      label: 'Сервер · WSS HD (TCP)',
+      desc: 'Непрерывный 24 кГц 16-bit PCM поток через сервер сайта',
       transportPolicy: 'all',
       mode: 'wss',
       iceServers: [],
