@@ -27,10 +27,21 @@ import { shuffleArray, type PartyGameEngine, type PartyGameId, type PartyPlayer 
  */
 
 export type KaraokePhase = 'lobby' | 'singing' | 'voting' | 'results';
+export type KaraokeSyncStage = 'idle' | 'preparing' | 'playing';
 export type KaraokeDistributionMode = 'roles' | 'random' | 'chaos' | 'duel' | 'fx_roulette';
 export type KaraokeVocalMode = 'plus' | 'backing' | 'minus';
 export type KaraokeAudioSource = 'rutube' | 'youtube' | 'uploaded' | 'preview' | 'metronome';
 export type KaraokePauseReason = 'user' | 'buffering' | 'ad';
+
+export interface KaraokePlayerSyncReady {
+  ready: boolean;
+  clockReady: boolean;
+  mediaReady: boolean;
+  rttMs: number;
+  voiceDelayMs: number;
+  route: string;
+  reportedAtMs: number;
+}
 
 export interface KaraokeConfig {
   distributionMode: KaraokeDistributionMode;
@@ -108,6 +119,11 @@ export interface KaraokeRoundAwards {
 
 export interface KaraokeState {
   phase: KaraokePhase;
+  syncStage: KaraokeSyncStage;
+  prepareStartedAtMs: number | null;
+  prepareTimeoutAtMs: number | null;
+  readyByPlayer: Record<string, KaraokePlayerSyncReady>;
+  recommendedLeadMsByPlayer: Record<string, number>;
   roundNumber: number;
   config: KaraokeConfig;
   track: KaraokeTrack | null;
@@ -167,7 +183,13 @@ const VALID_DISTRIBUTION_MODES = new Set<KaraokeDistributionMode>([
   'fx_roulette',
 ]);
 
-const COUNTDOWN_LEAD_MS = 3_500;
+const PREPARE_TIMEOUT_MS = 8_000;
+const POST_BARRIER_COUNTDOWN_MS = 2_600;
+const SINGING_END_GRACE_SEC = 12;
+const MAX_RTT_MS = 3_000;
+const MAX_VOICE_DELAY_MS = 800;
+const MAX_RECOMMENDED_LEAD_MS = 260;
+const LIVE_VOICE_DELAY_RECALC_DELTA_MS = 30;
 const VOTING_SECONDS = 45;
 const EXPRESS_CLIP_SECONDS = 31;
 const MIN_LYRICS_OFFSET = -10;
@@ -699,7 +721,143 @@ function resetPauseState(state: KaraokeState): void {
   state.pausedById = null;
   state.pausedByName = null;
   state.pausedReason = null;
-  state.syncRev = 0;
+}
+
+function createEmptySyncReady(): KaraokePlayerSyncReady {
+  return {
+    ready: false,
+    clockReady: false,
+    mediaReady: false,
+    rttMs: 0,
+    voiceDelayMs: 0,
+    route: '',
+    reportedAtMs: 0,
+  };
+}
+
+function resetSyncBarrierState(state: KaraokeState): void {
+  state.syncStage = 'idle';
+  state.prepareStartedAtMs = null;
+  state.prepareTimeoutAtMs = null;
+  state.readyByPlayer = {};
+  state.recommendedLeadMsByPlayer = {};
+}
+
+function clampInt(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.round(value)));
+}
+
+function isPlayerConnectedForBarrier(player: PartyPlayer): boolean {
+  const maybeConnected = (player as PartyPlayer & { connected?: unknown }).connected;
+  if (typeof maybeConnected === 'boolean') {
+    return maybeConnected;
+  }
+  return player.connectedCount > 0;
+}
+
+function getActiveBarrierPlayers(players: readonly PartyPlayer[]): readonly PartyPlayer[] {
+  const connected = players.filter(isPlayerConnectedForBarrier);
+  return connected.length > 0 ? connected : players;
+}
+
+function computeEffectiveVoiceDelayMs(
+  entry: KaraokePlayerSyncReady | undefined,
+  playerCount: number,
+): number {
+  if (!entry) return 0;
+  if (entry.voiceDelayMs > 0) return entry.voiceDelayMs;
+  if (playerCount > 1 && entry.rttMs > 0) {
+    return Math.min(MAX_VOICE_DELAY_MS, Math.round(entry.rttMs * 0.5));
+  }
+  return 0;
+}
+
+function computeRoomBaselineDelayMs(
+  state: KaraokeState,
+  players: readonly PartyPlayer[],
+): number {
+  const active = getActiveBarrierPlayers(players);
+  if (active.length === 0) return 0;
+  let minDelay = Number.POSITIVE_INFINITY;
+  for (const p of active) {
+    const delay = computeEffectiveVoiceDelayMs(state.readyByPlayer[p.playerId], players.length);
+    if (delay < minDelay) {
+      minDelay = delay;
+    }
+  }
+  return Number.isFinite(minDelay) ? minDelay : 0;
+}
+
+function computePlayerRecommendedLeadMs(
+  entry: KaraokePlayerSyncReady | undefined,
+  roomBaselineDelayMs: number,
+  playerCount: number,
+): number {
+  const effectiveDelay = computeEffectiveVoiceDelayMs(entry, playerCount);
+  if (effectiveDelay <= 0) return 0;
+  const directLead = effectiveDelay * 0.72;
+  if (playerCount > 1 && roomBaselineDelayMs > 50) {
+    const excessOverBaseline = Math.max(0, effectiveDelay - roomBaselineDelayMs);
+    const relativeLead = 35 + excessOverBaseline * 0.72;
+    return clampInt(Math.min(directLead, relativeLead), 0, MAX_RECOMMENDED_LEAD_MS);
+  }
+  return clampInt(directLead, 0, MAX_RECOMMENDED_LEAD_MS);
+}
+
+function releaseSyncBarrier(
+  state: KaraokeState,
+  players: readonly PartyPlayer[],
+  nowMs: number,
+): boolean {
+  if (state.phase !== 'singing' || state.syncStage !== 'preparing') {
+    return false;
+  }
+
+  const roomBaselineDelayMs = computeRoomBaselineDelayMs(state, players);
+  const nextLeads: Record<string, number> = {};
+  for (const p of players) {
+    nextLeads[p.playerId] = computePlayerRecommendedLeadMs(
+      state.readyByPlayer[p.playerId],
+      roomBaselineDelayMs,
+      players.length,
+    );
+  }
+
+  resetPauseState(state);
+  state.recommendedLeadMsByPlayer = nextLeads;
+  state.syncStage = 'playing';
+  state.prepareStartedAtMs = null;
+  state.prepareTimeoutAtMs = null;
+  state.startedAtMs = nowMs + POST_BARRIER_COUNTDOWN_MS;
+  state.phaseStartedAtMs = nowMs;
+  state.phaseEndsAtMs =
+    state.startedAtMs + Math.round((state.effectiveDurationSec + SINGING_END_GRACE_SEC) * 1000);
+  state.syncRev += 1;
+  return true;
+}
+
+function maybeReleaseSyncBarrier(
+  state: KaraokeState,
+  players: readonly PartyPlayer[],
+  nowMs: number,
+): boolean {
+  if (state.phase !== 'singing' || state.syncStage !== 'preparing') {
+    return false;
+  }
+
+  if (state.prepareTimeoutAtMs !== null && nowMs >= state.prepareTimeoutAtMs) {
+    return releaseSyncBarrier(state, players, nowMs);
+  }
+
+  const activePlayers = getActiveBarrierPlayers(players);
+  if (
+    activePlayers.length > 0 &&
+    activePlayers.every((p) => state.readyByPlayer[p.playerId]?.ready === true)
+  ) {
+    return releaseSyncBarrier(state, players, nowMs);
+  }
+
+  return false;
 }
 
 function enterSinging(
@@ -742,10 +900,19 @@ function enterSinging(
   const effDur = computeEffectiveDurationSec(state.track, state.config.expressMode);
   state.effectiveDurationSec = effDur;
   state.phase = 'singing';
-  state.startedAtMs = nowMs + COUNTDOWN_LEAD_MS;
+  state.syncStage = 'preparing';
+  state.startedAtMs = null;
+  state.prepareStartedAtMs = nowMs;
+  state.prepareTimeoutAtMs = nowMs + PREPARE_TIMEOUT_MS;
+  state.readyByPlayer = {};
+  for (const p of getActiveBarrierPlayers(players)) {
+    state.readyByPlayer[p.playerId] = createEmptySyncReady();
+  }
+  state.recommendedLeadMsByPlayer = {};
   state.performanceSeq += 1;
+  state.syncRev += 1;
   state.phaseStartedAtMs = nowMs;
-  state.phaseEndsAtMs = state.startedAtMs + (effDur + 5) * 1000;
+  state.phaseEndsAtMs = null;
 
   pushSystemChat(
     message ??
@@ -755,6 +922,7 @@ function enterSinging(
 
 function enterVoting(state: KaraokeState, nowMs: number, pushSystemChat: (text: string) => void, reason?: string): void {
   resetPauseState(state);
+  resetSyncBarrierState(state);
   state.phase = 'voting';
   state.votes = {};
   state.phaseStartedAtMs = nowMs;
@@ -883,6 +1051,7 @@ function finishVotingAndAward(
     loudestSingerId: loudestPeak >= 30 ? loudestSingerId : null,
     mostActiveSingerId: bestVocalPoints >= 20 ? mostActiveSingerId : null,
   };
+  resetSyncBarrierState(state);
   state.phase = 'results';
   state.phaseStartedAtMs = nowMs;
   state.phaseEndsAtMs = null;
@@ -938,6 +1107,11 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
   createInitialState(): KaraokeState {
     return {
       phase: 'lobby',
+      syncStage: 'idle',
+      prepareStartedAtMs: null,
+      prepareTimeoutAtMs: null,
+      readyByPlayer: {},
+      recommendedLeadMsByPlayer: {},
       roundNumber: 1,
       config: {
         distributionMode: 'roles',
@@ -976,6 +1150,31 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
 
   onPlayersChanged(state, players) {
     ensureScores(state, players);
+    if (state.phase === 'singing' && state.syncStage === 'preparing') {
+      const presentIds = new Set(players.map((p) => p.playerId));
+      for (const pid of Object.keys(state.readyByPlayer)) {
+        if (!presentIds.has(pid)) {
+          delete state.readyByPlayer[pid];
+        }
+      }
+      for (const p of players) {
+        if (!state.readyByPlayer[p.playerId]) {
+          state.readyByPlayer[p.playerId] = createEmptySyncReady();
+        }
+      }
+      const wallNow = Date.now();
+      let effectiveNow = wallNow;
+      if (state.prepareStartedAtMs !== null && Math.abs(wallNow - state.prepareStartedAtMs) >= 3_600_000) {
+        effectiveNow = state.prepareStartedAtMs;
+        for (const info of Object.values(state.readyByPlayer)) {
+          if (info.reportedAtMs > effectiveNow) {
+            effectiveNow = info.reportedAtMs;
+          }
+        }
+      }
+      maybeReleaseSyncBarrier(state, players, effectiveNow);
+      return;
+    }
     if (state.phase === 'lobby' && state.track && state.track.lines.length > 0) {
       const activeIds = new Set(players.map((p) => p.playerId));
       const hasStaleAssignee = state.track.lines.some(
@@ -1168,6 +1367,7 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         state.phaseStartedAtMs = nowMs;
         state.phaseEndsAtMs = null;
         resetPauseState(state);
+        resetSyncBarrierState(state);
         state.votes = {};
         state.energyByPlayer = {};
 
@@ -1366,6 +1566,99 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         return { ok: true };
       }
 
+      case 'player_ready':
+      case 'voice_telemetry': {
+        if (state.phase !== 'singing') {
+          return { ok: true };
+        }
+        const prev = state.readyByPlayer[playerId] ?? createEmptySyncReady();
+        const prevVoiceDelayMs = prev.voiceDelayMs;
+
+        const rttMs =
+          typeof payload.rttMs === 'number' && Number.isFinite(payload.rttMs)
+            ? clampInt(payload.rttMs, 0, MAX_RTT_MS)
+            : prev.rttMs;
+        const voiceDelayMs =
+          typeof payload.voiceDelayMs === 'number' && Number.isFinite(payload.voiceDelayMs)
+            ? clampInt(payload.voiceDelayMs, 0, MAX_VOICE_DELAY_MS)
+            : prev.voiceDelayMs;
+        const route =
+          typeof payload.route === 'string'
+            ? payload.route.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 12)
+            : prev.route;
+
+        const hasExplicitReady = typeof payload.ready === 'boolean';
+        const hasClock = typeof payload.clockReady === 'boolean';
+        const hasMedia = typeof payload.mediaReady === 'boolean';
+
+        let clockReady = hasClock ? (payload.clockReady as boolean) : prev.clockReady;
+        let mediaReady = hasMedia ? (payload.mediaReady as boolean) : prev.mediaReady;
+        let ready = prev.ready;
+
+        if (action === 'player_ready') {
+          if (hasExplicitReady) {
+            ready = payload.ready as boolean;
+            if (ready) {
+              if (!hasClock) clockReady = true;
+              if (!hasMedia) mediaReady = true;
+            }
+          } else if (hasClock || hasMedia) {
+            ready = clockReady && mediaReady;
+          }
+        } else {
+          if (hasExplicitReady) {
+            ready = payload.ready as boolean;
+          }
+        }
+
+        const nextEntry: KaraokePlayerSyncReady = {
+          ready,
+          clockReady,
+          mediaReady,
+          rttMs,
+          voiceDelayMs,
+          route,
+          reportedAtMs: nowMs,
+        };
+        state.readyByPlayer[playerId] = nextEntry;
+
+        if (state.syncStage === 'preparing') {
+          maybeReleaseSyncBarrier(state, players, nowMs);
+        } else if (state.syncStage === 'playing') {
+          const roomBaselineDelayMs = computeRoomBaselineDelayMs(state, players);
+          const nextLead = computePlayerRecommendedLeadMs(
+            nextEntry,
+            roomBaselineDelayMs,
+            players.length,
+          );
+          const prevLead = state.recommendedLeadMsByPlayer[playerId];
+          const delayDelta = Math.abs(voiceDelayMs - prevVoiceDelayMs);
+          const leadDelta = prevLead === undefined ? Number.POSITIVE_INFINITY : Math.abs(nextLead - prevLead);
+          if (
+            prevLead === undefined ||
+            delayDelta >= LIVE_VOICE_DELAY_RECALC_DELTA_MS ||
+            leadDelta >= Math.round(LIVE_VOICE_DELAY_RECALC_DELTA_MS * 0.72)
+          ) {
+            state.recommendedLeadMsByPlayer[playerId] = nextLead;
+          }
+        }
+
+        return { ok: true };
+      }
+
+      case 'force_start_now': {
+        if (!isHost) {
+          return { ok: false, error: 'Только хост может пропустить ожидание синхронизации.' };
+        }
+        if (state.phase !== 'singing') {
+          return { ok: false, error: 'Сейчас не фаза выступления.' };
+        }
+        if (state.syncStage === 'preparing') {
+          releaseSyncBarrier(state, players, nowMs);
+        }
+        return { ok: true };
+      }
+
       case 'pause_track': {
         if (state.phase !== 'singing' || !state.track) {
           return { ok: false, error: 'Пауза доступна только во время пения.' };
@@ -1373,6 +1666,13 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         const rawReason = payload.reason;
         const reason: KaraokePauseReason =
           rawReason === 'buffering' || rawReason === 'ad' ? rawReason : 'user';
+
+        if (state.syncStage === 'preparing') {
+          if (reason === 'buffering' || reason === 'ad') {
+            return { ok: true };
+          }
+          return { ok: false, error: 'Идёт синхронизация старта — пауза будет доступна через секунду.' };
+        }
 
         if (state.isPaused) {
           if (state.pausedReason === 'user' && reason !== 'user') {
@@ -1410,7 +1710,7 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         if (state.phase !== 'singing' || !state.track) {
           return { ok: false, error: 'Возобновление доступно только во время пения.' };
         }
-        if (!state.isPaused) {
+        if (state.syncStage === 'preparing' || !state.isPaused) {
           return { ok: true };
         }
         const onlyReason =
@@ -1440,6 +1740,9 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
       case 'seek_track': {
         if (state.phase !== 'singing' || !state.track) {
           return { ok: false, error: 'Перемотка доступна только во время пения.' };
+        }
+        if (state.syncStage === 'preparing') {
+          return { ok: false, error: 'Дождись завершения синхронизации старта.' };
         }
         if (typeof payload.positionSec !== 'number' || !Number.isFinite(payload.positionSec)) {
           return { ok: false, error: 'Укажи корректную позицию перемотки.' };
@@ -1584,6 +1887,7 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         state.phaseStartedAtMs = nowMs;
         state.phaseEndsAtMs = null;
         resetPauseState(state);
+        resetSyncBarrierState(state);
         state.votes = {};
         state.energyByPlayer = {};
         pushSystemChat('🏠 Караоке-Клуб в лобби! Ищите новый хит или крутите режимы!');
@@ -1679,6 +1983,9 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
   },
 
   onTick(state, { players, nowMs, pushSystemChat }) {
+    if (state.phase === 'singing' && state.syncStage === 'preparing') {
+      return maybeReleaseSyncBarrier(state, players, nowMs);
+    }
     if (state.phase === 'singing' && state.isPaused) return false;
     if (!state.phaseEndsAtMs || nowMs < state.phaseEndsAtMs) return false;
 
@@ -1732,8 +2039,21 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
       };
     });
 
+    const readyByPlayer: Record<string, KaraokePlayerSyncReady> = {};
+    for (const [pid, info] of Object.entries(state.readyByPlayer)) {
+      readyByPlayer[pid] = { ...info };
+    }
+    const recommendedLeadMsByPlayer: Record<string, number> = {
+      ...state.recommendedLeadMsByPlayer,
+    };
+
     return {
       phase: state.phase,
+      syncStage: state.syncStage,
+      prepareStartedAtMs: state.prepareStartedAtMs,
+      prepareTimeoutAtMs: state.prepareTimeoutAtMs,
+      readyByPlayer,
+      recommendedLeadMsByPlayer,
       roundNumber: state.roundNumber,
       config: state.config,
       presets: BUILTIN_KARAOKE_PRESETS,

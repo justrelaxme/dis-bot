@@ -5279,6 +5279,332 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   syncExportControlsUi();
   syncCanvasSize(true);
   applyTemplate('gaming', true);
+
+  // ── Giga AI Live Studio Bridge ─────────────────────────────────────────────
+  (function registerThumbAiBridge() {
+    var THUMB_STYLE_PRESETS = {
+      youtube_bold: {
+        aiStyle: 'arena',
+        bgKind: 'comic',
+        bgColors: ['#0b0e14', '#1e1b4b', '#e11d48'],
+        headline: {
+          fontFamily: 'Russo One',
+          fillColor: '#fef08a',
+          fillColor2: '#f59e0b',
+          strokeColor: '#090b10',
+          strokeWidth: 16,
+          extrudeDepth: 14,
+          skewX: -10,
+          rotation: -4,
+          uppercase: true,
+          useGradient: true,
+          plateEnabled: false
+        },
+        subheadline: {
+          fontFamily: 'Russo One',
+          fillColor: '#ffffff',
+          fillColor2: '#e2e8f0',
+          strokeColor: '#090b10',
+          strokeWidth: 8,
+          extrudeDepth: 4,
+          skewX: -6,
+          rotation: -2,
+          uppercase: true,
+          useGradient: true,
+          plateEnabled: true,
+          plateColor: '#e11d48'
+        },
+        badge: { color1: '#e11d48', color2: '#f97316', strokeColor: '#ffffff' }
+      },
+      cinema: {
+        aiStyle: 'cinematic',
+        bgKind: 'cinema',
+        bgColors: ['#08090d', '#181c26', '#f59e0b'],
+        headline: {
+          fontFamily: 'Unbounded',
+          fillColor: '#f8fafc',
+          fillColor2: '#cbd5e1',
+          strokeColor: '#090b10',
+          strokeWidth: 10,
+          extrudeDepth: 8,
+          skewX: -3,
+          rotation: 0,
+          uppercase: true,
+          useGradient: true,
+          plateEnabled: false
+        },
+        subheadline: {
+          fontFamily: 'Inter',
+          fillColor: '#fde68a',
+          fillColor2: '#f59e0b',
+          strokeColor: '#090b10',
+          strokeWidth: 6,
+          extrudeDepth: 2,
+          skewX: 0,
+          rotation: 0,
+          uppercase: true,
+          useGradient: true,
+          plateEnabled: false,
+          plateColor: '#1e293b'
+        },
+        badge: { color1: '#f59e0b', color2: '#d97706', strokeColor: '#140c02' }
+      },
+      minimal: {
+        aiStyle: 'editorial',
+        bgKind: 'editorial',
+        bgColors: ['#0f172a', '#1e293b', '#334155'],
+        headline: {
+          fontFamily: 'Inter',
+          fillColor: '#ffffff',
+          fillColor2: '#e2e8f0',
+          strokeColor: '#0f172a',
+          strokeWidth: 4,
+          extrudeDepth: 0,
+          skewX: 0,
+          rotation: 0,
+          uppercase: false,
+          useGradient: false,
+          plateEnabled: false
+        },
+        subheadline: {
+          fontFamily: 'Inter',
+          fillColor: '#e2e8f0',
+          fillColor2: '#cbd5e1',
+          strokeColor: '#0f172a',
+          strokeWidth: 3,
+          extrudeDepth: 0,
+          skewX: 0,
+          rotation: 0,
+          uppercase: false,
+          useGradient: false,
+          plateEnabled: true,
+          plateColor: '#0f172a'
+        },
+        badge: { color1: '#10b981', color2: '#059669', strokeColor: '#ffffff' }
+      },
+      neon: {
+        aiStyle: 'cyberpunk',
+        bgKind: 'tokyo',
+        bgColors: ['#050816', '#1e1b4b', '#d946ef'],
+        headline: {
+          fontFamily: 'Unbounded',
+          fillColor: '#e0f2fe',
+          fillColor2: '#38bdf8',
+          strokeColor: '#050816',
+          strokeWidth: 14,
+          extrudeDepth: 12,
+          skewX: -8,
+          rotation: -3,
+          uppercase: true,
+          useGradient: true,
+          plateEnabled: false
+        },
+        subheadline: {
+          fontFamily: 'Russo One',
+          fillColor: '#f5d0fe',
+          fillColor2: '#d946ef',
+          strokeColor: '#050816',
+          strokeWidth: 8,
+          extrudeDepth: 4,
+          skewX: -6,
+          rotation: -2,
+          uppercase: true,
+          useGradient: true,
+          plateEnabled: true,
+          plateColor: '#7c3aed'
+        },
+        badge: { color1: '#ec4899', color2: '#8b5cf6', strokeColor: '#ffffff' }
+      }
+    };
+
+    function applyTextStyleObj(layer, styleObj) {
+      if (!layer || !styleObj) return;
+      layer.fontFamily = styleObj.fontFamily;
+      layer.fillColor = styleObj.fillColor;
+      layer.fillColor2 = styleObj.fillColor2;
+      layer.strokeColor = styleObj.strokeColor;
+      layer.strokeWidth = styleObj.strokeWidth;
+      layer.extrudeDepth = styleObj.extrudeDepth;
+      layer.skewX = styleObj.skewX;
+      layer.rotation = styleObj.rotation;
+      layer.uppercase = styleObj.uppercase;
+      layer.useGradient = styleObj.useGradient;
+      layer.plateEnabled = !!styleObj.plateEnabled;
+      if (styleObj.plateColor) layer.plateColor = styleObj.plateColor;
+    }
+
+    function fitHeadlineFontSize(text, baseSize) {
+      var lines = String(text || '').split('\n');
+      var maxLen = 0;
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].length > maxLen) maxLen = lines[i].length;
+      }
+      if (maxLen > 24) return Math.round(baseSize * 0.56);
+      if (maxLen > 16) return Math.round(baseSize * 0.72);
+      if (maxLen > 11) return Math.round(baseSize * 0.86);
+      return baseSize;
+    }
+
+    window.GIGA_AI_STUDIO_BRIDGE = function (tool, cmd) {
+      if (tool !== 'thumb') return { ok: false, error: 'tool_mismatch' };
+      var c = (cmd && typeof cmd === 'object') ? cmd : {};
+      var applied = [];
+
+      if (activeMainTab !== 'designer') {
+        switchMainTab('designer');
+      }
+
+      var textLayers = [];
+      var badgeLayer = null;
+      for (var i = 0; i < state.layers.length; i++) {
+        var l = state.layers[i];
+        if (l.type === 'text') {
+          textLayers.push(l);
+        } else if (l.type === 'stamp' && !badgeLayer && l.stampKind !== 'arrow' && l.stampKind !== 'circle') {
+          badgeLayer = l;
+        }
+      }
+
+      var presetKey = typeof c.stylePreset === 'string' ? c.stylePreset.trim().toLowerCase() : '';
+      var sp = THUMB_STYLE_PRESETS[presetKey] || null;
+
+      var headlineLayer = textLayers[0] || null;
+      var subLayer = textLayers[1] || null;
+
+      if (typeof c.headline === 'string' && c.headline.trim()) {
+        var hText = c.headline.trim();
+        var baseHeadSize = Math.round(Math.min(state.width, state.height) * 0.165);
+        var fittedHead = fitHeadlineFontSize(hText, baseHeadSize);
+        if (headlineLayer) {
+          headlineLayer.text = hText;
+          headlineLayer.visible = true;
+          headlineLayer.fontSize = clamp(fittedHead, 44, 150);
+        } else {
+          headlineLayer = addTextLayer({
+            silent: true,
+            name: 'Заголовок',
+            text: hText,
+            x: Math.round(state.width * 0.36),
+            y: Math.round(state.height * 0.38),
+            fontSize: clamp(fittedHead, 44, 150)
+          });
+        }
+        state.selectedId = headlineLayer.id;
+        applied.push('headline');
+      }
+
+      if (typeof c.subheadline === 'string') {
+        var sText = c.subheadline.trim();
+        if (sText) {
+          var baseSubSize = Math.round(Math.min(state.width, state.height) * 0.088);
+          var fittedSub = fitHeadlineFontSize(sText, baseSubSize);
+          if (subLayer) {
+            subLayer.text = sText;
+            subLayer.visible = true;
+            subLayer.fontSize = clamp(fittedSub, 30, 96);
+          } else {
+            subLayer = addTextLayer({
+              silent: true,
+              name: 'Подзаголовок',
+              text: sText,
+              x: Math.round(state.width * 0.38),
+              y: Math.round(state.height * 0.72),
+              fontSize: clamp(fittedSub, 30, 96),
+              plateEnabled: true,
+              plateColor: '#e11d48',
+              extrudeDepth: 4,
+              strokeWidth: 8
+            });
+          }
+          if (!state.selectedId) state.selectedId = subLayer.id;
+          applied.push('subheadline');
+        } else if (subLayer) {
+          subLayer.visible = false;
+          applied.push('subheadline:hidden');
+        }
+      }
+
+      if (typeof c.badge === 'string') {
+        var bText = c.badge.trim();
+        if (bText) {
+          if (badgeLayer) {
+            badgeLayer.label = bText;
+            badgeLayer.name = 'Штамп: ' + bText.slice(0, 14);
+            badgeLayer.visible = true;
+          } else {
+            badgeLayer = addStampLayer('hit', {
+              silent: true,
+              label: bText,
+              name: 'Штамп: ' + bText.slice(0, 14),
+              x: Math.round(state.width * 0.82),
+              y: Math.round(state.height * 0.17),
+              rotation: 8
+            });
+          }
+          applied.push('badge');
+        } else if (badgeLayer) {
+          badgeLayer.visible = false;
+          applied.push('badge:hidden');
+        }
+      }
+
+      var bgPrompt = typeof c.bgPrompt === 'string' ? c.bgPrompt.trim() : '';
+
+      if (sp) {
+        selectedAiStyle = sp.aiStyle;
+        document.querySelectorAll('#thAiStyles [data-style]').forEach(function (chip) {
+          chip.classList.toggle('active', chip.getAttribute('data-style') === selectedAiStyle);
+        });
+        state.bg.colorA = sp.bgColors[0];
+        state.bg.colorB = sp.bgColors[1];
+        state.bg.colorC = sp.bgColors[2];
+        if (!bgPrompt) {
+          applyProceduralBackdrop(sp.bgKind, aiSeed, true);
+        }
+        applyTextStyleObj(headlineLayer, sp.headline);
+        applyTextStyleObj(subLayer, sp.subheadline);
+        if (badgeLayer && sp.badge) {
+          badgeLayer.color1 = sp.badge.color1;
+          badgeLayer.color2 = sp.badge.color2;
+          badgeLayer.strokeColor = sp.badge.strokeColor;
+        }
+        applied.push('stylePreset:' + presetKey);
+      }
+
+      pushHistory();
+      renderAll();
+      extractPaletteFromCanvas(true);
+
+      if (bgPrompt) {
+        var promptEl = document.getElementById('thAiPrompt');
+        var targetEl = document.getElementById('thAiTarget');
+        if (promptEl) promptEl.value = bgPrompt;
+        if (targetEl) targetEl.value = 'bg';
+        applied.push('bgPrompt');
+        if (!aiGenerating) {
+          generateAiImage();
+        }
+      }
+
+      toast('Giga AI собрал обложку', 'ok');
+      return { ok: true, applied: applied.length ? applied.join(', ') : 'updated' };
+    };
+
+    try {
+      var rawPending = sessionStorage.getItem('giga_ai_pending_studio_cmd');
+      if (rawPending) {
+        var parsedPending = JSON.parse(rawPending);
+        if (parsedPending && parsedPending.tool === 'thumb' && typeof parsedPending.ts === 'number' && (Date.now() - parsedPending.ts) < 120000) {
+          sessionStorage.removeItem('giga_ai_pending_studio_cmd');
+          setTimeout(function () {
+            try {
+              window.GIGA_AI_STUDIO_BRIDGE(parsedPending.tool, parsedPending.command || {});
+            } catch (_e) {}
+          }, 250);
+        }
+      }
+    } catch (_e) {}
+  })();
 })();`;
 
 export function renderStudioThumbPage(options?: { publicBaseUrl?: string | null }): string {

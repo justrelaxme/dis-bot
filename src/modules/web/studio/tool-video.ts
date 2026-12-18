@@ -5309,6 +5309,158 @@ export const STUDIO_VIDEO_CLIENT_SCRIPT = `(function () {
   renderInspector();
   renderFrame(0);
   checkVideoHandoff();
+
+  /* ── Giga AI Live Studio Bridge ── */
+  (function registerVideoAiBridge() {
+    var VIDEO_FILTER_MAP = {
+      none: 'none',
+      cinema: 'teal-orange',
+      warm: 'warm-film',
+      bw: 'noir',
+      vivid: 'punchy'
+    };
+
+    function numVal(v) {
+      if (typeof v === 'number' && isFinite(v)) return v;
+      if (typeof v === 'string' && v.trim() !== '') {
+        var n = Number(v);
+        if (isFinite(n)) return n;
+      }
+      return null;
+    }
+
+    window.GIGA_AI_STUDIO_BRIDGE = function (tool, cmd) {
+      if (tool !== 'video') return { ok: false, error: 'tool_mismatch' };
+      var c = (cmd && typeof cmd === 'object') ? cmd : {};
+      var applied = [];
+
+      pushUndo();
+
+      var activeClip = pickActiveVideoClip();
+      var clipTouched = false;
+      var textAdded = null;
+
+      if (typeof c.filterPreset === 'string' && c.filterPreset.trim()) {
+        var fk = c.filterPreset.trim().toLowerCase();
+        var lutId = VIDEO_FILTER_MAP[fk] || (LUT_MAP[fk] ? fk : null);
+        if (lutId) {
+          if (activeClip) {
+            if (c.applyAll) {
+              for (var ci = 0; ci < state.clips.length; ci++) {
+                applyLutToClip(state.clips[ci], lutId);
+              }
+            } else {
+              applyLutToClip(activeClip, lutId);
+            }
+            clipTouched = true;
+          }
+          var lutMeta = LUT_MAP[lutId];
+          if (lutMeta && hudLutEl) {
+            hudLutEl.textContent = 'LUT: ' + lutMeta.name;
+          }
+          applied.push('filterPreset:' + fk);
+        }
+      }
+
+      var spd = numVal(c.speed);
+      if (spd !== null) {
+        var clampedSpd = Math.round(clamp(spd, 0.25, 2.0) * 100) / 100;
+        if (activeClip) {
+          activeClip.speed = clampedSpd;
+          clipTouched = true;
+        }
+        applied.push('speed:' + clampedSpd + 'x');
+      }
+
+      var trimStart = numVal(c.trimStartSec);
+      var trimEnd = numVal(c.trimEndSec);
+      if (activeClip && (trimStart !== null || trimEnd !== null)) {
+        var maxDur = Math.max(0.1, Number(activeClip.sourceDur) || 0.1);
+        if (trimStart !== null) {
+          activeClip.trimIn = clamp(trimStart, 0, Math.max(0, maxDur - 0.1));
+          if (activeClip.trimOut < activeClip.trimIn + 0.1) {
+            activeClip.trimOut = Math.min(maxDur, activeClip.trimIn + 0.1);
+          }
+          clipTouched = true;
+          applied.push('trimStartSec:' + activeClip.trimIn.toFixed(2));
+        }
+        if (trimEnd !== null) {
+          activeClip.trimOut = clamp(trimEnd, activeClip.trimIn + 0.1, maxDur);
+          clipTouched = true;
+          applied.push('trimEndSec:' + activeClip.trimOut.toFixed(2));
+        }
+      }
+
+      var startT = Number(Math.max(0, playhead).toFixed(2));
+      var baseTextDur = Math.min(4.5, Math.max(2.5, totalDuration > startT + 0.5 ? totalDuration - startT : 3.5));
+
+      if (typeof c.titleText === 'string' && c.titleText.trim()) {
+        var titleItem = {
+          id: uid('t'),
+          text: c.titleText.trim(),
+          start: startT,
+          end: Number((startT + baseTextDur).toFixed(2)),
+          pos: 'center',
+          size: 54,
+          color: '#ffffff',
+          bgColor: '#000000',
+          style: 'cinema'
+        };
+        state.texts.push(titleItem);
+        textAdded = titleItem;
+        applied.push('titleText');
+      }
+
+      if (typeof c.subtitleText === 'string' && c.subtitleText.trim()) {
+        var subItem = {
+          id: uid('t'),
+          text: c.subtitleText.trim(),
+          start: startT,
+          end: Number((startT + baseTextDur).toFixed(2)),
+          pos: 'bottom',
+          size: 42,
+          color: '#ffffff',
+          bgColor: '#000000',
+          style: 'clean'
+        };
+        state.texts.push(subItem);
+        if (!textAdded) textAdded = subItem;
+        applied.push('subtitleText');
+      }
+
+      if (textAdded) {
+        state.selected = { type: 'text', id: textAdded.id };
+        switchRightTab('text');
+      } else if (clipTouched && activeClip) {
+        state.selected = { type: 'clip', id: activeClip.id };
+      }
+
+      recalcLayout();
+      renderTimeline();
+      renderInspector();
+      var nextT = totalDuration > 0 ? clamp(playhead, 0, totalDuration) : 0;
+      seekTo(nextT);
+      renderFrame(nextT);
+      toast('Giga AI применил настройки монтажа', 'success');
+
+      return { ok: true, applied: applied.length ? applied.join(', ') : 'updated' };
+    };
+
+    try {
+      var rawPending = sessionStorage.getItem('giga_ai_pending_studio_cmd');
+      if (rawPending) {
+        var parsedPending = JSON.parse(rawPending);
+        if (parsedPending && parsedPending.tool === 'video' && typeof parsedPending.ts === 'number' && (Date.now() - parsedPending.ts) < 120000) {
+          sessionStorage.removeItem('giga_ai_pending_studio_cmd');
+          setTimeout(function () {
+            try {
+              window.GIGA_AI_STUDIO_BRIDGE(parsedPending.tool, parsedPending.command || {});
+            } catch (_e) {}
+          }, 250);
+        }
+      }
+    } catch (_e) {}
+  })();
 })();
 `;
 

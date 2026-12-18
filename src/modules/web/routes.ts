@@ -1,3 +1,4 @@
+import type { Client } from 'discord.js';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Cache } from '../../core/cache.js';
@@ -34,6 +35,7 @@ import {
   type PlayerView,
 } from './render.js';
 import { listVerifiedSteamClubLinks, loadServerClubReport, renderDeadlockClubPage } from './deadlock-club.js';
+import { registerAiAssistantRoutes } from './ai/routes.js';
 import { registerAppsRoutes } from './apps-page.js';
 import { registerGamesHubRoutes } from './games/routes.js';
 import { registerKrillionRoutes } from './krillion-routes.js';
@@ -110,6 +112,7 @@ export interface WebRoutesDeps {
   db: Database;
   cache: Cache;
   logger: Logger;
+  discordClient?: Client;
   publicBaseUrl?: string;
   hoyolabCookie?: string;
   /**
@@ -164,8 +167,15 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
     guildId: deps.guildId,
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
-  registerGamesHubRoutes(server, {
+  const { hub } = registerGamesHubRoutes(server, {
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  registerAiAssistantRoutes(server, {
+    hub,
+    guildId: deps.guildId,
+    ...(deps.discordClient ? { discordClient: deps.discordClient } : {}),
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+    logger: deps.logger,
   });
   registerStudioRoutes(server, {
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),

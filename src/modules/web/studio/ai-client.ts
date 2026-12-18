@@ -27,6 +27,9 @@ export interface AiTextAssistResult {
 }
 
 const MAX_AI_TEXT_INPUT_CHARS = 6000;
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_TIMEOUT_MS = 14_000;
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 const GROQ_MODEL = 'llama-3.3-70b-versatile';
 const GROQ_TIMEOUT_MS = 12_000;
@@ -134,6 +137,54 @@ async function fetchWithTimeout(
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function callGeminiTextAssist(
+  apiKey: string,
+  systemPrompt: string,
+  userText: string,
+  temperature: number,
+): Promise<{ text: string; model: string } | null> {
+  const primary = process.env['GEMINI_MODEL']?.trim() || 'gemini-helium';
+  const models = primary === GEMINI_FALLBACK_MODEL ? [primary] : [primary, GEMINI_FALLBACK_MODEL];
+
+  for (const model of models) {
+    try {
+      const url = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userText }] }],
+            generationConfig: {
+              temperature,
+              maxOutputTokens: 2048,
+            },
+          }),
+        },
+        GEMINI_TIMEOUT_MS,
+      );
+      if (!response.ok) continue;
+      const data: unknown = await response.json();
+      if (!isRecord(data) || !Array.isArray(data['candidates']) || data['candidates'].length === 0) continue;
+      const first = data['candidates'][0];
+      if (!isRecord(first) || !isRecord(first['content']) || !Array.isArray(first['content']['parts'])) continue;
+      const chunks: string[] = [];
+      for (const part of first['content']['parts'] as unknown[]) {
+        if (isRecord(part) && typeof part['text'] === 'string' && part['text'].trim()) {
+          chunks.push(part['text']);
+        }
+      }
+      const joined = chunks.join('\n').trim();
+      if (joined) return { text: joined, model };
+    } catch {
+      // try next Gemini model
+    }
+  }
+  return null;
 }
 
 async function callGroqTextAssist(
@@ -455,7 +506,16 @@ export async function runFreeAiTextAssist(
   const systemPrompt = AI_TEXT_SYSTEM_PROMPTS[mode];
   const temperature = AI_TEXT_TEMPERATURES[mode];
 
-  // 2) Optional Groq fast-path if server configured GROQ_API_KEY
+  // 2) Optional Google Gemini fast-path (gemini-helium -> gemini-3.5-flash-lite)
+  const geminiKey = process.env['GEMINI_API_KEY']?.trim() || process.env['GOOGLE_API_KEY']?.trim();
+  if (geminiKey) {
+    const geminiResult = await callGeminiTextAssist(geminiKey, systemPrompt, normalized, temperature);
+    if (geminiResult) {
+      return { result: geminiResult.text, provider: `gemini:${geminiResult.model}` };
+    }
+  }
+
+  // 3) Optional Groq fast-path if server configured GROQ_API_KEY
   const groqKey = process.env['GROQ_API_KEY']?.trim();
   if (groqKey) {
     const groqResult = await callGroqTextAssist(groqKey, systemPrompt, normalized, temperature);

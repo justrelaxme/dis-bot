@@ -1,15 +1,15 @@
 /**
  * Клиентский скрипт «Giga Music» (`karaoke`, `/games/karaoke`) — 1:1 визуальная и анимационная
  * реплика Яндекс Музыки с 60–120 FPS GPU-анимациями и полным сохранением всех караоке-механик:
- * - Pitch-black `#08080a` + Яндекс Solar Yellow `#ffdb4d` + `Unbounded`/`Manrope` (0 внешних шрифтов).
+ * - Pitch-black `#000000` + Яндекс Solar Yellow `#ffeb00` + `Manrope` (0 внешних шрифтов).
  * - Боковая панель Giga Music (`Поиск`, `Моя волна`, `Тренды и Чарты`, `Подборки`, `Коллекция`, `Режимы и Голос`)
- *   + нижняя карточка профиля `Giga Plus` со статусом микрофона и сервера голоса.
- * - Экран «Моя волна»: вертикальное колесо настроений с векторными глифами и карточкой «В стиле артиста»,
- *   лёгкий 60 FPS GPU-канвас органической волны (`320×320` буфер, авто-пауза вне вкладки),
+ *   + нижняя бесшовная карточка профиля `Giga Plus` со статусом микрофона и сервера голоса.
+ * - Экран «Моя волна»: дугообразное колесо настроений с векторными глифами и карточкой «В стиле артиста»,
+ *   лёгкий 60 FPS GPU-канвас органической волны (`360×360` буфер, авто-пауза вне вкладки),
  *   обложка, стеклянная пилюля трека с живым прогрессом превью, кнопки транспорта и «Спеть сейчас».
- * - Полноэкранная сцена пения с динамическим ambient-фоном из обложки трека, 2-колоночной сеткой
- *   (обложка / переключаемое видео Rutube & YouTube + тонкий seekbar + многострочный синхронный текст с ролями и FX),
- *   сворачиванием `v` в мини-плеер без обрыва звука и нижней капсулой со студийной шторкой.
+ * - Полноэкранная сцена пения на `document.body` с матовым велюровым ambient-фоном, 2-фазным авто-синхроном
+ *   старта (5-sample Min-RTT + пребуфер медиа в RAM), 2-колоночной сеткой, непрерывным Micro-PLL,
+ *   сворачиванием `v` в мини-плеер без обрыва звука и компактной нижней капсулой со студийной шторкой.
  * - Полная поддержка Real-Time Auto-Tune + 9 Voice FX AudioWorklet, Discord-выбор голосового сервера
  *   (`Авто`/`РФ`/`EU`/`TURN`/`WSS`) + NetEQ + Soft PLC, синхронная пауза/перемотка, очередь комнаты, голосование и подиум.
  *
@@ -22,259 +22,277 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   // ── 1. Inject Giga Music (1:1 Yandex Music) Pitch-Black & Solar-Yellow GPU CSS ──
   API.injectStyle('karKtvCss',
+    '@keyframes gmSpin{to{transform:rotate(360deg)}}' +
     'body[data-game="karaoke"]{' +
-      '--gm-bg:#08080a;--gm-surf:#141418;--gm-elev:#1c1c22;--gm-elev-hi:#24242c;' +
-      '--gm-yellow:#ffdb4d;--gm-yellow-hi:#ffe675;--gm-yellow-soft:rgba(255,219,77,0.14);' +
+      '--gm-bg:#000000;--gm-surf:#141418;--gm-elev:#1c1c22;--gm-elev-hi:#24242c;' +
+      '--gm-yellow:#ffeb00;--gm-yellow-hi:#fff14d;--gm-yellow-soft:rgba(255,235,0,0.14);' +
       '--gm-ink:#ffffff;--gm-muted:#8a8a96;--gm-dim:#5c5c68;' +
       '--gm-hair:rgba(255,255,255,0.07);--gm-hair-hi:rgba(255,255,255,0.14);' +
       '--gm-green:#34d399;--gm-red:#ff4d6d;' +
-      '--kar-bg:#08080a;--kar-surface:#141418;--kar-metal:#1c1c22;--kar-metal-hi:#24242c;' +
-      '--kar-ruby:#ff4d6d;--kar-ruby-hi:#ff6b86;--kar-brass:#ffdb4d;' +
+      '--kar-bg:#000000;--kar-surface:#141418;--kar-metal:#1c1c22;--kar-metal-hi:#24242c;' +
+      '--kar-ruby:#ff4d6d;--kar-ruby-hi:#ff6b86;--kar-brass:#ffeb00;' +
       '--kar-ink:#ffffff;--kar-muted:#8a8a96;--kar-dim:#5c5c68;' +
       '--kar-hair:rgba(255,255,255,0.07);--kar-hair-hi:rgba(255,255,255,0.14);--kar-sage:#34d399;' +
-      'background:#08080a!important;color:#ffffff' +
+      'background:#000000!important;color:#ffffff' +
     '}' +
     'body[data-game="karaoke"] .pr-bg,body[data-game="karaoke"] #prWorldCanvas,body[data-game="karaoke"] .pr-scene,body[data-game="karaoke"] .pr-masthead{display:none!important}' +
     'body[data-game="karaoke"] .pr-layout{max-width:100%!important;padding:0!important;margin:0!important}' +
     'body[data-game="karaoke"] .pr-stage,body[data-game="karaoke"] .pr-main{gap:0!important;max-width:100%!important;min-width:0!important;overflow-x:clip!important}' +
     'body[data-game="karaoke"] .pr-top{' +
-      'position:fixed;top:0;left:224px;right:0;z-index:35;padding:10px 22px 6px;' +
-      'background:linear-gradient(180deg,rgba(8,8,10,0.88) 0%,rgba(8,8,10,0) 100%);pointer-events:none;transition:opacity 0.2s ease' +
+      'position:fixed;top:0;left:204px;right:60px;z-index:35;padding:10px 16px 0;' +
+      'background:none!important;opacity:0.22;transition:opacity 0.18s ease' +
     '}' +
-    'body[data-game="karaoke"].gm-stage-open .pr-top{opacity:0!important;pointer-events:none!important}' +
+    'body[data-game="karaoke"] .pr-top:hover,body[data-game="karaoke"] .pr-top:focus-within{opacity:1}' +
+    'html:has(body[data-game="karaoke"].gm-stage-open),body[data-game="karaoke"].gm-stage-open{overflow:hidden!important}' +
+    'body[data-game="karaoke"].gm-stage-open .pr-top{display:none!important}' +
+    'body[data-game="karaoke"].pr-drawer-open .pr-drawer-backdrop{z-index:210!important}' +
+    'body[data-game="karaoke"] .pr-drawer{z-index:220!important}' +
     'body[data-game="karaoke"] .pr-title-pill,body[data-game="karaoke"] .pr-code-pill,body[data-game="karaoke"] .pr-chip{' +
-      'background:rgba(20,20,24,0.82)!important;border-color:rgba(255,255,255,0.10)!important;color:#ffffff!important' +
+      'background:rgba(255,255,255,0.04)!important;border-color:transparent!important;box-shadow:none!important;' +
+      'color:rgba(255,255,255,0.82)!important;height:28px;font-family:var(--body),"Manrope",system-ui,sans-serif!important;font-size:11.5px!important' +
     '}' +
-    'body[data-game="karaoke"] .pr-title-dot{background:#ffdb4d!important;box-shadow:0 0 8px rgba(255,219,77,0.65)!important}' +
+    'body[data-game="karaoke"] .pr-title-dot{background:#ffeb00!important;box-shadow:0 0 8px rgba(255,235,0,0.55)!important}' +
     '.kar-svg,.gm-svg{display:inline-block;vertical-align:middle;flex-shrink:0}' +
     '.hidden{display:none!important}' +
 
-    /* ── APP SHELL & LEFT SIDEBAR (224px Desktop, Compact Bottom Bar Mobile) ── */
-    '.gm-shell{position:relative;min-height:100vh;width:100%;max-width:100vw;box-sizing:border-box;overflow-x:clip;background:#08080a;color:#ffffff}' +
+    /* ── APP SHELL & SEAMLESS 204px LEFT SIDEBAR (1:1 Ref 1) ── */
+    '.gm-shell{position:relative;min-height:100vh;width:100%;max-width:100vw;box-sizing:border-box;overflow-x:clip;background:#000000;color:#ffffff}' +
     '.gm-sidebar{' +
-      'position:fixed;top:0;left:0;bottom:0;width:224px;z-index:36;' +
+      'position:fixed;top:0;left:0;bottom:0;width:204px;z-index:36;' +
       'display:flex;flex-direction:column;justify-content:space-between;' +
-      'background:#08080a;border-right:1px solid rgba(255,255,255,0.06);' +
-      'padding:18px 12px 14px;user-select:none' +
+      'background:#000000;border-right:none;' +
+      'padding:16px 14px 14px;user-select:none' +
     '}' +
     '.gm-brand{' +
-      'display:flex;align-items:center;gap:10px;padding:2px 10px 18px;cursor:pointer;border:none;background:transparent;text-align:left;width:100%' +
+      'display:flex;align-items:center;gap:10px;padding:2px 6px 20px;cursor:pointer;border:none;background:transparent;text-align:left;width:100%' +
     '}' +
-    '.gm-brand-sun{width:28px;height:28px;color:#ffdb4d;flex-shrink:0;transition:transform 0.35s cubic-bezier(0.22,1,0.36,1)}' +
+    '.gm-brand-sun{width:34px;height:34px;color:#f2d935;flex-shrink:0;transition:transform 0.35s cubic-bezier(0.22,1,0.36,1)}' +
     '.gm-brand:hover .gm-brand-sun{transform:rotate(24deg) scale(1.06)}' +
     '.gm-brand-word{display:flex;flex-direction:column;line-height:1}' +
-    '.gm-brand-top{font-family:var(--body);font-size:11px;font-weight:800;letter-spacing:0.03em;color:#ffffff;margin-bottom:1px}' +
-    '.gm-brand-main{font-family:var(--display);font-size:18px;font-weight:900;letter-spacing:-0.02em;color:#ffdb4d}' +
-    '.gm-nav{display:flex;flex-direction:column;gap:3px;flex:1;overflow-y:auto;scrollbar-width:none}' +
+    '.gm-brand-top{font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:11.5px;font-weight:600;letter-spacing:0.01em;color:rgba(255,228,60,0.78);margin-bottom:2px}' +
+    '.gm-brand-main{font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:20px;font-weight:800;letter-spacing:-0.03em;color:#ffeb00;line-height:0.98}' +
+    '.gm-nav{display:flex;flex-direction:column;gap:2px;flex:1;overflow-y:auto;scrollbar-width:none}' +
     '.gm-nav::-webkit-scrollbar{display:none}' +
     '.gm-nav-item{' +
-      'position:relative;display:flex;align-items:center;gap:13px;height:42px;padding:0 12px;border-radius:10px;' +
-      'border:none;background:transparent;color:#8a8a96;font-size:13.5px;font-weight:600;cursor:pointer;' +
-      'text-align:left;width:100%;transition:color 0.14s,background 0.14s' +
+      'position:relative;display:flex;align-items:center;gap:14px;height:44px;padding:0 8px;border-radius:10px;' +
+      'border:none;background:transparent;color:rgba(255,255,255,0.44);font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:13.5px;font-weight:500;cursor:pointer;' +
+      'text-align:left;width:100%;transition:color 0.14s' +
     '}' +
-    '.gm-nav-item:hover{color:#ffffff;background:rgba(255,255,255,0.04)}' +
-    '.gm-nav-item.active{color:#ffffff;font-weight:700;background:rgba(255,255,255,0.06)}' +
+    '.gm-nav-item:hover{color:rgba(255,255,255,0.84);background:transparent}' +
+    '.gm-nav-item.active{color:#ffffff;font-weight:700;background:transparent}' +
     '.gm-nav-item.active .gm-nav-ico{color:#ffffff}' +
-    '.gm-nav-item[data-gm-nav="wave"].active .gm-nav-ico{color:#ffdb4d}' +
     '.gm-nav-ico{width:20px;height:20px;display:grid;place-items:center;flex-shrink:0;color:inherit}' +
     '.gm-nav-lbl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.gm-nav-badge{' +
       'font-family:var(--mono);font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;' +
-      'background:#ffdb4d;color:#08080a;line-height:1.4' +
+      'background:#ffeb00;color:#000000;line-height:1.4' +
     '}' +
     '.gm-nav-badge.dim{background:rgba(255,255,255,0.10);color:#ffffff}' +
 
-    /* Bottom-Left User + Giga Plus + Room Voice Card */
+    /* Seamless Bottom-Left Profile Footer + Giga Plus + Room Voice Pills */
     '.gm-user-box{' +
-      'display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;' +
-      'background:#121216;border:1px solid rgba(255,255,255,0.06);margin-top:10px' +
+      'display:flex;flex-direction:column;gap:9px;padding:6px 4px 2px;border-radius:0;' +
+      'background:transparent;border:none;margin-top:10px' +
     '}' +
-    '.gm-user-row{display:flex;align-items:center;gap:9px;min-width:0}' +
+    '.gm-user-row{display:flex;align-items:center;gap:10px;min-width:0}' +
     '.gm-user-av{' +
-      'width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;' +
-      'font-family:var(--display);font-size:13px;font-weight:800;color:#08080a;' +
-      'border:1.5px solid rgba(255,255,255,0.22)' +
+      'width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;' +
+      'border:none;padding:2px;box-sizing:border-box;' +
+      'background:linear-gradient(135deg,#c026d3 0%,#ec4899 52%,#6366f1 100%)' +
+    '}' +
+    '.gm-user-av-in{' +
+      'width:100%;height:100%;border-radius:50%;background:#141418;color:#ffffff;' +
+      'display:grid;place-items:center;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:13px;font-weight:800' +
     '}' +
     '.gm-user-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}' +
     '.gm-user-name{font-size:13px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.gm-user-sub{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}' +
     '.gm-plus-pill{' +
-      'display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;' +
-      'background:linear-gradient(90deg,#7c3aed 0%,#ec4899 54%,#f59e0b 100%);' +
-      'font-size:9.5px;font-weight:800;letter-spacing:0.02em;color:#ffffff;line-height:1.25;white-space:nowrap' +
+      'display:inline-flex;align-items:center;height:18px;padding:0 8px;border-radius:999px;' +
+      'background:linear-gradient(90deg,#ff5e7d 0%,#c026d3 50%,#6366f1 100%);' +
+      'box-shadow:0 4px 14px rgba(192,38,211,0.32);' +
+      'font-size:10px;font-weight:700;letter-spacing:0.01em;color:#ffffff;line-height:1;white-space:nowrap' +
     '}' +
-    '.gm-room-cnt{font-family:var(--mono);font-size:10px;color:#8a8a96;white-space:nowrap}' +
+    '.gm-room-cnt{font-family:var(--mono);font-size:10px;color:rgba(255,255,255,0.44);white-space:nowrap}' +
     '.gm-user-voice{display:flex;align-items:center;gap:6px}' +
     '.gm-side-mic{' +
-      'width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,0.09);' +
-      'background:#1a1a20;color:#8a8a96;display:grid;place-items:center;cursor:pointer;flex-shrink:0;transition:all 0.14s' +
+      'width:26px;height:26px;border-radius:999px;border:none;' +
+      'background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.58);display:grid;place-items:center;cursor:pointer;flex-shrink:0;transition:all 0.14s' +
     '}' +
-    '.gm-side-mic:hover{color:#ffffff;border-color:rgba(255,219,77,0.45)}' +
-    '.gm-side-mic.on{background:rgba(255,219,77,0.16);border-color:rgba(255,219,77,0.55);color:#ffdb4d}' +
-    '.gm-side-mic.muted{background:rgba(255,77,109,0.15);border-color:rgba(255,77,109,0.45);color:#ff6b86}' +
+    '.gm-side-mic:hover{color:#ffffff;background:rgba(255,255,255,0.10)}' +
+    '.gm-side-mic.on{background:rgba(255,235,0,0.16);color:#ffeb00}' +
+    '.gm-side-mic.muted{background:rgba(255,77,109,0.18);color:#ff6b86}' +
     '.gm-side-srv{' +
-      'flex:1;min-width:0;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border-radius:8px;' +
-      'border:1px solid rgba(255,255,255,0.08);background:#1a1a20;color:#d4d4dc;' +
-      'font-family:var(--mono);font-size:10px;font-weight:700;cursor:pointer;transition:all 0.14s;overflow:hidden' +
+      'flex:1;min-width:0;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;' +
+      'border:none;background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.58);' +
+      'font-family:var(--mono);font-size:10px;font-weight:600;cursor:pointer;transition:all 0.14s;overflow:hidden' +
     '}' +
     '.gm-side-srv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.gm-side-srv:hover{border-color:rgba(255,219,77,0.42);color:#ffdb4d}' +
+    '.gm-side-srv:hover{background:rgba(255,255,255,0.10);color:#ffffff}' +
 
     /* Main Workspace Container */
-    '.gm-main{margin-left:224px;width:calc(100% - 224px);max-width:calc(100vw - 224px);min-width:0;box-sizing:border-box;min-height:100vh;padding:54px clamp(18px,3vw,36px) 96px;position:relative;overflow-x:clip}' +
-    '.gm-main.has-mini{padding-bottom:108px}' +
-    '.gm-viewport{width:100%;max-width:1280px;min-width:0;margin:0 auto}' +
+    '.gm-main{margin-left:204px;width:calc(100% - 204px);max-width:calc(100vw - 204px);min-width:0;box-sizing:border-box;min-height:100vh;padding:0 clamp(16px,2.5vw,32px) 24px;position:relative;overflow-x:clip}' +
+    '.gm-main.is-catalog{padding-top:46px;padding-bottom:88px}' +
+    '.gm-main.has-mini{padding-bottom:100px}' +
+    '.gm-viewport{width:100%;max-width:1320px;min-width:0;margin:0 auto}' +
 
-    /* ── «МОЯ ВОЛНА» HERO VIEW (EXACT 1:1 SCREENSHOT 2!) ── */
+    /* ── «МОЯ ВОЛНА» HERO VIEW (1:1 Ref 1 Precision!) ── */
     '.gm-wave-layout{' +
-      'display:grid;grid-template-columns:304px minmax(0,1fr);gap:24px;align-items:center;' +
-      'min-height:calc(100vh - 150px);position:relative' +
+      'display:grid;grid-template-columns:296px minmax(0,1fr);gap:8px;align-items:center;' +
+      'min-height:100vh;position:relative' +
     '}' +
     '.gm-mood-wheel{' +
-      'position:relative;display:flex;flex-direction:column;gap:4px;' +
-      'max-height:calc(100vh - 156px);overflow-y:auto;scrollbar-width:none;padding:40px 8px 44px;' +
-      '-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 87%,transparent 100%);' +
-      'mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 87%,transparent 100%)' +
+      'position:relative;display:flex;flex-direction:column;gap:14px;' +
+      'height:100vh;max-height:100vh;box-sizing:border-box;overflow-y:auto;overflow-x:visible;scrollbar-width:none;padding:26px 6px 32px;' +
+      '-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 88%,transparent 100%);' +
+      'mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 88%,transparent 100%)' +
     '}' +
     '.gm-mood-wheel::-webkit-scrollbar{display:none}' +
     '.gm-mood-item{' +
-      'display:flex;align-items:center;gap:16px;padding:10px 10px;border-radius:14px;border:none;background:transparent;' +
+      'display:flex;align-items:center;gap:18px;padding:4px 8px;border-radius:14px;border:none;background:transparent;' +
       'color:#ffffff;cursor:pointer;text-align:left;width:100%;opacity:0.86;' +
-      'transform:translateZ(0);transition:transform 0.18s cubic-bezier(0.22,1,0.36,1),opacity 0.16s,color 0.16s' +
+      'transform:translate3d(var(--arc-x,0px),0,0);will-change:transform;' +
+      'transition:transform 0.18s cubic-bezier(0.22,1,0.36,1),opacity 0.16s,color 0.16s' +
     '}' +
-    '.gm-mood-item:hover{opacity:1;transform:scale(1.04) translateX(4px)}' +
-    '.gm-mood-item.active{opacity:1;transform:scale(1.04) translateX(4px)}' +
-    '.gm-mood-item.active .gm-mood-title{color:#ffdb4d}' +
-    '.gm-mood-glyph{width:46px;height:46px;flex-shrink:0;display:grid;place-items:center;transition:transform 0.22s ease}' +
-    '.gm-mood-item:hover .gm-mood-glyph{transform:scale(1.07)}' +
+    '.gm-mood-item:hover{opacity:1;transform:translate3d(calc(var(--arc-x,0px) + 4px),0,0) scale(1.03)}' +
+    '.gm-mood-item.active{opacity:1;transform:translate3d(calc(var(--arc-x,0px) + 4px),0,0) scale(1.03)}' +
+    '.gm-mood-item.active .gm-mood-title{color:#ffeb00}' +
+    '.gm-mood-glyph{width:58px;height:58px;flex-shrink:0;display:grid;place-items:center;transition:transform 0.22s ease}' +
+    '.gm-mood-item:hover .gm-mood-glyph{transform:scale(1.06)}' +
     '.gm-mood-artist-av{' +
-      'width:46px;height:46px;border-radius:50%;overflow:hidden;flex-shrink:0;' +
-      'border:1.5px solid rgba(255,255,255,0.22);background:#1c1c22;display:grid;place-items:center' +
+      'width:58px;height:58px;border-radius:50%;overflow:hidden;flex-shrink:0;' +
+      'border:none;background:#1a1a20;display:grid;place-items:center' +
     '}' +
-    '.gm-mood-artist-av img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.08);transition:filter 0.25s ease}' +
-    '.gm-mood-item:hover .gm-mood-artist-av img,.gm-mood-item.active .gm-mood-artist-av img{filter:grayscale(0) contrast(1)}' +
-    '.gm-mood-txt{display:flex;flex-direction:column;gap:2px;min-width:0}' +
-    '.gm-mood-sub{font-size:11px;font-weight:600;color:#8a8a96;line-height:1.2}' +
-    '.gm-mood-title{font-family:var(--body);font-size:15px;font-weight:700;color:#ffffff;line-height:1.24;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.gm-mood-item.is-shake .gm-mood-title{color:#b8b272}' +
-    '.gm-mood-item.is-shake:hover .gm-mood-title{color:#ffdb4d}' +
+    '.gm-mood-artist-av img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.18) brightness(0.94);transition:filter 0.25s ease}' +
+    '.gm-mood-item:hover .gm-mood-artist-av img,.gm-mood-item.active .gm-mood-artist-av img{filter:grayscale(0) contrast(1.04) brightness(1)}' +
+    '.gm-mood-txt{' +
+      'display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;' +
+      '-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 84%,transparent 100%);' +
+      'mask-image:linear-gradient(90deg,#000 0%,#000 84%,transparent 100%)' +
+    '}' +
+    '.gm-mood-sub{font-size:11.5px;font-weight:500;color:rgba(255,255,255,0.48);line-height:1.2;white-space:nowrap}' +
+    '.gm-mood-title{font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:15px;font-weight:700;color:#ffffff;line-height:1.24;white-space:nowrap;overflow:hidden}' +
+    '.gm-mood-item[data-gm-mood="artist_style"] .gm-mood-title{font-size:14.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.01em;color:#ffffff}' +
+    '.gm-mood-item.is-shake .gm-mood-title{color:#a89e3c}' +
+    '.gm-mood-item.is-shake:hover .gm-mood-title{color:#ffeb00}' +
 
     /* Wave Hero Right Column */
     '.gm-wave-hero{' +
       'position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
-      'min-height:540px;padding:24px 12px 16px;text-align:center' +
+      'min-height:100vh;padding:24px 12px 24px;box-sizing:border-box;text-align:center' +
     '}' +
-    '.gm-wave-topr{position:absolute;top:0;right:0;display:flex;align-items:center;gap:10px;z-index:5}' +
-    '.gm-mode-pill{' +
-      'display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;' +
-      'background:rgba(20,20,24,0.82);border:1px solid rgba(255,255,255,0.10);color:#ffffff;' +
-      'font-size:12px;font-weight:700;cursor:pointer;transition:border-color 0.14s,color 0.14s' +
-    '}' +
-    '.gm-mode-pill:hover{border-color:rgba(255,219,77,0.55);color:#ffdb4d}' +
-    '.gm-mode-pill-dot{width:6px;height:6px;border-radius:50%;background:#ffdb4d}' +
+    '.gm-wave-topr{position:absolute;top:14px;right:16px;display:flex;align-items:center;z-index:5}' +
     '.gm-badge-2026{' +
       'width:34px;height:38px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
       'background:linear-gradient(155deg,#ef4444 0%,#b91c1c 56%,#f59e0b 100%);' +
-      'border:1px solid rgba(255,219,77,0.55);box-shadow:0 6px 18px rgba(239,68,68,0.28);' +
-      'font-family:var(--display);font-size:10.5px;font-weight:900;line-height:1.05;color:#fff7d6;user-select:none' +
+      'border:1px solid rgba(255,235,0,0.48);box-shadow:0 6px 18px rgba(239,68,68,0.26);' +
+      'font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:10.5px;font-weight:800;line-height:1.05;color:#fff7d6;user-select:none' +
     '}' +
     '.gm-wave-canvas{' +
-      'position:absolute;left:50%;top:43%;transform:translate(-50%,-50%) translateZ(0);' +
-      'width:min(580px,88vw);height:min(580px,88vw);pointer-events:none;z-index:1;will-change:transform' +
+      'position:absolute;left:50%;top:39%;transform:translate(-50%,-50%) translateZ(0);' +
+      'width:min(680px,92vw);height:min(680px,92vw);pointer-events:none;z-index:1;will-change:transform' +
     '}' +
-    '.gm-wave-fg{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;width:100%;max-width:600px}' +
+    '.gm-wave-fg{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;width:100%;max-width:620px}' +
     '.gm-wave-h1{' +
-      'margin:0 0 24px;font-family:var(--body),"Manrope",system-ui,-apple-system,sans-serif;font-size:clamp(46px,5.6vw,74px);font-weight:900;' +
-      'letter-spacing:-0.04em;line-height:1.02;color:#ffdb4d;' +
-      'text-shadow:0 6px 28px rgba(0,0,0,0.45);user-select:none' +
+      'margin:0 0 clamp(88px,11.5vh,132px);font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:clamp(54px,6.2vw,82px);font-weight:800;' +
+      'letter-spacing:-0.036em;line-height:1;color:#ffeb00;' +
+      'text-shadow:0 4px 24px rgba(0,0,0,0.28);user-select:none' +
     '}' +
     '.gm-wave-cover-wrap{' +
-      'width:112px;height:112px;border-radius:14px;overflow:hidden;margin-bottom:22px;' +
-      'background:#18181f;border:1px solid rgba(255,255,255,0.14);' +
-      'box-shadow:0 18px 44px rgba(0,0,0,0.68);cursor:pointer;' +
+      'width:100px;height:100px;border-radius:10px;overflow:hidden;margin-bottom:18px;' +
+      'background:#141418;border:none;' +
+      'box-shadow:0 16px 42px rgba(0,0,0,0.68);cursor:pointer;' +
       'transition:transform 0.24s cubic-bezier(0.22,1,0.36,1),opacity 0.2s ease' +
     '}' +
     '.gm-wave-cover-wrap:hover{transform:scale(1.04)}' +
     '.gm-wave-cover-wrap.swapping{transform:scale(0.92);opacity:0.6}' +
     '.gm-wave-cover-wrap img{width:100%;height:100%;object-fit:cover;display:block}' +
-    '.gm-wave-cover-ph{width:100%;height:100%;display:grid;place-items:center;color:#ffdb4d;background:radial-gradient(circle at 30% 25%,rgba(255,219,77,0.18),#141418)}' +
+    '.gm-wave-cover-ph{width:100%;height:100%;display:grid;place-items:center;color:#ffeb00;background:radial-gradient(circle at 30% 25%,rgba(255,235,0,0.16),#141418)}' +
 
     /* Signature Wave Track Control Row */
     '.gm-wave-pill-row{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-bottom:20px}' +
     '.gm-circ-btn{' +
-      'width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,0.08);' +
-      'background:rgba(20,20,24,0.78);color:#ffdb4d;display:grid;place-items:center;cursor:pointer;flex-shrink:0;' +
-      'transition:transform 0.14s,background 0.14s,border-color 0.14s,color 0.14s' +
+      'width:42px;height:42px;border-radius:50%;border:none!important;' +
+      'background:rgba(255,255,255,0.065);color:rgba(255,235,59,0.78);display:grid;place-items:center;cursor:pointer;flex-shrink:0;' +
+      'transition:transform 0.14s,background 0.14s,color 0.14s' +
     '}' +
-    '.gm-circ-btn:hover{transform:scale(1.08);background:rgba(36,36,44,0.92);border-color:rgba(255,219,77,0.45)}' +
-    '.gm-circ-btn.active{background:rgba(255,219,77,0.18);border-color:#ffdb4d;color:#ffdb4d}' +
+    '.gm-circ-btn:hover{transform:scale(1.07);background:rgba(255,255,255,0.13);color:#ffeb00}' +
+    '.gm-circ-btn.active{background:rgba(255,235,0,0.15);color:#ffeb00}' +
     '.gm-wave-pill{' +
-      'position:relative;flex:0 1 340px;min-width:190px;height:44px;border-radius:999px;overflow:hidden;' +
-      'background:rgba(24,24,30,0.84);border:1px solid rgba(255,255,255,0.09);backdrop-filter:blur(12px);' +
-      'display:flex;align-items:center;justify-content:center;padding:0 18px;gap:6px;cursor:pointer' +
+      'position:relative;flex:0 1 312px;min-width:180px;height:46px;border-radius:999px;overflow:hidden;' +
+      'background:rgba(255,255,255,0.08);border:none;backdrop-filter:blur(12px);' +
+      'display:flex;align-items:center;justify-content:center;padding:0 16px;gap:6px;cursor:pointer' +
     '}' +
     '.gm-wave-pill-prog{' +
       'position:absolute;inset:0;background:rgba(255,255,255,0.10);transform-origin:left center;' +
       'transform:scaleX(0);pointer-events:none;will-change:transform' +
     '}' +
     '.gm-wave-pill-txt{' +
-      'position:relative;z-index:2;display:inline-flex;align-items:center;gap:6px;max-width:100%;' +
-      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px' +
+      'position:relative;z-index:2;display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:0 6px;' +
+      'white-space:nowrap;overflow:hidden;font-size:13.5px;' +
+      '-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 7%,#000 93%,transparent 100%);' +
+      'mask-image:linear-gradient(90deg,transparent 0%,#000 7%,#000 93%,transparent 100%)' +
     '}' +
-    '.gm-wp-artist{color:rgba(255,255,255,0.68);font-weight:600;cursor:pointer}' +
-    '.gm-wp-artist:hover{color:#ffffff;text-decoration:underline}' +
-    '.gm-wp-sep{color:rgba(255,255,255,0.35)}' +
-    '.gm-wp-title{color:#ffdb4d;font-weight:800;overflow:hidden;text-overflow:ellipsis}' +
+    '.gm-wp-artist{color:rgba(255,235,59,0.52);font-weight:600;cursor:pointer}' +
+    '.gm-wp-artist:hover{color:#ffeb00;text-decoration:underline}' +
+    '.gm-wp-sep{color:rgba(255,235,59,0.36)}' +
+    '.gm-wp-title{color:#ffeb00;font-weight:700}' +
     '.gm-e-badge{' +
       'display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;flex-shrink:0;' +
       'border:1px solid rgba(255,255,255,0.34);color:rgba(255,255,255,0.68);' +
       'font-family:var(--mono);font-size:9px;font-weight:800;line-height:1' +
     '}' +
 
-    /* Big Yellow Transport Row + Sing CTA */
-    '.gm-wave-transport{display:flex;align-items:center;justify-content:center;gap:22px;margin-bottom:18px}' +
+    /* Big Yellow Transport Row + Quiet Borderless Glass Sing CTA */
+    '.gm-wave-transport{display:flex;align-items:center;justify-content:center;gap:28px;margin-bottom:14px}' +
     '.gm-skip-btn{' +
-      'width:40px;height:40px;border-radius:50%;border:none;background:transparent;color:#ffdb4d;' +
+      'width:40px;height:40px;border-radius:50%;border:none;background:transparent;color:#ffeb00;' +
       'display:grid;place-items:center;cursor:pointer;transition:transform 0.14s,color 0.14s' +
     '}' +
-    '.gm-skip-btn:hover{transform:scale(1.14);color:#ffe675}' +
-    '.gm-skip-btn:disabled{opacity:0.32;cursor:default;transform:none}' +
+    '.gm-skip-btn:hover{transform:scale(1.12);color:#fff14d}' +
+    '.gm-skip-btn:disabled{opacity:0.28;cursor:default;transform:none}' +
     '.gm-play-big{' +
-      'width:64px;height:64px;border-radius:50%;border:none;background:#ffdb4d;color:#08080a;' +
-      'display:grid;place-items:center;cursor:pointer;box-shadow:0 12px 34px rgba(255,219,77,0.30);' +
-      'transition:transform 0.15s cubic-bezier(0.22,1,0.36,1),background 0.14s,box-shadow 0.15s' +
+      'width:62px;height:62px;border-radius:50%;border:none;background:#ffeb00;color:#000000;' +
+      'display:grid;place-items:center;cursor:pointer;box-shadow:none;' +
+      'transition:transform 0.15s cubic-bezier(0.22,1,0.36,1),background 0.14s' +
     '}' +
-    '.gm-play-big:hover{transform:scale(1.06);background:#ffe675;box-shadow:0 16px 40px rgba(255,219,77,0.42)}' +
+    '.gm-play-big .gm-play-tri{transform:translateX(2px)}' +
+    '.gm-play-big:hover{transform:scale(1.06);background:#fff14d}' +
     '.gm-play-big:active{transform:scale(0.96)}' +
-    '.gm-wave-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}' +
+    '.gm-wave-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}' +
     '.gm-btn-sing{' +
-      'display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;border-radius:999px;' +
-      'background:rgba(255,219,77,0.14);border:1.5px solid #ffdb4d;color:#ffdb4d;' +
-      'font-family:var(--display);font-size:12.5px;font-weight:800;letter-spacing:0.02em;cursor:pointer;' +
-      'transition:transform 0.14s,background 0.14s,color 0.14s,box-shadow 0.15s' +
+      'display:inline-flex;align-items:center;justify-content:center;gap:7px;height:32px;padding:0 15px;border-radius:999px;' +
+      'background:rgba(255,255,255,0.065);border:none;color:rgba(255,235,0,0.88);' +
+      'font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;' +
+      'transition:transform 0.14s,background 0.14s,color 0.14s' +
     '}' +
-    '.gm-btn-sing:hover:not(:disabled){background:#ffdb4d;color:#08080a;transform:translateY(-1px);box-shadow:0 10px 26px rgba(255,219,77,0.28)}' +
+    '.gm-btn-sing:hover:not(:disabled){background:#ffeb00;color:#000000;transform:translateY(-1px)}' +
     '.gm-btn-sing:disabled{opacity:0.55;cursor:wait}' +
     '.gm-btn-ghost{' +
       'display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 15px;border-radius:999px;' +
       'background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);color:#ffffff;' +
       'font-size:12.5px;font-weight:700;cursor:pointer;transition:all 0.14s' +
     '}' +
-    '.gm-btn-ghost:hover:not(:disabled){background:rgba(255,255,255,0.11);border-color:rgba(255,219,77,0.45);color:#ffdb4d}' +
+    '.gm-btn-ghost:hover:not(:disabled){background:rgba(255,255,255,0.11);border-color:rgba(255,235,0,0.45);color:#ffeb00}' +
     '.gm-btn-ghost:disabled{opacity:0.4;cursor:default}' +
     '.gm-btn-yellow{' +
       'display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;border-radius:999px;' +
-      'background:#ffdb4d;border:none;color:#08080a;font-family:var(--display);font-size:12.5px;font-weight:800;' +
-      'cursor:pointer;transition:transform 0.14s,background 0.14s,box-shadow 0.15s' +
+      'background:#ffeb00;border:none;color:#000000;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:12.5px;font-weight:800;' +
+      'cursor:pointer;transition:transform 0.14s,background 0.14s' +
     '}' +
-    '.gm-btn-yellow:hover:not(:disabled){background:#ffe675;transform:translateY(-1px);box-shadow:0 10px 26px rgba(255,219,77,0.32)}' +
+    '.gm-btn-yellow:hover:not(:disabled){background:#fff14d;transform:translateY(-1px)}' +
     '.gm-btn-yellow:disabled{opacity:0.45;cursor:not-allowed}' +
-    '.gm-wave-caption{font-size:13px;font-weight:600;color:rgba(255,255,255,0.72);line-height:1.45;max-width:460px}' +
-    '.gm-wave-caption b{color:#ffffff}' +
+    '.gm-wave-caption{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,0.68);line-height:1.4;max-width:460px}' +
+    '.gm-wave-cap-sub{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:500;color:rgba(255,255,255,0.44)}' +
+    '.gm-wave-mode-link{' +
+      'border:none;background:transparent;padding:1px 6px;border-radius:6px;color:rgba(255,255,255,0.62);' +
+      'font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:11.5px;font-weight:600;cursor:pointer;transition:color 0.14s,background 0.14s' +
+    '}' +
+    '.gm-wave-mode-link:hover{color:#ffeb00;background:rgba(255,255,255,0.06)}' +
 
     /* ── CATALOG VIEWS: SEARCH, TRENDS, VIBES, COLLECTION, ARTIST, STUDIO ── */
     '.gm-page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:20px}' +
-    '.gm-page-title{margin:0;font-family:var(--display);font-size:clamp(22px,2.8vw,32px);font-weight:900;letter-spacing:-0.02em;color:#ffffff}' +
+    '.gm-page-title{margin:0;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:clamp(22px,2.8vw,32px);font-weight:800;letter-spacing:-0.025em;color:#ffffff}' +
     '.gm-page-sub{font-size:13px;color:#8a8a96;margin-top:4px}' +
     '.gm-subtabs{display:inline-flex;align-items:center;gap:6px;padding:4px;border-radius:12px;background:#141418;border:1px solid rgba(255,255,255,0.07);flex-wrap:wrap}' +
     '.gm-subtab{' +
@@ -282,14 +300,14 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'font-size:12.5px;font-weight:700;cursor:pointer;transition:all 0.14s;white-space:nowrap' +
     '}' +
     '.gm-subtab:hover{color:#ffffff}' +
-    '.gm-subtab.active{background:#ffdb4d;color:#08080a}' +
+    '.gm-subtab.active{background:#ffeb00;color:#000000}' +
 
     /* Search Bar */
     '.gm-search-box{' +
       'display:flex;align-items:center;gap:12px;padding:0 16px;height:52px;border-radius:14px;' +
       'background:#141418;border:1.5px solid rgba(255,255,255,0.09);margin-bottom:14px;transition:border-color 0.16s' +
     '}' +
-    '.gm-search-box:focus-within{border-color:#ffdb4d}' +
+    '.gm-search-box:focus-within{border-color:#ffeb00}' +
     '.gm-search-inp{flex:1;min-width:0;border:none;background:transparent;color:#ffffff;font-size:15px;font-weight:600;outline:none}' +
     '.gm-search-inp::placeholder{color:#5c5c68}' +
     '.gm-chips-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:18px}' +
@@ -297,8 +315,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.09);background:#141418;' +
       'color:#b4b4c0;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.13s' +
     '}' +
-    '.gm-chip:hover{color:#ffffff;border-color:rgba(255,219,77,0.45)}' +
-    '.gm-chip.active{background:#ffdb4d;border-color:#ffdb4d;color:#08080a;font-weight:800}' +
+    '.gm-chip:hover{color:#ffffff;border-color:rgba(255,235,0,0.45)}' +
+    '.gm-chip.active{background:#ffeb00;border-color:#ffeb00;color:#000000;font-weight:800}' +
 
     /* High-Performance Track List Rows */
     '.gm-track-list{display:flex;flex-direction:column;gap:2px}' +
@@ -308,24 +326,24 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'transition:background 0.12s' +
     '}' +
     '.gm-track-row:hover{background:#16161c}' +
-    '.gm-track-row.is-playing{background:rgba(255,219,77,0.08)}' +
+    '.gm-track-row.is-playing{background:rgba(255,235,0,0.08)}' +
     '.gm-rank{font-family:var(--mono);font-size:13px;font-weight:800;color:#6c6c78;width:28px;text-align:center;flex-shrink:0}' +
-    '.gm-rank.top3{color:#ffdb4d}' +
+    '.gm-rank.top3{color:#ffeb00}' +
     '.gm-art-btn{' +
       'position:relative;width:46px;height:46px;border-radius:8px;overflow:hidden;flex-shrink:0;padding:0;' +
       'border:1px solid rgba(255,255,255,0.08);background:#1c1c22;cursor:pointer;display:grid;place-items:center' +
     '}' +
     '.gm-art-btn img{width:100%;height:100%;object-fit:cover;display:block}' +
     '.gm-art-ov{' +
-      'position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,8,10,0.68);color:#ffdb4d;' +
+      'position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,0.68);color:#ffeb00;' +
       'opacity:0;transition:opacity 0.13s' +
     '}' +
     '.gm-track-row:hover .gm-art-ov,.gm-art-btn.playing .gm-art-ov{opacity:1}' +
-    '.gm-art-btn.playing .gm-art-ov{background:rgba(255,219,77,0.92);color:#08080a}' +
+    '.gm-art-btn.playing .gm-art-ov{background:rgba(255,235,0,0.92);color:#000000}' +
     '.gm-row-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}' +
     '.gm-row-title-line{display:flex;align-items:center;gap:6px;min-width:0}' +
     '.gm-row-title{font-size:14px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.gm-track-row.is-playing .gm-row-title{color:#ffdb4d}' +
+    '.gm-track-row.is-playing .gm-row-title{color:#ffeb00}' +
     '.gm-row-artist{' +
       'font-size:12.5px;font-weight:500;color:#8a8a96;background:none;border:none;padding:0;text-align:left;' +
       'cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;width:fit-content' +
@@ -333,7 +351,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '.gm-row-artist:hover{color:#ffffff;text-decoration:underline}' +
     '.gm-row-tags{display:flex;align-items:center;gap:6px;flex-shrink:0}' +
     '.gm-tag{font-family:var(--mono);font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,0.06);color:#b4b4c0}' +
-    '.gm-tag.lrc{background:rgba(255,219,77,0.12);color:#ffdb4d}' +
+    '.gm-tag.lrc{background:rgba(255,235,0,0.12);color:#ffeb00}' +
     '.gm-tag.hd{background:rgba(52,211,153,0.12);color:#34d399}' +
     '.gm-row-dur{font-family:var(--mono);font-size:11.5px;color:#6c6c78;min-width:38px;text-align:right;flex-shrink:0}' +
     '.gm-row-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}' +
@@ -342,18 +360,18 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'color:#8a8a96;display:grid;place-items:center;cursor:pointer;transition:all 0.13s' +
     '}' +
     '.gm-ico-btn:hover{color:#ffffff;background:rgba(255,255,255,0.07)}' +
-    '.gm-ico-btn.liked,.gm-ico-btn.active{color:#ffdb4d}' +
+    '.gm-ico-btn.liked,.gm-ico-btn.active{color:#ffeb00}' +
     '.gm-sing-sm{' +
       'display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border-radius:999px;' +
-      'background:rgba(255,219,77,0.12);border:1px solid rgba(255,219,77,0.42);color:#ffdb4d;' +
+      'background:rgba(255,235,0,0.12);border:1px solid rgba(255,235,0,0.42);color:#ffeb00;' +
       'font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;transition:all 0.13s' +
     '}' +
-    '.gm-sing-sm:hover:not(:disabled){background:#ffdb4d;color:#08080a}' +
+    '.gm-sing-sm:hover:not(:disabled){background:#ffeb00;color:#000000}' +
     '.gm-sing-sm:disabled{opacity:0.5;cursor:wait}' +
 
     /* Horizontal Carousel (World Hits) & Editorial Vibe Grid */
     '.gm-sec-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}' +
-    '.gm-sec-h2{margin:0;font-family:var(--display);font-size:17px;font-weight:800;color:#ffffff}' +
+    '.gm-sec-h2{margin:0;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:17px;font-weight:800;color:#ffffff}' +
     '.gm-hscroll{display:flex;gap:14px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:#2c2c34 transparent}' +
     '.gm-sq-card{' +
       'width:162px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;' +
@@ -364,7 +382,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '.gm-sq-art img{width:100%;height:100%;object-fit:cover;display:block}' +
     '.gm-sq-play{' +
       'position:absolute;right:8px;bottom:8px;width:36px;height:36px;border-radius:50%;border:none;' +
-      'background:#ffdb4d;color:#08080a;display:grid;place-items:center;cursor:pointer;' +
+      'background:#ffeb00;color:#000000;display:grid;place-items:center;cursor:pointer;' +
       'box-shadow:0 8px 20px rgba(0,0,0,0.55);opacity:0;transform:translateY(4px);transition:all 0.16s' +
     '}' +
     '.gm-sq-card:hover .gm-sq-play,.gm-sq-play.playing{opacity:1;transform:translateY(0)}' +
@@ -375,9 +393,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'background:#141418;cursor:pointer;text-align:left;contain:layout paint style;' +
       'transition:transform 0.16s cubic-bezier(0.22,1,0.36,1),border-color 0.16s' +
     '}' +
-    '.gm-vibe-card:hover{transform:translateY(-3px);border-color:rgba(255,219,77,0.48)}' +
+    '.gm-vibe-card:hover{transform:translateY(-3px);border-color:rgba(255,235,0,0.48)}' +
     '.gm-vibe-glow{position:absolute;right:-24px;top:-24px;width:130px;height:130px;border-radius:50%;filter:blur(34px);opacity:0.32;pointer-events:none}' +
-    '.gm-vibe-card-title{position:relative;z-index:2;font-family:var(--display);font-size:16px;font-weight:800;color:#ffffff;margin-bottom:3px}' +
+    '.gm-vibe-card-title{position:relative;z-index:2;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:16px;font-weight:800;color:#ffffff;margin-bottom:3px}' +
     '.gm-vibe-card-sub{position:relative;z-index:2;font-size:12px;color:#a0a0ae;line-height:1.35}' +
 
     /* Artist Header */
@@ -385,7 +403,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:22px 24px;border-radius:18px;' +
       'background:linear-gradient(135deg,#18181f 0%,#101014 100%);border:1px solid rgba(255,255,255,0.07);margin-bottom:20px' +
     '}' +
-    '.gm-artist-pic{width:96px;height:96px;border-radius:50%;overflow:hidden;flex-shrink:0;background:#1e1e26;border:2px solid rgba(255,219,77,0.38)}' +
+    '.gm-artist-pic{width:96px;height:96px;border-radius:50%;overflow:hidden;flex-shrink:0;background:#1e1e26;border:2px solid rgba(255,235,0,0.38)}' +
     '.gm-artist-pic img{width:100%;height:100%;object-fit:cover;display:block}' +
 
     /* Studio & Forms */
@@ -395,76 +413,77 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'background:#141418;border:1px solid rgba(255,255,255,0.07);contain:layout paint style' +
     '}' +
     '.gm-card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
-    '.gm-card-title{font-family:var(--display);font-size:14px;font-weight:800;color:#ffffff}' +
+    '.gm-card-title{font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:14px;font-weight:800;color:#ffffff}' +
     '.gm-pill-wrap{display:flex;flex-wrap:wrap;gap:6px}' +
     '.gm-pill-btn{' +
       'display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;cursor:pointer;' +
       'background:#1c1c22;border:1px solid rgba(255,255,255,0.08);color:#a0a0ae;' +
       'font-size:12px;font-weight:700;transition:all 0.13s;white-space:nowrap' +
     '}' +
-    '.gm-pill-btn:hover:not(:disabled){color:#ffffff;border-color:rgba(255,219,77,0.4)}' +
-    '.gm-pill-btn.active{background:rgba(255,219,77,0.16);border-color:#ffdb4d;color:#ffdb4d}' +
+    '.gm-pill-btn:hover:not(:disabled){color:#ffffff;border-color:rgba(255,235,0,0.4)}' +
+    '.gm-pill-btn.active{background:rgba(255,235,0,0.16);border-color:#ffeb00;color:#ffeb00}' +
     '.gm-pill-btn.active.is-roulette{background:rgba(255,77,109,0.20);border-color:#ff4d6d;color:#ffe4e6}' +
     '.gm-pill-btn:disabled{opacity:0.42;cursor:default}' +
-    '.kar-at-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:#0c0c10;border:1px solid rgba(255,219,77,0.26)}' +
-    '.kar-at-lbl{font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#ffdb4d}' +
+    '.kar-at-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:#0c0c10;border:1px solid rgba(255,235,0,0.26)}' +
+    '.kar-at-lbl{font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#ffeb00}' +
     '.kar-at-sel{padding:5px 8px;border-radius:7px;background:#1c1c22;border:1px solid rgba(255,255,255,0.12);color:#ffffff;font-family:var(--mono);font-size:11.5px;font-weight:700;outline:none;cursor:pointer}' +
     '.kar-at-seg{display:inline-flex;gap:3px;padding:2px;border-radius:7px;background:#141418;border:1px solid rgba(255,255,255,0.08)}' +
     '.kar-at-btn{padding:4px 8px;border-radius:5px;border:none;background:transparent;color:#8a8a96;font-family:var(--mono);font-size:10.5px;font-weight:700;cursor:pointer}' +
-    '.kar-at-btn.active{background:#ffdb4d;color:#08080a}' +
+    '.kar-at-btn.active{background:#ffeb00;color:#000000}' +
     '.kar-srv-dot{width:7px;height:7px;border-radius:50%;background:#5c5c68;flex-shrink:0;display:inline-block}' +
     '.kar-srv-dot.good{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,0.5)}' +
-    '.kar-srv-dot.warn{background:#ffdb4d}' +
+    '.kar-srv-dot.warn{background:#ffeb00}' +
     '.kar-srv-dot.bad{background:#ff4d6d}' +
+    '.gm-sync-health{font-family:var(--mono);font-size:11px;color:rgba(255,255,255,0.62);line-height:1.45}' +
     '.kar-mic-toggle{' +
       'display:inline-flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 13px;border-radius:10px;' +
       'background:#1c1c22;border:1px solid rgba(255,255,255,0.10);color:#ffffff;font-size:12.5px;font-weight:700;cursor:pointer;transition:all 0.14s' +
     '}' +
-    '.kar-mic-toggle:hover{border-color:rgba(255,219,77,0.45)}' +
-    '.kar-mic-toggle.on{background:rgba(255,219,77,0.16);border-color:#ffdb4d;color:#ffdb4d}' +
+    '.kar-mic-toggle:hover{border-color:rgba(255,235,0,0.45)}' +
+    '.kar-mic-toggle.on{background:rgba(255,235,0,0.16);border-color:#ffeb00;color:#ffeb00}' +
     '.kar-mic-toggle.muted{background:rgba(255,77,109,0.14);border-color:rgba(255,77,109,0.45);color:#ff8fa3}' +
     '.kar-mic-left{display:inline-flex;align-items:center;gap:7px;min-width:0;white-space:nowrap}' +
     '.kar-mic-meter{width:44px;height:4px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;flex-shrink:0}' +
-    '.kar-mic-meter-fill{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#34d399,#ffdb4d);transition:width 0.06s linear}' +
+    '.kar-mic-meter-fill{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#34d399,#ffeb00);transition:width 0.06s linear}' +
     '.gm-dropzone{' +
       'position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;' +
       'padding:26px 16px;border-radius:14px;text-align:center;cursor:pointer;' +
-      'border:1.5px dashed rgba(255,219,77,0.34);background:#101014;transition:border-color 0.15s,background 0.15s' +
+      'border:1.5px dashed rgba(255,235,0,0.34);background:#101014;transition:border-color 0.15s,background 0.15s' +
     '}' +
-    '.gm-dropzone:hover,.gm-dropzone.drag-over{border-color:#ffdb4d;background:rgba(255,219,77,0.05)}' +
+    '.gm-dropzone:hover,.gm-dropzone.drag-over{border-color:#ffeb00;background:rgba(255,235,0,0.05)}' +
     '.gm-dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}' +
     '.gm-field{width:100%;padding:10px 13px;border-radius:10px;border:1px solid rgba(255,255,255,0.11);background:#0d0d11;color:#ffffff;font-size:13px;outline:none}' +
-    '.gm-field:focus{border-color:#ffdb4d}' +
+    '.gm-field:focus{border-color:#ffeb00}' +
     '.gm-lrc-area{width:100%;min-height:110px;resize:vertical;padding:10px 13px;border-radius:10px;border:1px solid rgba(255,255,255,0.11);background:#0d0d11;color:#ffffff;font-family:var(--mono);font-size:11.5px;line-height:1.5;outline:none}' +
-    '.gm-lrc-area:focus{border-color:#ffdb4d}' +
+    '.gm-lrc-area:focus{border-color:#ffeb00}' +
     '.gm-empty{padding:42px 20px;text-align:center;color:#8a8a96;font-size:13.5px;line-height:1.5}' +
     '.gm-load-more-wrap{display:flex;justify-content:center;padding:18px 0 8px}' +
 
     /* Expandable Roles Preview inside Studio */
     '.gm-roles-list{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow-y:auto}' +
     '.gm-role-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;font-size:12px;background:#0e0e12}' +
-    '.gm-role-row.chorus{background:rgba(255,219,77,0.08)}' +
-    '.gm-singer-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;display:inline-block}' +
+    '.gm-role-row.chorus{background:rgba(255,235,0,0.08)}' +
+    '.gm-singer-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;display:inline-block}' +
 
     /* ── BOTTOM MINI-PLAYER BAR ── */
     '.gm-mini-bar{' +
-      'position:fixed;left:224px;right:0;bottom:0;height:68px;z-index:39;' +
+      'position:fixed;left:204px;right:0;bottom:0;height:68px;z-index:39;' +
       'background:rgba(16,16,20,0.94);backdrop-filter:blur(18px);border-top:1px solid rgba(255,255,255,0.08);' +
       'display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 22px;' +
       'transition:transform 0.28s cubic-bezier(0.22,1,0.36,1)' +
     '}' +
     '.gm-mini-prog{position:absolute;top:0;left:0;right:0;height:2.5px;background:rgba(255,255,255,0.10)}' +
-    '.gm-mini-prog-fill{height:100%;width:0%;background:#ffdb4d;transition:width 0.12s linear}' +
+    '.gm-mini-prog-fill{height:100%;width:0%;background:#ffeb00;transition:width 0.12s linear}' +
     '.gm-mini-l{display:flex;align-items:center;gap:12px;min-width:0;flex:1;cursor:pointer}' +
     '.gm-mini-art{width:44px;height:44px;border-radius:8px;overflow:hidden;flex-shrink:0;background:#1c1c22}' +
     '.gm-mini-art img{width:100%;height:100%;object-fit:cover;display:block}' +
     '.gm-mini-r{display:flex;align-items:center;gap:10px;flex-shrink:0}' +
 
-    /* ── FULLSCREEN LYRICS / SINGING STAGE (EXACT 1:1 SCREENSHOT 1!) ── */
+    /* ── FULLSCREEN LYRICS / SINGING STAGE (1:1 Ref 2 Precision — Mounted on document.body!) ── */
     '.gm-stage-overlay{' +
       'position:fixed;inset:0;z-index:160;display:flex;flex-direction:column;overflow:hidden;' +
-      'background:radial-gradient(ellipse at 26% 24%,var(--gm-amb-glow,rgba(168,160,104,0.22)),transparent 58%),' +
-        'linear-gradient(155deg,var(--gm-amb-1,#3a3822) 0%,var(--gm-amb-2,#222114) 100%);' +
+      'background:radial-gradient(ellipse at 24% 22%,var(--gm-amb-glow,rgba(148,142,96,0.16)),transparent 56%),' +
+        'linear-gradient(155deg,var(--gm-amb-1,#3f3d2b) 0%,var(--gm-amb-2,#302f22) 100%);' +
       'transform:translate3d(0,0,0);opacity:1;' +
       'transition:transform 0.36s cubic-bezier(0.22,1,0.36,1),opacity 0.28s ease' +
     '}' +
@@ -474,91 +493,117 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'padding:18px clamp(16px,2.8vw,32px) 6px' +
     '}' +
     '.gm-stage-ctx{' +
-      'display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border-radius:999px;' +
-      'background:rgba(12,12,16,0.38);border:1px solid rgba(255,255,255,0.10);backdrop-filter:blur(12px);' +
-      'font-size:12px;font-weight:700;color:rgba(255,255,255,0.92);max-width:72vw;overflow:hidden' +
+      'display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;' +
+      'background:rgba(0,0,0,0.16);border:none;backdrop-filter:blur(10px);' +
+      'font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:11.5px;font-weight:600;color:rgba(255,255,255,0.62);opacity:0.72;max-width:72vw;overflow:hidden;transition:opacity 0.18s ease' +
     '}' +
-    '.gm-stage-ctx.my-turn{background:rgba(255,219,77,0.20);border-color:rgba(255,219,77,0.62);color:#fff8dc}' +
-    '.gm-stage-ctx.chorus{background:rgba(255,219,77,0.14);border-color:rgba(255,219,77,0.42);color:#ffdb4d}' +
-    '.gm-stage-ctx-mode{font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#ffdb4d;flex-shrink:0}' +
-    '.gm-stage-ctx-sep{opacity:0.35}' +
+    '.gm-stage-ctx:hover{opacity:0.96}' +
+    '.gm-stage-ctx.my-turn{background:rgba(0,0,0,0.22);color:rgba(255,245,180,0.88);opacity:0.86}' +
+    '.gm-stage-ctx.chorus{background:rgba(0,0,0,0.18);color:rgba(255,255,255,0.74)}' +
+    '.gm-stage-ctx-mode{font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:11px;font-weight:700;color:rgba(255,235,0,0.84);flex-shrink:0}' +
+    '.gm-stage-ctx-sep{opacity:0.34}' +
     '.gm-stage-fx-tag{' +
-      'font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;' +
-      'padding:2px 8px;border-radius:999px;background:#ffdb4d;color:#08080a;flex-shrink:0' +
+      'font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:10px;font-weight:700;' +
+      'padding:1px 7px;border-radius:999px;background:#ffeb00;color:#000000;flex-shrink:0' +
     '}' +
     '.gm-stage-topr{display:flex;align-items:center;gap:8px}' +
     '.gm-stage-close{' +
-      'width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,0.10);' +
-      'background:rgba(255,255,255,0.10);color:#ffffff;display:grid;place-items:center;cursor:pointer;' +
+      'width:38px;height:38px;border-radius:50%;border:none;' +
+      'background:rgba(255,255,255,0.09);color:#ffffff;display:grid;place-items:center;cursor:pointer;' +
       'backdrop-filter:blur(8px);transition:background 0.15s,transform 0.15s' +
     '}' +
-    '.gm-stage-close:hover{background:rgba(255,255,255,0.20);transform:scale(1.06)}' +
+    '.gm-stage-close:hover{background:rgba(255,255,255,0.18);transform:scale(1.06)}' +
     '.gm-pause-banner{' +
       'position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:12;' +
       'display:inline-flex;align-items:center;gap:12px;padding:7px 14px;border-radius:999px;' +
-      'background:rgba(12,12,16,0.88);border:1px solid rgba(255,219,77,0.52);backdrop-filter:blur(12px);' +
-      'font-size:12px;font-weight:700;color:#ffdb4d;box-shadow:0 12px 32px rgba(0,0,0,0.48)' +
+      'background:rgba(12,12,16,0.86);border:1px solid rgba(255,235,0,0.42);backdrop-filter:blur(12px);' +
+      'font-size:12px;font-weight:700;color:#ffeb00;box-shadow:0 12px 32px rgba(0,0,0,0.42)' +
     '}' +
 
     /* Two-Column Fullscreen Stage Grid */
     '.gm-stage-body{' +
       'flex:1;min-height:0;display:flex;align-items:center;justify-content:center;' +
-      'padding:6px clamp(20px,4vw,56px) 78px' +
+      'padding:4px clamp(20px,4vw,56px) 66px' +
     '}' +
     '.gm-stage-grid{' +
-      'display:grid;grid-template-columns:minmax(270px,370px) minmax(0,1fr);' +
-      'align-items:center;gap:clamp(28px,5vw,84px);width:min(1260px,100%)' +
+      'display:grid;grid-template-columns:minmax(264px,368px) minmax(0,1fr);' +
+      'align-items:center;gap:clamp(28px,5.2vw,88px);width:min(1260px,100%)' +
     '}' +
     '.gm-stage-left{display:flex;flex-direction:column;align-items:center;width:100%}' +
     '.gm-stage-cover{' +
-      'position:relative;isolation:isolate;z-index:1;width:min(370px,34vw);max-width:100%;aspect-ratio:1;border-radius:12px;overflow:hidden;' +
-      'background:rgba(0,0,0,0.34);box-shadow:0 28px 68px rgba(0,0,0,0.48);margin-bottom:22px' +
+      'position:relative;isolation:isolate;z-index:1;width:min(368px,31.5vw);max-width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;' +
+      'background:rgba(0,0,0,0.32);box-shadow:0 24px 64px rgba(0,0,0,0.44);margin-bottom:18px' +
     '}' +
     '.gm-stage-cover-img{position:relative;z-index:2;width:100%;height:100%;object-fit:cover;display:block;transition:opacity 0.25s ease}' +
+    '.gm-stage-cover-ph{display:grid;place-items:center;color:rgba(255,235,0,0.82);background:radial-gradient(circle at 32% 28%,rgba(255,255,255,0.10),rgba(0,0,0,0.52))}' +
     '.gm-stage-cover.show-video .gm-stage-cover-img{opacity:0;pointer-events:none}' +
-    '.gm-stage-video-layer{position:absolute;inset:0;z-index:0;background:#000000;opacity:0.001;pointer-events:none;clip-path:inset(100%)}' +
-    '.gm-stage-cover.show-video .gm-stage-video-layer{z-index:3;opacity:1;pointer-events:auto;clip-path:none}' +
-    '.gm-stage-overlay.drawer-open .gm-stage-video-layer{clip-path:inset(100%)!important;pointer-events:none!important}' +
+    '.gm-stage-video-layer{position:fixed;left:-9999px;top:-9999px;width:220px;height:140px;z-index:-1;background:#000000;pointer-events:none}' +
+    '.gm-stage-cover.show-video .gm-stage-video-layer{position:absolute;inset:0;left:0;top:0;width:100%;height:100%;z-index:3;pointer-events:auto}' +
+    '.gm-stage-overlay.drawer-open .gm-stage-video-layer{position:fixed!important;left:-9999px!important;top:-9999px!important;width:220px!important;height:140px!important;z-index:-1!important;pointer-events:none!important}' +
     '.gm-stage-video-layer iframe,.gm-stage-video-layer > div{width:100%;height:100%;border:0;display:block}' +
     '.gm-video-toggle{' +
       'position:absolute;right:10px;bottom:10px;z-index:5;padding:5px 10px;border-radius:999px;' +
-      'background:rgba(10,10,14,0.72);border:1px solid rgba(255,255,255,0.16);color:#ffffff;' +
-      'font-size:11px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px);opacity:0.78;transition:opacity 0.14s,border-color 0.14s' +
+      'background:rgba(10,10,14,0.68);border:none;color:rgba(255,255,255,0.88);' +
+      'font-size:11px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px);opacity:0;transition:opacity 0.16s,color 0.14s' +
     '}' +
-    '.gm-stage-cover:hover .gm-video-toggle,.gm-video-toggle.active{opacity:1;border-color:#ffdb4d;color:#ffdb4d}' +
+    '.gm-stage-cover:hover .gm-video-toggle,.gm-video-toggle.active{opacity:1;color:#ffeb00}' +
     '.gm-pip-hint{' +
       'position:absolute;left:10px;right:10px;top:10px;z-index:6;padding:6px 10px;border-radius:8px;' +
-      'background:rgba(10,10,14,0.86);border:1px solid rgba(255,219,77,0.48);color:#ffdb4d;' +
+      'background:rgba(10,10,14,0.84);border:1px solid rgba(255,235,0,0.42);color:#ffeb00;' +
       'font-family:var(--mono);font-size:10.5px;text-align:center' +
     '}' +
+    '.gm-prep-ov{' +
+      'position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;' +
+      'background:rgba(0,0,0,0.58);backdrop-filter:blur(8px);text-align:center' +
+    '}' +
+    '.gm-prep-ring{' +
+      'width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,0.16);border-top-color:#ffeb00;' +
+      'animation:gmSpin 0.85s linear infinite' +
+    '}' +
+    '.gm-prep-title{font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:13px;font-weight:700;color:#ffffff;letter-spacing:-0.01em}' +
+    '.gm-prep-players{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;max-width:100%}' +
+    '.gm-prep-pl{display:inline-flex;align-items:center;gap:5px;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:11.5px;font-weight:600;color:rgba(255,255,255,0.68)}' +
+    '.gm-prep-pl.ready{color:#ffffff}' +
+    '.gm-prep-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.30);flex-shrink:0}' +
+    '.gm-prep-pl.ready .gm-prep-dot{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,0.65)}' +
     '.gm-countdown-ov{' +
       'position:absolute;inset:0;z-index:7;display:grid;place-items:center;' +
-      'background:rgba(8,8,10,0.56);backdrop-filter:blur(4px);' +
-      'font-family:var(--display);font-size:72px;font-weight:900;color:#ffdb4d;text-shadow:0 8px 32px rgba(0,0,0,0.65)' +
+      'background:rgba(0,0,0,0.54);backdrop-filter:blur(4px);' +
+      'font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:72px;font-weight:800;color:#ffeb00;text-shadow:0 8px 32px rgba(0,0,0,0.55)' +
     '}' +
-    '.gm-stage-meta{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;width:100%;margin-bottom:12px}' +
-    '.gm-stage-title{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:16px;font-weight:800;color:#ffffff;line-height:1.25;max-width:100%}' +
+    '.gm-stage-meta{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;width:100%;margin-bottom:10px}' +
+    '.gm-stage-title{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:15px;font-weight:700;color:#ffffff;line-height:1.25;max-width:100%}' +
     '.gm-stage-title span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.gm-stage-artist{' +
-      'font-size:13.5px;font-weight:500;color:rgba(255,255,255,0.62);background:none;border:none;padding:0;cursor:pointer' +
+      'font-size:13px;font-weight:500;color:rgba(255,255,255,0.52);background:none;border:none;padding:0;cursor:pointer' +
     '}' +
     '.gm-stage-artist:hover{color:#ffffff;text-decoration:underline}' +
 
-    /* Signature Razor-Thin Seekable Progress Bar (Screenshot 1!) */
+    /* Signature Razor-Thin Seekable Progress Bar + Silence at Rest (Ref 2!) */
     '.gm-seek-hit{width:100%;padding:8px 0;cursor:pointer}' +
-    '.gm-seek-track{position:relative;width:100%;height:3px;border-radius:999px;background:rgba(255,255,255,0.20);overflow:hidden;transition:height 0.14s ease}' +
-    '.gm-seek-hit:hover .gm-seek-track{height:5px}' +
+    '.gm-seek-track{position:relative;width:100%;height:3px;border-radius:999px;background:rgba(255,255,255,0.18);overflow:hidden;transition:height 0.14s ease}' +
+    '.gm-seek-hit:hover .gm-seek-track{height:4px}' +
     '.gm-seek-fill{height:100%;width:0%;border-radius:999px;background:#ffffff;pointer-events:none;transition:width 0.08s linear}' +
-    '.gm-stage-times{width:100%;display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:rgba(255,255,255,0.42);margin-top:1px}' +
-    '.gm-stage-ctrl{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;flex-wrap:wrap;opacity:0.42;transition:opacity 0.2s ease}' +
-    '.gm-stage-left:hover .gm-stage-ctrl,.gm-stage-ctrl:focus-within{opacity:1}' +
+    '.gm-stage-times{' +
+      'width:100%;display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:rgba(255,255,255,0.48);margin-top:1px;' +
+      'opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity 0.2s ease,transform 0.2s ease' +
+    '}' +
+    '.gm-stage-ctrl{' +
+      'display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;flex-wrap:wrap;' +
+      'opacity:0;pointer-events:none;transform:translateY(4px);transition:opacity 0.2s ease,transform 0.2s ease' +
+    '}' +
+    '.gm-stage-left:hover .gm-stage-times,.gm-stage-left:focus-within .gm-stage-times,.gm-stage-overlay.is-paused .gm-stage-times,' +
+    '.gm-stage-left:hover .gm-stage-ctrl,.gm-stage-left:focus-within .gm-stage-ctrl,.gm-stage-overlay.is-paused .gm-stage-ctrl{' +
+      'opacity:1;pointer-events:auto;transform:translateY(0)' +
+    '}' +
+    '@media(hover:none){.gm-stage-times,.gm-stage-ctrl{opacity:1;pointer-events:auto;transform:none}.gm-video-toggle{opacity:0.85}}' +
     '.gm-st-btn{' +
       'width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,0.10);color:#ffffff;' +
       'display:grid;place-items:center;cursor:pointer;transition:background 0.14s,transform 0.14s,color 0.14s' +
     '}' +
     '.gm-st-btn:hover{background:rgba(255,255,255,0.20);transform:scale(1.07)}' +
-    '.gm-st-btn.primary{width:42px;height:42px;background:#ffffff;color:#08080a}' +
-    '.gm-st-btn.primary:hover{background:#ffdb4d}' +
+    '.gm-st-btn.primary{width:42px;height:42px;background:#ffffff;color:#000000}' +
+    '.gm-st-btn.primary:hover{background:#ffeb00}' +
     '.gm-vocal-mini{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.10)}' +
     '.gm-vocal-mini button{' +
       'padding:4px 10px;border-radius:999px;border:none;background:transparent;color:rgba(255,255,255,0.62);' +
@@ -566,46 +611,45 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '}' +
     '.gm-vocal-mini button.active{background:rgba(255,255,255,0.18);color:#ffffff}' +
 
-    /* Hero Multi-Line Synced Lyrics Column (Screenshot 1!) */
+    /* Hero Multi-Line Synced Lyrics Column (1:1 Ref 2!) */
     '.gm-prompter{' +
-      'position:relative;width:100%;height:min(74vh,620px);overflow:hidden;padding:0 12px;' +
-      '-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 84%,transparent 100%);' +
-      'mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 84%,transparent 100%)' +
+      'position:relative;width:100%;height:min(76vh,640px);overflow:hidden;padding:0 12px;' +
+      '-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 22%,#000 80%,transparent 100%);' +
+      'mask-image:linear-gradient(to bottom,transparent 0%,#000 22%,#000 80%,transparent 100%)' +
     '}' +
     '.gm-intro-bar{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:min(220px,52%);height:3px;border-radius:999px;background:rgba(255,255,255,0.18);overflow:hidden;z-index:5;pointer-events:none}' +
-    '.gm-intro-bar-fill{height:100%;width:0%;border-radius:999px;background:#ffdb4d;transition:width 0.08s linear}' +
+    '.gm-intro-bar-fill{height:100%;width:0%;border-radius:999px;background:#ffeb00;transition:width 0.08s linear}' +
     '.gm-prompter-rail{' +
-      'position:relative;display:flex;flex-direction:column;align-items:center;gap:20px;' +
-      'width:100%;padding:48px 0 320px;transform:translate3d(0,0,0);' +
+      'position:relative;display:flex;flex-direction:column;align-items:center;gap:32px;' +
+      'width:100%;padding:48px 0 340px;transform:translate3d(0,0,0);' +
       'transition:transform 0.38s cubic-bezier(0.22,1,0.36,1);will-change:transform' +
     '}' +
     '.gm-prompter-rail.no-anim{transition:none}' +
     '.gm-lrow{' +
       'display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;max-width:740px;' +
       'text-align:center;padding:4px 14px;border-radius:12px;cursor:pointer;' +
-      'opacity:0.12;transform:scale(0.96);transform-origin:center center;color:#ffffff;' +
+      'opacity:0.03;transform:scale(0.96);transform-origin:center center;color:#ffffff;' +
       'transition:opacity 0.32s ease,transform 0.32s ease' +
     '}' +
-    '.gm-lrow:hover{opacity:0.65}' +
-    '.gm-lrow.is-past{opacity:0.20;transform:scale(0.96)}' +
-    '.gm-lrow.is-active{opacity:1;transform:scale(1);padding:8px 14px}' +
-    '.gm-lrow.is-active.is-mine{text-shadow:0 2px 18px rgba(0,0,0,0.22)}' +
-    '.gm-lrow.is-next-1{opacity:0.36;transform:scale(0.985)}' +
-    '.gm-lrow.is-next-1.is-soon{opacity:0.60}' +
-    '.gm-lrow.is-next-2{opacity:0.20;transform:scale(0.97)}' +
-    '.gm-lrow.is-next-3{opacity:0.11;transform:scale(0.96)}' +
-    '.gm-lrow.is-far{opacity:0.06;transform:scale(0.95)}' +
+    '.gm-lrow:hover{opacity:0.62}' +
+    '.gm-lrow.is-past{opacity:0.12;transform:scale(0.96)}' +
+    '.gm-lrow.is-active{opacity:1;transform:scale(1);padding:6px 14px}' +
+    '.gm-lrow.is-next-1{opacity:0.36;transform:scale(0.96)}' +
+    '.gm-lrow.is-next-1.is-soon{opacity:0.54}' +
+    '.gm-lrow.is-next-2{opacity:0.19;transform:scale(0.96)}' +
+    '.gm-lrow.is-next-3{opacity:0.09;transform:scale(0.96)}' +
+    '.gm-lrow.is-far{opacity:0.03;transform:scale(0.96)}' +
     '.gm-ltag{' +
-      'display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;font-weight:700;' +
-      'letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.62)' +
+      'display:inline-flex;align-items:center;gap:6px;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:11px;font-weight:600;' +
+      'letter-spacing:0;text-transform:none;color:rgba(255,255,255,0.52)' +
     '}' +
-    '.gm-ltag.mine{color:#ffdb4d}' +
-    '.gm-ltag.chorus{color:#ffe675}' +
-    '.gm-ltag-fx{padding:1px 7px;border-radius:999px;background:#ffdb4d;color:#08080a;font-size:9.5px;font-weight:900}' +
+    '.gm-ltag.mine{color:rgba(255,235,0,0.82)}' +
+    '.gm-ltag.chorus{color:rgba(255,255,255,0.58)}' +
+    '.gm-ltag-fx{padding:1px 7px;border-radius:999px;background:rgba(255,255,255,0.12);color:rgba(255,255,255,0.78);font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:10px;font-weight:700;backdrop-filter:blur(6px)}' +
+    '.gm-lrow.is-active .gm-ltag-fx{background:#ffeb00;color:#000000}' +
     '.gm-ltext{' +
-      'font-family:var(--body),"Manrope",system-ui,-apple-system,sans-serif;font-size:clamp(24px,2.7vw,34px);font-weight:800;line-height:1.22;letter-spacing:-0.024em' +
+      'font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:clamp(26px,2.75vw,36px);font-weight:800;line-height:1.24;letter-spacing:-0.022em' +
     '}' +
-    '.gm-lrow.is-active .gm-ltext{font-size:clamp(28px,3.3vw,44px);line-height:1.18;font-weight:900;letter-spacing:-0.028em}' +
     '.kar-word{display:inline-block;margin:0 0.11em;color:inherit;transition:transform 0.1s ease}' +
     '.gm-lrow.is-active .kar-word{color:rgba(255,255,255,0.40)}' +
     '.gm-lrow.is-active .kar-word.sweeping{' +
@@ -614,37 +658,48 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '}' +
     '.gm-lrow.is-active .kar-word.done{color:#ffffff}' +
     '.gm-lrow.is-active.is-mine .kar-word.done{color:#ffffff}' +
-    '.gm-prompter-empty{height:100%;display:grid;place-items:center;text-align:center;font-family:var(--display);font-size:clamp(20px,2.6vw,30px);font-weight:800;color:rgba(255,255,255,0.72)}' +
-    '.gm-prompter-finale{margin-top:14px;font-family:var(--display);font-size:24px;font-weight:800;color:#ffdb4d;opacity:0.16;transition:opacity 0.35s}' +
+    '.gm-prompter-empty{height:100%;display:grid;place-items:center;text-align:center;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:clamp(20px,2.6vw,30px);font-weight:800;color:rgba(255,255,255,0.72)}' +
+    '.gm-prompter-finale{margin-top:14px;font-family:var(--body),"Manrope",system-ui,sans-serif;font-size:24px;font-weight:800;color:#ffeb00;opacity:0.16;transition:opacity 0.35s}' +
     '.gm-prompter-finale.is-active{opacity:1}' +
 
     /* Autoplay Unlock Overlay inside Stage */
-    '.kar-unlock-ov{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(8,8,10,0.82);backdrop-filter:blur(10px);text-align:center;padding:24px}' +
+    '.kar-unlock-ov{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,0.82);backdrop-filter:blur(10px);text-align:center;padding:24px}' +
 
-    /* Bottom-Center Floating Capsule & Frosted 3-Tab Drawer (Screenshot 1!) */
+    /* Compact Bottom-Center ^ [users] Capsule & Frosted 3-Tab Drawer (1:1 Ref 2!) */
     '.gm-capsule{' +
       'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:170;' +
-      'display:inline-flex;align-items:center;gap:8px;padding:6px 10px 6px 12px;border-radius:999px;' +
-      'background:rgba(15,15,20,0.80);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.13);' +
-      'box-shadow:0 12px 34px rgba(0,0,0,0.46)' +
+      'display:inline-flex;align-items:center;gap:0;height:34px;padding:0 11px;border-radius:999px;' +
+      'background:rgba(16,16,20,0.68);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.07);' +
+      'box-shadow:0 10px 28px rgba(0,0,0,0.38);transition:background 0.2s ease,padding 0.22s ease' +
     '}' +
+    '.gm-capsule:hover,.gm-capsule:focus-within,.gm-capsule.open{background:rgba(16,16,20,0.88);padding:0 9px 0 11px}' +
     '.gm-cap-main{' +
-      'display:inline-flex;align-items:center;gap:7px;padding:4px 8px;border-radius:999px;' +
-      'border:none;background:transparent;color:#ffffff;font-size:12.5px;font-weight:700;cursor:pointer' +
+      'display:inline-flex;align-items:center;gap:7px;padding:3px 2px;border-radius:999px;' +
+      'border:none;background:transparent;color:rgba(255,255,255,0.86);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap' +
     '}' +
-    '.gm-cap-main:hover{background:rgba(255,255,255,0.08)}' +
+    '.gm-cap-main:hover{color:#ffffff}' +
+    '.gm-cap-dot{width:6px;height:6px;border-radius:50%;background:#34d399;flex-shrink:0;box-shadow:0 0 8px rgba(52,211,153,0.6)}' +
+    '.gm-cap-dot.fx{background:#ffeb00;box-shadow:0 0 8px rgba(255,235,0,0.6)}' +
+    '.gm-cap-dot.muted{background:#ff4d6d;box-shadow:0 0 8px rgba(255,77,109,0.55)}' +
+    '.gm-cap-extra{' +
+      'display:inline-flex;align-items:center;gap:6px;max-width:0;opacity:0;overflow:hidden;margin-left:0;pointer-events:none;' +
+      'transition:max-width 0.26s cubic-bezier(0.22,1,0.36,1),opacity 0.2s ease,margin-left 0.22s ease' +
+    '}' +
+    '.gm-capsule:hover .gm-cap-extra,.gm-capsule:focus-within .gm-cap-extra,.gm-capsule.open .gm-cap-extra{' +
+      'max-width:340px;opacity:1;margin-left:8px;pointer-events:auto' +
+    '}' +
     '.gm-cap-chev{transition:transform 0.2s ease}' +
     '.gm-capsule.open .gm-cap-chev{transform:rotate(180deg)}' +
-    '.gm-cap-div{width:1px;height:16px;background:rgba(255,255,255,0.12)}' +
+    '.gm-cap-div{width:1px;height:14px;background:rgba(255,255,255,0.12);flex-shrink:0}' +
     '.gm-cap-btn{' +
-      'display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border-radius:999px;' +
-      'border:none;background:rgba(255,255,255,0.07);color:#ffffff;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;transition:all 0.13s' +
+      'display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:999px;white-space:nowrap;flex-shrink:0;' +
+      'border:none;background:rgba(255,255,255,0.07);color:#ffffff;font-family:var(--mono);font-size:10.5px;font-weight:700;cursor:pointer;transition:all 0.13s' +
     '}' +
     '.gm-cap-btn:hover{background:rgba(255,255,255,0.14)}' +
-    '.gm-cap-btn.on{background:rgba(255,219,77,0.20);color:#ffdb4d}' +
+    '.gm-cap-btn.on{background:rgba(255,235,0,0.20);color:#ffeb00}' +
     '.gm-cap-btn.muted{background:rgba(255,77,109,0.22);color:#ff8fa3}' +
     '.gm-stage-drawer{' +
-      'position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:180;' +
+      'position:fixed;bottom:62px;left:50%;transform:translateX(-50%);z-index:180;' +
       'width:min(700px,calc(100vw - 24px));max-height:min(62vh,460px);overflow-y:auto;' +
       'background:rgba(14,14,19,0.92);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.12);' +
       'border-radius:18px;padding:16px 18px;box-shadow:0 24px 64px rgba(0,0,0,0.62);' +
@@ -655,22 +710,22 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 5px;border-radius:999px;' +
       'background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);transition:border-color 0.15s' +
     '}' +
-    '.gm-singer-chip.singing{border-color:#ffdb4d;background:rgba(255,219,77,0.12)}' +
+    '.gm-singer-chip.singing{border-color:#ffeb00;background:rgba(255,235,0,0.12)}' +
     '.kar-av-ring{' +
-      'width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#08080a;' +
+      'width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#000000;' +
       'border:1.5px solid rgba(255,255,255,0.55);' +
-      'box-shadow:0 0 calc(2px + var(--vlvl,0) * 20px) var(--ring-col,#ffdb4d);' +
+      'box-shadow:0 0 calc(2px + var(--vlvl,0) * 20px) var(--ring-col,#ffeb00);' +
       'transform:scale(calc(1 + var(--vlvl,0) * 0.14));transition:transform 0.06s linear,box-shadow 0.06s linear' +
     '}' +
-    '.kar-peer-fx{font-family:var(--mono);font-size:9px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(255,219,77,0.16);color:#ffdb4d}' +
+    '.kar-peer-fx{font-family:var(--mono);font-size:9px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(255,235,0,0.16);color:#ffeb00}' +
     '.gm-nudge-group{display:inline-flex;align-items:center;gap:3px;padding:3px 6px;border-radius:10px;background:#0b0b0f;border:1px solid rgba(255,255,255,0.08)}' +
     '.gm-nudge-btn{padding:4px 7px;border-radius:6px;border:none;background:transparent;color:#a0a0ae;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer}' +
     '.gm-nudge-btn:hover{background:rgba(255,255,255,0.08);color:#ffffff}' +
-    '.gm-nudge-val{font-family:var(--mono);font-size:11.5px;font-weight:800;color:#ffdb4d;min-width:44px;text-align:center;cursor:pointer}' +
+    '.gm-nudge-val{font-family:var(--mono);font-size:11.5px;font-weight:800;color:#ffeb00;min-width:44px;text-align:center;cursor:pointer}' +
     '.gm-slider-wrap{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:#a0a0ae}' +
-    '.gm-slider{width:92px;accent-color:#ffdb4d;cursor:pointer}' +
+    '.gm-slider{width:92px;accent-color:#ffeb00;cursor:pointer}' +
 
-    /* ── VOTING & RESULTS PODIUM (GIGA MUSIC #08080a + #ffdb4d) ── */
+    /* ── VOTING & RESULTS PODIUM (GIGA MUSIC #000000 + #ffeb00) ── */
     '.gm-panel{background:#141418;border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:24px 26px}' +
     '.gm-star-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:16px}' +
     '.gm-star-card{' +
@@ -678,84 +733,85 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'background:#1a1a20;border:1px solid rgba(255,255,255,0.08);contain:layout paint style;transition:all 0.15s' +
     '}' +
     '.gm-star-card.clickable{cursor:pointer}' +
-    '.gm-star-card.clickable:hover{transform:translateY(-2px);border-color:rgba(255,219,77,0.52);background:#202028}' +
-    '.gm-star-card.picked,.gm-star-card.winner{border-color:#ffdb4d;background:linear-gradient(180deg,rgba(255,219,77,0.12),#1a1a20)}' +
+    '.gm-star-card.clickable:hover{transform:translateY(-2px);border-color:rgba(255,235,0,0.52);background:#202028}' +
+    '.gm-star-card.picked,.gm-star-card.winner{border-color:#ffeb00;background:linear-gradient(180deg,rgba(255,235,0,0.12),#1a1a20)}' +
     '.gm-podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;align-items:end;margin-top:18px}' +
     '.gm-pod{padding:18px 14px;border-radius:16px;text-align:center;background:#1a1a20;border:1px solid rgba(255,255,255,0.08)}' +
-    '.gm-pod.r1{padding-top:26px;border-color:#ffdb4d;background:linear-gradient(180deg,rgba(255,219,77,0.15) 0%,#1a1a20 100%)}' +
+    '.gm-pod.r1{padding-top:26px;border-color:#ffeb00;background:linear-gradient(180deg,rgba(255,235,0,0.15) 0%,#1a1a20 100%)}' +
     '.gm-energy-track{width:100%;height:4px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden}' +
-    '.gm-energy-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#ffdb4d,#34d399)}' +
+    '.gm-energy-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#ffeb00,#34d399)}' +
 
-    /* ── RESPONSIVE (< 1020px & Mobile < 840px) ── */
+    /* ── RESPONSIVE (< 1060px & Mobile < 840px) ── */
     '@media(max-width:1060px){' +
-      '.gm-wave-layout{grid-template-columns:1fr;gap:12px;min-height:auto}' +
-      '.gm-mood-wheel{flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:none;padding:6px 4px 12px;-webkit-mask-image:none;mask-image:none;gap:8px}' +
-      '.gm-mood-item{width:auto;flex-shrink:0;padding:8px 12px;background:#141418;border:1px solid rgba(255,255,255,0.07)}' +
-      '.gm-mood-glyph,.gm-mood-artist-av{width:32px;height:32px}' +
+      '.gm-wave-layout{grid-template-columns:1fr;gap:12px;min-height:auto;padding-top:46px}' +
+      '.gm-mood-wheel{flex-direction:row;overflow-x:auto;overflow-y:hidden;height:auto;max-height:none;padding:6px 4px 12px;-webkit-mask-image:none;mask-image:none;gap:8px}' +
+      '.gm-mood-item{width:auto;flex-shrink:0;padding:8px 12px;background:#141418;border:1px solid rgba(255,255,255,0.07);transform:none!important}' +
+      '.gm-mood-glyph,.gm-mood-artist-av{width:34px;height:34px}' +
       '.gm-mood-title{font-size:13px}' +
-      '.gm-wave-hero{min-height:460px}' +
+      '.gm-wave-hero{min-height:480px}' +
       '.gm-stage-grid{grid-template-columns:1fr;gap:18px;align-content:center}' +
       '.gm-stage-cover{width:min(210px,46vw);margin-bottom:12px}' +
       '.gm-prompter{height:min(44vh,340px)}' +
     '}' +
     '@media(max-width:840px){' +
-      'body[data-game="karaoke"] .pr-top{left:0;padding:8px 12px 4px}' +
+      'body[data-game="karaoke"] .pr-top{left:0;right:0;padding:8px 12px 4px}' +
       '.gm-sidebar{' +
         'top:auto;left:0;right:0;bottom:0;width:100%;height:60px;flex-direction:row;align-items:center;' +
-        'padding:0 6px;border-right:none;border-top:1px solid rgba(255,255,255,0.08);background:rgba(10,10,13,0.96);backdrop-filter:blur(16px)' +
+        'padding:0 6px;border-right:none;border-top:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.96);backdrop-filter:blur(16px)' +
       '}' +
       '.gm-brand,.gm-user-box{display:none!important}' +
       '.gm-nav{flex-direction:row;justify-content:space-around;align-items:center;gap:2px;overflow:visible}' +
       '.gm-nav-item{flex-direction:column;gap:3px;height:52px;padding:4px 6px;justify-content:center;align-items:center;width:auto;flex:1}' +
       '.gm-nav-lbl{font-size:10px;text-align:center}' +
       '.gm-nav-badge{position:absolute;top:4px;right:8px;font-size:9px;padding:0 4px}' +
-      '.gm-main{margin-left:0;width:100%;max-width:100vw;padding:54px 14px 86px}' +
+      '.gm-main{margin-left:0;width:100%;max-width:100vw;padding:0 14px 86px}' +
+      '.gm-main.is-catalog{padding-top:46px}' +
       '.gm-main.has-mini{padding-bottom:146px}' +
       '.gm-mini-bar{left:0;bottom:60px;padding:0 12px}' +
       '.gm-row-tags{display:none}' +
     '}'
   );
 
-  // ── 2. Crisp Inline SVGs (Sunburst, Organic Mood Wheel Glyphs, UI Icons — ZERO Unicode Emojis!) ──
+  // ── 2. Crisp Inline SVGs (Sunburst, Airbrush Organic Mood Wheel Glyphs, Thin 1.5px Icons — ZERO Emojis!) ──
   var ICONS = {
     sunburst: '<svg class="gm-svg" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16.2 1.8l1.6 10.6 7.8-6.4-5.1 8.8 10.1-1.3-9.1 4.8 7.5 6.8-9.6-3.7 1.1 9.4-4.5-8.9-6.6 7.4 3.5-9.4-10.3 1.8 9.1-5.2-7.1-6.5 9.3 3.9z"/></svg>',
-    search: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="20.5" y1="20.5" x2="16.3" y2="16.3"/></svg>',
+    search: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="20.5" y1="20.5" x2="16.3" y2="16.3"/></svg>',
     waveNav: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 32 32" fill="currentColor"><path d="M16.2 2.4l1.5 10.1 7.4-6-4.8 8.4 9.5-1.2-8.6 4.5 7 6.4-9-3.5 1 8.8-4.3-8.4-6.2 7 3.3-8.9-9.7 1.7 8.6-4.9-6.7-6.1 8.8 3.6z"/></svg>',
-    trends: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
-    vibes: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>',
-    collection: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+    trends: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    vibes: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>',
+    collection: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
     heartFill: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
-    heart: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
-    studio: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
-    mic: '<svg class="gm-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
-    micOff: '<svg class="gm-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+    heart: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+    studio: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+    mic: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+    micOff: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
     play: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
-    playBig: '<svg class="gm-svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 21 12 7 20 7 4"/></svg>',
+    playBig: '<svg class="gm-svg gm-play-tri" width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
     pause: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
-    pauseBig: '<svg class="gm-svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/></svg>',
+    pauseBig: '<svg class="gm-svg" width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/></svg>',
     prev: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="5" width="2.4" height="14" rx="1"/><polygon points="20 5 9 12 20 19 20 5"/></svg>',
     next: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="17.6" y="5" width="2.4" height="14" rx="1"/><polygon points="4 5 15 12 4 19 4 5"/></svg>',
-    volume: '<svg class="gm-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>',
-    volumeOff: '<svg class="gm-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>',
-    skipBad: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.7" y1="5.7" x2="18.3" y2="18.3"/></svg>',
-    plus: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    volume: '<svg class="gm-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>',
+    volumeOff: '<svg class="gm-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>',
+    skipBad: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.7" y1="5.7" x2="18.3" y2="18.3"/></svg>',
+    plus: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
     check: '<svg class="gm-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
     trash: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
-    chevDown: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
-    chevUp: '<svg class="gm-svg gm-cap-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
+    chevDown: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+    chevUp: '<svg class="gm-svg gm-cap-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
     back: '<svg class="gm-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
-    users: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    users: '<svg class="gm-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
     upload: '<svg class="gm-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
     headphones: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>',
     shuffle: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>',
     repeat: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
     trophy: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
-    music: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    music: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
     wave: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="14" y1="3" x2="14" y2="21"/><line x1="19" y1="8" x2="19" y2="16"/></svg>',
     link: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
     star: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
     starFill: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
-    chat: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    chat: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     server: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="7" y1="17" x2="7.01" y2="17"/></svg>',
     refresh: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
     fxClean: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
@@ -769,18 +825,18 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     fxBitcrush: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 16 7 16 7 9 12 9 12 18 17 18 17 6 21 6"/></svg>',
   };
 
-  // Bespoke Yandex Music Organic Vector Mood Glyphs (1:1 Screenshot 2 playful silhouettes!)
+  // Bespoke Yandex Music Soft-Glow Airbrush Vector Mood Glyphs (1:1 Ref 1!)
   var MOOD_GLYPHS = {
-    shake: '<svg width="42" height="42" viewBox="0 0 48 48" fill="none"><path d="M11 38c0-9 6-14 11-11s9-1 13-14" stroke="#b3a634" stroke-width="4.2" stroke-linecap="round"/><path d="M27 11l9 1-2 9" stroke="#b3a634" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    karaoke_ru: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M10 13l18-5c4-1 8 2 8 6v19c0 5-5 8-10 6L12 33c-3-1-5-4-5-7V18c0-3 1-4 3-5z" fill="#1cc9e8"/><path d="M32 10l6 2v23l-6 2z" fill="#5ce8ff" opacity="0.65"/></svg>',
-    nostalgia: '<svg width="42" height="42" viewBox="0 0 48 48" fill="none"><path d="M11 33h17c6.5 0 11-4.5 11-10.5S34.5 12 28 12H16" stroke="#ffdb4d" stroke-width="4.6" stroke-linecap="round"/><path d="M22 6l-7 6 7 6" stroke="#ffdb4d" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    rock: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M10 17c5-6 11-2 13-9 2 7 9 1 13 6-4 6 4 10 1 17-6 2-8 9-15 6-5-2-9 3-13-3-3-5 4-9 1-17z" fill="#ff8433"/><circle cx="29" cy="18" r="3" fill="#ffd29d" opacity="0.55"/></svg>',
-    lyric: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M24 41C14 34 8 26 8 17c0-6 5-10 10-10 3.5 0 6 2 7 5 2-4 5.5-5 9-4 5 1 8 6 7 12-1 8-8 15-17 21z" fill="#f43f8e"/><path d="M24 12l-3 12 7-7" stroke="#08080a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/></svg>',
-    rap: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M6 28l9-14 7 10 10-16 10 18-7 13-11-9-9 10z" fill="#f43f5e"/></svg>',
-    chart: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M8 34l4-18 12 8 12-12 4 22H8z" fill="#ffdb4d"/><rect x="8" y="37" width="32" height="4" rx="2" fill="#ffe675"/></svg>',
-    pop: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><circle cx="20" cy="24" r="13" fill="#22c55e"/><circle cx="32" cy="18" r="9" fill="#4ade80" opacity="0.82"/></svg>',
-    anime: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M12 10c7 4 13-4 20 1 6 4 6 14 2 21-4 7-13 9-19 5-6-3-7-12-3-18 2-3 0-7 0-9z" fill="#0d8aa8"/><path d="M20 14c4 3 10 1 13 6s1 11-4 14" stroke="#38d9f5" stroke-width="3.2" stroke-linecap="round" opacity="0.7"/></svg>',
-    world: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="15" fill="#6366f1"/><path d="M10 24h28M24 9c5 4 5 26 0 30M24 9c-5 4-5 26 0 30" stroke="#c7d2fe" stroke-width="2.2" opacity="0.72"/></svg>',
+    shake: '<svg width="54" height="54" viewBox="0 0 60 60" fill="none"><defs><filter id="gmG-shake" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gmG-shake)"><path d="M14 46c0-11 7.5-17 13.5-13.5S38.5 31 43.5 16" stroke="#9c9220" stroke-width="4.4" stroke-linecap="round"/><path d="M34 14l11 1.5-2.5 11" stroke="#9c9220" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>',
+    karaoke_ru: '<svg width="54" height="54" viewBox="0 0 60 60" fill="none"><defs><linearGradient id="gmL-kar" x1="10" y1="10" x2="50" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#67e8f9"/><stop offset="55%" stop-color="#1cc9e8"/><stop offset="100%" stop-color="#0284c7"/></linearGradient><filter id="gmG-kar" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gmG-kar)"><path d="M13 18l22-6c5-1.2 10 2.5 10 7.5v22c0 6-6 9.5-12 7.2L16 42c-3.8-1.4-6-4.8-6-8.6V24c0-3.4 1.2-5 3-6z" fill="url(#gmL-kar)"/><path d="M38 14l8 2.5v27l-8 2.5z" fill="#a5f3fc" opacity="0.58"/></g></svg>',
+    nostalgia: '<svg width="54" height="54" viewBox="0 0 60 60" fill="none"><defs><filter id="gmG-nost" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gmG-nost)"><path d="M15 41h20c8 0 13-5.4 13-12.5S43 16 35 16H20" stroke="#f5e424" stroke-width="4.6" stroke-linecap="round"/><path d="M27 9l-8.5 7 8.5 7" stroke="#f5e424" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/></g></svg>',
+    rock: '<svg width="54" height="54" viewBox="0 0 60 60" fill="none"><defs><linearGradient id="gmL-rock" x1="12" y1="10" x2="48" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fdba74"/><stop offset="50%" stop-color="#ff8433"/><stop offset="100%" stop-color="#ea580c"/></linearGradient><filter id="gmG-rock" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gmG-rock)"><path d="M13 22c6-7.5 13-2.5 16-11 2.6 8.5 11 1.4 16 7.5-5 7.5 4.8 12.2 1.2 21-7.4 2.4-10 10.8-18.4 7.2-6.2-2.6-11 3.6-15.8-3.8-3.8-6 4.8-11 1-20.9z" fill="url(#gmL-rock)"/><circle cx="36" cy="23" r="3.6" fill="#ffedd5" opacity="0.58"/></g></svg>',
+    lyric: '<svg width="54" height="54" viewBox="0 0 60 60" fill="none"><defs><linearGradient id="gmL-lyr" x1="12" y1="12" x2="48" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#f9a8d4"/><stop offset="48%" stop-color="#f43f8e"/><stop offset="100%" stop-color="#be185d"/></linearGradient><filter id="gmG-lyr" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gmG-lyr)"><path d="M30 50C18 41.5 11 32 11 21.5 11 14 16.8 9 23 9c4.2 0 7.2 2.4 8.5 6 2.4-4.8 6.6-6 10.8-4.8 6 1.4 9.5 7.2 8.2 14.5-1.4 9.5-9.8 18-20.5 25.3z" fill="url(#gmL-lyr)"/><path d="M30 15l-3.6 14.5 8.5-8.2" stroke="#000000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.34"/></g></svg>',
+    rap: '<svg width="54" height="54" viewBox="0 0 60 60" fill="none"><defs><linearGradient id="gmL-rap" x1="10" y1="12" x2="50" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fda4af"/><stop offset="50%" stop-color="#f43f5e"/><stop offset="100%" stop-color="#9f1239"/></linearGradient><filter id="gmG-rap" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gmG-rap)"><path d="M8 35l11-17 8.5 12.5 12-19.5 12 22-8.5 16-13.5-11-11 12z" fill="url(#gmL-rap)"/></g></svg>',
+    chart: '<svg width="54" height="54" viewBox="0 0 60 60" fill="none"><defs><linearGradient id="gmL-ch" x1="12" y1="14" x2="48" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#ffeb00"/><stop offset="100%" stop-color="#eab308"/></linearGradient><filter id="gmG-ch" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gmG-ch)"><path d="M11 42l5-22 14 10 14-15 5 27H11z" fill="url(#gmL-ch)"/><rect x="11" y="45" width="38" height="4.8" rx="2.4" fill="#fef08a"/></g></svg>',
+    pop: '<svg width="54" height="54" viewBox="0 0 60 60" fill="none"><defs><linearGradient id="gmL-pop" x1="12" y1="12" x2="48" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#86efac"/><stop offset="55%" stop-color="#22c55e"/><stop offset="100%" stop-color="#15803d"/></linearGradient><filter id="gmG-pop" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gmG-pop)"><circle cx="25" cy="31" r="15.5" fill="url(#gmL-pop)"/><circle cx="39" cy="23" r="10.5" fill="#86efac" opacity="0.78"/></g></svg>',
+    anime: '<svg width="54" height="54" viewBox="0 0 60 60" fill="none"><defs><linearGradient id="gmL-ani" x1="12" y1="12" x2="48" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#5eead4"/><stop offset="52%" stop-color="#14b8a6"/><stop offset="100%" stop-color="#0f766e"/></linearGradient><filter id="gmG-ani" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gmG-ani)"><path d="M15 13c8.5 5 16-4.8 24 1.2 7.4 5 7.4 17 2.4 25.5-5 8.5-15.8 11-23 6-7.2-3.6-8.4-14.5-3.6-21.6 2.4-3.6 0-8.4.2-11.1z" fill="url(#gmL-ani)"/><path d="M25 18c5 3.6 12 1.2 15.6 7.2s1.2 13.2-4.8 16.8" stroke="#99f6e4" stroke-width="3.2" stroke-linecap="round" opacity="0.72"/></g></svg>',
+    world: '<svg width="54" height="54" viewBox="0 0 60 60" fill="none"><defs><linearGradient id="gmL-wld" x1="12" y1="12" x2="48" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#a5b4fc"/><stop offset="50%" stop-color="#6366f1"/><stop offset="100%" stop-color="#4338ca"/></linearGradient><filter id="gmG-wld" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#gmG-wld)"><circle cx="30" cy="30" r="18" fill="url(#gmL-wld)"/><path d="M13 30h34M30 12c6 5 6 31 0 36M30 12c-6 5-6 31 0 36" stroke="#e0e7ff" stroke-width="2.2" opacity="0.72"/></g></svg>',
   };
 
   var WAVE_MOOD_ITEMS = [
@@ -1113,12 +1169,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   // 60 FPS GPU Wave Canvas State (pre-allocated zero-GC arrays!)
   var waveAnim = {
     rafId: 0,
-    r: 72,
-    g: 122,
-    b: 214,
-    tr: 72,
-    tg: 122,
-    tb: 214,
+    r: 92,
+    g: 134,
+    b: 228,
+    tr: 92,
+    tg: 134,
+    tb: 228,
     burst: 0,
     energy: 0.12,
     ptsX: new Float32Array(12),
@@ -1144,7 +1200,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     prompterRailSig: '',
     prompterRows: [],
     prompterFocusIdx: -1,
-    prompterFocalRatio: 0.34,
+    prompterFocalRatio: 0.36,
     lastIntroSec: -1,
     rafId: 0,
     playStartPerfMs: 0,
@@ -1152,6 +1208,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     audioStarted: false,
     lastCountdownNum: -1,
     lastEnergyPostMs: 0,
+    prepareRunSeq: -1,
+    prepareReportedSeq: -1,
+    lastPrepSig: '',
+    lastTelemetrySentAtMs: 0,
+    lastTelemetryVoiceDelayMs: -1,
+    lastTelemetryRoute: '',
     ytPlayer: null,
     ytReady: false,
     ytVideoId: '',
@@ -1162,6 +1224,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     rtLastPerf: 0,
     rtAdPlaying: false,
     rtPendingSeekSec: 0,
+    rtPrebufferDone: false,
+    rtPrebuffering: false,
+    rtReadyWaiters: [],
     energyScore: 0,
     energySamples: 0,
     energySum: 0,
@@ -1544,6 +1609,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
     if (msg.type === 'player:ready') {
       stageState.rtReady = true;
+      var waiters = stageState.rtReadyWaiters ? stageState.rtReadyWaiters.splice(0, stageState.rtReadyWaiters.length) : [];
+      for (var wi = 0; wi < waiters.length; wi++) {
+        try { waiters[wi](true); } catch (e) {}
+      }
+      var readySnap = API.getSnap();
+      var readyNg = readySnap && readySnap.game ? normGame(readySnap.game) : null;
+      if ((readyNg && readyNg.syncStage === 'preparing') || stageState.rtPrebuffering) {
+        updatePipHintDom();
+        return;
+      }
       applyRutubeVolume();
       if (stageState.globalPaused) {
         stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
@@ -1570,11 +1645,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     if (msg.type === 'player:currentTime') {
+      if (stageState.rtPrebuffering) return;
       var tVal = Number(data.time);
       if (isFinite(tVal) && tVal >= 0) {
         stageState.rtLastTime = tVal;
         stageState.rtLastPerf = performance.now();
-        if (!stageState.globalPaused) {
+        if (!stageState.globalPaused && stageState.audioStarted) {
           stageState.rtPlaying = true;
         }
         stageState.rtAdPlaying = false;
@@ -1592,6 +1668,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     if (msg.type === 'player:changeState') {
+      if (stageState.rtPrebuffering) return;
       var st = String(data.state || '').toLowerCase();
       var wasRtPlaying = stageState.rtPlaying;
       stageState.rtPlaying = (st === 'playing');
@@ -1602,7 +1679,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       if (Date.now() >= stageState.suppressSyncUntilMs && stageState.audioStarted && !stageState.rtAdPlaying) {
         var rtSnap = API.getSnap();
         var rtNg = rtSnap && rtSnap.game ? normGame(rtSnap.game) : null;
-        if (rtNg && rtNg.phase === 'singing' && rtNg.track && rtNg.track.audioSource === 'rutube') {
+        if (rtNg && rtNg.phase === 'singing' && rtNg.syncStage === 'playing' && rtNg.track && rtNg.track.audioSource === 'rutube') {
           if (st === 'paused' && wasRtPlaying && !rtNg.isPaused) {
             API.act('pause_track', {
               positionSec: Number((stageState.rtLastTime || stageState.currentT || 0).toFixed(2)),
@@ -1620,12 +1697,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     if (msg.type === 'player:adStart') {
+      if (stageState.rtPrebuffering) return;
       stageState.rtAdPlaying = true;
       stageState.rtPlaying = false;
       updatePipHintDom();
       var adSnap = API.getSnap();
       var adNg = adSnap && adSnap.game ? normGame(adSnap.game) : null;
-      if (adNg && adNg.phase === 'singing' && !adNg.isPaused) {
+      if (adNg && adNg.phase === 'singing' && adNg.syncStage === 'playing' && !adNg.isPaused) {
         API.act('pause_track', {
           positionSec: Number((stageState.rtLastTime || stageState.currentT || 0).toFixed(2)),
           reason: 'ad',
@@ -1758,6 +1836,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     wsPingTimer: null,
     wsReconnectTimer: null,
     wsReconnectDelay: 1500,
+    wsPongWaiters: [],
     bestClockRttMs: null,
     micEnabled: false,
     micMuted: false,
@@ -2924,17 +3003,24 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         if (rtt < 5000) {
           rtc.wsRttMs = rtt;
           rtc.serverRttMs = rtt;
+          var pongOffset = null;
           if (buf.byteLength >= 17) {
             var srvMs = view.getFloat64(9, false);
             if (isFinite(srvMs) && srvMs > 1e12) {
-              var offset = srvMs - (clientMs + rtt / 2);
+              pongOffset = srvMs - (clientMs + rtt / 2);
               if (rtc.bestClockRttMs === null || rtt <= rtc.bestClockRttMs + 8) {
                 rtc.bestClockRttMs = rtc.bestClockRttMs === null ? rtt : Math.min(rtc.bestClockRttMs, rtt);
-                serverClockOffsetMs = offset;
+                serverClockOffsetMs = pongOffset;
               } else {
                 rtc.bestClockRttMs = rtc.bestClockRttMs * 0.96 + rtt * 0.04;
-                serverClockOffsetMs = serverClockOffsetMs * 0.85 + offset * 0.15;
+                serverClockOffsetMs = serverClockOffsetMs * 0.85 + pongOffset * 0.15;
               }
+            }
+          }
+          if (rtc.wsPongWaiters && rtc.wsPongWaiters.length) {
+            var wList = rtc.wsPongWaiters.slice();
+            for (var pw = 0; pw < wList.length; pw++) {
+              try { wList[pw]({ rtt: rtt, offset: pongOffset, clientMs: clientMs }); } catch (e) {}
             }
           }
           refreshVoiceUiBadges();
@@ -3278,17 +3364,118 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function computeLocalTrackLeadMs() {
-    var autoMs = 0;
-    if (rtc.autoSyncComp && rtc.micEnabled && !rtc.micMuted) {
+    if (!rtc.autoSyncComp) return 0;
+    var snap = API.getSnap();
+    var meId = API.me().playerId;
+    var recMap = snap && snap.game && snap.game.recommendedLeadMsByPlayer;
+    if (recMap && meId && typeof recMap[meId] === 'number' && isFinite(recMap[meId])) {
+      return Math.max(0, Math.min(260, Math.round(recMap[meId])));
+    }
+    if (rtc.micEnabled && !rtc.micMuted) {
       var info = computeActiveRouteInfo();
       var rtt = typeof info.rttMs === 'number' && isFinite(info.rttMs) ? info.rttMs : 0;
       var bufHalf = (info.route === 'WSS' || info.route === 'HTTP') ? Math.round(computeNetEqCushionMs(10) * 0.55) : 18;
       // Singer hears backing track slightly ahead so their voice arrives right on friends' drum beat!
       if (rtt > 20 || bufHalf > 20) {
-        autoMs = Math.max(0, Math.min(240, Math.round(rtt * 0.5 + bufHalf)));
+        return Math.max(0, Math.min(260, Math.round(rtt * 0.5 + bufHalf)));
       }
     }
-    return Math.max(-600, Math.min(600, autoMs + (rtc.beatLeadMs || 0)));
+    return 0;
+  }
+
+  function computeMyVoiceTelemetry() {
+    var info = computeActiveRouteInfo();
+    var route = info.route || (rtc.wsReady ? 'WSS' : 'HTTP');
+    var rawRtt = (typeof info.rttMs === 'number' && isFinite(info.rttMs))
+      ? info.rttMs
+      : (rtc.wsRttMs !== null ? rtc.wsRttMs : (rtc.serverRttMs !== null ? rtc.serverRttMs : 0));
+    var rttMs = Math.max(0, Math.min(3000, Math.round(rawRtt)));
+    var extra = (route === 'WSS' || route === 'HTTP') ? computeNetEqCushionMs(10) : 20;
+    var voiceDelayMs = Math.max(0, Math.min(750, Math.round(rttMs * 0.5 + extra)));
+    return {
+      rttMs: rttMs,
+      voiceDelayMs: voiceDelayMs,
+      route: route,
+    };
+  }
+
+  // 5-Sample Min-RTT Precision Clock Burst (WSS binary 0x02 or HTTP /ping fallback, 1200ms safety timeout)
+  function calibrateClockBurst5() {
+    return new Promise(function (resolve) {
+      var settled = false;
+      var samples = [];
+      var timers = [];
+      var wsListener = null;
+
+      var finish = function () {
+        if (settled) return;
+        settled = true;
+        for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]);
+        if (wsListener && rtc.wsPongWaiters) {
+          var idx = rtc.wsPongWaiters.indexOf(wsListener);
+          if (idx !== -1) rtc.wsPongWaiters.splice(idx, 1);
+        }
+        var bestRtt = rtc.wsRttMs !== null ? rtc.wsRttMs : (rtc.serverRttMs !== null ? rtc.serverRttMs : 30);
+        if (samples.length) {
+          samples.sort(function (a, b) { return a.rtt - b.rtt; });
+          var best = samples[0];
+          bestRtt = Math.max(1, Math.round(best.rtt));
+          if (typeof best.offset === 'number' && isFinite(best.offset)) {
+            serverClockOffsetMs = best.offset;
+            rtc.bestClockRttMs = bestRtt;
+          }
+          rtc.serverRttMs = bestRtt;
+          if (rtc.wsReady) rtc.wsRttMs = bestRtt;
+          refreshVoiceUiBadges();
+        }
+        resolve({ clockReady: true, bestRttMs: bestRtt });
+      };
+
+      timers.push(setTimeout(finish, 1200));
+
+      if (rtc.wsReady && rtc.ws && rtc.ws.readyState === 1) {
+        wsListener = function (sample) {
+          if (settled || !sample) return;
+          if (typeof sample.rtt === 'number' && isFinite(sample.rtt)) {
+            samples.push({ rtt: sample.rtt, offset: sample.offset });
+          }
+          if (samples.length >= 5) finish();
+        };
+        rtc.wsPongWaiters.push(wsListener);
+        for (var p = 0; p < 5; p++) {
+          (function (delayMs) {
+            timers.push(setTimeout(function () {
+              if (!settled) sendVoiceWsPing();
+            }, delayMs));
+          })(p * 90);
+        }
+        return;
+      }
+
+      var doneCount = 0;
+      for (var h = 0; h < 5; h++) {
+        (function (delayMs) {
+          timers.push(setTimeout(function () {
+            if (settled) return;
+            var t0 = Date.now();
+            fetch('/api/games/karaoke/ping', { cache: 'no-store' })
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .then(function (data) {
+                var t1 = Date.now();
+                if (!settled && data && typeof data.t === 'number' && isFinite(data.t)) {
+                  var rtt = Math.max(1, t1 - t0);
+                  samples.push({ rtt: rtt, offset: data.t - (t0 + rtt / 2) });
+                }
+              })
+              .catch(function () {})
+              .finally(function () {
+                doneCount += 1;
+                if (doneCount >= 5) finish();
+              });
+          }, delayMs));
+        })(h * 90);
+      }
+    });
   }
 
   function getLocalExpectedTrackSec() {
@@ -4787,16 +4974,24 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     document.querySelectorAll('[data-kar-autosync-btn]').forEach(function (btn) {
       btn.classList.toggle('active', rtc.autoSyncComp);
       btn.textContent = rtc.autoSyncComp
-        ? (leadMsNow !== 0 ? ('Упреждение певца: ' + (leadMsNow > 0 ? '+' : '') + leadMsNow + ' мс') : 'Упреждение певца: АВТО')
-        : 'Упреждение певца: ВЫКЛ';
+        ? (leadMsNow > 0 ? ('Авто-упреждение: +' + leadMsNow + ' мс') : 'Авто-упреждение: ВКЛ')
+        : 'Авто-упреждение: ВЫКЛ';
     });
-    document.querySelectorAll('[data-kar-lead-val]').forEach(function (el) {
-      var m = rtc.beatLeadMs || 0;
-      el.textContent = (m > 0 ? '+' : '') + m + ' мс';
+    var syncTelemetryTxt = rtc.autoSyncComp
+      ? ('Авто-синхрон: активен · Упреждение +' + leadMsNow + ' мс · Маршрут ' + (info.route || 'WSS'))
+      : ('Авто-синхрон: выкл · Маршрут ' + (info.route || 'WSS'));
+    document.querySelectorAll('[data-kar-sync-telemetry]').forEach(function (el) {
+      el.textContent = syncTelemetryTxt;
     });
     document.querySelectorAll('[data-kar-srv-readout]').forEach(function (el) {
       var rttStr = info.rttMs !== null ? (info.rttMs + ' мс') : '—';
       el.textContent = 'Маршрут: ' + (info.route || '—') + ' · Пинг: ' + rttStr;
+    });
+    var capDotShow = rtc.micEnabled || rtc.voiceFx !== 'clean';
+    document.querySelectorAll('[data-kar-cap-dot]').forEach(function (dot) {
+      dot.classList.toggle('hidden', !capDotShow);
+      dot.classList.toggle('muted', Boolean(rtc.micEnabled && rtc.micMuted));
+      dot.classList.toggle('fx', Boolean(!rtc.micMuted && rtc.voiceFx !== 'clean'));
     });
 
     // Live Voice FX pills & Auto-Tune tuner bar sync
@@ -5041,6 +5236,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       youtubeMinusId: ytMinusId,
       youtubeDurationSec: Number(raw.youtubeDurationSec || 0),
       durationSec: dur,
+      explicit: Boolean(raw.explicit),
       hasSynced: Boolean(raw.hasSynced || raw.hasSyncedLyrics || lines.length > 0),
       hasSyncedLyrics: Boolean(raw.hasSynced || raw.hasSyncedLyrics || lines.length > 0),
       syncedLyrics: typeof raw.syncedLyrics === 'string' ? raw.syncedLyrics : '',
@@ -5058,8 +5254,14 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       : (g && g.lyricsOffsetSec != null ? Number(g.lyricsOffsetSec) : Number((g && g.offsetSec) || 0));
     var effDur = Number((g && g.effectiveDurationSec) || (track ? track.durationSec : 30) || 30);
 
+    var syncStage = (g && g.syncStage) || 'idle';
     return {
       phase: (g && g.phase) || 'lobby',
+      syncStage: syncStage,
+      prepareStartedAtMs: (g && g.prepareStartedAtMs) || null,
+      prepareTimeoutAtMs: (g && g.prepareTimeoutAtMs) || null,
+      readyByPlayer: (g && g.readyByPlayer && typeof g.readyByPlayer === 'object') ? g.readyByPlayer : {},
+      recommendedLeadMsByPlayer: (g && g.recommendedLeadMsByPlayer && typeof g.recommendedLeadMsByPlayer === 'object') ? g.recommendedLeadMsByPlayer : {},
       roundNumber: Number((g && g.roundNumber) || 1),
       distributionMode: (cfg.distributionMode || (g && g.distributionMode) || 'roles'),
       vocalMode: (cfg.vocalMode || (g && g.vocalMode) || 'plus'),
@@ -5070,7 +5272,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       presets: (g && g.presets) || [],
       assignmentSeed: Number((g && g.assignmentSeed) || 0),
       effectiveDurationSec: effDur,
-      playStartedAtMs: (g && (g.startedAtMs || g.playStartedAtMs || g.phaseStartedAtMs)) || null,
+      playStartedAtMs: syncStage === 'preparing' ? null : ((g && (g.startedAtMs || g.playStartedAtMs || g.phaseStartedAtMs)) || null),
       playbackSeq: Number((g && (g.performanceSeq != null ? g.performanceSeq : (g.playbackSeq != null ? g.playbackSeq : g.roundNumber))) || 1),
       phaseEndsAtMs: (g && g.phaseEndsAtMs) || null,
       isPaused: Boolean(g && g.isPaused),
@@ -5396,15 +5598,15 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       });
   }
 
-  // ── 9. Ambient Cover Color Extraction (Yandex Music Moody Velvet Backdrop + Wave Sync) ──
+  // ── 9. Ambient Cover Color Extraction (Matte Calm Velvet Stage Backdrop + Luminous Wave Sync) ──
   var ambientProbeCanvas = null;
   var VELVET_FALLBACKS = [
-    { r: 112, g: 106, b: 58, amb1: '#3c3a23', amb2: '#232215', glow: 'rgba(176,168,104,0.22)' },
-    { r: 68, g: 114, b: 196, amb1: '#1f2d42', amb2: '#121a28', glow: 'rgba(98,148,236,0.24)' },
-    { r: 146, g: 76, b: 138, amb1: '#382038', amb2: '#201221', glow: 'rgba(196,112,188,0.22)' },
-    { r: 58, g: 136, b: 126, amb1: '#1a3633', amb2: '#102120', glow: 'rgba(84,186,174,0.22)' },
-    { r: 162, g: 74, b: 86, amb1: '#3e1f26', amb2: '#241216', glow: 'rgba(218,108,124,0.22)' },
-    { r: 152, g: 102, b: 64, amb1: '#3b291c', amb2: '#231810', glow: 'rgba(208,146,96,0.22)' },
+    { r: 122, g: 118, b: 84, amb1: 'rgb(74,72,49)', amb2: 'rgb(57,55,39)', glow: 'rgba(156,151,106,0.16)' },
+    { r: 92, g: 134, b: 228, amb1: 'rgb(47,57,73)', amb2: 'rgb(37,45,57)', glow: 'rgba(98,132,184,0.16)' },
+    { r: 156, g: 98, b: 148, amb1: 'rgb(72,49,69)', amb2: 'rgb(56,39,54)', glow: 'rgba(168,112,160,0.16)' },
+    { r: 78, g: 148, b: 140, amb1: 'rgb(46,72,69)', amb2: 'rgb(37,56,54)', glow: 'rgba(96,164,156,0.16)' },
+    { r: 168, g: 92, b: 102, amb1: 'rgb(74,48,52)', amb2: 'rgb(57,38,41)', glow: 'rgba(176,108,118,0.16)' },
+    { r: 162, g: 118, b: 82, amb1: 'rgb(73,58,47)', amb2: 'rgb(57,46,37)', glow: 'rgba(172,134,102,0.16)' },
   ];
 
   function hashColorSeed(str) {
@@ -5458,17 +5660,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function buildAmbientFromRgb(r, g, b) {
     var hsl = rgbToHsl(r, g, b);
-    var sat = Math.max(0.24, Math.min(0.52, hsl.s || 0.32));
-    var c1 = hslToRgb(hsl.h, sat, 0.23);
-    var c2 = hslToRgb(hsl.h, sat * 0.88, 0.13);
-    var cg = hslToRgb(hsl.h, Math.min(0.68, sat + 0.14), 0.54);
+    var sat = Math.max(0.14, Math.min(0.30, (hsl.s || 0.24) * 0.62));
+    var c1 = hslToRgb(hsl.h, sat, 0.235);
+    var c2 = hslToRgb(hsl.h, sat * 0.92, 0.185);
+    var cg = hslToRgb(hsl.h, Math.min(0.46, sat + 0.12), 0.50);
     return {
-      r: cg.r,
-      g: cg.g,
-      b: cg.b,
+      r: Math.round(r),
+      g: Math.round(g),
+      b: Math.round(b),
       amb1: 'rgb(' + c1.r + ',' + c1.g + ',' + c1.b + ')',
       amb2: 'rgb(' + c2.r + ',' + c2.g + ',' + c2.b + ')',
-      glow: 'rgba(' + cg.r + ',' + cg.g + ',' + cg.b + ',0.24)',
+      glow: 'rgba(' + cg.r + ',' + cg.g + ',' + cg.b + ',0.16)',
     };
   }
 
@@ -5595,18 +5797,18 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (!isWaveCanvasActive()) return;
     var cv = document.getElementById('gmWaveCanvas');
     if (!cv) return;
-    if (cv.width !== 320 || cv.height !== 320) {
-      cv.width = 320;
-      cv.height = 320;
+    if (cv.width !== 360 || cv.height !== 360) {
+      cv.width = 360;
+      cv.height = 360;
     }
     var ctx = cv.getContext('2d');
     if (!ctx) return;
 
     var t = nowMs * 0.001;
     // Smooth RGB color lerp toward cover or vibe accent
-    waveAnim.r += (waveAnim.tr - waveAnim.r) * 0.04;
-    waveAnim.g += (waveAnim.tg - waveAnim.g) * 0.04;
-    waveAnim.b += (waveAnim.tb - waveAnim.b) * 0.04;
+    waveAnim.r += (waveAnim.tr - waveAnim.r) * 0.045;
+    waveAnim.g += (waveAnim.tg - waveAnim.g) * 0.045;
+    waveAnim.b += (waveAnim.tb - waveAnim.b) * 0.045;
     waveAnim.burst *= 0.91;
 
     var targetE = 0.14;
@@ -5631,36 +5833,36 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var r = Math.round(waveAnim.r);
     var g = Math.round(waveAnim.g);
     var b = Math.round(waveAnim.b);
-    var cx = 160;
-    var cy = 160;
-    var pulse = 1 + waveAnim.energy * 0.22 + waveAnim.burst * 0.28;
+    var cx = 180;
+    var cy = 180;
+    var pulse = 1 + waveAnim.energy * 0.20 + waveAnim.burst * 0.26;
 
-    ctx.clearRect(0, 0, 320, 320);
+    ctx.clearRect(0, 0, 360, 360);
 
-    // 1) Wide soft ambient velvet aura
-    var bg = ctx.createRadialGradient(cx, cy, 12, cx, cy, 154 * Math.min(1.12, pulse));
-    bg.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.44)');
-    bg.addColorStop(0.48, 'rgba(' + r + ',' + g + ',' + b + ',0.20)');
-    bg.addColorStop(0.82, 'rgba(' + r + ',' + g + ',' + b + ',0.05)');
+    // 1) Wide soft ambient luminous aura
+    var bg = ctx.createRadialGradient(cx, cy, 14, cx, cy, 174 * Math.min(1.10, pulse));
+    bg.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.46)');
+    bg.addColorStop(0.46, 'rgba(' + r + ',' + g + ',' + b + ',0.22)');
+    bg.addColorStop(0.80, 'rgba(' + r + ',' + g + ',' + b + ',0.05)');
     bg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 320, 320);
+    ctx.fillRect(0, 0, 360, 360);
 
-    // 2) Five feathered drifting misty cloud lobes (exact Yandex Music luminous soft nebula look — zero hard polygon edge!)
+    // 2) Six feathered drifting cloud lobes (luminous Yandex Music nebula look!)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (var L = 0; L < 5; L++) {
-      var ang = t * (0.34 + L * 0.11) + L * 1.2566;
-      var dist = (22 + Math.sin(t * 0.72 + L * 1.6) * 18) * pulse;
+    for (var L = 0; L < 6; L++) {
+      var ang = t * (0.30 + L * 0.09) + L * 1.0472;
+      var dist = (26 + Math.sin(t * 0.68 + L * 1.45) * 20) * pulse;
       var lx = cx + Math.cos(ang) * dist;
-      var ly = cy + Math.sin(ang * 1.12 + L * 0.4) * dist;
-      var rad = (76 + Math.sin(t * 0.95 + L * 1.3) * 18) * pulse;
+      var ly = cy + Math.sin(ang * 1.10 + L * 0.45) * dist * 0.88;
+      var rad = (80 + Math.sin(t * 0.90 + L * 1.25) * 20) * pulse;
       var lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, rad);
       var r2 = Math.min(255, r + (L % 2 === 0 ? 28 : 48));
-      var g2 = Math.min(255, g + (L % 3 === 0 ? 34 : 52));
-      var b2 = Math.min(255, b + (L % 2 === 1 ? 58 : 36));
-      lg.addColorStop(0, 'rgba(' + r2 + ',' + g2 + ',' + b2 + ',0.30)');
-      lg.addColorStop(0.45, 'rgba(' + r + ',' + g + ',' + b + ',0.14)');
+      var g2 = Math.min(255, g + (L % 3 === 0 ? 34 : 54));
+      var b2 = Math.min(255, b + (L % 2 === 1 ? 60 : 38));
+      lg.addColorStop(0, 'rgba(' + r2 + ',' + g2 + ',' + b2 + ',0.26)');
+      lg.addColorStop(0.46, 'rgba(' + r + ',' + g + ',' + b + ',0.12)');
       lg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = lg;
       ctx.beginPath();
@@ -5668,21 +5870,32 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       ctx.fill();
     }
 
-    // 3) Soft glowing inner energy contour ribbon (delicate blurred Yandex Wave filament)
-    var N = 12;
-    for (var i = 0; i < N; i++) {
-      var a = (i / N) * 6.2831853;
-      var wob2 = Math.sin(a * 2 - t * 1.15 + 1.0) * 18 + Math.cos(a * 3 + t * 0.85) * 12;
-      var radIn = (58 + wob2) * pulse;
-      waveAnim.inX[i] = cx + Math.cos(a + 0.15 * Math.sin(t)) * radIn;
-      waveAnim.inY[i] = cy + Math.sin(a + 0.15 * Math.sin(t)) * radIn;
-    }
+    // 3) 2-Layer Curved Glowing Caustic S-Ribbon curving right through the open window between headline & cover!
+    var sway1 = Math.sin(t * 0.95) * 22 * pulse;
+    var sway2 = Math.cos(t * 0.82 + 0.9) * 24 * pulse;
+    var yMid = cy - 4;
+    var drawCausticS = function () {
+      ctx.beginPath();
+      ctx.moveTo(cx - 106, yMid + 14 + sway1 * 0.45);
+      ctx.bezierCurveTo(
+        cx - 42, yMid - 42 + sway1,
+        cx + 38, yMid + 46 + sway2,
+        cx + 108, yMid - 12 - sway2 * 0.4
+      );
+    };
+    ctx.lineCap = 'round';
+    drawCausticS();
+    ctx.strokeStyle = 'rgba(' + Math.min(255, r + 95) + ',' + Math.min(255, g + 115) + ',' + Math.min(255, b + 135) + ',' + (0.14 + waveAnim.energy * 0.12).toFixed(2) + ')';
+    ctx.lineWidth = 10;
+    ctx.shadowColor = 'rgba(' + Math.min(255, r + 120) + ',' + Math.min(255, g + 135) + ',' + Math.min(255, b + 155) + ',0.55)';
+    ctx.shadowBlur = 26;
+    ctx.stroke();
 
-    drawClosedSmoothLoop(ctx, waveAnim.inX, waveAnim.inY, N);
-    ctx.strokeStyle = 'rgba(' + Math.min(255, r + 125) + ',' + Math.min(255, g + 135) + ',' + Math.min(255, b + 150) + ',' + (0.34 + waveAnim.energy * 0.30).toFixed(2) + ')';
-    ctx.lineWidth = 3.2;
-    ctx.shadowColor = 'rgba(' + Math.min(255, r + 140) + ',' + Math.min(255, g + 150) + ',' + Math.min(255, b + 165) + ',0.85)';
-    ctx.shadowBlur = 24;
+    drawCausticS();
+    ctx.strokeStyle = 'rgba(225,240,255,0.26)';
+    ctx.lineWidth = 1.6;
+    ctx.shadowColor = 'rgba(225,240,255,0.62)';
+    ctx.shadowBlur = 10;
     ctx.stroke();
     ctx.restore();
 
@@ -6208,25 +6421,29 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       });
   }
 
+  function setWaveTargetColorRgb(r, g, b) {
+    var hsl = rgbToHsl(r, g, b);
+    var lumRgb = hslToRgb(hsl.h, 0.64, 0.60);
+    waveAnim.tr = lumRgb.r;
+    waveAnim.tg = lumRgb.g;
+    waveAnim.tb = lumRgb.b;
+  }
+
   function setWaveTargetAccentForCurrent() {
     var cur = waveTracks[waveIdx] || null;
     if (cur && cur.artworkUrl) {
       extractCoverAmbientColor(cur.artworkUrl, (cur.artist || '') + '::' + (cur.title || ''), function (pal) {
-        waveAnim.tr = pal.r;
-        waveAnim.tg = pal.g;
-        waveAnim.tb = pal.b;
+        setWaveTargetColorRgb(pal.r, pal.g, pal.b);
       });
       return;
     }
     for (var i = 0; i < WAVE_MOOD_ITEMS.length; i++) {
       if (WAVE_MOOD_ITEMS[i].id === waveVibe && WAVE_MOOD_ITEMS[i].accent) {
-        waveAnim.tr = WAVE_MOOD_ITEMS[i].accent[0];
-        waveAnim.tg = WAVE_MOOD_ITEMS[i].accent[1];
-        waveAnim.tb = WAVE_MOOD_ITEMS[i].accent[2];
+        setWaveTargetColorRgb(WAVE_MOOD_ITEMS[i].accent[0], WAVE_MOOD_ITEMS[i].accent[1], WAVE_MOOD_ITEMS[i].accent[2]);
         return;
       }
     }
-    waveAnim.tr = 72; waveAnim.tg = 122; waveAnim.tb = 214;
+    waveAnim.tr = 92; waveAnim.tg = 134; waveAnim.tb = 228;
   }
 
   function loadWavePage(reset) {
@@ -6541,17 +6758,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var rttStr = info.rttMs !== null ? (info.rttMs + ' мс') : '—';
     var leadMsNow = computeLocalTrackLeadMs();
     var autoSyncTxt = rtc.autoSyncComp
-      ? (leadMsNow !== 0 ? ('Упреждение певца: ' + (leadMsNow > 0 ? '+' : '') + leadMsNow + ' мс') : 'Упреждение певца: АВТО')
-      : 'Упреждение певца: ВЫКЛ';
-    var manLead = rtc.beatLeadMs || 0;
+      ? (leadMsNow > 0 ? ('Авто-упреждение: +' + leadMsNow + ' мс') : 'Авто-упреждение: ВКЛ')
+      : 'Авто-упреждение: ВЫКЛ';
+    var telemetryTxt = rtc.autoSyncComp
+      ? ('Авто-синхрон: активен · Упреждение +' + leadMsNow + ' мс · Маршрут ' + (info.route || 'WSS'))
+      : ('Авто-синхрон: выкл · Маршрут ' + (info.route || 'WSS'));
 
     return '<div style="display:flex;flex-direction:column;gap:11px">' +
       '<div class="gm-card-h">' +
-        '<span style="font-family:var(--mono);font-size:11.5px;color:#ffdb4d" data-kar-srv-readout="1">Маршрут: ' + API.esc(info.route || '—') + ' · Пинг: ' + API.esc(rttStr) + '</span>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-          '<button type="button" class="gm-pill-btn" data-kar-resync-all="1" style="padding:5px 10px;font-size:11.5px">Синхрон всех</button>' +
-          '<button type="button" class="gm-pill-btn" data-kar-srv-reconnect="1" style="padding:5px 10px;font-size:11.5px">' + ICONS.refresh + '<span>Переподключить</span></button>' +
-        '</div>' +
+        '<span style="font-family:var(--mono);font-size:11.5px;color:#ffeb00" data-kar-srv-readout="1">Маршрут: ' + API.esc(info.route || '—') + ' · Пинг: ' + API.esc(rttStr) + '</span>' +
+        '<button type="button" class="gm-pill-btn" data-kar-srv-reconnect="1" style="padding:5px 10px;font-size:11.5px">' + ICONS.refresh + '<span>Переподключить</span></button>' +
       '</div>' +
       '<div style="display:flex;flex-direction:column;gap:6px">' +
         '<span style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#6c6c78">Сервер голоса</span>' +
@@ -6570,15 +6786,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
       '</div>' +
       '<div class="gm-card-h">' +
-        '<button type="button" class="gm-pill-btn' + (rtc.autoSyncComp ? ' active' : '') + '" data-kar-autosync-btn="1">' + autoSyncTxt + '</button>' +
-        '<div class="gm-nudge-group" title="Сдвиг твоего трека под голос (+ петь раньше, - ждать певца)">' +
-          '<span style="font-family:var(--mono);font-size:10px;color:#8a8a96;padding:0 5px">ТРЕК</span>' +
-          '<button type="button" class="gm-nudge-btn" data-kar-lead="-100">-100</button>' +
-          '<button type="button" class="gm-nudge-btn" data-kar-lead="-50">-50</button>' +
-          '<span class="gm-nudge-val" data-kar-lead-val="1" title="Сбросить в 0 мс">' + (manLead > 0 ? '+' : '') + manLead + ' мс</span>' +
-          '<button type="button" class="gm-nudge-btn" data-kar-lead="50">+50</button>' +
-          '<button type="button" class="gm-nudge-btn" data-kar-lead="100">+100</button>' +
-        '</div>' +
+        '<button type="button" class="gm-pill-btn' + (rtc.autoSyncComp ? ' active' : '') + '" data-kar-autosync-btn="1">' + API.esc(autoSyncTxt) + '</button>' +
+        '<span class="gm-sync-health" data-kar-sync-telemetry="1">' + API.esc(telemetryTxt) + '</span>' +
       '</div>' +
     '</div>';
   }
@@ -6708,46 +6917,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         toggleAutoSyncComp();
       });
     });
-    root.querySelectorAll('[data-kar-lead]').forEach(function (btn) {
-      if (btn.getAttribute('data-vbound')) return;
-      btn.setAttribute('data-vbound', '1');
-      btn.addEventListener('click', function () {
-        API.sfx.click();
-        var delta = parseInt(btn.getAttribute('data-kar-lead') || '0', 10) || 0;
-        rtc.beatLeadMs = Math.max(-600, Math.min(600, (rtc.beatLeadMs || 0) + delta));
-        writeStorage('kar_beat_lead', rtc.beatLeadMs);
-        stageState.lastIframeResyncMs = 0;
-        refreshVoiceUiBadges();
-      });
-    });
-    root.querySelectorAll('[data-kar-lead-val]').forEach(function (el) {
-      if (el.getAttribute('data-vbound')) return;
-      el.setAttribute('data-vbound', '1');
-      el.addEventListener('click', function () {
-        API.sfx.click();
-        rtc.beatLeadMs = 0;
-        writeStorage('kar_beat_lead', 0);
-        stageState.lastIframeResyncMs = 0;
-        refreshVoiceUiBadges();
-      });
-    });
-    root.querySelectorAll('[data-kar-resync-all]').forEach(function (btn) {
-      if (btn.getAttribute('data-vbound')) return;
-      btn.setAttribute('data-vbound', '1');
-      btn.addEventListener('click', function () {
-        API.sfx.click();
-        var cur = API.getSnap();
-        if (cur && cur.game && cur.game.phase === 'singing') {
-          var pos = Number(Math.max(0, currentPlaybackSec() - (computeLocalTrackLeadMs() / 1000)).toFixed(2));
-          API.act('seek_track', { positionSec: pos });
-          API.toast('Синхронизация трека для всей комнаты…');
-        } else {
-          calibrateServerClock();
-          sendVoiceWsPing();
-          API.toast('Часы комнаты перекалиброваны');
-        }
-      });
-    });
   }
 
   // ── 14. GIGA MUSIC APP SHELL & ALL 6 NAVIGATION VIEWS ──
@@ -6790,7 +6959,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       '</div>' +
       '<div class="gm-user-box">' +
         '<div class="gm-user-row">' +
-          '<span class="gm-user-av" id="gmSideUserAv" style="background:' + API.esc(me.color || '#ffdb4d') + '">' + API.esc(initial) + '</span>' +
+          '<span class="gm-user-av" id="gmSideUserAv"><span class="gm-user-av-in" id="gmSideUserAvIn">' + API.esc(initial) + '</span></span>' +
           '<div class="gm-user-info">' +
             '<span class="gm-user-name" id="gmSideUserName">' + API.esc(me.name || 'Вокалист') + '</span>' +
             '<div class="gm-user-sub">' +
@@ -6871,21 +7040,59 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     });
   }
 
-  function updateMoodWheelArtistDom() {
-    var nameEl = document.getElementById('gmMoodArtistName');
-    if (nameEl) nameEl.textContent = waveArtistRef.name || 'Каста';
-    var imgEl = document.getElementById('gmMoodArtistImg');
-    if (imgEl && waveArtistRef.artworkUrl) {
-      imgEl.src = waveArtistRef.artworkUrl;
+  function updateMoodWheelArc(wheelEl) {
+    if (!wheelEl) return;
+    var items = wheelEl.querySelectorAll('.gm-mood-item');
+    if (!items.length) return;
+    var isHoriz = window.innerWidth <= 1060;
+    var ch = wheelEl.clientHeight || 600;
+    var cy = ch * 0.5;
+    var hh = Math.max(1, cy);
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (isHoriz) {
+        it.style.setProperty('--arc-x', '0px');
+        continue;
+      }
+      var itemCenter = (it.offsetTop - wheelEl.scrollTop) + (it.offsetHeight * 0.5);
+      var d = Math.max(-1.25, Math.min(1.25, (itemCenter - cy) / hh));
+      it.style.setProperty('--arc-x', Math.round(d * d * 34) + 'px');
     }
   }
 
-  function buildWaveCaptionText(cur, ng) {
-    var modeLbl = findDistModeLabel(ng ? ng.distributionMode : 'roles');
-    var qCount = (ng && ng.queue && ng.queue.length) || 0;
+  function updateMoodWheelArtistDom() {
+    var nameEl = document.getElementById('gmMoodArtistName');
+    if (nameEl) nameEl.textContent = waveArtistRef.name || 'Каста';
+    if (!waveArtistRef.artworkUrl) return;
+    var imgEl = document.getElementById('gmMoodArtistImg');
+    if (imgEl) {
+      if (imgEl.getAttribute('src') !== waveArtistRef.artworkUrl) {
+        imgEl.src = waveArtistRef.artworkUrl;
+      }
+      return;
+    }
+    var avBox = document.getElementById('gmMoodArtistAv');
+    if (avBox) {
+      avBox.innerHTML = '<img id="gmMoodArtistImg" src="' + API.esc(waveArtistRef.artworkUrl) + '" alt="" decoding="async" referrerpolicy="no-referrer">';
+      var injected = avBox.querySelector('#gmMoodArtistImg');
+      if (injected) {
+        injected.addEventListener('error', function () {
+          if (!injected.getAttribute('data-retried')) {
+            injected.setAttribute('data-retried', '1');
+            injected.removeAttribute('referrerpolicy');
+            injected.src = waveArtistRef.artworkUrl;
+          } else {
+            avBox.innerHTML = '<span style="color:#8a8a96">' + ICONS.music + '</span>';
+          }
+        });
+      }
+    }
+  }
+
+  function buildWaveCaptionMainText(cur) {
     if (waveLoading && !cur) return 'Настраиваем вашу волну…';
-    if (!cur) return 'Выберите настроение слева · Режим: ' + modeLbl;
-    return '«' + cur.title + '» — ' + cur.artist + ' · Режим: ' + modeLbl + ' · В очереди: ' + qCount;
+    if (!cur) return 'Выберите настроение слева и нажмите Play';
+    return '«' + cur.title + '» — ' + cur.artist;
   }
 
   function updateWaveHeroDom(animateSwap) {
@@ -6900,9 +7107,25 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         covWrap.classList.add('swapping');
         setTimeout(function () { covWrap.classList.remove('swapping'); }, 150);
       }
-      covWrap.innerHTML = (cur && cur.artworkUrl)
-        ? '<img src="' + API.esc(cur.artworkUrl) + '" alt="" decoding="async">'
-        : '<div class="gm-wave-cover-ph">' + ICONS.music + '</div>';
+      if (cur && cur.artworkUrl) {
+        covWrap.innerHTML = '<img src="' + API.esc(cur.artworkUrl) + '" alt="" decoding="async" referrerpolicy="no-referrer">';
+        var wImg = covWrap.querySelector('img');
+        if (wImg) {
+          (function (imgNode, urlStr) {
+            imgNode.addEventListener('error', function () {
+              if (!imgNode.getAttribute('data-retried')) {
+                imgNode.setAttribute('data-retried', '1');
+                imgNode.removeAttribute('referrerpolicy');
+                imgNode.src = urlStr;
+              } else {
+                covWrap.innerHTML = '<div class="gm-wave-cover-ph">' + ICONS.music + '</div>';
+              }
+            });
+          })(wImg, cur.artworkUrl);
+        }
+      } else {
+        covWrap.innerHTML = '<div class="gm-wave-cover-ph">' + ICONS.music + '</div>';
+      }
     }
     var pillTxt = document.getElementById('gmWavePillTxt');
     if (pillTxt) {
@@ -6923,11 +7146,14 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         pillTxt.innerHTML = '<span class="gm-wp-title">' + (waveLoading ? 'Подбираем треки…' : 'Моя волна готова') + '</span>';
       }
     }
-    var capEl = document.getElementById('gmWaveCaption');
-    if (capEl) capEl.textContent = buildWaveCaptionText(cur, ng);
+    var capMain = document.getElementById('gmWaveCapMain');
+    if (capMain) capMain.textContent = buildWaveCaptionMainText(cur);
 
     var modeEl = document.getElementById('gmWaveModeLabel');
     if (modeEl) modeEl.textContent = findDistModeLabel(ng.distributionMode);
+
+    var qCntEl = document.getElementById('gmWaveQueueCnt');
+    if (qCntEl) qCntEl.textContent = String((ng.queue && ng.queue.length) || 0);
 
     var prevBtn = document.getElementById('gmWavePrevBtn');
     if (prevBtn) prevBtn.disabled = waveIdx <= 0;
@@ -6946,17 +7172,18 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function renderWavePane(vp, snap, ng, isHost) {
     var cur = waveTracks[waveIdx] || null;
+    var qCount = (ng && ng.queue && ng.queue.length) || 0;
     vp.innerHTML =
       '<div class="gm-wave-layout">' +
-        /* LEFT COLUMN: Vertical Scrollable Yandex Music Mood Wheel */
+        /* LEFT COLUMN: Arc-Curved Scrollable Yandex Music Mood Wheel (1:1 Ref 1!) */
         '<div class="gm-mood-wheel" id="gmMoodWheel">' +
           WAVE_MOOD_ITEMS.map(function (m) {
             var isAct = !m.isShake && waveVibe === m.id;
             if (m.isArtist) {
               return '<button type="button" class="gm-mood-item' + (isAct ? ' active' : '') + '" data-gm-mood="artist_style">' +
-                '<span class="gm-mood-artist-av">' +
+                '<span class="gm-mood-artist-av" id="gmMoodArtistAv">' +
                   (waveArtistRef.artworkUrl
-                    ? '<img id="gmMoodArtistImg" src="' + API.esc(waveArtistRef.artworkUrl) + '" alt="" loading="lazy" decoding="async">'
+                    ? '<img id="gmMoodArtistImg" src="' + API.esc(waveArtistRef.artworkUrl) + '" alt="" decoding="async" referrerpolicy="no-referrer">'
                     : '<span style="color:#8a8a96">' + ICONS.music + '</span>') +
                 '</span>' +
                 '<span class="gm-mood-txt">' +
@@ -6975,26 +7202,22 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         /* RIGHT COLUMN: 1:1 Yandex Music «Моя волна» Hero Center Stage */
         '<div class="gm-wave-hero">' +
           '<div class="gm-wave-topr">' +
-            '<button type="button" class="gm-mode-pill" id="gmWaveModeCycle" title="' + (isHost ? 'Сменить режим караоке' : 'Текущий режим караоке') + '">' +
-              '<span class="gm-mode-pill-dot"></span>' +
-              '<span id="gmWaveModeLabel">' + API.esc(findDistModeLabel(ng.distributionMode)) + '</span>' +
-            '</button>' +
             '<div class="gm-badge-2026" aria-hidden="true"><span>20</span><span>26</span></div>' +
           '</div>' +
 
-          '<canvas class="gm-wave-canvas" id="gmWaveCanvas" width="320" height="320"></canvas>' +
+          '<canvas class="gm-wave-canvas" id="gmWaveCanvas" width="360" height="360"></canvas>' +
 
           '<div class="gm-wave-fg">' +
             '<h1 class="gm-wave-h1">Моя волна</h1>' +
             '<div class="gm-wave-cover-wrap" id="gmWaveCoverWrap" title="Слушать превью">' +
               ((cur && cur.artworkUrl)
-                ? '<img src="' + API.esc(cur.artworkUrl) + '" alt="" decoding="async">'
+                ? '<img src="' + API.esc(cur.artworkUrl) + '" alt="" decoding="async" referrerpolicy="no-referrer">'
                 : '<div class="gm-wave-cover-ph">' + ICONS.music + '</div>') +
             '</div>' +
 
-            /* Signature Glass Track Pill Row (Exact Screenshot 2!) */
+            /* Signature Glass Track Pill Row */
             '<div class="gm-wave-pill-row">' +
-              '<button type="button" class="gm-circ-btn' + (previewMuted ? '' : ' active') + '" id="gmWaveMuteBtn" title="Звук превью">' +
+              '<button type="button" class="gm-circ-btn" id="gmWaveMuteBtn" title="Звук превью">' +
                 (previewMuted ? ICONS.volumeOff : ICONS.volume) +
               '</button>' +
               '<button type="button" class="gm-circ-btn" id="gmWaveSkipBadBtn" title="Пропустить трек">' +
@@ -7019,17 +7242,37 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
               '<button type="button" class="gm-skip-btn" id="gmWaveNextBtn" title="Следующий трек">' + ICONS.next + '</button>' +
             '</div>' +
 
-            /* 1-Click Launch Karaoke Stage CTA */
+            /* Quiet Glass Sing CTA */
             '<div class="gm-wave-actions">' +
               '<button type="button" class="gm-btn-sing" id="gmWaveSingBtn">' +
                 ICONS.mic + '<span>' + (isHost ? 'Спеть сейчас' : 'В очередь') + '</span>' +
               '</button>' +
             '</div>' +
 
-            '<div class="gm-wave-caption" id="gmWaveCaption">' + API.esc(buildWaveCaptionText(cur, ng)) + '</div>' +
+            '<div class="gm-wave-caption" id="gmWaveCaption">' +
+              '<div id="gmWaveCapMain">' + API.esc(buildWaveCaptionMainText(cur)) + '</div>' +
+              '<div class="gm-wave-cap-sub">' +
+                '<button type="button" class="gm-wave-mode-link" id="gmWaveModeCycle" title="' + (isHost ? 'Сменить режим караоке' : 'Текущий режим караоке') + '">Режим: <span id="gmWaveModeLabel">' + API.esc(findDistModeLabel(ng.distributionMode)) + '</span></button>' +
+                '<span>·</span>' +
+                '<span>В очереди: <span id="gmWaveQueueCnt">' + qCount + '</span></span>' +
+              '</div>' +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</div>';
+
+    var wheelEl = vp.querySelector('#gmMoodWheel');
+    if (wheelEl) {
+      var arcRaf = 0;
+      wheelEl.addEventListener('scroll', function () {
+        if (arcRaf) return;
+        arcRaf = requestAnimationFrame(function () {
+          arcRaf = 0;
+          updateMoodWheelArc(wheelEl);
+        });
+      }, { passive: true });
+      requestAnimationFrame(function () { updateMoodWheelArc(wheelEl); });
+    }
 
     vp.querySelectorAll('[data-gm-mood]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -7061,7 +7304,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (muteBtn) muteBtn.addEventListener('click', function () {
       previewMuted = !previewMuted;
       if (previewAudioEl) previewAudioEl.muted = previewMuted;
-      muteBtn.classList.toggle('active', !previewMuted);
       muteBtn.innerHTML = previewMuted ? ICONS.volumeOff : ICONS.volume;
     });
     var skipBad = vp.querySelector('#gmWaveSkipBadBtn');
@@ -7847,6 +8089,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (!snap || !snap.game) return;
     var ng = normGame(snap.game);
     var isHost = snap.hostId === API.me().playerId;
+    var mainCol = document.getElementById('gmMainCol');
+    var isWaveView = ng.phase !== 'voting' && ng.phase !== 'results' && !activeArtist && activeNav === 'wave';
+    if (mainCol) mainCol.classList.toggle('is-catalog', !isWaveView);
 
     if (ng.phase === 'voting') {
       stopWaveAnim();
@@ -7920,11 +8165,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
     var nEl = document.getElementById('gmSideUserName');
     if (nEl && nEl.textContent !== pName) nEl.textContent = pName;
-    var aEl = document.getElementById('gmSideUserAv');
-    if (aEl) {
+    var aIn = document.getElementById('gmSideUserAvIn');
+    if (aIn) {
       var init = String(pName).trim().slice(0, 1).toUpperCase() || 'G';
-      if (aEl.textContent !== init) aEl.textContent = init;
-      aEl.style.background = pCol;
+      if (aIn.textContent !== init) aIn.textContent = init;
     }
     var cntEl = document.getElementById('gmSideRoomCnt');
     if (cntEl && snap) cntEl.textContent = ((snap.players && snap.players.length) || 1) + ' в комнате';
@@ -8027,8 +8271,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.localPaused = false;
     stageState.globalPaused = false;
     stageState.appliedSyncRev = -1;
+    stageState.lastPrepSig = '';
+    stageState.rtPrebuffering = false;
+    stageState.rtReadyWaiters = [];
     restoreManualVoiceFxIfRoulette();
     if (stopMedia) {
+      stageState.prepareRunSeq = -1;
+      stageState.prepareReportedSeq = -1;
+      stageState.lastTelemetrySentAtMs = 0;
+      stageState.lastTelemetryVoiceDelayMs = -1;
+      stageState.lastTelemetryRoute = '';
+      stageState.rtPrebufferDone = false;
       stageState.suppressSyncUntilMs = Date.now() + 900;
       if (dsp.audioEl) {
         try { dsp.audioEl.playbackRate = 1.0; } catch (e) {}
@@ -8096,6 +8349,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function updatePauseUiDom(ng) {
+    var ov = document.getElementById('karStageOverlay');
+    if (ov) ov.classList.toggle('is-paused', Boolean(ng && ng.isPaused));
     var pauseBtn = document.getElementById('karPauseBtn');
     if (pauseBtn) {
       pauseBtn.innerHTML = (ng && ng.isPaused) ? ICONS.play : ICONS.pause;
@@ -8124,11 +8379,20 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function applyGlobalPlaybackSync(ng) {
     if (!ng || ng.phase !== 'singing') return;
     stageState.appliedSyncRev = ng.syncRev;
+    if (ng.syncStage === 'preparing') {
+      stageState.globalPaused = false;
+      stageState.pausedAtSec = 0;
+      stageState.startedAtMs = 0;
+      updatePauseUiDom(ng);
+      updatePrepBarrierOverlayDom(API.getSnap(), ng);
+      return;
+    }
     stageState.globalPaused = Boolean(ng.isPaused);
     stageState.pausedAtSec = Math.max(0, Number(ng.pausedAtTrackSec || 0));
     if (ng.playStartedAtMs) stageState.startedAtMs = ng.playStartedAtMs;
     stageState.suppressSyncUntilMs = Date.now() + 900;
     updatePauseUiDom(ng);
+    updatePrepBarrierOverlayDom(API.getSnap(), ng);
 
     var tr = ng.track;
     if (ng.isPaused) {
@@ -8166,7 +8430,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.currentT = targetSec;
     stageState.playStartPerfMs = performance.now() - targetSec * 1000;
 
-    if (!stageState.audioStarted && stageState.startedAtMs && stageState.startedAtMs - serverNow > 60) return;
+    var effLeadMs = stageState.startedAtMs ? (stageState.startedAtMs - computeLocalTrackLeadMs() - serverNow) : 0;
+    if (!stageState.audioStarted && effLeadMs > 30) return;
     if (!stageState.audioStarted) {
       launchActualMediaPlayback(ng, targetSec, false);
       return;
@@ -8304,6 +8569,317 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
+  function createStageYoutubePlayer(tr, activeYtId, seekPos, autoPlay, onReadyCb) {
+    loadYoutubeApi(function () {
+      var host = document.getElementById('karYtStageHost');
+      if (!host || !window.YT || !window.YT.Player) {
+        if (onReadyCb) onReadyCb(false);
+        return;
+      }
+      var metaYt = getTrackMediaMeta(tr);
+      var ytVol = Math.round(computeEffectiveIframeVolume(Boolean(metaYt.youtubeMinusId)) * 100);
+      if (stageState.ytPlayer && stageState.ytVideoId === activeYtId && stageState.ytReady) {
+        try {
+          stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
+          stageState.ytPlayer.setVolume(ytVol);
+          if (autoPlay && !stageState.globalPaused) {
+            if (seekPos > 0.2) stageState.ytPlayer.seekTo(seekPos, true);
+            stageState.ytPlayer.playVideo();
+          } else {
+            stageState.ytPlayer.seekTo(seekPos > 0.2 ? seekPos : 0, true);
+            stageState.ytPlayer.pauseVideo();
+          }
+        } catch (e) {}
+        if (onReadyCb) onReadyCb(true);
+        return;
+      }
+      if (stageState.ytPlayer) {
+        try { stageState.ytPlayer.destroy(); } catch (e) {}
+      }
+      stageState.ytVideoId = activeYtId;
+      stageState.ytReady = false;
+      stageState.ytPlayer = new window.YT.Player('karYtStageHost', {
+        videoId: activeYtId,
+        playerVars: {
+          autoplay: autoPlay ? 1 : 0,
+          controls: 1,
+          modestbranding: 1,
+          rel: 0,
+          playsinline: 1,
+          start: Math.floor(Math.max(0, seekPos || 0)),
+        },
+        events: {
+          onReady: function (ev) {
+            stageState.ytReady = true;
+            try {
+              stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
+              ev.target.setVolume(ytVol);
+              var snapNow = API.getSnap();
+              var ngNow = snapNow && snapNow.game ? normGame(snapNow.game) : null;
+              if ((ngNow && ngNow.syncStage === 'preparing') || (!autoPlay && !stageState.audioStarted)) {
+                ev.target.seekTo(0, true);
+                ev.target.pauseVideo();
+              } else if (stageState.globalPaused) {
+                if (stageState.pausedAtSec > 0.2) ev.target.seekTo(stageState.pausedAtSec, true);
+                ev.target.pauseVideo();
+              } else {
+                var liveYt = getLocalExpectedTrackSec();
+                if (liveYt > 0.25) ev.target.seekTo(liveYt, true);
+                ev.target.playVideo();
+              }
+            } catch (e) {}
+            if (onReadyCb) onReadyCb(true);
+          },
+          onStateChange: function (ev) {
+            var ytSt = ev && typeof ev.data === 'number' ? ev.data : -99;
+            if (ytSt !== 3 && stageState.ytBufTimer) {
+              clearTimeout(stageState.ytBufTimer);
+              stageState.ytBufTimer = null;
+            }
+            var curSnap = API.getSnap();
+            var curNg = curSnap && curSnap.game ? normGame(curSnap.game) : null;
+            if (!curNg || curNg.phase !== 'singing' || curNg.syncStage !== 'playing' || !curNg.track || curNg.track.audioSource !== 'youtube') return;
+            if (!stageState.audioStarted) return;
+            if (ytSt === 3) {
+              if (stageState.ytBufTimer) clearTimeout(stageState.ytBufTimer);
+              stageState.ytBufTimer = setTimeout(function () {
+                stageState.ytBufTimer = null;
+                var s2 = API.getSnap();
+                var ng2 = s2 && s2.game ? normGame(s2.game) : null;
+                if (!ng2 || ng2.phase !== 'singing' || ng2.syncStage !== 'playing' || ng2.isPaused) return;
+                var curState = -1;
+                try { curState = stageState.ytPlayer && stageState.ytPlayer.getPlayerState ? stageState.ytPlayer.getPlayerState() : -1; } catch (e) {}
+                if (curState === 3) {
+                  API.act('pause_track', { positionSec: Number(currentPlaybackSec().toFixed(2)), reason: 'buffering' });
+                }
+              }, 1400);
+              return;
+            }
+            if (ytSt === 1) {
+              if (curNg.isPaused && curNg.pausedReason === 'buffering' && curNg.pausedById === API.me().playerId) {
+                API.act('resume_track', { onlyIfMyReason: 'buffering' });
+              } else if (Date.now() >= stageState.suppressSyncUntilMs && curNg.isPaused) {
+                API.act('resume_track', { positionSec: Number(currentPlaybackSec().toFixed(2)) });
+              }
+              return;
+            }
+            if (ytSt === 2 && Date.now() >= stageState.suppressSyncUntilMs && stageState.audioStarted && !curNg.isPaused) {
+              API.act('pause_track', { positionSec: Number(currentPlaybackSec().toFixed(2)), reason: 'user' });
+            }
+          },
+        },
+      });
+    });
+  }
+
+  function prewarmStageMedia(ng) {
+    return new Promise(function (resolve) {
+      var tr = ng && ng.track;
+      if (!tr) { resolve(true); return; }
+
+      if (tr.audioSource === 'rutube') {
+        var vid = pickActiveRutubeVideoId(tr, stageState.vocalMode);
+        if (!vid) { resolve(true); return; }
+        var ifr = document.getElementById('karRutubeIframe');
+        if (ifr && stageState.rtVideoId !== vid) {
+          stageState.rtReady = false;
+          stageState.rtPlaying = false;
+          stageState.rtPrebufferDone = false;
+          stageState.rtLastTime = 0;
+          stageState.rtLastPerf = 0;
+          stageState.rtVideoId = vid;
+          ifr.src = 'https://rutube.ru/play/embed/' + encodeURIComponent(vid) + '/';
+        }
+        var settledRt = false;
+        var rtSafety = null;
+        var rtWaiter = null;
+        var finishRt = function (ok) {
+          if (settledRt) return;
+          settledRt = true;
+          if (rtSafety) clearTimeout(rtSafety);
+          if (rtWaiter && stageState.rtReadyWaiters) {
+            var idx = stageState.rtReadyWaiters.indexOf(rtWaiter);
+            if (idx !== -1) stageState.rtReadyWaiters.splice(idx, 1);
+          }
+          resolve(Boolean(ok));
+        };
+        var runSilentPrebuffer = function () {
+          if (stageState.rtPrebufferDone) { finishRt(true); return; }
+          stageState.rtPrebuffering = true;
+          stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 1400);
+          sendRutubeCmd('player:setVolume', { volume: 0 });
+          sendRutubeCmd('player:play', {});
+          setTimeout(function () {
+            stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 1000);
+            sendRutubeCmd('player:pause', {});
+            sendRutubeCmd('player:setCurrentTime', { time: 0 });
+            applyRutubeVolume();
+            stageState.rtPrebufferDone = true;
+            stageState.rtPrebuffering = false;
+            stageState.rtLastTime = 0;
+            stageState.rtPlaying = false;
+            finishRt(true);
+          }, 180);
+        };
+        rtSafety = setTimeout(function () {
+          stageState.rtPrebuffering = false;
+          applyRutubeVolume();
+          finishRt(stageState.rtReady);
+        }, 5200);
+        if (stageState.rtReady && stageState.rtVideoId === vid) {
+          runSilentPrebuffer();
+        } else {
+          rtWaiter = function () { runSilentPrebuffer(); };
+          stageState.rtReadyWaiters.push(rtWaiter);
+        }
+        return;
+      }
+
+      if (tr.audioSource === 'youtube') {
+        var activeYtId = pickActiveYoutubeVideoId(tr, stageState.vocalMode);
+        if (!activeYtId) { resolve(true); return; }
+        var settledYt = false;
+        var ytSafety = setTimeout(function () {
+          if (!settledYt) { settledYt = true; resolve(stageState.ytReady); }
+        }, 5200);
+        createStageYoutubePlayer(tr, activeYtId, 0, false, function (ok) {
+          if (settledYt) return;
+          settledYt = true;
+          clearTimeout(ytSafety);
+          resolve(Boolean(ok));
+        });
+        return;
+      }
+
+      if (tr.audioUrl) {
+        var src = resolveProxiedAudioUrl(tr.audioUrl);
+        var el = ensurePersistentAudioEl();
+        ensureVocalRemoverGraph();
+        applyVocalModeDsp(stageState.vocalMode, true);
+        setTrackMasterVolume(stageState.trackVolume);
+        var ctx = getAudioCtx();
+        if (ctx && ctx.state === 'suspended') ctx.resume().catch(function () {});
+        el.preload = 'auto';
+        stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 4800);
+        if (dsp.currentSrc !== src) {
+          el.removeAttribute('data-fb-tried');
+          el.src = src;
+          dsp.currentSrc = src;
+          try { el.load(); } catch (e) {}
+        }
+        var settledAud = false;
+        var audSafety = null;
+        var onReadyAud = function () {
+          if (settledAud) return;
+          settledAud = true;
+          if (audSafety) clearTimeout(audSafety);
+          el.removeEventListener('canplaythrough', onReadyAud);
+          el.removeEventListener('canplay', onReadyAud);
+          el.removeEventListener('error', onErrAud);
+          try {
+            if (isFinite(el.duration) && el.duration > 2 && tr.audioSource !== 'preview') stageState.durationSec = el.duration;
+            el.pause();
+            el.playbackRate = 1.0;
+            if (el.readyState >= 1) el.currentTime = 0;
+          } catch (e) {}
+          resolve(el.readyState >= 2);
+        };
+        var onErrAud = function () {
+          if (settledAud) return;
+          settledAud = true;
+          if (audSafety) clearTimeout(audSafety);
+          el.removeEventListener('canplaythrough', onReadyAud);
+          el.removeEventListener('canplay', onReadyAud);
+          el.removeEventListener('error', onErrAud);
+          resolve(false);
+        };
+        if (el.readyState >= 3) {
+          onReadyAud();
+          return;
+        }
+        el.addEventListener('canplaythrough', onReadyAud);
+        el.addEventListener('canplay', onReadyAud);
+        el.addEventListener('error', onErrAud);
+        audSafety = setTimeout(onReadyAud, 4200);
+        return;
+      }
+
+      resolve(true);
+    });
+  }
+
+  function updatePrepBarrierOverlayDom(snap, ng) {
+    var prepOv = document.getElementById('karStagePrepOv');
+    if (!prepOv) return;
+    if (!ng || ng.phase !== 'singing' || ng.syncStage !== 'preparing') {
+      if (!prepOv.classList.contains('hidden')) prepOv.classList.add('hidden');
+      stageState.lastPrepSig = '';
+      return;
+    }
+    var cdOv = document.getElementById('karStageCountdown');
+    if (cdOv && !cdOv.classList.contains('hidden')) cdOv.classList.add('hidden');
+    if (prepOv.classList.contains('hidden')) prepOv.classList.remove('hidden');
+
+    var players = (snap && snap.players) || [];
+    var rMap = ng.readyByPlayer || {};
+    var readyCount = 0;
+    var parts = [];
+    var sigParts = [];
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i];
+      var isR = Boolean(rMap[p.playerId] && rMap[p.playerId].ready);
+      if (isR) readyCount += 1;
+      sigParts.push(p.playerId + ':' + (isR ? '1' : '0') + ':' + p.name);
+      parts.push(
+        '<span class="gm-prep-pl' + (isR ? ' ready' : '') + '">' +
+          '<span class="gm-prep-dot"></span>' +
+          '<span>' + API.esc(p.name) + '</span>' +
+        '</span>'
+      );
+    }
+    var totalCount = Math.max(1, players.length);
+    var sig = readyCount + '/' + totalCount + '|' + sigParts.join(',');
+    if (sig === stageState.lastPrepSig) return;
+    stageState.lastPrepSig = sig;
+
+    var titleEl = document.getElementById('karStagePrepTitle');
+    if (titleEl) titleEl.textContent = 'Синхронизация · ' + readyCount + '/' + totalCount;
+    var plBox = document.getElementById('karStagePrepPlayers');
+    if (plBox) plBox.innerHTML = parts.join('');
+    var spotEl = document.getElementById('karSpotlightTxt');
+    if (spotEl) spotEl.textContent = 'Синхронизация · ' + readyCount + '/' + totalCount;
+  }
+
+  function runPreStartSyncHandshake(ng) {
+    if (!ng || ng.phase !== 'singing' || ng.syncStage !== 'preparing') return;
+    var seq = ng.playbackSeq;
+    if (stageState.prepareRunSeq === seq) return;
+    stageState.prepareRunSeq = seq;
+
+    Promise.all([calibrateClockBurst5(), prewarmStageMedia(ng)]).then(function (pair) {
+      var mediaOk = Boolean(pair[1]);
+      var curSnap = API.getSnap();
+      var curNg = curSnap && curSnap.game ? normGame(curSnap.game) : null;
+      if (!curNg || curNg.phase !== 'singing' || curNg.playbackSeq !== seq) return;
+      if (stageState.prepareReportedSeq === seq) return;
+      stageState.prepareReportedSeq = seq;
+
+      var tel = computeMyVoiceTelemetry();
+      stageState.lastTelemetrySentAtMs = Date.now();
+      stageState.lastTelemetryVoiceDelayMs = tel.voiceDelayMs;
+      stageState.lastTelemetryRoute = tel.route;
+
+      API.act('player_ready', {
+        clockReady: true,
+        mediaReady: mediaOk,
+        ready: true,
+        rttMs: tel.rttMs,
+        voiceDelayMs: tel.voiceDelayMs,
+        route: tel.route,
+      }).catch(function () {});
+    }).catch(function () {});
+  }
+
   function launchActualMediaPlayback(ng, elapsedSec, forceUnlock) {
     var tr = ng.track;
     if (!tr || stageState.audioStarted) return;
@@ -8318,10 +8894,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var vid = pickActiveRutubeVideoId(tr, stageState.vocalMode);
       if (!vid) return;
       var ifr = document.getElementById('karRutubeIframe');
-      stageState.rtPendingSeekSec = seekPos > 0.5 ? seekPos : 0;
+      stageState.rtPrebuffering = false;
+      stageState.rtPendingSeekSec = seekPos > 0.25 ? seekPos : 0;
       if (stageState.rtReady && stageState.rtVideoId === vid) {
         applyRutubeVolume();
-        sendRutubeCmd('player:setCurrentTime', { time: seekPos > 0.5 ? seekPos : 0 });
+        sendRutubeCmd('player:setCurrentTime', { time: seekPos > 0.25 ? seekPos : 0 });
         stageState.rtPendingSeekSec = 0;
         sendRutubeCmd('player:play', {});
       } else if (ifr && stageState.rtVideoId !== vid) {
@@ -8340,84 +8917,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var activeYtId = pickActiveYoutubeVideoId(tr, stageState.vocalMode);
       if (!activeYtId) return;
       stopTrackAudio();
-      loadYoutubeApi(function () {
-        var host = document.getElementById('karYtStageHost');
-        if (!host || !window.YT || !window.YT.Player) return;
-        var metaYt = getTrackMediaMeta(tr);
-        var ytVol = Math.round(computeEffectiveIframeVolume(Boolean(metaYt.youtubeMinusId)) * 100);
-        if (stageState.ytPlayer && stageState.ytVideoId === activeYtId && stageState.ytReady) {
-          try {
-            stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
-            stageState.ytPlayer.seekTo(seekPos, true);
-            stageState.ytPlayer.setVolume(ytVol);
-            if (stageState.globalPaused) stageState.ytPlayer.pauseVideo();
-            else stageState.ytPlayer.playVideo();
-          } catch (e) {}
-          return;
-        }
-        if (stageState.ytPlayer) {
-          try { stageState.ytPlayer.destroy(); } catch (e) {}
-        }
-        stageState.ytVideoId = activeYtId;
-        stageState.ytReady = false;
-        stageState.ytPlayer = new window.YT.Player('karYtStageHost', {
-          videoId: activeYtId,
-          playerVars: { autoplay: 1, controls: 1, modestbranding: 1, rel: 0, playsinline: 1, start: Math.floor(seekPos) },
-          events: {
-            onReady: function (ev) {
-              stageState.ytReady = true;
-              try {
-                stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
-                ev.target.setVolume(ytVol);
-                if (stageState.globalPaused) {
-                  if (stageState.pausedAtSec > 0.2) ev.target.seekTo(stageState.pausedAtSec, true);
-                  ev.target.pauseVideo();
-                } else {
-                  var liveYt = getLocalExpectedTrackSec();
-                  if (liveYt > 0.25) ev.target.seekTo(liveYt, true);
-                  ev.target.playVideo();
-                }
-              } catch (e) {}
-            },
-            onStateChange: function (ev) {
-              var ytSt = ev && typeof ev.data === 'number' ? ev.data : -99;
-              if (ytSt !== 3 && stageState.ytBufTimer) {
-                clearTimeout(stageState.ytBufTimer);
-                stageState.ytBufTimer = null;
-              }
-              var curSnap = API.getSnap();
-              var curNg = curSnap && curSnap.game ? normGame(curSnap.game) : null;
-              if (!curNg || curNg.phase !== 'singing' || !curNg.track || curNg.track.audioSource !== 'youtube') return;
-              if (ytSt === 3) {
-                if (stageState.ytBufTimer) clearTimeout(stageState.ytBufTimer);
-                stageState.ytBufTimer = setTimeout(function () {
-                  stageState.ytBufTimer = null;
-                  var s2 = API.getSnap();
-                  var ng2 = s2 && s2.game ? normGame(s2.game) : null;
-                  if (!ng2 || ng2.phase !== 'singing' || ng2.isPaused) return;
-                  var curState = -1;
-                  try { curState = stageState.ytPlayer && stageState.ytPlayer.getPlayerState ? stageState.ytPlayer.getPlayerState() : -1; } catch (e) {}
-                  if (curState === 3) {
-                    API.act('pause_track', { positionSec: Number(currentPlaybackSec().toFixed(2)), reason: 'buffering' });
-                  }
-                }, 1400);
-                return;
-              }
-              if (ytSt === 1) {
-                if (curNg.isPaused && curNg.pausedReason === 'buffering' && curNg.pausedById === API.me().playerId) {
-                  API.act('resume_track', { onlyIfMyReason: 'buffering' });
-                } else if (Date.now() >= stageState.suppressSyncUntilMs && curNg.isPaused) {
-                  API.act('resume_track', { positionSec: Number(currentPlaybackSec().toFixed(2)) });
-                }
-                return;
-              }
-              if (ytSt === 2 && Date.now() >= stageState.suppressSyncUntilMs && stageState.audioStarted && !curNg.isPaused) {
-                API.act('pause_track', { positionSec: Number(currentPlaybackSec().toFixed(2)), reason: 'user' });
-              }
-            },
-          },
-        });
-      });
+      createStageYoutubePlayer(tr, activeYtId, seekPos, true, null);
       return;
     }
 
@@ -8436,8 +8936,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
         try {
           el.playbackRate = 1.0;
-          if (seekPos > 0.4 && isFinite(el.duration) && seekPos < el.duration - 0.5) el.currentTime = seekPos;
-          else if (seekPos <= 0.4) el.currentTime = 0;
+          if (seekPos > 0.25 && isFinite(el.duration) && seekPos < el.duration - 0.5) el.currentTime = seekPos;
+          else if (seekPos <= 0.25) el.currentTime = 0;
         } catch (e) {}
         var p = el.play();
         if (p && typeof p.catch === 'function') {
@@ -8477,12 +8977,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.activeLineIdx = -1;
     stageState.lastIntroSec = -1;
     stageState.prompterFocusIdx = -1;
+    stageState.lastPrepSig = '';
     cachedWordRanges = [];
     cachedActiveWordSpans = null;
     stageState.energySamples = 0;
     stageState.energySum = 0;
     stageState.energyScore = 0;
-    stageState.startedAtMs = ng.playStartedAtMs || (Date.now() + serverClockOffsetMs);
+    stageState.startedAtMs = ng.syncStage === 'preparing' ? 0 : (ng.playStartedAtMs || (Date.now() + serverClockOffsetMs));
     stageState.playing = true;
     stageState.appliedSyncRev = ng.syncRev;
     stageState.globalPaused = Boolean(ng.isPaused);
@@ -8503,6 +9004,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var unlockOv = document.getElementById('karUnlockOv');
     if (unlockOv) unlockOv.classList.add('hidden');
 
+    if (ng.syncStage === 'preparing') {
+      updatePrepBarrierOverlayDom(snapForRail, ng);
+      runPreStartSyncHandshake(ng);
+      if (!stageState.rafId) {
+        stageState.rafId = requestAnimationFrame(singingStageFrame);
+      }
+      return;
+    }
+
+    updatePrepBarrierOverlayDom(snapForRail, ng);
+
     if (tr.audioUrl && tr.audioSource !== 'youtube' && tr.audioSource !== 'rutube') {
       var preSrc = resolveProxiedAudioUrl(tr.audioUrl);
       var preEl = ensurePersistentAudioEl();
@@ -8519,9 +9031,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       applyGlobalPlaybackSync(ng);
     } else {
       var serverNow = Date.now() + serverClockOffsetMs;
-      var leadRemainingMs = stageState.startedAtMs - serverNow;
-      if (leadRemainingMs <= 60 || forceUnlock) {
-        launchActualMediaPlayback(ng, Math.max(0, (serverNow - stageState.startedAtMs) / 1000), forceUnlock);
+      var effLeadRemainingMs = stageState.startedAtMs - computeLocalTrackLeadMs() - serverNow;
+      if (effLeadRemainingMs <= 30 || forceUnlock) {
+        launchActualMediaPlayback(ng, Math.max(0, getLocalExpectedTrackSec()), forceUnlock);
       }
     }
 
@@ -8566,24 +9078,26 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
     var out = [];
     var prevSingerKey = '';
+    var isMultiPlayer = ((snap && snap.players && snap.players.length) || 0) > 1;
     for (var i = 0; i < lines.length; i++) {
       var ln = lines[i];
       var isCh = Boolean(ln.isChorus || ln.singerId === 'ALL');
       var singerKey = isCh ? 'ALL' : String(ln.singerId || '');
       var isMine = Boolean(!isCh && ln.singerId === meId);
-      var showTag = (i === 0 || singerKey !== prevSingerKey || Boolean(ln.challenge) || Boolean(ln.fxTag));
+      var hasFxOrChallenge = Boolean(ln.challenge) || Boolean(ln.fxTag);
+      var turnChanged = (i === 0) ? isMultiPlayer : (singerKey !== prevSingerKey);
+      var showTag = isMultiPlayer ? (turnChanged || hasFxOrChallenge) : hasFxOrChallenge;
       prevSingerKey = singerKey;
 
       var tagHtml = '';
       if (showTag) {
         var pl = !isCh ? findPlayer(snap, ln.singerId) : null;
-        var dotCol = isCh ? '#ffdb4d' : (pl && pl.color ? pl.color : '#a0a0ae');
+        var dotCol = isCh ? '#ffeb00' : (pl && pl.color ? pl.color : '#a0a0ae');
         var tagCls = 'gm-ltag' + (isCh ? ' chorus' : (isMine ? ' mine' : ''));
         var tagLbl = isCh ? 'Все вместе' : (isMine ? 'Твой выход' : (pl ? pl.name : 'Вокал'));
         var fxTxt = ln.fxTag ? (ln.challenge || ('FX: ' + findVoiceFxPreset(ln.fxTag).badge)) : stripLeadingSymbols(ln.challenge);
         tagHtml = '<div class="' + tagCls + '">' +
-          '<span class="gm-singer-dot" style="background:' + API.esc(dotCol) + '"></span>' +
-          '<span>' + API.esc(tagLbl) + '</span>' +
+          (turnChanged ? ('<span class="gm-singer-dot" style="background:' + API.esc(dotCol) + '"></span><span>' + API.esc(tagLbl) + '</span>') : '') +
           (fxTxt ? '<span class="gm-ltag-fx">' + API.esc(fxTxt) + '</span>' : '') +
         '</div>';
       }
@@ -8664,7 +9178,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       rail.style.transform = 'translate3d(0,0,0)';
       return;
     }
-    var focalRatio = stageState.prompterFocalRatio || 0.34;
+    var focalRatio = stageState.prompterFocalRatio || 0.36;
     var offsetY = Math.round(containerH * focalRatio - targetEl.offsetTop);
     if (instant) {
       rail.classList.add('no-anim');
@@ -8719,7 +9233,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       cachedWordRanges = lines[activeIdx] ? computeWordRanges(lines[activeIdx].text) : [];
       cachedActiveWordSpans = activeRowEl ? activeRowEl.querySelectorAll('.kar-word') : null;
       stageState.prompterFocusIdx = activeIdx;
-      stageState.prompterFocalRatio = 0.34;
+      stageState.prompterFocalRatio = 0.36;
     } else if (nextIdx >= 0) {
       for (var j = 0; j < rows.length; j++) {
         var rj = rows[j];
@@ -8733,7 +9247,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       cachedWordRanges = [];
       cachedActiveWordSpans = null;
       stageState.prompterFocusIdx = nextIdx;
-      stageState.prompterFocalRatio = 0.32;
+      stageState.prompterFocalRatio = 0.36;
     } else {
       for (var k = 0; k < rows.length; k++) {
         rows[k].className = 'gm-lrow is-past';
@@ -8754,6 +9268,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       if (document.getElementById('karPrompterRail') && !stageMinimized) {
         repositionPrompterRail(true);
       }
+      var wheelEl = document.getElementById('gmMoodWheel');
+      if (wheelEl) updateMoodWheelArc(wheelEl);
     });
   }
 
@@ -8771,12 +9287,26 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       applyGlobalPlaybackSync(ng);
     }
 
-    // 1) Synchronized 3-2-1 Lead-In Countdown
+    // 0) Phase 1: Automatic Pre-Start Sync Barrier ('preparing') — NEVER start playback or 3-2-1 early!
+    if (ng.syncStage === 'preparing') {
+      runPreStartSyncHandshake(ng);
+      updatePrepBarrierOverlayDom(snap, ng);
+      if (lines.length && (railRebuilt || stageState.prompterFocusIdx === -1)) {
+        syncPrompterRailState(-1, 0, lines, true);
+      }
+      sampleVoiceLevels();
+      stageState.rafId = requestAnimationFrame(singingStageFrame);
+      return;
+    }
+    updatePrepBarrierOverlayDom(snap, ng);
+
+    // 1) Synchronized 3-2-1 Lead-In Countdown (Phase 2: 'playing', media ALREADY buffered at 0:00!)
     var serverNow = Date.now() + serverClockOffsetMs;
-    var leadMs = stageState.startedAtMs ? (stageState.startedAtMs - serverNow) : 0;
+    var trackLeadMs = computeLocalTrackLeadMs();
+    var leadMs = stageState.startedAtMs ? (stageState.startedAtMs - trackLeadMs - serverNow) : 0;
     var cdOv = document.getElementById('karStageCountdown');
-    if (!stageState.globalPaused && leadMs > 60 && !stageState.audioStarted) {
-      var cdNum = Math.ceil(leadMs / 1000);
+    if (!stageState.globalPaused && leadMs > 30 && !stageState.audioStarted) {
+      var cdNum = Math.max(1, Math.min(3, Math.ceil(leadMs / 1000)));
       if (cdNum !== stageState.lastCountdownNum) {
         stageState.lastCountdownNum = cdNum;
         API.sfx.tick();
@@ -8797,10 +9327,30 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (cdOv && !cdOv.classList.contains('hidden')) cdOv.classList.add('hidden');
 
     if (!stageState.globalPaused && !stageState.audioStarted) {
-      launchActualMediaPlayback(ng, Math.max(0, (serverNow - (stageState.startedAtMs || serverNow)) / 1000), false);
+      launchActualMediaPlayback(ng, Math.max(0, getLocalExpectedTrackSec()), false);
     }
 
-    // 2) Master Playback Clock + Tight Beat-Locked Drift Sync (with Singer Beat-Lead!)
+    // Periodic 6s live voice telemetry heartbeat (only posts when delay shifts >= 30ms or route changes)
+    var wallNow = Date.now();
+    if (ng.syncStage === 'playing' && wallNow - stageState.lastTelemetrySentAtMs >= 6000) {
+      stageState.lastTelemetrySentAtMs = wallNow;
+      var curTel = computeMyVoiceTelemetry();
+      if (
+        stageState.lastTelemetryVoiceDelayMs < 0 ||
+        Math.abs(curTel.voiceDelayMs - stageState.lastTelemetryVoiceDelayMs) >= 30 ||
+        (curTel.route && curTel.route !== stageState.lastTelemetryRoute)
+      ) {
+        stageState.lastTelemetryVoiceDelayMs = curTel.voiceDelayMs;
+        stageState.lastTelemetryRoute = curTel.route;
+        API.act('voice_telemetry', {
+          rttMs: curTel.rttMs,
+          voiceDelayMs: curTel.voiceDelayMs,
+          route: curTel.route,
+        }).catch(function () {});
+      }
+    }
+
+    // 2) Master Playback Clock + Tight Beat-Locked Continuous Micro-PLL (with Server-Calibrated Beat-Lead!)
     var rawT = 0;
     if (stageState.globalPaused) {
       rawT = stageState.pausedAtSec;
@@ -8812,8 +9362,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         } else if (stageState.rtPlaying && stageState.rtLastPerf > 0) {
           rawT = stageState.rtLastTime + Math.min(0.45, (performance.now() - stageState.rtLastPerf) / 1000);
           if (
-            stageState.rtReady && rawT > 0.15 && Math.abs(expectedSec - rawT) > 0.42 &&
-            (Date.now() - stageState.lastIframeResyncMs) >= 2600 && expectedSec < stageState.durationSec - 1
+            stageState.rtReady && rawT > 0.15 && Math.abs(expectedSec - rawT) > 0.32 &&
+            (Date.now() - stageState.lastIframeResyncMs) >= 2400 && expectedSec < stageState.durationSec - 1
           ) {
             stageState.lastIframeResyncMs = Date.now();
             stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
@@ -8835,8 +9385,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var ytDur = stageState.ytPlayer.getDuration ? stageState.ytPlayer.getDuration() : 0;
           if (isFinite(ytDur) && ytDur > 3) stageState.durationSec = ytDur;
           if (
-            rawT > 0.15 && Math.abs(expectedSec - rawT) > 0.38 &&
-            (Date.now() - stageState.lastIframeResyncMs) >= 2500 && expectedSec < stageState.durationSec - 1
+            rawT > 0.15 && Math.abs(expectedSec - rawT) > 0.32 &&
+            (Date.now() - stageState.lastIframeResyncMs) >= 2400 && expectedSec < stageState.durationSec - 1
           ) {
             stageState.lastIframeResyncMs = Date.now();
             stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
@@ -8856,10 +9406,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           if (Math.abs(audioDrift) > 0.65 && isFinite(dsp.audioEl.duration) && expectedSec < dsp.audioEl.duration - 0.5) {
             stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
             try { dsp.audioEl.currentTime = expectedSec; dsp.audioEl.playbackRate = 1.0; rawT = expectedSec; } catch (e) {}
-          } else if (Math.abs(audioDrift) > 0.045) {
-            var targetRate = Math.max(0.96, Math.min(1.04, 1.0 + audioDrift * 0.28));
-            if (Math.abs(dsp.audioEl.playbackRate - targetRate) > 0.004) dsp.audioEl.playbackRate = targetRate;
-          } else if (Math.abs(dsp.audioEl.playbackRate - 1.0) > 0.004) {
+          } else if (Math.abs(audioDrift) > 0.025) {
+            var targetRate = Math.max(0.97, Math.min(1.03, 1.0 + audioDrift * 0.25));
+            if (Math.abs(dsp.audioEl.playbackRate - targetRate) > 0.002) dsp.audioEl.playbackRate = targetRate;
+          } else if (Math.abs(audioDrift) <= 0.015 && Math.abs(dsp.audioEl.playbackRate - 1.0) > 0.002) {
             dsp.audioEl.playbackRate = 1.0;
           }
         }
@@ -9234,28 +9784,27 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
     var ov = document.createElement('div');
     ov.id = 'karStageOverlay';
-    ov.className = 'gm-stage-overlay' + (stageMinimized ? ' minimized' : '');
+    ov.className = 'gm-stage-overlay' + (stageMinimized ? ' minimized' : '') + (ng.isPaused ? ' is-paused' : '');
     var qCount = (ng.queue && ng.queue.length) || 0;
-    var pCount = (snap.players && snap.players.length) || 1;
     var activePreset = findVoiceFxPreset(rtc.voiceFx);
+    var capDotShow = rtc.micEnabled || rtc.voiceFx !== 'clean';
 
     ov.innerHTML =
       '<div class="kar-unlock-ov hidden" id="karUnlockOv">' +
-        '<div style="color:#ffdb4d">' + ICONS.volume + '</div>' +
-        '<div style="font-family:var(--display);font-size:18px;font-weight:800;color:#ffffff">Нажмите, чтобы включить звук сцены</div>' +
+        '<div style="color:#ffeb00">' + ICONS.volume + '</div>' +
+        '<div style="font-family:var(--body),\'Manrope\',system-ui,sans-serif;font-size:18px;font-weight:800;color:#ffffff">Нажмите, чтобы включить звук сцены</div>' +
         '<button type="button" class="gm-btn-yellow" id="karUnlockAudioBtn">' + ICONS.play + '<span>Включить звук</span></button>' +
       '</div>' +
 
-      /* Top Minimal Bar (Mode & Turn Pill Left, Collapse v Button Right — Screenshot 1!) */
+      /* Top Minimal Bar (Whisper Mode Pill Left, ONLY ONE 38x38 Borderless v Circle Right — 1:1 Ref 2!) */
       '<div class="gm-stage-top">' +
         '<div class="gm-stage-ctx" id="karStageCtxPill">' +
           '<span class="gm-stage-ctx-mode">' + API.esc(findDistModeLabel(ng.distributionMode)) + '</span>' +
           '<span class="gm-stage-ctx-sep">·</span>' +
-          '<span id="karSpotlightTxt" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Подготовка…</span>' +
+          '<span id="karSpotlightTxt" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (ng.syncStage === 'preparing' ? 'Синхронизация…' : 'Подготовка…') + '</span>' +
           '<span class="gm-stage-fx-tag hidden" id="karStageFxTag"></span>' +
         '</div>' +
         '<div class="gm-stage-topr">' +
-          '<button type="button" class="gm-stage-close" id="karStageChatBtn" title="Чат и игроки комнаты">' + ICONS.chat + '</button>' +
           '<button type="button" class="gm-stage-close" id="karStageCollapseBtn" title="Свернуть к каталогу Giga Music">' + ICONS.chevDown + '</button>' +
         '</div>' +
       '</div>' +
@@ -9266,21 +9815,26 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         '<button type="button" class="gm-btn-yellow" id="karResumeAllBtn" style="height:28px;padding:0 12px;font-size:11.5px">' + ICONS.play + '<span>Продолжить</span></button>' +
       '</div>' +
 
-      /* Two-Column Centered Fullscreen Stage (Exact Screenshot 1!) */
+      /* Two-Column Centered Fullscreen Stage (1:1 Ref 2!) */
       '<div class="gm-stage-body">' +
         '<div class="gm-stage-grid">' +
-          /* LEFT COLUMN: Large Square Cover + Centered Title/Artist + Razor-Thin Seek Bar */
+          /* LEFT COLUMN: Large Square Cover + Centered Title/Artist + Razor-Thin Seek Bar (Silence at Rest!) */
           '<div class="gm-stage-left">' +
             '<div class="gm-stage-cover" id="karStageCoverBox">' +
               (tr.artworkUrl
-                ? '<img class="gm-stage-cover-img" src="' + API.esc(tr.artworkUrl) + '" alt="" decoding="async" referrerpolicy="no-referrer">'
-                : '<div class="gm-stage-cover-img" style="display:grid;place-items:center;color:#ffdb4d;background:rgba(0,0,0,0.45)">' + ICONS.music + '</div>') +
+                ? '<img class="gm-stage-cover-img" id="karStageCoverImg" src="' + API.esc(tr.artworkUrl) + '" alt="" decoding="async" referrerpolicy="no-referrer">'
+                : '<div class="gm-stage-cover-img gm-stage-cover-ph">' + ICONS.music + '</div>') +
               videoLayerHtml +
+              '<div class="gm-prep-ov' + (ng.syncStage === 'preparing' ? '' : ' hidden') + '" id="karStagePrepOv">' +
+                '<div class="gm-prep-ring"></div>' +
+                '<div class="gm-prep-title" id="karStagePrepTitle">Синхронизация…</div>' +
+                '<div class="gm-prep-players" id="karStagePrepPlayers"></div>' +
+              '</div>' +
               '<div class="gm-countdown-ov hidden" id="karStageCountdown">3</div>' +
             '</div>' +
 
             '<div class="gm-stage-meta">' +
-              '<div class="gm-stage-title"><span>' + API.esc(tr.title) + '</span><span class="gm-e-badge" title="Giga Music">E</span></div>' +
+              '<div class="gm-stage-title"><span>' + API.esc(tr.title) + '</span>' + (tr.explicit ? '<span class="gm-e-badge" title="Explicit">E</span>' : '') + '</div>' +
               '<button type="button" class="gm-stage-artist" id="karStageArtistBtn">' + API.esc(tr.artist) + '</button>' +
             '</div>' +
 
@@ -9315,7 +9869,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
       '</div>' +
 
-      /* Frosted 3-Tab Party & Studio Drawer anchored above capsule */
+      /* Frosted 3-Tab Party & Studio Drawer anchored above compact capsule */
       '<div class="gm-stage-drawer' + (stageDrawerOpen ? '' : ' hidden') + '" id="gmStageDrawer">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
           '<div class="gm-subtabs">' +
@@ -9323,41 +9877,64 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
             '<button type="button" class="gm-subtab' + (stageDrawerTab === 'server' ? ' active' : '') + '" data-gm-dtab="server">Сервер и Синхрон</button>' +
             '<button type="button" class="gm-subtab' + (stageDrawerTab === 'queue' ? ' active' : '') + '" data-gm-dtab="queue">Очередь и Раунд</button>' +
           '</div>' +
-          '<button type="button" class="gm-ico-btn" id="gmStageDrawerClose" title="Закрыть">' + ICONS.chevDown + '</button>' +
+          '<div style="display:flex;align-items:center;gap:6px">' +
+            '<button type="button" class="gm-pill-btn" id="gmDrawerChatBtn" style="padding:5px 10px;font-size:11.5px">' + ICONS.chat + '<span>Чат комнаты</span></button>' +
+            '<button type="button" class="gm-ico-btn" id="gmStageDrawerClose" title="Закрыть">' + ICONS.chevDown + '</button>' +
+          '</div>' +
         '</div>' +
         '<div id="gmStageDrawerBody"></div>' +
       '</div>' +
 
-      /* Bottom-Center Floating Capsule (Exact Screenshot 1!) */
+      /* Compact Bottom-Center ^ [users] Capsule (1:1 Ref 2! Unfolds Quick Mic/FX/Route on hover or open) */
       '<div class="gm-capsule' + (stageDrawerOpen ? ' open' : '') + '" id="gmStageCapsule">' +
         '<button type="button" class="gm-cap-main" id="gmStageCapsuleToggle" title="Панель голоса, FX и очереди">' +
-          ICONS.chevUp + ICONS.users + '<span id="gmCapCount">' + pCount + '</span>' +
+          ICONS.chevUp + ICONS.users +
+          '<span class="gm-cap-dot' + (capDotShow ? '' : ' hidden') + (rtc.micEnabled && rtc.micMuted ? ' muted' : (!rtc.micMuted && rtc.voiceFx !== 'clean' ? ' fx' : '')) + '" data-kar-cap-dot="1"></span>' +
         '</button>' +
-        '<span class="gm-cap-div"></span>' +
-        '<button type="button" class="gm-cap-btn' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1" title="Микрофон">' +
-          '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
-        '</button>' +
-        '<button type="button" class="gm-cap-btn" id="gmCapFxBtn" title="Голосовые эффекты">' +
-          '<span data-kar-fx-cur="1">' + API.esc(rtc.rouletteActive ? ('AUTO: ' + activePreset.label) : activePreset.label) + '</span>' +
-        '</button>' +
-        '<button type="button" class="gm-cap-btn" id="gmCapSrvBtn" title="Сервер голоса и пинг">' +
-          '<span class="kar-srv-dot" data-kar-srv-dot="1"></span>' +
-          '<span data-kar-voice-status="1">' + API.esc(computeVoiceStatusText()) + '</span>' +
-        '</button>' +
+        '<div class="gm-cap-extra">' +
+          '<span class="gm-cap-div"></span>' +
+          '<button type="button" class="gm-cap-btn' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1" title="Микрофон">' +
+            '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
+          '</button>' +
+          '<button type="button" class="gm-cap-btn" id="gmCapFxBtn" title="Голосовые эффекты">' +
+            '<span data-kar-fx-cur="1">' + API.esc(rtc.rouletteActive ? ('AUTO: ' + activePreset.label) : activePreset.label) + '</span>' +
+          '</button>' +
+          '<button type="button" class="gm-cap-btn" id="gmCapSrvBtn" title="Сервер голоса и пинг">' +
+            '<span class="kar-srv-dot" data-kar-srv-dot="1"></span>' +
+            '<span data-kar-voice-status="1">' + API.esc(computeVoiceStatusText()) + '</span>' +
+          '</button>' +
+        '</div>' +
       '</div>';
 
-    root.appendChild(ov);
+    document.body.appendChild(ov);
     syncBodyStageOpenClass(!stageMinimized);
     applyStageAmbientColor(tr);
     bindCommonVoiceButtons(ov);
     renderStageDrawerBody(snap, ng, isHost);
     refreshVoiceUiBadges();
 
+    // Resilient Stage Cover Fallback (retry without referrerpolicy, then sleek placeholder — never an empty dark square!)
+    var covImg = ov.querySelector('#karStageCoverImg');
+    if (covImg && tr.artworkUrl) {
+      covImg.addEventListener('error', function () {
+        if (!covImg.getAttribute('data-retried')) {
+          covImg.setAttribute('data-retried', '1');
+          covImg.removeAttribute('referrerpolicy');
+          covImg.src = tr.artworkUrl;
+        } else if (covImg.parentNode) {
+          var ph = document.createElement('div');
+          ph.className = 'gm-stage-cover-img gm-stage-cover-ph';
+          ph.innerHTML = ICONS.music;
+          covImg.parentNode.replaceChild(ph, covImg);
+        }
+      });
+    }
+
     // Wire stage controls
     var colBtn = ov.querySelector('#karStageCollapseBtn');
     if (colBtn) colBtn.addEventListener('click', function () { API.sfx.click(); setStageMinimized(true); });
-    var chatBtn = ov.querySelector('#karStageChatBtn');
-    if (chatBtn) chatBtn.addEventListener('click', function () { API.sfx.click(); API.toggleDrawer(); });
+    var drwChatBtn = ov.querySelector('#gmDrawerChatBtn');
+    if (drwChatBtn) drwChatBtn.addEventListener('click', function () { API.sfx.click(); API.toggleDrawer(); });
     var artBtn = ov.querySelector('#karStageArtistBtn');
     if (artBtn) artBtn.addEventListener('click', function () {
       openArtistDrilldown(tr.artist, '', tr.artworkUrl || '');
@@ -9494,10 +10071,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     startSingingMedia(ng, false);
   }
 
-  // ── 16. VOTING & RESULTS PODIUM (GIGA MUSIC #08080a + #ffdb4d) ──
+  // ── 16. VOTING & RESULTS PODIUM (GIGA MUSIC #000000 + #ffeb00) ──
   function timerPillHtml(endsAtMs) {
     if (!endsAtMs) return '';
-    return '<span class="p-timer" style="background:rgba(255,219,77,0.14);border-color:rgba(255,219,77,0.45);color:#ffdb4d" data-countdown-ms="' + endsAtMs + '">' + API.fmtTimer(API.timeLeftSec(endsAtMs)) + '</span>';
+    return '<span class="p-timer" style="background:rgba(255,235,0,0.14);border-color:rgba(255,235,0,0.45);color:#ffeb00" data-countdown-ms="' + endsAtMs + '">' + API.fmtTimer(API.timeLeftSec(endsAtMs)) + '</span>';
   }
 
   function buildCandidateList(snap, ng, meId) {
@@ -9554,7 +10131,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
                 '<span class="kar-av-ring" style="background:' + API.esc(c.color || '#ffdb4d') + ';width:40px;height:40px;font-size:16px">' + API.esc(init) + '</span>' +
                 '<span style="color:' + (picked ? '#ffdb4d' : '#5c5c68') + '">' + (picked ? ICONS.starFill : ICONS.star) + '</span>' +
               '</div>' +
-              '<div style="font-family:var(--display);font-size:15px;font-weight:800;color:#ffffff">' + API.esc(c.name) + '</div>' +
+              '<div style="font-family:var(--body),\'Manrope\',system-ui,sans-serif;font-size:15px;font-weight:800;color:#ffffff">' + API.esc(c.name) + '</div>' +
               '<div style="font-family:var(--mono);font-size:11px;color:#8a8a96">Строк: ' + linesNum + ' · Пик: ' + energyPct + '%' + (c.vocalPoints ? (' · +' + Number(c.vocalPoints)) : '') + '</div>' +
               '<div class="gm-energy-track"><div class="gm-energy-fill" style="width:' + energyPct + '%"></div></div>' +
               '<div style="font-size:12px;font-weight:700;color:' + (picked ? '#ffdb4d' : '#a0a0ae') + '">' +
@@ -9620,7 +10197,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
                   '<div style="display:grid;place-items:center;margin:10px 0 8px">' +
                     '<span class="kar-av-ring" style="background:' + API.esc(p.color || '#ffdb4d') + ';width:46px;height:46px;font-size:18px">' + API.esc(init) + '</span>' +
                   '</div>' +
-                  '<div style="font-family:var(--display);font-size:15px;font-weight:800;color:#ffffff">' + API.esc(p.name) + '</div>' +
+                  '<div style="font-family:var(--body),\'Manrope\',system-ui,sans-serif;font-size:15px;font-weight:800;color:#ffffff">' + API.esc(p.name) + '</div>' +
                   '<div style="font-family:var(--mono);font-size:20px;font-weight:800;color:#ffdb4d;margin-top:4px">' + Number(p.score != null ? p.score : (p.pointsEarned || 0)) + ' очк.</div>' +
                   '<div style="font-family:var(--mono);font-size:11px;color:#8a8a96;margin-top:4px">Звёзд: ' + Number(p.stars || 0) + ' · Драйв ' + en + '%</div>' +
                   '<div class="gm-energy-track" style="margin-top:8px"><div class="gm-energy-fill" style="width:' + en + '%"></div></div>' +
@@ -9641,7 +10218,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
                     '<span class="kar-av-ring" style="background:' + API.esc(r.color || '#ffdb4d') + ';width:34px;height:34px;font-size:14px">' + API.esc(init) + '</span>' +
                     '<span class="gm-tag lrc">' + API.esc(cleanAward) + '</span>' +
                   '</div>' +
-                  '<div style="font-family:var(--display);font-size:14px;font-weight:800;color:#ffffff">' + API.esc(r.name) + '</div>' +
+                  '<div style="font-family:var(--body),\'Manrope\',system-ui,sans-serif;font-size:14px;font-weight:800;color:#ffffff">' + API.esc(r.name) + '</div>' +
                   '<div class="gm-energy-track"><div class="gm-energy-fill" style="width:' + en + '%"></div></div>' +
                   '<div class="gm-card-h" style="font-family:var(--mono);font-size:11px;color:#8a8a96">' +
                     '<span>Голосов: ' + Number(r.votes || 0) + ' · ' + en + '%</span>' +
@@ -9787,9 +10364,22 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         }
         if (ng.playbackSeq !== stageState.seq) {
           stageState.seq = ng.playbackSeq;
+          stageState.suppressSyncUntilMs = Date.now() + 900;
+          if (dsp.audioEl) {
+            try { dsp.audioEl.pause(); dsp.audioEl.playbackRate = 1.0; } catch (e) {}
+          }
+          if (stageState.rtReady) sendRutubeCmd('player:pause', {});
+          if (stageState.ytPlayer && stageState.ytReady) {
+            try { stageState.ytPlayer.pauseVideo(); } catch (e) {}
+          }
+          stageState.rtPrebufferDone = false;
           startSingingMedia(ng, false);
         } else if (ng.syncRev !== stageState.appliedSyncRev || Boolean(ng.isPaused) !== stageState.globalPaused) {
           applyGlobalPlaybackSync(ng);
+          refreshVoiceUiBadges();
+        } else {
+          updatePrepBarrierOverlayDom(snap, ng);
+          refreshVoiceUiBadges();
         }
         var dockEl = document.getElementById('karSingersDock');
         if (dockEl && dockEl.querySelectorAll('[data-kar-singer]').length !== (snap.players || []).length) {
@@ -9849,7 +10439,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         syncBodyStageOpenClass(false);
         stopCatalogPreview();
         stopWaveAnim();
-        if (stageState.playing) stopSingingLoop(true);
+        if (stageState.playing) {
+          stopSingingLoop(true);
+        } else {
+          var staleOv = document.getElementById('karStageOverlay');
+          if (staleOv && staleOv.parentNode) staleOv.parentNode.removeChild(staleOv);
+        }
         return;
       }
       if (rtc.micEnabled) {

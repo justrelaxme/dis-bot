@@ -3624,7 +3624,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     });
   }
 
-  bindFxSlider('auFxSpeed', function (v) { editor.fx.speed = clamp(v, 0.5, 1.8); });
+  bindFxSlider('auFxSpeed', function (v) { editor.fx.speed = clamp(v, 0.5, 2.0); });
   var speedEl = byId('auFxSpeed');
   if (speedEl) {
     speedEl.addEventListener('change', function () {
@@ -5003,6 +5003,115 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   refreshEditorUI();
   updateUndoButtons();
   checkAudioHandoff();
+
+  // ── Giga AI Live Studio Bridge ────────────────────────────────────────────────
+  (function registerAudioAiBridge() {
+    function numVal(v) {
+      if (typeof v === 'number' && isFinite(v)) return v;
+      if (typeof v === 'string' && v.trim() !== '') {
+        var n = Number(v);
+        if (isFinite(n)) return n;
+      }
+      return null;
+    }
+
+    window.GIGA_AI_STUDIO_BRIDGE = function (tool, cmd) {
+      if (tool !== 'audio') return { ok: false, error: 'tool_mismatch' };
+      var c = (cmd && typeof cmd === 'object') ? cmd : {};
+      var applied = [];
+
+      if (activeTab !== 'editor') {
+        switchTab('editor');
+      }
+
+      if (typeof c.preset === 'string' && c.preset.trim()) {
+        var pKey = c.preset.trim().toLowerCase();
+        var preset = FX_PRESETS[pKey];
+        if (preset) {
+          editor.fx.speed = preset.speed;
+          editor.fx.volume = preset.volume;
+          editor.fx.bass = preset.bass;
+          editor.fx.mid = preset.mid;
+          editor.fx.treble = preset.treble;
+          editor.fx.reverb = preset.reverb;
+          editor.fx.lpfHz = preset.lpfHz;
+          editor.activePreset = pKey;
+          applied.push('preset:' + pKey);
+        }
+      }
+
+      var customFx = false;
+      var bassVal = numVal(c.bassDb !== undefined ? c.bassDb : c.bass);
+      if (bassVal !== null) {
+        editor.fx.bass = clamp(Math.round(bassVal), -12, 12);
+        customFx = true;
+        applied.push('bassDb:' + editor.fx.bass);
+      }
+
+      var midVal = numVal(c.midDb !== undefined ? c.midDb : c.mid);
+      if (midVal !== null) {
+        editor.fx.mid = clamp(Math.round(midVal), -12, 12);
+        customFx = true;
+        applied.push('midDb:' + editor.fx.mid);
+      }
+
+      var trebleVal = numVal(c.trebleDb !== undefined ? c.trebleDb : c.treble);
+      if (trebleVal !== null) {
+        editor.fx.treble = clamp(Math.round(trebleVal), -12, 12);
+        customFx = true;
+        applied.push('trebleDb:' + editor.fx.treble);
+      }
+
+      var revVal = numVal(c.reverbMix !== undefined ? c.reverbMix : c.reverb);
+      if (revVal !== null) {
+        editor.fx.reverb = clamp(Math.round(revVal), 0, 100);
+        customFx = true;
+        applied.push('reverbMix:' + editor.fx.reverb);
+      }
+
+      var spdVal = numVal(c.speed);
+      var pitchVal = numVal(c.pitchSemitones);
+      if (spdVal !== null || pitchVal !== null) {
+        var baseSpd = spdVal !== null ? clamp(spdVal, 0.5, 2.0) : 1.0;
+        var semi = pitchVal !== null ? clamp(pitchVal, -12, 12) : 0;
+        var combinedRate = clamp(baseSpd * Math.pow(2, semi / 12), 0.5, 2.0);
+        editor.fx.speed = Math.round(combinedRate * 100) / 100;
+        customFx = true;
+        if (spdVal !== null) applied.push('speed:' + editor.fx.speed.toFixed(2) + 'x');
+        if (pitchVal !== null) applied.push('pitchSemitones:' + semi);
+      }
+
+      if (customFx) {
+        editor.activePreset = '';
+      }
+
+      syncFxControlsFromState();
+
+      if (c.normalize === true && editor.buffer) {
+        editNormalize();
+        applied.push('normalize');
+      }
+
+      API.toast('Giga AI настроил звук', 'ok');
+      return { ok: true, applied: applied.length ? applied.join(', ') : 'updated' };
+    };
+
+    try {
+      var rawPending = sessionStorage.getItem('giga_ai_pending_studio_cmd');
+      if (rawPending) {
+        var parsedPending = JSON.parse(rawPending);
+        if (parsedPending && parsedPending.tool === 'audio' && typeof parsedPending.ts === 'number' && (Date.now() - parsedPending.ts) < 120000) {
+          sessionStorage.removeItem('giga_ai_pending_studio_cmd');
+          setTimeout(function () {
+            try {
+              window.GIGA_AI_STUDIO_BRIDGE(parsedPending.tool, parsedPending.command || {});
+            } catch (_e) {}
+          }, 250);
+        }
+      }
+    } catch (_e) {}
+  })();
+
   requestAnimationFrame(animFrame);
 })();`;
 
@@ -5169,7 +5278,7 @@ function buildAudioBodyHtml(): string {
               <span class="st-slider-label">Скорость / Питч</span>
               <span class="st-slider-val" id="auFxSpeedVal">1.00x</span>
             </div>
-            <input type="range" class="st-range" id="auFxSpeed" min="0.50" max="1.80" step="0.01" value="1.00" data-default="1.00">
+            <input type="range" class="st-range" id="auFxSpeed" min="0.50" max="2.00" step="0.01" value="1.00" data-default="1.00">
           </div>
 
           <div class="st-slider-row">

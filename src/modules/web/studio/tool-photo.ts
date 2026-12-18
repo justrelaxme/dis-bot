@@ -5553,6 +5553,285 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
   renderBatchTable();
   resizeOverlay();
   renderHistogram();
+
+  // ── Giga AI Live Studio Bridge ────────────────────────────────────────────────
+  (function registerPhotoAiBridge() {
+    var AI_PRESET_MAP = {
+      reset: { id: 'orig', v: { exposure: 0, contrast: 0, saturation: 0, warmth: 0, hue: 0, vignette: 0, grain: 0, blur: 0 } },
+      cinematic: { id: 'teal', v: { exposure: -4, contrast: 24, saturation: 12, warmth: -18, hue: -8, vignette: 34, grain: 14, blur: 0 } },
+      vintage: { id: 'kodak', v: { exposure: 6, contrast: 14, saturation: -8, warmth: 28, hue: 6, vignette: 26, grain: 32, blur: 0 } },
+      bw: { id: 'noir', v: { exposure: 4, contrast: 38, saturation: -100, warmth: 0, hue: 0, vignette: 45, grain: 26, blur: 0 } },
+      cyber: { id: 'cyber', v: { exposure: 4, contrast: 32, saturation: 48, warmth: -26, hue: 22, vignette: 28, grain: 8, blur: 0 } },
+      warm: { id: 'portrait', v: { exposure: 6, contrast: 10, saturation: 10, warmth: 34, hue: 0, vignette: 18, grain: 6, blur: 0 } },
+      vivid: { id: 'vivid', v: { exposure: 6, contrast: 18, saturation: 36, warmth: 8, hue: 0, vignette: 10, grain: 0, blur: 0 } }
+    };
+
+    function numVal(v) {
+      if (typeof v === 'number' && isFinite(v)) return v;
+      if (typeof v === 'string' && v.trim() !== '') {
+        var n = Number(v);
+        if (isFinite(n)) return n;
+      }
+      return null;
+    }
+
+    function applyPhotoCommandEdits(c, applied) {
+      var changedPreset = false;
+      var changedAdj = false;
+
+      if (typeof c.preset === 'string' && c.preset.trim()) {
+        var pk = c.preset.trim().toLowerCase();
+        var mapped = AI_PRESET_MAP[pk] || null;
+        if (!mapped) {
+          for (var pi = 0; pi < PRESETS.length; pi++) {
+            if (PRESETS[pi].id === pk) {
+              mapped = { id: PRESETS[pi].id, v: PRESETS[pi].v };
+              break;
+            }
+          }
+        }
+        if (mapped) {
+          state.adj = {
+            exposure: mapped.v.exposure,
+            contrast: mapped.v.contrast,
+            saturation: mapped.v.saturation,
+            warmth: mapped.v.warmth,
+            hue: mapped.v.hue,
+            vignette: mapped.v.vignette,
+            grain: mapped.v.grain,
+            blur: mapped.v.blur,
+            preset: mapped.id
+          };
+          changedPreset = true;
+          applied.push('preset:' + pk);
+        }
+      }
+
+      var bright = numVal(c.brightness);
+      if (bright !== null) {
+        state.adj.exposure = clamp(Math.round(bright), -100, 100);
+        changedAdj = true;
+        applied.push('brightness:' + state.adj.exposure);
+      }
+      var expo = numVal(c.exposure);
+      if (expo !== null) {
+        state.adj.exposure = clamp(Math.round(expo), -100, 100);
+        changedAdj = true;
+        applied.push('exposure:' + state.adj.exposure);
+      }
+      var cont = numVal(c.contrast);
+      if (cont !== null) {
+        state.adj.contrast = clamp(Math.round(cont), -100, 100);
+        changedAdj = true;
+        applied.push('contrast:' + state.adj.contrast);
+      }
+      var sat = numVal(c.saturation);
+      if (sat !== null) {
+        state.adj.saturation = clamp(Math.round(sat), -100, 100);
+        changedAdj = true;
+        applied.push('saturation:' + state.adj.saturation);
+      }
+      var temp = numVal(c.temperature !== undefined ? c.temperature : c.warmth);
+      if (temp !== null) {
+        state.adj.warmth = clamp(Math.round(temp), -100, 100);
+        changedAdj = true;
+        applied.push('temperature:' + state.adj.warmth);
+      }
+      var hue = numVal(c.hue);
+      if (hue !== null) {
+        state.adj.hue = clamp(Math.round(hue), -180, 180);
+        changedAdj = true;
+        applied.push('hue:' + state.adj.hue);
+      }
+      var vig = numVal(c.vignette);
+      if (vig !== null) {
+        state.adj.vignette = clamp(Math.round(vig), 0, 100);
+        changedAdj = true;
+        applied.push('vignette:' + state.adj.vignette);
+      }
+      var grain = numVal(c.grain);
+      if (grain !== null) {
+        state.adj.grain = clamp(Math.round(grain), 0, 100);
+        changedAdj = true;
+        applied.push('grain:' + state.adj.grain);
+      }
+      var blur = numVal(c.blur);
+      if (blur !== null) {
+        state.adj.blur = clamp(Math.round(blur), 0, 20);
+        changedAdj = true;
+        applied.push('blur:' + state.adj.blur);
+      }
+      var sharp = numVal(c.sharpen);
+      if (sharp !== null) {
+        var sharpClamped = clamp(Math.round(sharp), 0, 100);
+        if (sharpClamped > 0) {
+          state.adj.blur = 0;
+          if (cont === null) {
+            state.adj.contrast = clamp(state.adj.contrast + Math.round(sharpClamped * 0.22), -100, 100);
+          }
+        }
+        changedAdj = true;
+        applied.push('sharpen:' + sharpClamped);
+      }
+
+      if (changedAdj && !changedPreset) {
+        state.adj.preset = 'custom';
+      } else if (changedAdj && changedPreset) {
+        state.adj.preset = 'custom';
+      }
+
+      if (c.textOverlay && typeof c.textOverlay === 'object' && String(c.textOverlay.text || '').trim()) {
+        var txt = String(c.textOverlay.text).trim();
+        var rawColor = typeof c.textOverlay.color === 'string' ? c.textOverlay.color.trim() : '';
+        var color = /^#[0-9a-f]{3,8}$/i.test(rawColor) ? rawColor : '#ffffff';
+        var rawSize = numVal(c.textOverlay.size);
+        var defaultSize = clamp(Math.round(Math.min(state.imgW || 1280, state.imgH || 720) * 0.085), 24, 140);
+        var size = rawSize !== null ? clamp(Math.round(rawSize), 14, 220) : defaultSize;
+        var rawY = numVal(c.textOverlay.yPct);
+        var yPct = rawY !== null ? clamp(rawY, 5, 92) : 14;
+
+        state.textVal = txt;
+        state.textColor = color;
+        state.textSize = size;
+        var tvEl = $('phTextVal');
+        var tcEl = $('phTextColor');
+        var tsEl = $('phTextSize');
+        var tsValEl = $('phTextSizeVal');
+        if (tvEl) tvEl.value = txt;
+        if (tcEl) tcEl.value = color;
+        if (tsEl) tsEl.value = String(size);
+        if (tsValEl) tsValEl.textContent = size + 'px';
+
+        var layerId = 'layer_' + (state.nextLayerId++);
+        var layer = {
+          id: layerId,
+          type: 'text',
+          name: 'Текст: ' + txt.slice(0, 16),
+          visible: true,
+          opacity: 100,
+          text: txt,
+          font: state.textFont,
+          size: size,
+          color: color,
+          strokeColor: state.textStroke,
+          strokeW: state.textStrokeW,
+          bold: state.textBold,
+          shadow: state.textShadow,
+          x: 24,
+          y: 24
+        };
+        var metrics = measureTextLayer(mainCtx, layer);
+        var cw = state.imgW || 1280;
+        var ch = state.imgH || 720;
+        layer.x = Math.max(12, Math.round((cw - metrics.w) / 2));
+        layer.y = clamp(Math.round(ch * (yPct / 100) - metrics.h / 2), 8, Math.max(8, ch - metrics.h - 8));
+        state.layers.push(layer);
+        state.selectedLayerId = layerId;
+        syncTextControlsFromLayer(layer);
+        applied.push('textOverlay');
+      }
+
+      syncGradingUI();
+      renderLayerList();
+      if (state.hasImage) {
+        pushHistory();
+        scheduleRender(true, false);
+      }
+    }
+
+    window.GIGA_AI_STUDIO_BRIDGE = function (tool, cmd) {
+      if (tool !== 'photo') return { ok: false, error: 'tool_mismatch' };
+      var c = (cmd && typeof cmd === 'object') ? cmd : {};
+      var applied = [];
+
+      if (state.activeTab !== 'editor') {
+        switchTab('editor');
+      }
+
+      var bgPrompt = typeof c.generateBgPrompt === 'string' ? c.generateBgPrompt.trim() : '';
+      if (bgPrompt) {
+        applied.push('generateBgPrompt');
+        showToast('Giga AI генерирует фон...');
+        var img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function () {
+          var iw = img.naturalWidth || img.width || 1280;
+          var ih = img.naturalHeight || img.height || 720;
+          var bgCanvas = makeCanvas(iw, ih);
+          bgCanvas.getContext('2d').drawImage(img, 0, 0, iw, ih);
+
+          if (!state.hasImage) {
+            loadBaseFromCanvas(bgCanvas, 'giga-ai-bg');
+            applyPhotoCommandEdits(c, []);
+          } else {
+            var tw = state.imgW;
+            var th = state.imgH;
+            var coverC = makeCanvas(tw, th);
+            var cctx = coverC.getContext('2d');
+            var sc = Math.max(tw / Math.max(1, iw), th / Math.max(1, ih));
+            var dw = Math.round(iw * sc);
+            var dh = Math.round(ih * sc);
+            cctx.drawImage(bgCanvas, Math.round((tw - dw) / 2), Math.round((th - dh) / 2), dw, dh);
+            var bgId = 'layer_' + (state.nextLayerId++);
+            var bgLayer = {
+              id: bgId,
+              type: 'sticker',
+              name: 'AI фон: ' + bgPrompt.slice(0, 16),
+              visible: true,
+              opacity: 100,
+              canvas: coverC,
+              x: 0,
+              y: 0,
+              w: tw,
+              h: th
+            };
+            var insertAt = state.layers.length;
+            for (var li = 0; li < state.layers.length; li++) {
+              if (state.layers[li].type === 'text') {
+                insertAt = li;
+                break;
+              }
+            }
+            state.layers.splice(insertAt, 0, bgLayer);
+            state.selectedLayerId = bgId;
+            applyPhotoCommandEdits(c, []);
+          }
+          showToast('Giga AI применил правки к фото');
+        };
+        img.onerror = function () {
+          if (!state.hasImage) {
+            generateStudioDemoPhoto();
+          }
+          applyPhotoCommandEdits(c, []);
+          showToast('Giga AI применил правки к фото');
+        };
+        img.src = '/api/studio/ai/image?prompt=' + encodeURIComponent(bgPrompt) + '&w=1280&h=720';
+        return { ok: true, applied: applied.join(', ') };
+      }
+
+      if (!state.hasImage) {
+        generateStudioDemoPhoto();
+      }
+      applyPhotoCommandEdits(c, applied);
+      showToast('Giga AI применил правки к фото');
+      return { ok: true, applied: applied.length ? applied.join(', ') : 'updated' };
+    };
+
+    try {
+      var rawPending = sessionStorage.getItem('giga_ai_pending_studio_cmd');
+      if (rawPending) {
+        var parsedPending = JSON.parse(rawPending);
+        if (parsedPending && parsedPending.tool === 'photo' && typeof parsedPending.ts === 'number' && (Date.now() - parsedPending.ts) < 120000) {
+          sessionStorage.removeItem('giga_ai_pending_studio_cmd');
+          setTimeout(function () {
+            try {
+              window.GIGA_AI_STUDIO_BRIDGE(parsedPending.tool, parsedPending.command || {});
+            } catch (_e) {}
+          }, 250);
+        }
+      }
+    } catch (_e) {}
+  })();
 })();
 `;
 

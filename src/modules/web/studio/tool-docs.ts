@@ -4052,6 +4052,147 @@ export const STUDIO_DOCS_CLIENT_SCRIPT: string = String.raw`(function () {
       }
     }).catch(function () {});
   })();
+
+  // ── Giga AI Live Studio Bridge ──────────────────────────────────────────────
+  (function registerDocsAiBridge() {
+    var RE_SCRIPT_TAG = new RegExp('<' + 'script\\b[^>]*>[\\s\\S]*?<' + '/script\\s*>', 'gi');
+    var RE_STYLE_TAG = new RegExp('<' + 'style\\b[^>]*>[\\s\\S]*?<' + '/style\\s*>', 'gi');
+    var RE_DANGEROUS_BLOCK = new RegExp('<(iframe|object|embed|form|meta|link)\\b[^>]*>[\\s\\S]*?<' + '/\\1\\s*>', 'gi');
+
+    function decodeBasicEntities(str) {
+      return String(str || '')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'");
+    }
+
+    function sanitizeAndNormalizeToMarkdown(raw) {
+      var s = String(raw == null ? '' : raw).replace(/\r\n/g, '\n');
+      // Strip script/style/dangerous blocks & inline event handlers
+      s = s.replace(RE_SCRIPT_TAG, '');
+      s = s.replace(RE_STYLE_TAG, '');
+      s = s.replace(RE_DANGEROUS_BLOCK, '');
+      s = s.replace(/<(script|iframe|object|embed|meta|link)\b[^>]*\/?>/gi, '');
+      s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+      s = s.replace(/javascript\s*:/gi, '');
+
+      // If input contains common HTML block/inline tags, convert cleanly to Markdown
+      if (/<(h[1-4]|p|div|br|ul|ol|li|strong|b|em|i|table|thead|tbody|tr|th|td|blockquote|hr)\b/i.test(s)) {
+        // Tables -> Markdown tables
+        s = s.replace(/<table\b[^>]*>([\s\S]*?)<\/table>/gi, function (_m, inner) {
+          var rowMatches = inner.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) || [];
+          var mdRows = [];
+          for (var r = 0; r < rowMatches.length; r++) {
+            var cells = rowMatches[r].match(/<(th|td)\b[^>]*>[\s\S]*?<\/\1>/gi) || [];
+            var cleanCells = [];
+            for (var ci = 0; ci < cells.length; ci++) {
+              cleanCells.push(cells[ci].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+            }
+            if (cleanCells.length) {
+              mdRows.push('| ' + cleanCells.join(' | ') + ' |');
+              if (r === 0) {
+                var seps = [];
+                for (var si = 0; si < cleanCells.length; si++) seps.push('---');
+                mdRows.push('| ' + seps.join(' | ') + ' |');
+              }
+            }
+          }
+          return '\n\n' + mdRows.join('\n') + '\n\n';
+        });
+
+        // Ordered lists
+        s = s.replace(/<ol\b[^>]*>([\s\S]*?)<\/ol>/gi, function (_m, inner) {
+          var idx = 0;
+          return '\n\n' + inner.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, function (_lm, liBody) {
+            idx += 1;
+            return idx + '. ' + liBody.trim() + '\n';
+          }) + '\n';
+        });
+
+        // Unordered lists
+        s = s.replace(/<ul\b[^>]*>([\s\S]*?)<\/ul>/gi, function (_m, inner) {
+          return '\n\n' + inner.replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, function (_lm, liBody) {
+            return '- ' + liBody.trim() + '\n';
+          }) + '\n';
+        });
+
+        s = s
+          .replace(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi, '\n\n# $1\n\n')
+          .replace(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi, '\n\n## $1\n\n')
+          .replace(/<h3\b[^>]*>([\s\S]*?)<\/h3>/gi, '\n\n### $1\n\n')
+          .replace(/<h4\b[^>]*>([\s\S]*?)<\/h4>/gi, '\n\n#### $1\n\n')
+          .replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi, function (_m, body) {
+            return '\n\n> ' + body.replace(/<[^>]+>/g, '').trim().replace(/\n/g, '\n> ') + '\n\n';
+          })
+          .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**')
+          .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, '*$2*')
+          .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, function (_m, code) {
+            return BT + code.replace(/<[^>]+>/g, '') + BT;
+          })
+          .replace(/<hr\b[^>]*\/?>/gi, '\n\n---\n\n')
+          .replace(/<br\b[^>]*\/?>/gi, '\n')
+          .replace(/<\/(p|div|section|article)>/gi, '\n\n')
+          .replace(/<[^>]+>/g, '');
+
+        s = decodeBasicEntities(s).replace(/\n{3,}/g, '\n\n').trim();
+      }
+      return s.trim();
+    }
+
+    window.GIGA_AI_STUDIO_BRIDGE = function (tool, cmd) {
+      if (tool !== 'docs') return { ok: false, error: 'tool_mismatch' };
+      var c = (cmd && typeof cmd === 'object') ? cmd : {};
+      var applied = [];
+
+      switchMainTab('editor');
+
+      if (docTitleInput && typeof c.title === 'string' && c.title.trim()) {
+        docTitleInput.value = c.title.trim();
+        applied.push('title');
+      }
+
+      var rawBody =
+        typeof c.htmlOrMarkdown === 'string' ? c.htmlOrMarkdown :
+        typeof c.markdown === 'string' ? c.markdown :
+        typeof c.content === 'string' ? c.content :
+        typeof c.html === 'string' ? c.html :
+        typeof c.text === 'string' ? c.text : '';
+
+      if (docTextarea && rawBody.trim()) {
+        var cleanMd = sanitizeAndNormalizeToMarkdown(rawBody);
+        var isAppend = c.mode === 'append' || c.append === true;
+        if (isAppend && docTextarea.value.trim()) {
+          docTextarea.value = docTextarea.value.replace(/\s+$/, '') + '\n\n' + cleanMd;
+          applied.push('append');
+        } else {
+          docTextarea.value = cleanMd;
+          applied.push('replace');
+        }
+      }
+
+      updateEditorPreview(true);
+      toast('Giga AI оформил документ', 'ok');
+      return { ok: true, applied: applied.length ? applied.join(', ') : 'updated' };
+    };
+
+    try {
+      var rawPending = sessionStorage.getItem('giga_ai_pending_studio_cmd');
+      if (rawPending) {
+        var parsedPending = JSON.parse(rawPending);
+        if (parsedPending && parsedPending.tool === 'docs' && typeof parsedPending.ts === 'number' && (Date.now() - parsedPending.ts) < 120000) {
+          sessionStorage.removeItem('giga_ai_pending_studio_cmd');
+          setTimeout(function () {
+            try {
+              window.GIGA_AI_STUDIO_BRIDGE(parsedPending.tool, parsedPending.command || {});
+            } catch (_e) {}
+          }, 250);
+        }
+      }
+    } catch (_e) {}
+  })();
 })();`;
 
 export const STUDIO_DROP_CLIENT_SCRIPT: string = String.raw`(function () {

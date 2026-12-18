@@ -235,6 +235,7 @@ registerWebRoutes(http, {
   db,
   cache,
   logger,
+  discordClient: client,
   guildId: config.DISCORD_GUILD_ID,
   publicBaseUrl: config.PUBLIC_BASE_URL,
   ...(config.HOYOLAB_COOKIE ? { hoyolabCookie: config.HOYOLAB_COOKIE } : {}),
