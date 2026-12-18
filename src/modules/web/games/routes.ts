@@ -984,6 +984,37 @@ export function registerGamesHubRoutes(
   server.post('/api/games/karaoke/rooms/:roomId/voice/signal', handleKaraokeRtcSignal);
   server.post('/api/games/karaoke/rooms/:roomId/rtc-signal', handleKaraokeRtcSignal);
 
+  const KARAOKE_RTC_AUDIO_BODY = z.object({
+    fromPeerId: z.string().min(3).max(48),
+    seq: z.number().int().min(0).max(1_000_000_000).optional(),
+    sampleRate: z.number().int().min(8000).max(48000),
+    encoding: z.literal('ulaw8'),
+    data: z.string().min(4).max(24_576),
+  });
+
+  const handleKaraokeRtcAudio = async (
+    request: import('fastify').FastifyRequest<{ Params: { roomId: string } }>,
+    reply: import('fastify').FastifyReply,
+  ) => {
+    const roomId = sanitizeKaraokeVoiceRoomId(request.params.roomId);
+    if (!roomId) return reply.code(400).send({ error: 'Некорректный код комнаты.' });
+    const parsed = KARAOKE_RTC_AUDIO_BODY.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: 'Некорректный аудио-чанк.' });
+    const d = parsed.data;
+    const res = karaokeVoiceHub.broadcastVoiceChunk(roomId, {
+      fromPeerId: d.fromPeerId,
+      seq: d.seq ?? 0,
+      sampleRate: d.sampleRate,
+      encoding: d.encoding,
+      data: d.data,
+    });
+    if (!res.ok) return reply.code(res.status).send({ error: res.error });
+    return reply.header('cache-control', 'no-store').send({ ok: true, relayed: res.relayed });
+  };
+
+  server.post('/api/games/karaoke/rooms/:roomId/voice/audio', { bodyLimit: 36_864 }, handleKaraokeRtcAudio);
+  server.post('/api/games/karaoke/rooms/:roomId/rtc-audio', { bodyLimit: 36_864 }, handleKaraokeRtcAudio);
+
   // ── Витрина Игрового клуба (27 нативных игр + Open-Source Арена внутри сайта) ──
   server.get('/games', async (_request, reply) => {
     const html = renderGamesHubPage({ publicBaseUrl: options.publicBaseUrl ?? null });

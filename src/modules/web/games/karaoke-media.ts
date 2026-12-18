@@ -2018,6 +2018,8 @@ const MAX_VOICE_PEERS_PER_ROOM = 16;
 const VOICE_ROOM_IDLE_TTL_MS = 30 * 60_000;
 const VOICE_ROOM_GC_MS = 60_000;
 export const MAX_KARAOKE_SIGNAL_BYTES = 64_000;
+export const MAX_KARAOKE_AUDIO_CHUNK_BYTES = 24_576;
+const MAX_VOICE_CHUNKS_PER_SEC = 15;
 
 export interface KaraokeVoicePeerPublic {
   peerId: string;
@@ -2253,6 +2255,73 @@ export class KaraokeVoiceSignalHub {
       }),
     );
     return { ok: true };
+  }
+
+  private readonly chunkRateByPeer = new Map<string, { windowStartMs: number; count: number }>();
+
+  broadcastVoiceChunk(
+    rawRoomId: string,
+    input: {
+      fromPeerId: string;
+      seq: number;
+      sampleRate: number;
+      encoding: 'ulaw8';
+      data: string;
+    },
+  ): { ok: true; relayed: number } | { ok: false; error: string; status: number } {
+    const roomId = sanitizeKaraokeVoiceRoomId(rawRoomId);
+    if (!roomId) return { ok: false, error: 'Некорректный код комнаты.', status: 400 };
+    const { fromPeerId, seq, sampleRate, encoding, data } = input;
+    if (!isValidKaraokePeerId(fromPeerId)) {
+      return { ok: false, error: 'Некорректный идентификатор пира.', status: 400 };
+    }
+    if (encoding !== 'ulaw8' || !Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 48000) {
+      return { ok: false, error: 'Неподдерживаемый формат аудио-чанка.', status: 400 };
+    }
+    if (!data || data.length > MAX_KARAOKE_AUDIO_CHUNK_BYTES) {
+      return { ok: false, error: 'Размер аудио-чанка превышает лимит 24 КБ.', status: 413 };
+    }
+
+    const room = this.rooms.get(roomId);
+    if (!room) return { ok: false, error: 'Голосовая комната не найдена.', status: 404 };
+
+    const sender = room.peers.get(fromPeerId);
+    if (!sender) return { ok: false, error: 'Отправитель не подключён к голосовой комнате.', status: 403 };
+
+    const now = Date.now();
+    const rateKey = `${roomId}:${fromPeerId}`;
+    const rate = this.chunkRateByPeer.get(rateKey);
+    if (!rate || now - rate.windowStartMs >= 1000) {
+      this.chunkRateByPeer.set(rateKey, { windowStartMs: now, count: 1 });
+      if (this.chunkRateByPeer.size > 512) {
+        const oldestKey = this.chunkRateByPeer.keys().next().value;
+        if (oldestKey !== undefined) this.chunkRateByPeer.delete(oldestKey);
+      }
+    } else if (rate.count >= MAX_VOICE_CHUNKS_PER_SEC) {
+      return { ok: true, relayed: 0 };
+    } else {
+      rate.count += 1;
+    }
+
+    room.lastActivityAt = now;
+    const frame = formatKaraokeVoiceSse('voice_chunk', {
+      roomId,
+      fromPeerId,
+      fromName: sender.name,
+      seq: Number.isFinite(seq) ? Math.floor(seq) : 0,
+      sampleRate: Math.round(sampleRate),
+      encoding,
+      data,
+      ts: now,
+    });
+
+    let relayed = 0;
+    for (const peer of [...room.peers.values()]) {
+      if (peer.peerId === fromPeerId) continue;
+      peer.write(frame);
+      relayed += 1;
+    }
+    return { ok: true, relayed };
   }
 
   getRoomPeers(rawRoomId: string): KaraokeVoicePeerPublic[] {
