@@ -513,11 +513,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   var CHEER_EMOJIS = ['🔥', '👏', '🎤', '⭐', '👑'];
   var NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   var DEFAULT_RTC_ICE_SERVERS = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: 'stun:stun.sipnet.ru:3478' },
+    { urls: 'stun:stun.sipnet.net:3478' },
   ];
   var RTC_ICE_SERVERS = DEFAULT_RTC_ICE_SERVERS.slice();
   var rtcIcePromise = null;

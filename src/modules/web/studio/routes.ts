@@ -295,11 +295,9 @@ interface IceServerConfig {
 }
 
 const DEFAULT_STUN_SERVERS: readonly IceServerConfig[] = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:stun2.l.google.com:19302' },
   { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: 'stun:stun.sipnet.ru:3478' },
+  { urls: 'stun:stun.sipnet.net:3478' },
 ];
 const TURN_URL_RE = /^turns?:[^\s,]+$/i;
 
