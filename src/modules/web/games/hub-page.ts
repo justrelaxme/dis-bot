@@ -2,14 +2,40 @@ import { SERVER_CREDIT } from '../art.js';
 import { escape } from '../render.js';
 import { PARTY_GAME_CATALOG } from './hub-core.js';
 
-const FONT_LINKS =
-  '<link rel="preconnect" href="https://fonts.googleapis.com">' +
-  '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
-  '<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Unbounded:wght@600;700;800&family=VT323&display=swap" rel="stylesheet">';
+const FONT_LINKS = '<link rel="stylesheet" href="/assets/fonts/fonts.css">';
 
 const FAVICON = `data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4d6d"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="#0b1020"/><rect x="3" y="3" width="26" height="26" rx="6" fill="url(#g)" opacity="0.22"/><text x="16" y="22" font-size="16" text-anchor="middle">🎮</text></svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0c674"/><stop offset="1" stop-color="#e11d48"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="#0b1020"/><rect x="3" y="3" width="26" height="26" rx="6" fill="url(#g)" opacity="0.22"/><path d="M8 14.5C8 12.6 9.6 11 11.5 11h9c1.9 0 3.5 1.6 3.5 3.5l.8 4.4c.2 1.2-.7 2.1-1.9 2.1-.8 0-1.5-.4-2-1.1L19.5 18h-7l-1.4 1.9c-.5.7-1.2 1.1-2 1.1-1.2 0-2.1-.9-1.9-2.1L8 14.5z" fill="none" stroke="#faf6ef" stroke-width="1.8" stroke-linejoin="round"/><line x1="11.5" y1="14.5" x2="14.5" y2="14.5" stroke="#f0c674" stroke-width="1.6" stroke-linecap="round"/><line x1="13" y1="13" x2="13" y2="16" stroke="#f0c674" stroke-width="1.6" stroke-linecap="round"/><circle cx="19.8" cy="14" r="1" fill="#f43f5e"/><circle cx="21.4" cy="15.6" r="1" fill="#f0c674"/></svg>`,
 )}`;
+
+function hubSvg(paths: string, size = 14): string {
+  return `<svg class="hub-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+}
+
+const HUB_SVG = {
+  arrowLeft: hubSvg('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>', 14),
+  arrowRight: hubSvg('<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>', 13),
+  gamepad: hubSvg('<line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>', 15),
+  joystick: hubSvg('<path d="M21 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2Z"/><path d="M6 15v-2"/><path d="M12 15V9"/><circle cx="12" cy="6" r="3"/>', 14),
+  clapper: hubSvg('<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/>', 14),
+  download: hubSvg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>', 14),
+  layers: hubSvg('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 12),
+  grid: hubSvg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>', 13),
+  flame: hubSvg('<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>', 13),
+  mic: hubSvg('<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>', 13),
+  sparkles: hubSvg('<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/>', 13),
+  cards: hubSvg('<rect x="5" y="4" width="11" height="15" rx="2"/><path d="M16 7h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2"/>', 13),
+  palette: hubSvg('<circle cx="13.5" cy="6.5" r=".75" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".75" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".75" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".75" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>', 13),
+  users: hubSvg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a3.5 3.5 0 0 1 0 6.75"/>', 12),
+  clock: hubSvg('<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>', 12),
+  plus: hubSvg('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 13),
+  play: hubSvg('<polygon points="6 4 20 12 6 20 6 4"/>', 13),
+  globe: hubSvg('<circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/>', 12),
+  link: hubSvg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>', 13),
+  maximize: hubSvg('<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>', 13),
+  search: hubSvg('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 13),
+  close: hubSvg('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', 12),
+};
 
 const HUB_STYLE = `
 :root {
@@ -54,152 +80,187 @@ button, input { font: inherit; color: inherit; }
 }
 
 /* ── Sticky Top Bar ── */
+.hub-svg { display: inline-block; vertical-align: middle; flex-shrink: 0; }
 .hub-top {
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 12px clamp(16px, 3.5vw, 44px);
-  background: rgba(8, 11, 20, 0.84);
+  padding: 9px clamp(16px, 3.5vw, 44px);
+  background: rgba(8, 11, 20, 0.88);
   backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--line);
 }
+.hub-top-l { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .hub-brand {
-  display: inline-flex; align-items: center; gap: 10px;
+  display: inline-flex; align-items: center; gap: 9px;
   font-family: var(--display); font-size: 13px; font-weight: 800; letter-spacing: 0.05em;
+  color: #faf6ef;
 }
 .hub-brand-dot {
-  width: 28px; height: 28px; border-radius: 9px;
-  display: grid; place-items: center; font-size: 15px;
-  background: linear-gradient(135deg, #ff4d6d, #f59e0b, #38bdf8);
-  box-shadow: 0 0 18px rgba(255, 77, 109, 0.42);
+  width: 28px; height: 28px; border-radius: 8px;
+  display: grid; place-items: center; color: #f0c674;
+  background: linear-gradient(145deg, rgba(240, 198, 116, 0.16), rgba(225, 29, 72, 0.18));
+  border: 1px solid rgba(240, 198, 116, 0.42);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 .hub-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .hub-chip {
+  display: inline-flex; align-items: center; gap: 6px;
   padding: 6px 12px; border-radius: 999px;
   border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05);
-  font-size: 12px; font-weight: 600; color: #dbe6ff;
-  transition: border-color 0.16s, transform 0.12s, background 0.16s;
+  font-size: 12px; font-weight: 600; color: #e2e8f6;
+  transition: border-color 0.16s, transform 0.12s, background 0.16s, color 0.16s;
 }
-.hub-chip:hover { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); transform: translateY(-1px); }
+.hub-chip:hover { border-color: rgba(240, 198, 116, 0.56); background: rgba(240, 198, 116, 0.10); color: #faf6ef; transform: translateY(-1px); }
+.hub-back { border-color: rgba(255, 255, 255, 0.16); color: #faf6ef; }
 
 /* ── Main Container ── */
 .hub-wrap {
   position: relative; z-index: 5;
-  max-width: 1300px; margin: 0 auto;
-  padding: clamp(20px, 3vw, 34px) clamp(16px, 3vw, 36px) 64px;
+  max-width: 1320px; margin: 0 auto;
+  padding: 16px clamp(16px, 3vw, 36px) 56px;
 }
 
-/* ── Compact Confident Hero ── */
+/* ── Compact Editorial Hero (~105px so 2 rows of posters show above the fold at 1280x720) ── */
 .hub-hero {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap;
-  margin-bottom: 20px;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 .hub-hero-main { max-width: 720px; }
 .hub-eyebrow {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 5px 12px; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase;
-  color: #e2f1ff;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+  color: #e4decb;
 }
 .hub-hero h1 {
-  margin: 10px 0 6px;
+  margin: 6px 0 4px;
   font-family: var(--display);
-  font-size: clamp(26px, 4.2vw, 44px);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  color: #ffffff;
+  font-size: clamp(22px, 2.8vw, 32px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: #faf6ef;
 }
 .hub-hero h1 span {
-  background: linear-gradient(95deg, #38bdf8 0%, #f472b6 54%, #fde047 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #f0dfc0;
 }
 .hub-hero p {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.42;
   color: var(--muted);
 }
 .hub-stats-pill {
-  display: inline-flex; align-items: center; gap: 14px;
-  padding: 10px 16px; border-radius: 14px;
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 8px 14px; border-radius: 12px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--line);
   font-family: var(--mono); font-size: 11px; color: #cbd5e1;
 }
-.hub-stats-pill b { color: #ffffff; font-size: 13px; }
+.hub-stats-pill b { color: #faf6ef; font-size: 12.5px; }
+.hub-stats-op { opacity: 0.45; }
 
 /* ── Quick Join + Filter Toolbar ── */
 .hub-toolbar {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 12px 14px; margin-bottom: 24px;
-  border-radius: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 9px 12px; margin-bottom: 16px;
+  border-radius: 14px;
   background: var(--glass);
   border: 1px solid var(--line);
   backdrop-filter: blur(18px);
 }
 .hub-join {
-  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 250px; max-width: 420px;
+  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 240px; max-width: 360px;
 }
 .hub-join input {
-  flex: 1; min-width: 0; padding: 9px 13px; border-radius: 10px;
+  flex: 1; min-width: 0; padding: 8px 12px; border-radius: 9px;
   border: 1.5px solid rgba(255, 255, 255, 0.16);
   background: rgba(5, 8, 18, 0.86);
   font-family: var(--mono); font-size: 12px; font-weight: 700;
   color: #f8fafc; outline: none;
 }
-.hub-join input::placeholder { color: #7484a3; font-weight: 500; }
-.hub-join input:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22); }
+.hub-join input::placeholder { color: #7e8ea9; font-weight: 500; }
+.hub-join input:focus { border-color: #f0c674; box-shadow: 0 0 0 3px rgba(240, 198, 116, 0.18); }
 .hub-join button,
 #hubCodeBtn {
-  padding: 9px 15px; border-radius: 10px; border: 0; cursor: pointer;
-  background: #f8fafc; color: #090d16; font-weight: 800; font-size: 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 9px; border: 0; cursor: pointer;
+  background: #faf6ef; color: #090d16; font-weight: 800; font-size: 12px;
   white-space: nowrap; flex-shrink: 0;
   transition: transform 0.12s, background 0.14s;
 }
-.hub-join button:hover { background: #38bdf8; transform: translateY(-1px); }
+.hub-join button:hover { background: #f0c674; transform: translateY(-1px); }
+
+.hub-search {
+  position: relative; display: flex; align-items: center;
+  flex: 0 1 220px; min-width: 170px;
+}
+.hub-search-ico {
+  position: absolute; left: 10px; pointer-events: none; color: #7e8ea9;
+  display: inline-flex; align-items: center;
+}
+.hub-search input {
+  width: 100%; padding: 8px 28px 8px 30px; border-radius: 9px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(5, 8, 18, 0.86);
+  font-size: 12px; font-weight: 600; color: #f8fafc; outline: none;
+}
+.hub-search input::placeholder { color: #7e8ea9; font-weight: 500; }
+.hub-search input:focus { border-color: #f0c674; box-shadow: 0 0 0 3px rgba(240, 198, 116, 0.16); }
+.hub-search-clr {
+  position: absolute; right: 6px; width: 20px; height: 20px; border-radius: 6px;
+  border: 0; background: transparent; color: #9aa9c4; cursor: pointer;
+  display: none; place-items: center; padding: 0;
+}
+.hub-search-clr.on { display: grid; }
+.hub-search-clr:hover { color: #ffffff; background: rgba(255,255,255,0.08); }
+.hub-search-empty {
+  grid-column: 1 / -1; padding: 30px 18px; text-align: center;
+  border-radius: 14px; border: 1px dashed rgba(255,255,255,0.16);
+  background: rgba(14,19,34,0.62); color: #9aa9c4; font-size: 13px;
+}
 
 .hub-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .hub-tab {
-  padding: 7px 13px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04);
   color: #b5c3dc; font-size: 12px; font-weight: 700; cursor: pointer;
   transition: all 0.15s;
 }
 .hub-tab:hover { color: #ffffff; border-color: rgba(255, 255, 255, 0.3); }
 .hub-tab.active {
-  background: #ffffff; color: #090d16; border-color: transparent;
-  box-shadow: 0 4px 14px rgba(255, 255, 255, 0.2);
+  background: #faf6ef; color: #090d16; border-color: transparent;
+  box-shadow: 0 4px 14px rgba(255, 255, 255, 0.16);
 }
 
 /* ── Poster Cartridge Gallery Grid ── */
 .hub-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+  gap: 16px;
 }
 
 /* ── Base Card Frame ── */
 .g-card {
   position: relative;
   display: flex; flex-direction: column;
-  border-radius: 18px;
+  border-radius: 16px;
   overflow: hidden;
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s, border-color 0.2s;
 }
 .g-card:hover {
-  transform: translateY(-5px);
+  transform: translateY(-4px);
 }
 
-/* ── Illustrated Poster Cover (122px) ── */
+/* ── Illustrated Poster Cover (116px) ── */
 .g-poster {
   position: relative;
-  height: 122px;
+  height: 116px;
   width: 100%;
   overflow: hidden;
-  flex: 0 0 122px;
+  flex: 0 0 116px;
   user-select: none;
 }
 .g-poster-svg {
@@ -234,31 +295,31 @@ button, input { font: inherit; color: inherit; }
 /* ── Card Body ── */
 .g-body {
   flex: 1;
-  display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
-  padding: 15px 17px 16px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 9px;
+  padding: 12px 15px 13px;
 }
-.g-head { display: flex; flex-direction: column; gap: 3px; }
+.g-head { display: flex; flex-direction: column; gap: 2px; }
 .g-title {
   margin: 0;
   font-family: var(--display);
-  font-size: 18px; font-weight: 700; line-height: 1.18; letter-spacing: -0.02em;
+  font-size: 16.5px; font-weight: 700; line-height: 1.18; letter-spacing: -0.02em;
 }
 .g-sub {
-  font-family: var(--mono); font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em;
+  font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .g-desc {
-  margin: 6px 0 0;
-  font-size: 12.5px; line-height: 1.46;
+  margin: 4px 0 0;
+  font-size: 12px; line-height: 1.4;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.g-foot { display: flex; flex-direction: column; gap: 10px; }
+.g-foot { display: flex; flex-direction: column; gap: 8px; }
 .g-meta {
   display: flex; gap: 6px; flex-wrap: wrap;
-  font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+  font-family: var(--mono); font-size: 10px; font-weight: 700;
 }
 .g-pill {
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 8px; border-radius: 7px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -267,15 +328,15 @@ button, input { font: inherit; color: inherit; }
 .g-actions { display: flex; gap: 8px; }
 .g-btn {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 10px 13px; border-radius: 11px; border: 0; cursor: pointer;
-  font-weight: 800; font-size: 12.5px; line-height: 1.1;
+  padding: 9px 12px; border-radius: 10px; border: 0; cursor: pointer;
+  font-weight: 800; font-size: 12px; line-height: 1.1;
   transition: transform 0.12s, filter 0.14s, box-shadow 0.14s;
 }
 .g-btn:hover { transform: translateY(-1px); filter: brightness(1.06); }
 .g-btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
 .g-btn-sec {
   display: inline-flex; align-items: center; justify-content: center;
-  padding: 10px 12px; border-radius: 11px;
+  padding: 9px 11px; border-radius: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06);
   color: #f1f5f9; font-weight: 700; font-size: 12px; cursor: pointer;
   transition: border-color 0.14s, background 0.14s, transform 0.12s;
@@ -283,7 +344,7 @@ button, input { font: inherit; color: inherit; }
 .g-btn-sec:hover { background: rgba(255, 255, 255, 0.14); transform: translateY(-1px); }
 
 /* ═══════════════════════════════════════════════════════════════
-   PHYSICAL CARTRIDGE & POSTER MATERIALS (17 DISTINCT WORLDS)
+   PHYSICAL CARTRIDGE & POSTER MATERIALS (18 DISTINCT WORLDS)
    ═══════════════════════════════════════════════════════════════ */
 
 /* 1. LIGHT PAPER SKETCHBOOK (draw, gartic) */
@@ -445,6 +506,28 @@ button, input { font: inherit; color: inherit; }
 .card-cinema .g-pill { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); color: #fecaca; }
 .card-cinema .g-btn { background: linear-gradient(135deg, #ef4444, #f97316); color: #ffffff; }
 .card-cinema .g-btn-sec { background: rgba(255, 255, 255, 0.06); border-color: rgba(239, 68, 68, 0.45); color: #fecaca; }
+
+/* 5b. 35MM IMAX PROJECTION BOOTH (framed) */
+.card-framed {
+  background: linear-gradient(180deg, #14111a 0%, #08070a 100%);
+  color: #faf6ee;
+  border: 2px solid rgba(245, 158, 11, 0.48);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 246, 232, 0.07);
+}
+.card-framed:hover {
+  border-color: #fbbf24;
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.72), 0 0 28px rgba(245, 158, 11, 0.24);
+}
+.card-framed .g-poster { border-bottom: 1.5px solid rgba(245, 158, 11, 0.42); background: #08070a; }
+.card-framed .g-poster-badges { top: 18px; right: 10px; }
+.card-framed .g-badge { background: rgba(8, 7, 10, 0.90); color: #fbbf24; border-color: rgba(245, 158, 11, 0.56); }
+.card-framed .g-title { color: #faf6ee; }
+.card-framed .g-sub { color: #fbbf24; }
+.card-framed .g-desc { color: #cbc5d2; }
+.card-framed .g-pill { background: rgba(245, 158, 11, 0.11); border-color: rgba(245, 158, 11, 0.28); color: #f6ead6; }
+.card-framed .g-btn { background: linear-gradient(135deg, #fbbf24, #d97706); color: #0b0906; }
+.card-framed .g-btn-sec { background: rgba(255, 246, 232, 0.05); border-color: rgba(245, 158, 11, 0.40); color: #faf6ee; }
+.card-framed .g-btn-sec:hover { background: rgba(245, 158, 11, 0.14); border-color: #fbbf24; }
 
 /* 6. SONAR RADAR DOME (battleship) */
 .card-radar {
@@ -651,6 +734,27 @@ button, input { font: inherit; color: inherit; }
 .card-vinyl .g-pill { background: rgba(244, 114, 182, 0.14); border-color: rgba(244, 114, 182, 0.35); color: #fbcfe8; }
 .card-vinyl .g-btn { background: linear-gradient(135deg, #ec4899, #38bdf8); color: #090414; }
 .card-vinyl .g-btn-sec { background: rgba(255, 255, 255, 0.06); border-color: rgba(244, 114, 182, 0.45); color: #fbcfe8; }
+
+/* 14b. SHIBUYA VELVET & SMOKED BRASS VIP KTV (karaoke) */
+.card-karaoke {
+  background: linear-gradient(180deg, #16101e 0%, #0d0a11 100%);
+  color: #faf6ef;
+  border: 2px solid rgba(240, 198, 116, 0.46);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 244, 228, 0.06);
+}
+.card-karaoke:hover {
+  border-color: #f0c674;
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.7), 0 0 26px rgba(225, 29, 72, 0.24);
+}
+.card-karaoke .g-poster { border-bottom: 1.5px solid rgba(240, 198, 116, 0.36); background: #0d0a11; }
+.card-karaoke .g-badge { background: rgba(13, 10, 17, 0.9); color: #f0c674; border-color: rgba(240, 198, 116, 0.56); }
+.card-karaoke .g-title { color: #faf6ef; }
+.card-karaoke .g-sub { color: #f0c674; }
+.card-karaoke .g-desc { color: #c7bed0; }
+.card-karaoke .g-pill { background: rgba(240, 198, 116, 0.1); border-color: rgba(240, 198, 116, 0.28); color: #f5e6c8; }
+.card-karaoke .g-btn { background: linear-gradient(135deg, #f43f5e, #be123c); color: #faf6ef; }
+.card-karaoke .g-btn-sec { background: rgba(255, 244, 228, 0.05); border-color: rgba(240, 198, 116, 0.38); color: #faf6ef; }
+.card-karaoke .g-btn-sec:hover { background: rgba(240, 198, 116, 0.14); border-color: #f0c674; }
 
 /* 15. TV STUDIO / TIER RACK / INTERROGATION (sigame, tierlist, imposter) */
 .card-studio {
@@ -976,7 +1080,7 @@ button, input { font: inherit; color: inherit; }
 .p-tier-rack {
   position: relative; z-index: 4;
   display: flex; flex-direction: column; gap: 3px;
-  padding: 10px 12px;
+  padding: 7px 12px;
 }
 .p-tier-row {
   display: flex; align-items: center; gap: 4px; height: 18px;
@@ -1022,6 +1126,14 @@ button, input { font: inherit; color: inherit; }
 .p-radio-needle { transform-origin: 160px 104px; transition: transform 0.3s ease; }
 .card-retro70:hover .p-radio-needle { transform: rotate(12deg); }
 
+/* 35mm Camera Aperture Iris Hover (Framed) */
+.p-framed-aperture { transform-origin: 218px 65px; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.card-framed:hover .p-framed-aperture { transform: rotate(30deg) scale(1.04); }
+
+/* Shibuya Velvet KTV Spinning Vinyl Hover (Karaoke) */
+.p-kar-disc { transform-origin: 120px 61px; transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.card-karaoke:hover .p-kar-disc { transform: translateX(10px) rotate(42deg); }
+
 /* ── Open-Source Arena Section ── */
 .hub-arena { margin-top: 46px; }
 .hub-arena-head {
@@ -1055,7 +1167,7 @@ button, input { font: inherit; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
   .p-onair i { animation: none; }
-  .g-card, .p-postit, .p-pc, .p-uno, .p-vinyl-disc, .p-radar-sweep, .p-radio-needle { transition: none; }
+  .g-card, .p-postit, .p-pc, .p-uno, .p-vinyl-disc, .p-radar-sweep, .p-radio-needle, .p-framed-aperture, .p-kar-disc { transition: none; }
 }
 `;
 
@@ -1070,18 +1182,136 @@ export const GAMES_HUB_CLIENT_SCRIPT = String.raw`(function () {
     tTimer = setTimeout(function () { toastEl.classList.remove('on'); }, 2400);
   }
 
-  // Filter tabs
+  // Smart client search + filter tabs (handles RU<->EN keyboard layout flip, translit, synonyms, 1-char typo)
   var cards = Array.prototype.slice.call(document.querySelectorAll('#hubCards .g-card'));
+  var arenaCards = Array.prototype.slice.call(document.querySelectorAll('#arenaCards .g-card'));
+  var activeFilter = 'all';
+  var searchInp = document.getElementById('hubSearchInput');
+  var searchClr = document.getElementById('hubSearchClear');
+  var hubGrid = document.getElementById('hubCards');
+  var EN_LAY = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
+  var RU_LAY = "йцукенгшщзхъфывапролджэячсмитьбю";
+  function flipLayout(s) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      var ei = EN_LAY.indexOf(ch);
+      if (ei >= 0) { out += RU_LAY.charAt(ei); continue; }
+      var ri = RU_LAY.indexOf(ch);
+      if (ri >= 0) { out += EN_LAY.charAt(ri); continue; }
+      out += ch;
+    }
+    return out;
+  }
+  var TR_RU = { 'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'h','ц':'c','ч':'ch','ш':'sh','щ':'sh','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya' };
+  function toLat(s) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i);
+      out += (TR_RU[c] !== undefined ? TR_RU[c] : c);
+    }
+    return out;
+  }
+  function normSearch(s) {
+    return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function editDist1(a, b) {
+    if (a === b) return 0;
+    var la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 1) return 2;
+    var i = 0, j = 0, d = 0;
+    while (i < la && j < lb) {
+      if (a.charCodeAt(i) === b.charCodeAt(j)) { i++; j++; continue; }
+      d++;
+      if (d > 1) return 2;
+      if (la > lb) i++; else if (lb > la) j++; else { i++; j++; }
+    }
+    if (i < la || j < lb) d++;
+    return d;
+  }
+  function cardMatchesQuery(hayNorm, hayLat, rawQ) {
+    if (!rawQ) return true;
+    var variants = [normSearch(rawQ)];
+    var fl = normSearch(flipLayout(rawQ.toLowerCase()));
+    if (fl && variants.indexOf(fl) === -1) variants.push(fl);
+    var hayWords = hayNorm.split(' ').concat(hayLat.split(' '));
+    for (var v = 0; v < variants.length; v++) {
+      var qv = variants[v];
+      if (!qv) continue;
+      var qLat = toLat(qv);
+      if (hayNorm.indexOf(qv) !== -1 || (qLat.length >= 2 && hayLat.indexOf(qLat) !== -1)) return true;
+      var toks = qv.split(' ').filter(Boolean);
+      if (toks.length === 0) continue;
+      var allOk = true;
+      for (var t = 0; t < toks.length; t++) {
+        var tk = toks[t];
+        var tkLat = toLat(tk);
+        var hit = hayNorm.indexOf(tk) !== -1 || (tkLat.length >= 2 && hayLat.indexOf(tkLat) !== -1);
+        if (!hit && tk.length >= 4) {
+          for (var w = 0; w < hayWords.length; w++) {
+            var hw = hayWords[w];
+            if (hw.length >= 4 && (editDist1(tk, hw) <= 1 || editDist1(tkLat, hw) <= 1)) { hit = true; break; }
+          }
+        }
+        if (!hit) { allOk = false; break; }
+      }
+      if (allOk) return true;
+    }
+    return false;
+  }
+  function prepCardIndex(list) {
+    list.forEach(function (c) {
+      var txt = (c.getAttribute('data-search') || '') + ' ' + (c.textContent || '');
+      var n = normSearch(txt);
+      c._hNorm = n;
+      c._hLat = toLat(n);
+    });
+  }
+  prepCardIndex(cards);
+  prepCardIndex(arenaCards);
+  function applyHubFilters() {
+    var q = searchInp ? searchInp.value.trim() : '';
+    if (searchClr) searchClr.classList.toggle('on', q.length > 0);
+    var visCount = 0;
+    cards.forEach(function (c) {
+      var tags = c.getAttribute('data-tags') || '';
+      var tabOk = q.length > 0 || activeFilter === 'all' || tags.indexOf(activeFilter) !== -1;
+      var qOk = cardMatchesQuery(c._hNorm || '', c._hLat || '', q);
+      var show = tabOk && qOk;
+      c.classList.toggle('hidden', !show);
+      if (show) visCount++;
+    });
+    var arenaVis = 0;
+    arenaCards.forEach(function (c) {
+      var qOk = cardMatchesQuery(c._hNorm || '', c._hLat || '', q);
+      c.classList.toggle('hidden', !qOk);
+      if (qOk) arenaVis++;
+    });
+    var emptyEl = document.getElementById('hubSearchEmpty');
+    if (visCount === 0 && arenaVis === 0 && q) {
+      if (!emptyEl && hubGrid) {
+        emptyEl = document.createElement('div');
+        emptyEl.id = 'hubSearchEmpty';
+        emptyEl.className = 'hub-search-empty';
+        hubGrid.appendChild(emptyEl);
+      }
+      if (emptyEl) emptyEl.textContent = 'По запросу «' + q + '» игр не найдено. Попробуй сбросить поиск.';
+    } else if (emptyEl) {
+      emptyEl.remove();
+    }
+  }
   document.querySelectorAll('[data-hub-filter]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       document.querySelectorAll('[data-hub-filter]').forEach(function (b) { b.classList.remove('active'); });
       btn.classList.add('active');
-      var f = btn.getAttribute('data-hub-filter');
-      cards.forEach(function (c) {
-        var tags = c.getAttribute('data-tags') || '';
-        c.classList.toggle('hidden', f !== 'all' && tags.indexOf(f) === -1);
-      });
+      activeFilter = btn.getAttribute('data-hub-filter') || 'all';
+      applyHubFilters();
     });
+  });
+  if (searchInp) searchInp.addEventListener('input', applyHubFilters);
+  if (searchClr) searchClr.addEventListener('click', function () {
+    if (searchInp) { searchInp.value = ''; searchInp.focus(); }
+    applyHubFilters();
   });
 
   // Universal join by room code or pasted invite link
@@ -1112,6 +1342,7 @@ export const GAMES_HUB_CLIENT_SCRIPT = String.raw`(function () {
     PKR: '/games/poker/room/',
     MON: '/games/monopoly/room/',
     KAR: '/games/karaoke/room/',
+    FRM: '/games/framed/room/',
     KRL: '/krillion/room/',
   };
   var codeInp = document.getElementById('hubCodeInput');
@@ -1178,6 +1409,7 @@ export const GAMES_HUB_CLIENT_SCRIPT = String.raw`(function () {
 `;
 
 const GAME_FILTER_TAGS: Record<string, string> = {
+  framed: 'viral quiz fun',
   karaoke: 'viral quiz fun voice',
   dub: 'viral fun voice creative',
   meme: 'viral fun creative',
@@ -1221,6 +1453,7 @@ const CARD_MATERIAL_CLASS: Record<string, string> = {
   alias: 'card-cork card-alias',
   wavelength: 'card-retro70',
   dub: 'card-cinema',
+  framed: 'card-framed',
   meme: 'card-pop',
   bluff: 'card-pop card-pop-pink',
   quiz: 'card-pop card-pop-gold',
@@ -1232,14 +1465,14 @@ const CARD_MATERIAL_CLASS: Record<string, string> = {
   mafia: 'card-velvet',
   sigame: 'card-studio',
   music: 'card-vinyl',
-  karaoke: 'card-vinyl',
+  karaoke: 'card-karaoke',
   tierlist: 'card-studio card-tierlist',
   imposter: 'card-studio card-imposter',
   avalon: 'card-stone',
   craft: 'card-voxel',
 };
 
-/** Индивидуальные SVG/CSS обложки-постеры для каждой из 27 игр. */
+/** Индивидуальные SVG/CSS обложки-постеры для каждой из 29 игр. */
 const GAME_POSTER_ART: Record<string, string> = {
   krillion: `
     <svg class="g-poster-svg" viewBox="0 0 320 122" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -1475,6 +1708,96 @@ const GAME_POSTER_ART: Record<string, string> = {
       </g>
     </svg>`,
 
+  framed: `
+    <svg class="g-poster-svg" viewBox="0 0 320 122" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="frm-bg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#13101a"/>
+          <stop offset="0.55" stop-color="#09080c"/>
+          <stop offset="1" stop-color="#060508"/>
+        </linearGradient>
+        <linearGradient id="frm-beam" x1="0.4" y1="0" x2="0.6" y2="1">
+          <stop offset="0" stop-color="#fbbf24" stop-opacity="0.22"/>
+          <stop offset="0.55" stop-color="#f59e0b" stop-opacity="0.06"/>
+          <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="frm-scene" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#1a121b"/>
+          <stop offset="0.48" stop-color="#45191a"/>
+          <stop offset="0.78" stop-color="#b45309"/>
+          <stop offset="1" stop-color="#140c10"/>
+        </linearGradient>
+        <radialGradient id="frm-lens" cx="42%" cy="38%" r="58%">
+          <stop offset="0" stop-color="#fbbf24" stop-opacity="0.42"/>
+          <stop offset="0.52" stop-color="#b45309" stop-opacity="0.16"/>
+          <stop offset="1" stop-color="#08070a" stop-opacity="0.92"/>
+        </radialGradient>
+        <clipPath id="frm-iris-clip">
+          <circle cx="218" cy="65" r="22"/>
+        </clipPath>
+      </defs>
+      <rect width="320" height="122" fill="url(#frm-bg)"/>
+      <polygon points="88,13 134,13 212,109 22,109" fill="url(#frm-beam)"/>
+      <!-- Top & bottom 35mm filmstrip sprocket rails -->
+      <rect x="0" y="0" width="320" height="13" fill="#060508"/>
+      <rect x="0" y="109" width="320" height="13" fill="#060508"/>
+      <line x1="0" y1="13" x2="320" y2="13" stroke="#f59e0b" stroke-opacity="0.34" stroke-width="1"/>
+      <line x1="0" y1="109" x2="320" y2="109" stroke="#f59e0b" stroke-opacity="0.34" stroke-width="1"/>
+      <g fill="#1c1824" stroke="#f59e0b" stroke-opacity="0.32" stroke-width="0.9">
+        <rect x="10" y="3" width="11" height="7" rx="1.6"/><rect x="34" y="3" width="11" height="7" rx="1.6"/>
+        <rect x="58" y="3" width="11" height="7" rx="1.6"/><rect x="82" y="3" width="11" height="7" rx="1.6"/>
+        <rect x="106" y="3" width="11" height="7" rx="1.6"/><rect x="130" y="3" width="11" height="7" rx="1.6"/>
+        <rect x="154" y="3" width="11" height="7" rx="1.6"/><rect x="178" y="3" width="11" height="7" rx="1.6"/>
+        <rect x="202" y="3" width="11" height="7" rx="1.6"/><rect x="226" y="3" width="11" height="7" rx="1.6"/>
+        <rect x="250" y="3" width="11" height="7" rx="1.6"/><rect x="274" y="3" width="11" height="7" rx="1.6"/>
+        <rect x="298" y="3" width="11" height="7" rx="1.6"/>
+        <rect x="10" y="112" width="11" height="7" rx="1.6"/><rect x="34" y="112" width="11" height="7" rx="1.6"/>
+        <rect x="58" y="112" width="11" height="7" rx="1.6"/><rect x="82" y="112" width="11" height="7" rx="1.6"/>
+        <rect x="106" y="112" width="11" height="7" rx="1.6"/><rect x="130" y="112" width="11" height="7" rx="1.6"/>
+        <rect x="154" y="112" width="11" height="7" rx="1.6"/><rect x="178" y="112" width="11" height="7" rx="1.6"/>
+        <rect x="202" y="112" width="11" height="7" rx="1.6"/><rect x="226" y="112" width="11" height="7" rx="1.6"/>
+        <rect x="250" y="112" width="11" height="7" rx="1.6"/><rect x="274" y="112" width="11" height="7" rx="1.6"/>
+        <rect x="298" y="112" width="11" height="7" rx="1.6"/>
+      </g>
+      <!-- Golden 2.39:1 widescreen cinema frame -->
+      <rect x="18" y="22" width="152" height="78" rx="4" fill="url(#frm-scene)" stroke="#f59e0b" stroke-width="1.8"/>
+      <!-- Cinematic widescreen letterbox & horizon silhouette -->
+      <rect x="19" y="23" width="150" height="10" fill="#08070a" fill-opacity="0.88"/>
+      <rect x="19" y="89" width="150" height="10" fill="#08070a" fill-opacity="0.88"/>
+      <circle cx="114" cy="59" r="14" fill="#fbbf24" fill-opacity="0.82"/>
+      <circle cx="114" cy="59" r="22" fill="#f59e0b" fill-opacity="0.22"/>
+      <path d="M19 89 V74 L42 63 L64 73 L92 56 L116 69 L142 59 L169 72 V89 Z" fill="#0b080e"/>
+      <path d="M19 89 V80 H36 V69 H47 V80 H59 V72 H68 V80 H130 V70 H141 V80 H169 V89 Z" fill="#070509" fill-opacity="0.92"/>
+      <!-- Optical crop L-brackets & center frame mark -->
+      <g stroke="#fbbf24" stroke-width="1.5" fill="none">
+        <path d="M24 38 V35 H29 M164 38 V35 H159 M24 84 V87 H29 M164 84 V87 H159"/>
+      </g>
+      <path d="M90 61 H98 M94 57 V65" stroke="#faf6ee" stroke-opacity="0.45" stroke-width="1"/>
+      <circle cx="26" cy="28" r="2.2" fill="#dc2626"/>
+      <text x="33" y="30.5" fill="#faf6ee" font-family="JetBrains Mono, monospace" font-size="6.8" font-weight="800" letter-spacing="0.8">FRAME 01/06</text>
+      <text x="163" y="30.5" text-anchor="end" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="800">2.39:1</text>
+      <text x="24" y="96.5" fill="#9e98a6" font-family="JetBrains Mono, monospace" font-size="6.4" font-weight="700" letter-spacing="0.9">KODAK 5219 · 35MM</text>
+      <!-- Mechanical 6-blade camera shutter aperture iris -->
+      <g class="p-framed-aperture">
+        <circle cx="218" cy="65" r="30" fill="#0d0b12" stroke="#f59e0b" stroke-opacity="0.58" stroke-width="1.6"/>
+        <circle cx="218" cy="65" r="26.5" fill="none" stroke="#faf6ee" stroke-opacity="0.22" stroke-width="1.2" stroke-dasharray="3 4"/>
+        <circle cx="218" cy="65" r="22" fill="url(#frm-lens)" stroke="#fbbf24" stroke-width="1.4"/>
+        <g clip-path="url(#frm-iris-clip)" stroke="#f59e0b" stroke-opacity="0.72" stroke-width="1.2">
+          <line x1="211" y1="53" x2="244" y2="53"/>
+          <line x1="225" y1="53" x2="242" y2="82"/>
+          <line x1="232" y1="65" x2="216" y2="93"/>
+          <line x1="225" y1="77" x2="192" y2="77"/>
+          <line x1="211" y1="77" x2="194" y2="48"/>
+          <line x1="204" y1="65" x2="220" y2="37"/>
+        </g>
+        <polygon points="211,53 225,53 232,65 225,77 211,77 204,65" fill="#08070a" fill-opacity="0.78" stroke="#fbbf24" stroke-width="1.1"/>
+        <circle cx="215" cy="62" r="2.2" fill="#faf6ee" fill-opacity="0.78"/>
+        <circle cx="222" cy="69" r="1.1" fill="#fbbf24" fill-opacity="0.65"/>
+        <circle cx="218" cy="35" r="2.2" fill="#dc2626"/>
+      </g>
+      <text x="260" y="96" fill="#fbbf24" fill-opacity="0.72" font-family="JetBrains Mono, monospace" font-size="7.5" font-weight="800" letter-spacing="1.1">IMAX</text>
+    </svg>`,
+
   meme: `
     <svg class="g-poster-svg" viewBox="0 0 320 122" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
@@ -1669,14 +1992,72 @@ const GAME_POSTER_ART: Record<string, string> = {
     </div>`,
 
   karaoke: `
-    <div style="display:flex;align-items:center;justify-content:center;gap:14px;width:100%;height:100%;background:radial-gradient(circle at 30% 30%,rgba(236,72,153,0.34),transparent 62%),radial-gradient(circle at 75% 70%,rgba(34,211,238,0.28),transparent 60%),#130524">
-      <div style="font-size:38px;filter:drop-shadow(0 0 14px rgba(236,72,153,0.75))">🎤</div>
-      <div style="display:flex;flex-direction:column;gap:4px;text-align:left">
-        <span style="font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:800;padding:2px 7px;border-radius:999px;background:linear-gradient(90deg,#ec4899,#22d3ee);color:#090414;width:fit-content">KTV · МИНУС / ПЛЮС</span>
-        <span style="font-family:'Unbounded',sans-serif;font-size:12px;font-weight:800;color:#fff;text-shadow:0 0 12px rgba(236,72,153,0.6)">ПОЁМ ПО РОЛЯМ</span>
-        <span style="font-family:'JetBrains Mono',monospace;font-size:9.5px;color:#67e8f9">LRCLIB · WebRTC LIVE</span>
-      </div>
-    </div>`,
+    <svg class="g-poster-svg" viewBox="0 0 320 122" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="kar-velvet" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#171021"/>
+          <stop offset="0.55" stop-color="#0e0a14"/>
+          <stop offset="1" stop-color="#09070d"/>
+        </linearGradient>
+        <radialGradient id="kar-glow-brass" cx="38%" cy="48%" r="54%">
+          <stop offset="0" stop-color="#f0c674" stop-opacity="0.18"/>
+          <stop offset="1" stop-color="#0d0a11" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="kar-glow-ruby" cx="78%" cy="32%" r="48%">
+          <stop offset="0" stop-color="#e11d48" stop-opacity="0.22"/>
+          <stop offset="1" stop-color="#0d0a11" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="kar-brass" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f9dfa1"/>
+          <stop offset="0.55" stop-color="#d8a852"/>
+          <stop offset="1" stop-color="#8c6324"/>
+        </linearGradient>
+      </defs>
+      <rect width="320" height="122" fill="url(#kar-velvet)"/>
+      <rect width="320" height="122" fill="url(#kar-glow-brass)"/>
+      <rect width="320" height="122" fill="url(#kar-glow-ruby)"/>
+      <!-- Subtle lounge pinstripe lines -->
+      <line x1="0" y1="108" x2="320" y2="108" stroke="#f0c674" stroke-opacity="0.16" stroke-width="1"/>
+      <!-- Spinning Vinyl Record peeking from sleeve -->
+      <g class="p-kar-disc">
+        <circle cx="120" cy="61" r="41" fill="#0b0810" stroke="#2c2436" stroke-width="1.6"/>
+        <circle cx="120" cy="61" r="34" fill="none" stroke="#f0c674" stroke-opacity="0.16" stroke-width="1"/>
+        <circle cx="120" cy="61" r="27" fill="none" stroke="#faf6ef" stroke-opacity="0.10" stroke-width="1"/>
+        <circle cx="120" cy="61" r="20" fill="none" stroke="#f0c674" stroke-opacity="0.14" stroke-width="1"/>
+        <path d="M120 20 A41 41 0 0 1 154 38" fill="none" stroke="#faf6ef" stroke-opacity="0.18" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="120" cy="61" r="14" fill="url(#kar-brass)" stroke="#1b1424" stroke-width="1.4"/>
+        <circle cx="120" cy="61" r="3.4" fill="#0d0a11"/>
+      </g>
+      <!-- Shibuya Velvet Vinyl Sleeve -->
+      <rect x="18" y="16" width="88" height="88" rx="6" fill="#181222" stroke="#f0c674" stroke-opacity="0.58" stroke-width="1.4"/>
+      <rect x="23" y="21" width="78" height="78" rx="4" fill="none" stroke="#faf6ef" stroke-opacity="0.10" stroke-width="1"/>
+      <circle cx="31" cy="30" r="2.6" fill="#e11d48"/>
+      <text x="38" y="32.5" fill="#fda4af" font-family="JetBrains Mono, monospace" font-size="6.8" font-weight="800" letter-spacing="1.1">VIP KTV</text>
+      <text x="29" y="57" fill="#faf6ef" font-family="Unbounded, sans-serif" font-size="10.5" font-weight="800">SHIBUYA</text>
+      <text x="29" y="71" fill="#f0c674" font-family="Unbounded, sans-serif" font-size="9.5" font-weight="700">VELVET</text>
+      <line x1="29" y1="80" x2="92" y2="80" stroke="#f0c674" stroke-opacity="0.28" stroke-width="1"/>
+      <text x="29" y="91" fill="#a89eb0" font-family="JetBrains Mono, monospace" font-size="6.6" font-weight="700" letter-spacing="0.7">LRCLIB · LIVE</text>
+      <!-- Smoked Brass Studio Condenser Mic -->
+      <g transform="translate(182 22)">
+        <rect x="14" y="4" width="22" height="36" rx="11" fill="#1b1622" stroke="url(#kar-brass)" stroke-width="2"/>
+        <line x1="18" y1="14" x2="32" y2="14" stroke="#f0c674" stroke-opacity="0.68" stroke-width="1.4"/>
+        <line x1="18" y1="21" x2="32" y2="21" stroke="#f0c674" stroke-opacity="0.68" stroke-width="1.4"/>
+        <line x1="18" y1="28" x2="32" y2="28" stroke="#f0c674" stroke-opacity="0.68" stroke-width="1.4"/>
+        <path d="M7 28 a18 18 0 0 0 36 0" fill="none" stroke="url(#kar-brass)" stroke-width="2.1" stroke-linecap="round"/>
+        <line x1="25" y1="46" x2="25" y2="62" stroke="#f0c674" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="13" y1="62" x2="37" y2="62" stroke="#f0c674" stroke-width="2.4" stroke-linecap="round"/>
+      </g>
+      <!-- Acoustic equalizer bars -->
+      <g fill="#f0c674" fill-opacity="0.78">
+        <rect x="242" y="68" width="4" height="16" rx="2"/>
+        <rect x="250" y="56" width="4" height="28" rx="2" fill="#f43f5e"/>
+        <rect x="258" y="46" width="4" height="38" rx="2"/>
+        <rect x="266" y="60" width="4" height="24" rx="2" fill="#f43f5e"/>
+        <rect x="274" y="52" width="4" height="32" rx="2"/>
+        <rect x="282" y="64" width="4" height="20" rx="2" fill-opacity="0.55"/>
+      </g>
+      <text x="242" y="98" fill="#a89eb0" font-family="JetBrains Mono, monospace" font-size="7" font-weight="700" letter-spacing="0.9">WEBRTC VOCAL</text>
+    </svg>`,
   tierlist: `
     <div class="p-tier-rack">
       <div class="p-tier-row"><span class="p-tier-k" style="background:#ef4444">S</span><span class="p-tier-track"><span class="p-tier-chip" style="width:36px;background:#fca5a5"></span><span class="p-tier-chip" style="width:24px;background:#fde047"></span></span></div>
@@ -1835,7 +2216,7 @@ export const EMBEDDED_ARENA_GAMES: readonly EmbeddedArenaGame[] = [
     accent: '#f97316',
     accent2: '#ef4444',
     gradient: 'linear-gradient(135deg,#331407 0%,#350c12 100%)',
-    cta: '🔫 Играть внутри сайта',
+    cta: 'Играть внутри сайта',
   },
   {
     slug: 'classicube',
@@ -1848,7 +2229,7 @@ export const EMBEDDED_ARENA_GAMES: readonly EmbeddedArenaGame[] = [
     accent: '#84cc16',
     accent2: '#10b981',
     gradient: 'linear-gradient(135deg,#152e09 0%,#072b21 100%)',
-    cta: '🧱 Играть внутри сайта',
+    cta: 'Играть внутри сайта',
   },
   {
     slug: 'mk48',
@@ -1861,7 +2242,7 @@ export const EMBEDDED_ARENA_GAMES: readonly EmbeddedArenaGame[] = [
     accent: '#38bdf8',
     accent2: '#6366f1',
     gradient: 'linear-gradient(135deg,#07243b 0%,#181744 100%)',
-    cta: '🚢 Играть внутри сайта',
+    cta: 'Играть внутри сайта',
   },
   {
     slug: 'kiomet',
@@ -1874,7 +2255,7 @@ export const EMBEDDED_ARENA_GAMES: readonly EmbeddedArenaGame[] = [
     accent: '#a855f7',
     accent2: '#ec4899',
     gradient: 'linear-gradient(135deg,#250d3f 0%,#350b24 100%)',
-    cta: '⚔️ Играть внутри сайта',
+    cta: 'Играть внутри сайта',
   },
   {
     slug: 'freeciv',
@@ -1887,7 +2268,7 @@ export const EMBEDDED_ARENA_GAMES: readonly EmbeddedArenaGame[] = [
     accent: '#facc15',
     accent2: '#f97316',
     gradient: 'linear-gradient(135deg,#302205 0%,#341406 100%)',
-    cta: '🏛️ Играть внутри сайта',
+    cta: 'Играть внутри сайта',
   },
 ];
 
@@ -1921,13 +2302,13 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050812;colo
 <body>
 <header class="ar-top">
   <div class="ar-l">
-    <a class="ar-btn" href="/games">← Все игры</a>
-    <span class="ar-title"><span>${game.emoji}</span><span>${escape(game.title)}</span></span>
+    <a class="ar-btn" href="/games">${HUB_SVG.arrowLeft}<span>Все игры</span></a>
+    <span class="ar-title">${HUB_SVG.gamepad}<span>${escape(game.title)}</span></span>
     <span class="ar-badge">${escape(game.badge)}</span>
   </div>
   <div class="ar-r">
-    <button type="button" class="ar-btn" id="arCopyBtn">🔗 Позвать друга</button>
-    <button type="button" class="ar-btn" id="arFsBtn">⛶ Полный экран</button>
+    <button type="button" class="ar-btn" id="arCopyBtn">${HUB_SVG.link}<span>Позвать друга</span></button>
+    <button type="button" class="ar-btn" id="arFsBtn">${HUB_SVG.maximize}<span>Полный экран</span></button>
   </div>
 </header>
 <main class="ar-frame-wrap" id="arWrap">
@@ -1945,10 +2326,11 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050812;colo
   }
   var cp = document.getElementById('arCopyBtn');
   if (cp) {
+    var cpLabel = cp.querySelector('span');
     cp.addEventListener('click', function(){
       if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(function(){});
-      cp.textContent = '✓ Ссылка скопирована';
-      setTimeout(function(){ cp.textContent = '🔗 Позвать друга'; }, 1800);
+      if (cpLabel) cpLabel.textContent = 'Ссылка скопирована';
+      setTimeout(function(){ if (cpLabel) cpLabel.textContent = 'Позвать друга'; }, 1800);
     });
   }
 })();
@@ -1976,17 +2358,17 @@ export function renderGamesHubPage(options?: { publicBaseUrl?: string | null }):
     const isDirect = g.id === 'krillion' || g.id === 'craft';
     const ctaBtn =
       g.id === 'krillion'
-        ? `<a class="g-btn" href="/krillion">🦐 Нырнуть в Krillion →</a>`
+        ? `<a class="g-btn" href="/krillion"><span>Нырнуть в Krillion</span>${HUB_SVG.arrowRight}</a>`
         : g.id === 'craft'
-          ? `<a class="g-btn" href="/games/craft">⛏️ Войти в 3D-мир 24/7 →</a>`
-          : `<button type="button" class="g-btn" data-create-game="${escape(g.id)}">⚡ Создать комнату</button>`;
+          ? `<a class="g-btn" href="/games/craft"><span>Войти в 3D-мир 24/7</span>${HUB_SVG.arrowRight}</a>`
+          : `<button type="button" class="g-btn" data-create-game="${escape(g.id)}">${HUB_SVG.plus}<span>Создать комнату</span></button>`;
     const secBtn = isDirect
       ? ''
       : `<a class="g-btn-sec" href="${escape(g.href)}">Открыть</a>`;
     const matCls = CARD_MATERIAL_CLASS[g.id] ?? 'card-studio';
     const posterArt = GAME_POSTER_ART[g.id] ?? '';
 
-    return `<article class="g-card ${matCls}" data-tags="${GAME_FILTER_TAGS[g.id] ?? 'all'}" style="--ac:${g.accent};--ac2:${g.accent2}">
+    return `<article class="g-card ${matCls}" data-tags="${GAME_FILTER_TAGS[g.id] ?? 'all'}" data-search="${escape(`${g.id} ${g.title} ${g.subtitle} ${g.badge} ${g.tagline}`)}" style="--ac:${g.accent};--ac2:${g.accent2}">
       <div class="g-poster">
         ${posterArt}
         <div class="g-poster-badges">
@@ -2002,8 +2384,8 @@ export function renderGamesHubPage(options?: { publicBaseUrl?: string | null }):
         </div>
         <div class="g-foot">
           <div class="g-meta">
-            <span class="g-pill">👥 ${escape(g.players)}</span>
-            <span class="g-pill">⏱ ${escape(g.duration)}</span>
+            <span class="g-pill">${HUB_SVG.users}<span>${escape(g.players)}</span></span>
+            <span class="g-pill">${HUB_SVG.clock}<span>${escape(g.duration)}</span></span>
           </div>
           <div class="g-actions">${ctaBtn}${secBtn}</div>
         </div>
@@ -2025,7 +2407,7 @@ export function renderGamesHubPage(options?: { publicBaseUrl?: string | null }):
           <div class="g-sub">${escape(g.subtitle)}</div>
           <p class="g-desc">${escape(g.desc)}</p>
         </div>
-        <div class="g-actions"><a class="g-btn" href="/games/arena/${escape(g.slug)}">${escape(g.cta)}</a></div>
+        <div class="g-actions"><a class="g-btn" href="/games/arena/${escape(g.slug)}">${HUB_SVG.play}<span>${escape(g.cta)}</span></a></div>
       </div>
     </article>`,
   ).join('\n');
@@ -2038,7 +2420,7 @@ export function renderGamesHubPage(options?: { publicBaseUrl?: string | null }):
 <meta name="color-scheme" content="dark">
 <title>Игровой клуб — ${totalGames} мультиплеерных игр по ссылке (SIGame, Codenames, Бункер, Мафия, UNO, Дурак, GigaCraft 3D)</title>
 <meta name="description" content="${totalGames} бесплатных мультиплеерных игр для компании в Discord по одной ссылке — без регистрации и скачивания.">
-<meta property="og:title" content="🎮 Игровой клуб сервера — ${totalGames} игр по одной ссылке">
+<meta property="og:title" content="Игровой клуб сервера — ${totalGames} игр + ${EMBEDDED_ARENA_GAMES.length} арена">
 <meta property="og:description" content="Своя Игра (.siq), Угадай мелодию, Кодовые имена, Бункер, Мафия, Авалон, Шпион, UNO, Дурак, Сломанный телефон, Бомба, Крокодил, Krillion и 3D-мир GigaCraft!">
 ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/games`)}">` : ''}
 <meta name="theme-color" content="#080b14">
@@ -2051,46 +2433,53 @@ ${FONT_LINKS}
 <div class="hub-grid-fx" aria-hidden="true"></div>
 
 <header class="hub-top">
-  <a class="hub-brand" href="/games">
-    <span class="hub-brand-dot">🎮</span>
-    <span>ИГРОВОЙ КЛУБ</span>
-  </a>
+  <div class="hub-top-l">
+    <a class="hub-chip hub-back" href="/">${HUB_SVG.arrowLeft}<span>Главная</span></a>
+    <a class="hub-brand" href="/games">
+      <span class="hub-brand-dot" aria-hidden="true">${HUB_SVG.gamepad}</span>
+      <span>ИГРОВОЙ КЛУБ</span>
+    </a>
+  </div>
   <nav class="hub-nav">
-    <a class="hub-chip" href="/worlds">← Миры</a>
-    <a class="hub-chip" href="/arcade" style="border-color:rgba(244,63,94,0.55);background:rgba(244,63,94,0.14)">🕹️ Аркада (314)</a>
-    <a class="hub-chip" href="/studio" style="border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.14)">🎬 GigaStudio</a>
-    <a class="hub-chip" href="/krillion">🦐 Krillion</a>
-    <a class="hub-chip" href="/apps">⬇ Софт</a>
-    <a class="hub-chip" href="/hall">Зал славы</a>
+    <a class="hub-chip" href="/arcade">${HUB_SVG.joystick}<span>Аркада</span></a>
+    <a class="hub-chip" href="/studio">${HUB_SVG.clapper}<span>Студия</span></a>
+    <a class="hub-chip" href="/apps">${HUB_SVG.download}<span>Софт</span></a>
   </nav>
 </header>
 
 <main class="hub-wrap">
   <section class="hub-hero">
     <div class="hub-hero-main">
-      <span class="hub-eyebrow">⚡ ${totalAll} ${cartridgeLabel} · БЕЗ РЕГИСТРАЦИИ · МГНОВЕННО В БРАУЗЕРЕ</span>
+      <span class="hub-eyebrow">${HUB_SVG.layers}<span>${totalGames} ИГР + ${EMBEDDED_ARENA_GAMES.length} АРЕНА = ${totalAll} ${cartridgeLabel} · БЕЗ РЕГИСТРАЦИИ</span></span>
       <h1>Выбирай картридж — <span>играй в один клик</span></h1>
       <p>Создай комнату, кинь ссылку в Discord — и запускайте с ПК или телефона прямо сейчас.</p>
     </div>
     <div class="hub-stats-pill">
-      <span><b>${totalGames}</b> парти-игр</span>
-      <span><b>${EMBEDDED_ARENA_GAMES.length}</b> arena-хита</span>
-      <span><b>0 ₽</b> · без скачивания</span>
+      <span><b>${totalGames}</b> игр</span>
+      <span class="hub-stats-op" aria-hidden="true">+</span>
+      <span><b>${EMBEDDED_ARENA_GAMES.length}</b> арена</span>
+      <span class="hub-stats-op" aria-hidden="true">=</span>
+      <span><b>${totalAll}</b> всего</span>
     </div>
   </section>
 
   <section class="hub-toolbar">
     <div class="hub-join">
-      <input id="hubCodeInput" placeholder="Код комнаты (BNK-..., SIG-..., UNO-...) или ссылка" autocomplete="off">
-      <button type="button" id="hubCodeBtn">Войти →</button>
+      <input id="hubCodeInput" placeholder="Код комнаты или ссылка…" autocomplete="off">
+      <button type="button" id="hubCodeBtn"><span>Войти</span>${HUB_SVG.arrowRight}</button>
+    </div>
+    <div class="hub-search">
+      <span class="hub-search-ico">${HUB_SVG.search}</span>
+      <input id="hubSearchInput" type="search" placeholder="Найти игру…" autocomplete="off" aria-label="Поиск по играм">
+      <button type="button" class="hub-search-clr" id="hubSearchClear" title="Очистить" aria-label="Очистить">${HUB_SVG.close}</button>
     </div>
     <div class="hub-tabs">
-      <button type="button" class="hub-tab active" data-hub-filter="all">Все (${totalGames})</button>
-      <button type="button" class="hub-tab" data-hub-filter="viral">🔥 Хиты</button>
-      <button type="button" class="hub-tab" data-hub-filter="social">🗣️ Роли и голос</button>
-      <button type="button" class="hub-tab" data-hub-filter="quiz">🧠 Квизы и музыка</button>
-      <button type="button" class="hub-tab" data-hub-filter="cards">🃏 Карты и 1v1</button>
-      <button type="button" class="hub-tab" data-hub-filter="fun">🎨 Угар и 3D</button>
+      <button type="button" class="hub-tab active" data-hub-filter="all">${HUB_SVG.grid}<span>Все (${totalGames})</span></button>
+      <button type="button" class="hub-tab" data-hub-filter="viral">${HUB_SVG.flame}<span>Хиты</span></button>
+      <button type="button" class="hub-tab" data-hub-filter="social">${HUB_SVG.mic}<span>Роли и голос</span></button>
+      <button type="button" class="hub-tab" data-hub-filter="quiz">${HUB_SVG.sparkles}<span>Квизы и музыка</span></button>
+      <button type="button" class="hub-tab" data-hub-filter="cards">${HUB_SVG.cards}<span>Карты и 1v1</span></button>
+      <button type="button" class="hub-tab" data-hub-filter="fun">${HUB_SVG.palette}<span>Угар и 3D</span></button>
     </div>
   </section>
 
@@ -2101,7 +2490,7 @@ ${FONT_LINKS}
   <section class="hub-arena">
     <div class="hub-arena-head">
       <div>
-        <span class="hub-eyebrow">🌐 OPEN-SOURCE АРЕНА · ВНУТРИ НАШЕГО САЙТА · 0 МБ RAM</span>
+        <span class="hub-eyebrow">${HUB_SVG.globe}<span>OPEN-SOURCE АРЕНА · ${EMBEDDED_ARENA_GAMES.length} ХИТОВ ВНУТРИ САЙТА</span></span>
         <h2>Крупные открытые браузерные хиты</h2>
         <p>Запускаются прямо внутри сайта без перехода на сторонние страницы и без установки.</p>
       </div>

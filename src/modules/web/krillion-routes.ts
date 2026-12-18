@@ -41,6 +41,7 @@ interface StoredRun {
   bracketId: string;
   bracketTitle: string;
   streak: number;
+  durationMs: number;
   createdAtMs: number;
 }
 
@@ -102,6 +103,8 @@ const REACT_ROOM_BODY = z.object({
 });
 
 const HEARTBEAT_MS = 20_000;
+const DB_RETRY_COOLDOWN_MS = 30_000;
+const DAILY_DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function registerKrillionRoutes(
   server: FastifyInstance,
@@ -110,14 +113,22 @@ export function registerKrillionRoutes(
   const db = options.db;
   const guildId = options.guildId ?? 'default';
 
-  // In-memory store serves as fast cache & seamless fallback if DB is absent or migration pending
+  // In-memory store serves as fast cache & seamless fallback if DB is absent or temporarily unreachable
   const memAnswerCounts = new Map<string, Map<string, number>>();
   const memRuns: StoredRun[] = [];
-  let dbUnavailable = !db;
+  let dbRetryAfterMs = 0;
+
+  function canQueryDb(): boolean {
+    return Boolean(db) && Date.now() >= dbRetryAfterMs;
+  }
+
+  function markDbCooldown(): void {
+    dbRetryAfterMs = Date.now() + DB_RETRY_COOLDOWN_MS;
+  }
 
   async function getLiveCounts(promptId: string): Promise<ReadonlyMap<string, number>> {
     const local = memAnswerCounts.get(promptId);
-    if (dbUnavailable || !db) return local ?? new Map();
+    if (!canQueryDb() || !db) return local ?? new Map();
     try {
       const rows = await db
         .select({
@@ -131,7 +142,7 @@ export function registerKrillionRoutes(
       memAnswerCounts.set(promptId, merged);
       return merged;
     } catch {
-      dbUnavailable = true;
+      markDbCooldown();
       return local ?? new Map();
     }
   }
@@ -146,7 +157,7 @@ export function registerKrillionRoutes(
     }
     map.set(norm, (map.get(norm) ?? 0) + 1);
 
-    if (dbUnavailable || !db) return;
+    if (!canQueryDb() || !db) return;
     try {
       await db
         .insert(krillionAnswerStats)
@@ -169,14 +180,14 @@ export function registerKrillionRoutes(
           },
         });
     } catch {
-      dbUnavailable = true;
+      markDbCooldown();
     }
   }
 
   async function saveRun(run: StoredRun, answersJson: unknown[]): Promise<void> {
     memRuns.unshift(run);
     if (memRuns.length > 500) memRuns.length = 500;
-    if (dbUnavailable || !db) return;
+    if (!canQueryDb() || !db) return;
     try {
       await db.insert(krillionRuns).values({
         guildId,
@@ -190,15 +201,15 @@ export function registerKrillionRoutes(
         bracketId: run.bracketId,
         streak: run.streak,
         answersJson,
-        durationMs: 0,
+        durationMs: run.durationMs,
       });
     } catch {
-      dbUnavailable = true;
+      markDbCooldown();
     }
   }
 
   async function countDailyPlayers(dayKey: string): Promise<number> {
-    if (!dbUnavailable && db) {
+    if (canQueryDb() && db) {
       try {
         const res = await db
           .select({ c: sql<number>`count(distinct ${krillionRuns.playerId})::int` })
@@ -212,14 +223,14 @@ export function registerKrillionRoutes(
           );
         return res[0]?.c ?? 0;
       } catch {
-        dbUnavailable = true;
+        markDbCooldown();
       }
     }
     return new Set(memRuns.filter((r) => r.dayKey === dayKey && r.mode === 'daily').map((r) => r.playerId)).size;
   }
 
   async function loadLeaderboard(scope: 'daily' | 'alltime', dayKey: string) {
-    if (!dbUnavailable && db) {
+    if (canQueryDb() && db) {
       try {
         const rows =
           scope === 'daily'
@@ -272,7 +283,7 @@ export function registerKrillionRoutes(
           bracketTitle: bracketForScore(r.totalPoints, r.rounds).title,
         }));
       } catch {
-        dbUnavailable = true;
+        markDbCooldown();
       }
     }
 
@@ -328,6 +339,7 @@ export function registerKrillionRoutes(
             bracketId: bracket.id,
             bracketTitle: bracket.title,
             streak: 1,
+            durationMs: 0,
             createdAtMs: Date.now(),
           },
           [],
@@ -446,11 +458,43 @@ export function registerKrillionRoutes(
       return reply.code(400).send({ error: 'Некорректные данные заныра.' });
     }
     const body = parsed.data;
+    const seenPromptIds = new Set<string>();
+    const uniqueAnswers: typeof body.answers = [];
+    for (const item of body.answers) {
+      if (seenPromptIds.has(item.promptId)) continue;
+      if (!KRILLION_PROMPTS_BY_ID.has(item.promptId)) {
+        return reply.code(400).send({ error: 'Неизвестный вопрос в результатах заныра.' });
+      }
+      seenPromptIds.add(item.promptId);
+      uniqueAnswers.push(item);
+    }
+    if (uniqueAnswers.length === 0) {
+      return reply.code(400).send({ error: 'Нет валидных ответов для сохранения.' });
+    }
+
+    if (body.mode === 'daily') {
+      if (!DAILY_DAY_KEY_RE.test(body.dayKey)) {
+        return reply.code(400).send({ error: 'Некорректная дата ежедневного заныра.' });
+      }
+      const expectedDaily = selectPromptsForRun({
+        pack: 'mix',
+        seed: `daily:${body.dayKey}`,
+        count: DEFAULT_ROUNDS,
+      });
+      const allowedDailyIds = new Set(expectedDaily.map((p) => p.id));
+      if (
+        uniqueAnswers.length > allowedDailyIds.size ||
+        uniqueAnswers.some((item) => !allowedDailyIds.has(item.promptId))
+      ) {
+        return reply.code(400).send({ error: 'Вопросы не соответствуют ежедневному заныру.' });
+      }
+    }
+
     // Server-authoritative re-evaluation prevents client score spoofing
     let totalPoints = 0;
     let totalDepth = 0;
     const verifiedAnswers: unknown[] = [];
-    for (const item of body.answers) {
+    for (const item of uniqueAnswers) {
       const liveCounts = await getLiveCounts(item.promptId);
       const ev = await evaluateKrillionAnswerSmart(item.promptId, item.rawInput, liveCounts);
       totalPoints += ev.points;
@@ -462,7 +506,7 @@ export function registerKrillionRoutes(
         depth: ev.depth,
       });
     }
-    const bracket = bracketForScore(totalPoints, body.answers.length);
+    const bracket = bracketForScore(totalPoints, uniqueAnswers.length);
     const cleanName = body.playerName.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 22) || 'Ныряльщик';
     await saveRun(
       {
@@ -472,10 +516,11 @@ export function registerKrillionRoutes(
         playerName: cleanName,
         totalPoints,
         totalDepth,
-        rounds: body.answers.length,
+        rounds: uniqueAnswers.length,
         bracketId: bracket.id,
         bracketTitle: bracket.title,
         streak: 1,
+        durationMs: body.durationMs,
         createdAtMs: Date.now(),
       },
       verifiedAnswers,
@@ -547,10 +592,11 @@ export function registerKrillionRoutes(
       });
 
       let closed = false;
+      let heartbeat: ReturnType<typeof setInterval> | null = null;
       const cleanup = (): void => {
         if (closed) return;
         closed = true;
-        clearInterval(heartbeat);
+        if (heartbeat) clearInterval(heartbeat);
         activeSseCleanups.delete(cleanup);
         rooms.detachClient(roomId, client);
         if (!raw.writableEnded && !raw.destroyed) {
@@ -581,10 +627,12 @@ export function registerKrillionRoutes(
       const initState = rooms.attachClient(roomId, client);
       activeSseCleanups.add(cleanup);
 
-      const heartbeat = setInterval(() => {
-        client.write(': ping\n\n');
-      }, HEARTBEAT_MS);
-      heartbeat.unref?.();
+      if (!closed) {
+        heartbeat = setInterval(() => {
+          client.write(': ping\n\n');
+        }, HEARTBEAT_MS);
+        heartbeat.unref?.();
+      }
 
       request.raw.on('close', cleanup);
       raw.on('close', cleanup);

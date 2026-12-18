@@ -11,7 +11,7 @@ import { studioIcon } from './studio-icons.js';
 import { renderStudioPage } from './studio-shell.js';
 
 const STUDIO_THUMB_EXTRA_HEAD =
-  '<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;900&family=Oswald:wght@700&family=Rubik:wght@800;900&family=Russo+One&family=Unbounded:wght@700;900&display=swap" rel="stylesheet">' +
+  '<link rel="stylesheet" href="/assets/fonts/fonts.css">' +
   '<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>';
 
 const STUDIO_THUMB_CSS = `
@@ -212,7 +212,7 @@ const STUDIO_THUMB_CSS = `
   border-radius: 5px;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--st-muted);
+  color: #a1abc0;
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -270,7 +270,14 @@ const STUDIO_THUMB_CSS = `
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--st-muted);
+  color: #b4bdd0;
+}
+.th-app .st-sidebar-head {
+  color: #bcc5d6;
+}
+.th-app .st-label,
+.th-app .st-slider-label {
+  color: #aeb8cc;
 }
 .th-block-head-l {
   display: inline-flex;
@@ -317,7 +324,7 @@ const STUDIO_THUMB_CSS = `
 .th-preset-dim {
   font-family: var(--st-mono);
   font-size: 10px;
-  color: var(--st-muted);
+  color: #9ea8bc;
 }
 
 .th-backdrop-grid {
@@ -416,7 +423,7 @@ const STUDIO_THUMB_CSS = `
   border-radius: 4px;
   border: 1px solid var(--th-hairline);
   background: var(--th-surface-2);
-  color: var(--st-muted);
+  color: #b4bdd0;
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
@@ -708,6 +715,10 @@ const STUDIO_THUMB_CSS = `
   font-weight: 700;
   color: #ffffff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+.th-grad-chip.is-dark-ink {
+  color: #0c0d11;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .th-grad-chip:hover { border-color: #ffffff; }
 
@@ -1252,7 +1263,8 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   var SVG_ICONS = {
     type: '<path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M8.5 20h7"/>',
     scissors: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.1 7.8 20 19"/><path d="M8.1 16.2 20 5"/>',
-    sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>',
+    sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3l.7 1.8L21.5 5.5l-1.8.7L19 8l-.7-1.8-1.8-.7 1.8-.7L19 3z"/>',
+    wand: '<path d="M15 4V2"/><path d="M15 10V8"/><path d="M12 7h-2"/><path d="M20 7h-2"/><path d="M3 21 14 10"/><path d="M11 7l6 6"/>',
     sliders: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/><circle cx="9" cy="6" r="2" fill="#0d0e12"/><circle cx="15" cy="12" r="2" fill="#0d0e12"/><circle cx="11" cy="18" r="2" fill="#0d0e12"/>',
     upload: '<path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M4 19h16"/>',
     close: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
@@ -1322,12 +1334,12 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
   };
 
   var TEXT_GRADIENTS = [
-    { name: 'Золото', c1: '#fef3c7', c2: '#f59e0b' },
-    { name: 'Сталь', c1: '#f8fafc', c2: '#94a3b8' },
-    { name: 'Огонь', c1: '#fde047', c2: '#e11d48' },
-    { name: 'Изумруд', c1: '#a7f3d0', c2: '#10b981' },
-    { name: 'Рубин', c1: '#fda4af', c2: '#be123c' },
-    { name: 'Лёд', c1: '#e0f2fe', c2: '#0284c7' }
+    { name: 'Золото', c1: '#fef3c7', c2: '#f59e0b', darkText: true },
+    { name: 'Сталь', c1: '#f8fafc', c2: '#94a3b8', darkText: true },
+    { name: 'Огонь', c1: '#fde047', c2: '#e11d48', darkText: false },
+    { name: 'Изумруд', c1: '#a7f3d0', c2: '#10b981', darkText: true },
+    { name: 'Рубин', c1: '#fda4af', c2: '#be123c', darkText: false },
+    { name: 'Лёд', c1: '#e0f2fe', c2: '#0284c7', darkText: true }
   ];
 
   var RIM_PRESETS = ['#ffffff', '#f59e0b', '#e11d48', '#38bdf8', '#22c55e', '#e2e8f0'];
@@ -3695,7 +3707,8 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     if (sel.type === 'text') {
       setInspHead('type', '3D IMPACT ТЕКСТ', 'TEXT');
       var gradChips = TEXT_GRADIENTS.map(function (gr, gi) {
-        return '<button type="button" class="th-grad-chip" data-tgrad="' + gi + '" style="background:linear-gradient(135deg,' + gr.c1 + ',' + gr.c2 + ')">' + esc(gr.name) + '</button>';
+        var chipCls = gr.darkText ? 'th-grad-chip is-dark-ink' : 'th-grad-chip';
+        return '<button type="button" class="' + chipCls + '" data-tgrad="' + gi + '" style="background:linear-gradient(135deg,' + gr.c1 + ',' + gr.c2 + ')">' + esc(gr.name) + '</button>';
       }).join('');
       inspBodyEl.innerHTML =
         '<div class="th-block">' +
@@ -3742,6 +3755,11 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
         return '<button type="button" class="th-rim-dot' + ac + '" data-rim-preset="' + c + '" style="background:' + c + '" title="Контур ' + c + '"></button>';
       }).join('');
       inspBodyEl.innerHTML =
+        '<div class="th-block">' +
+          '<div class="th-block-head"><span class="th-block-head-l">' + svgIco('sparkles', 12) + '<span>AI Вырезка фона</span></span><span class="st-badge st-badge-ok">ONNX</span></div>' +
+          '<button type="button" class="st-btn st-btn-accent st-btn-sm st-btn-block" id="thBtnCutoutAiRmbg"' + (thumbRmbgBusy ? ' disabled' : '') + ' title="Удалить фон с выбранного слоя нейросетью в браузере (RMBG / MODNet)">' + svgIco('wand', 13) + '<span>Вырезать фон (AI)</span></button>' +
+          '<div style="font-size:10.5px;color:var(--st-muted)">Удаляет фон с любого фото в 1 клик, после чего Rim Outline обводит контур объекта.</div>' +
+        '</div>' +
         '<div class="th-block">' +
           '<div class="th-block-head"><span>YouTube Rim Outline</span><span class="st-badge st-badge-accent">1-CLICK</span></div>' +
           '<label class="th-toggle-row"><span><b>Внешний контур-обводка</b></span><input type="checkbox" id="thCutRimOn"' + (sel.rimEnabled ? ' checked' : '') + '></label>' +
@@ -3914,7 +3932,167 @@ export const STUDIO_THUMB_CLIENT_SCRIPT: string = String.raw`(function () {
     });
   }
 
+  var thumbRmbgBusy = false;
+
+  function parseThumbAiProgress(info) {
+    var pct = null;
+    var sub = null;
+    if (typeof info === 'number' && isFinite(info)) {
+      pct = info > 0 && info <= 1 ? info * 100 : info;
+    } else if (info && typeof info === 'object') {
+      if (typeof info.pct === 'number' && isFinite(info.pct)) pct = info.pct;
+      else if (typeof info.percent === 'number' && isFinite(info.percent)) pct = info.percent;
+      else if (typeof info.progress === 'number' && isFinite(info.progress)) {
+        pct = info.progress > 0 && info.progress <= 1 ? info.progress * 100 : info.progress;
+      }
+      if (typeof info.message === 'string' && info.message) {
+        sub = info.message;
+      } else if (typeof info.label === 'string' && info.label) {
+        sub = info.label;
+      } else if (typeof info.stage === 'string' && info.stage) {
+        var st = info.stage.toLowerCase();
+        if (st.indexOf('load') !== -1 || st.indexOf('download') !== -1 || st.indexOf('model') !== -1) {
+          sub = 'Загрузка модели RMBG / MODNet (кэшируется в браузере)...';
+        } else if (st.indexOf('infer') !== -1 || st.indexOf('run') !== -1 || st.indexOf('segment') !== -1 || st.indexOf('process') !== -1) {
+          sub = 'Нейросеть выделяет объект и альфа-маску...';
+        } else if (st.indexOf('matte') !== -1 || st.indexOf('alpha') !== -1 || st.indexOf('compose') !== -1) {
+          sub = 'Сборка прозрачного слоя...';
+        } else if (st.indexOf('done') !== -1) {
+          sub = 'Готово';
+        } else {
+          sub = info.stage;
+        }
+      }
+    }
+    return { pct: pct, sub: sub };
+  }
+
+  function resolveThumbAiCanvas(res, targetW, targetH) {
+    return new Promise(function (resolve, reject) {
+      if (res && res.canvas && res.canvas.width > 0 && res.canvas.height > 0) {
+        var out = document.createElement('canvas');
+        out.width = targetW;
+        out.height = targetH;
+        var og = out.getContext('2d');
+        if (!og) { reject(new Error('Canvas 2D недоступен')); return; }
+        og.imageSmoothingEnabled = true;
+        og.imageSmoothingQuality = 'high';
+        og.clearRect(0, 0, targetW, targetH);
+        og.drawImage(res.canvas, 0, 0, targetW, targetH);
+        resolve(out);
+        return;
+      }
+      if (res && res.blob) {
+        var objUrl = URL.createObjectURL(res.blob);
+        var img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(objUrl);
+          var out2 = document.createElement('canvas');
+          out2.width = targetW;
+          out2.height = targetH;
+          var og2 = out2.getContext('2d');
+          if (!og2) { reject(new Error('Canvas 2D недоступен')); return; }
+          og2.imageSmoothingEnabled = true;
+          og2.imageSmoothingQuality = 'high';
+          og2.clearRect(0, 0, targetW, targetH);
+          og2.drawImage(img, 0, 0, targetW, targetH);
+          resolve(out2);
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(objUrl);
+          reject(new Error('Не удалось декодировать альфа-маску нейросети'));
+        };
+        img.src = objUrl;
+        return;
+      }
+      reject(new Error('Нейросеть вернула пустой результат'));
+    });
+  }
+
+  function runCutoutLayerNeuralRmbg(layer) {
+    if (!layer || layer.type !== 'cutout') return;
+    if (thumbRmbgBusy) return;
+    var rec = imageStore[layer.imageId];
+    if (!rec || !rec.img) {
+      toast('Исходное изображение слоя не найдено', 'err');
+      return;
+    }
+    if (!window.STUDIO_AI || typeof window.STUDIO_AI.removeBackground !== 'function') {
+      toast('Модуль нейро-вырезки фона (STUDIO_AI) недоступен', 'warn');
+      return;
+    }
+
+    var srcW = Math.max(1, Math.round(rec.width || rec.img.naturalWidth || rec.img.width || 512));
+    var srcH = Math.max(1, Math.round(rec.height || rec.img.naturalHeight || rec.img.height || 512));
+    var offCanvas = document.createElement('canvas');
+    offCanvas.width = srcW;
+    offCanvas.height = srcH;
+    var offCtx = offCanvas.getContext('2d');
+    if (!offCtx) {
+      toast('Canvas 2D недоступен', 'err');
+      return;
+    }
+    offCtx.clearRect(0, 0, srcW, srcH);
+    offCtx.drawImage(rec.img, 0, 0, srcW, srcH);
+
+    thumbRmbgBusy = true;
+    var btnEl = document.getElementById('thBtnCutoutAiRmbg');
+    if (btnEl) btnEl.disabled = true;
+
+    var prog = (window.STUDIO_API && window.STUDIO_API.progress) || (API && API.progress) || null;
+    if (prog && typeof prog.show === 'function') {
+      prog.show('Вырезка фона слоя (AI)', 'Инициализация модели RMBG / MODNet в браузере...', 4);
+    }
+
+    var targetLayerId = layer.id;
+    var startImageId = layer.imageId;
+
+    Promise.resolve()
+      .then(function () {
+        return window.STUDIO_AI.removeBackground(offCanvas, {
+          onProgress: function (info) {
+            var parsed = parseThumbAiProgress(info);
+            if (prog && typeof prog.update === 'function') {
+              prog.update(parsed.pct, parsed.sub);
+            }
+          }
+        });
+      })
+      .then(function (res) {
+        return resolveThumbAiCanvas(res, srcW, srcH);
+      })
+      .then(function (cutCanvas) {
+        var liveLayer = null;
+        for (var i = 0; i < state.layers.length; i++) {
+          if (state.layers[i].id === targetLayerId) {
+            liveLayer = state.layers[i];
+            break;
+          }
+        }
+        if (!liveLayer || liveLayer.imageId !== startImageId) return;
+
+        var baseLabel = String(liveLayer.name || rec.name || 'Вырезка').replace(/\s*\(AI\)$/, '');
+        var newImgId = registerImage(cutCanvas, baseLabel + ' (AI)');
+        liveLayer.imageId = newImgId;
+        delete cutoutCache[liveLayer.id];
+        pushHistory();
+        renderAll();
+        toast('Фон слоя удалён нейросетью (AI) — настройте Rim Outline', 'ok');
+      })
+      .catch(function (err) {
+        toast('Не удалось вырезать фон (AI): ' + (err && err.message ? err.message : 'ошибка модели'), 'err');
+      })
+      .then(function () {
+        thumbRmbgBusy = false;
+        if (prog && typeof prog.hide === 'function') prog.hide();
+        var liveBtn = document.getElementById('thBtnCutoutAiRmbg');
+        if (liveBtn) liveBtn.disabled = false;
+      });
+  }
+
   function bindCutoutInspector(layer) {
+    var aiRmbgBtn = document.getElementById('thBtnCutoutAiRmbg');
+    if (aiRmbgBtn) aiRmbgBtn.addEventListener('click', function () { runCutoutLayerNeuralRmbg(layer); });
     var rimOn = document.getElementById('thCutRimOn');
     if (rimOn) rimOn.addEventListener('change', function () { layer.rimEnabled = rimOn.checked; pushHistory(); renderCanvas(); });
     var shOn = document.getElementById('thCutShOn');

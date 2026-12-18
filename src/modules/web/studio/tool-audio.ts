@@ -24,12 +24,41 @@ const STUDIO_AUDIO_CSS = `
 }
 
 .au-root {
+  width: 100%;
+  max-width: 100%;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--st-bg, #0b0c0f);
+}
+
+.au-root .st-btn:disabled,
+.au-root .st-btn[aria-disabled="true"] {
+  opacity: 0.58;
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.au-root .st-btn-accent:disabled,
+.au-root .st-btn-accent[aria-disabled="true"] {
+  opacity: 0.62;
+  color: #e2e8f0;
+  background: rgba(168, 85, 247, 0.24);
+  border-color: rgba(168, 85, 247, 0.44);
+  box-shadow: none;
+}
+.au-root .au-btn-export-top:disabled {
+  opacity: 0.62;
+  color: #d1fae5;
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.42);
+  box-shadow: none;
+}
+.au-root .au-btn-discord:disabled {
+  opacity: 0.58;
+  color: #cbd5e1;
+  border-color: rgba(129, 140, 248, 0.36);
 }
 
 .au-hidden {
@@ -109,15 +138,19 @@ const STUDIO_AUDIO_CSS = `
 
 /* ── Main Workspace Layout ── */
 .au-workspace {
+  width: 100%;
+  max-width: 100%;
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
   display: flex;
+  flex-direction: row;
   align-items: stretch;
   overflow: hidden;
 }
 
 .au-main-col {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -126,26 +159,53 @@ const STUDIO_AUDIO_CSS = `
   background: var(--st-bg, #0b0c0f);
 }
 
+.au-workspace > .st-sidebar {
+  flex: 0 0 310px;
+  width: 310px;
+  max-width: 310px;
+  min-height: 0;
+}
+.au-workspace > .st-sidebar.st-sidebar-wide {
+  --st-sidebar-w: 310px;
+  flex: 0 0 310px;
+  width: 310px;
+  max-width: 310px;
+}
+.au-workspace > .st-sidebar.st-sidebar-narrow {
+  --st-sidebar-w: 264px;
+  flex: 0 0 264px;
+  width: 264px;
+  max-width: 264px;
+}
+
 /* ── Compact Single-Row DAW Source + Surgical Edit Strip ── */
 .au-daw-bar {
-  padding: 5px 10px;
+  padding: 5px 8px;
   background: #0f1117;
   border-bottom: 1px solid var(--st-line);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
   flex-wrap: wrap;
   flex-shrink: 0;
 }
 .au-daw-bar .st-toolbar-group {
-  gap: 4px;
+  gap: 3px;
+}
+.au-daw-bar .st-vdiv {
+  margin: 0 1px;
 }
 .au-daw-bar .st-btn-sm {
-  height: 26px;
-  padding: 0 7px;
-  font-size: 11px;
-  gap: 4px;
+  height: 25px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  gap: 3px;
+}
+#auUndoBtn,
+#auRedoBtn {
+  padding: 0 5px;
+  min-width: 25px;
 }
 
 .au-btn-rec.recording {
@@ -420,6 +480,83 @@ const STUDIO_AUDIO_CSS = `
 .au-check-row input {
   accent-color: #10b981;
   cursor: pointer;
+}
+
+.au-denoise-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.au-denoise-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 6px;
+  background: #0c0e14;
+  border: 1px solid var(--st-line);
+}
+.au-denoise-mode {
+  height: 26px;
+  padding: 0 3px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--st-muted);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.au-denoise-mode:hover {
+  color: var(--st-ink);
+  background: rgba(255, 255, 255, 0.04);
+}
+.au-denoise-mode.active {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: #10b981;
+  color: #ffffff;
+}
+.au-denoise-profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #0c0e14;
+  border: 1px solid var(--st-line);
+  font-family: var(--st-mono);
+  font-size: 10px;
+  color: var(--st-muted);
+  line-height: 1.35;
+}
+.au-denoise-profile.is-custom {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+  color: #a7f3d0;
+}
+.au-denoise-clear-prof {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #d1fae5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.au-denoise-clear-prof:hover {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #ffffff;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -711,20 +848,35 @@ const STUDIO_AUDIO_CSS = `
 }
 
 /* ── Responsive Stacking ── */
-@media (max-width: 980px) {
+@media (max-width: 960px) {
+  .au-root {
+    overflow: visible;
+    height: auto;
+  }
   .au-workspace {
     flex-direction: column;
-    overflow-y: auto;
+    overflow: visible;
+    height: auto;
   }
-  .au-workspace .st-sidebar {
+  .au-main-col {
+    flex: 0 0 auto;
     width: 100%;
+    min-height: 440px;
+    overflow: visible;
+  }
+  .au-workspace > .st-sidebar,
+  .au-workspace > .st-sidebar.st-sidebar-wide,
+  .au-workspace > .st-sidebar.st-sidebar-narrow {
+    width: 100%;
+    max-width: none;
     flex: 0 0 auto;
     border-left: 0;
     border-top: 1px solid var(--st-line);
     max-height: none;
+    overflow: visible;
   }
   .au-stage-wrap {
-    min-height: 260px;
+    min-height: 300px;
   }
 }
 `;
@@ -1066,7 +1218,13 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       reverb: 0,
       lpfHz: 20000
     },
-    activePreset: 'original'
+    activePreset: 'original',
+    denoise: {
+      intensity: 'medium',
+      hpf80: true,
+      customProfile: null,
+      busy: false
+    }
   };
 
   var FX_PRESETS = {
@@ -1116,6 +1274,10 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   var topExportWavBtn = byId('auTopExportWavBtn');
   var discordFormatNoteEl = byId('auDiscordFormatNote');
   var exportOpusBtn = byId('auExportOpusBtn');
+  var denoiseHpfEl = byId('auDenoiseHpf');
+  var denoiseProfileBarEl = byId('auDenoiseProfileBar');
+  var denoiseProfileTextEl = byId('auDenoiseProfileText');
+  var denoiseResetProfileBtn = byId('auDenoiseResetProfileBtn');
 
   function hasSelection() {
     return !!(editor.buffer && Math.abs(editor.selEnd - editor.selStart) > 0.01);
@@ -2068,6 +2230,8 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     if (!file) return;
     var buf = await decodeMediaFile(file);
     if (!buf) return;
+    editor.denoise.customProfile = null;
+    updateDenoiseUI();
     setBuffer(buf, file.name, 'Загрузка файла');
     API.toast('Загружен трек: ' + file.name + ' (' + buf.duration.toFixed(2) + ' с)', 'ok');
   }
@@ -2260,6 +2424,8 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     }
 
     var rendered = await off.startRendering();
+    editor.denoise.customProfile = null;
+    updateDenoiseUI();
     setBuffer(rendered, 'synthwave-demo-120bpm.wav', 'Тестовый сэмпл');
     API.toast('Синтезирован 8-сек стерео сэмпл (Synthwave 120 BPM)', 'ok');
   }
@@ -2317,6 +2483,8 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
           var ab = await blob.arrayBuffer();
           var dec = await ctx.decodeAudioData(ab.slice(0));
           var stereo = normalizeToStereoBuffer(ctx, dec);
+          editor.denoise.customProfile = null;
+          updateDenoiseUI();
           setBuffer(stereo, 'mic-recording.wav', 'Запись микрофона');
           API.toast('Запись добавлена на таймлайн (' + stereo.duration.toFixed(2) + ' с)', 'ok');
         } catch (err) {
@@ -2600,6 +2768,559 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
     editor.selEnd = out.duration;
     refreshEditorUI();
     API.toast('Готово для Discord Soundboard (' + out.duration.toFixed(2) + ' с · -1 dB) — скачайте 5с Mono WAV или Opus', 'ok');
+  }
+
+  // ── Offline STFT Spectral-Subtraction Speech Denoiser (N=1024, Hop=256) ───────
+  var DENOISE_FFT_N = 1024;
+  var DENOISE_FFT_HALF = (DENOISE_FFT_N >> 1) + 1;
+  var DENOISE_HOP = 256;
+  var DENOISE_CHUNK_FRAMES = 120;
+
+  var DENOISE_PRESETS = {
+    soft:   { label: 'Мягкий (50%)',  alpha: 1.40, floor: 0.22,  releaseSmooth: 0.65 },
+    medium: { label: 'Средний (75%)', alpha: 2.15, floor: 0.09,  releaseSmooth: 0.72 },
+    strong: { label: 'Сильный (95%)', alpha: 3.10, floor: 0.025, releaseSmooth: 0.76 }
+  };
+
+  var stftTables = null;
+  function getStftTables() {
+    if (stftTables) return stftTables;
+    var N = DENOISE_FFT_N;
+    var half = N >> 1;
+    var bits = 10;
+    var bitRev = new Uint16Array(N);
+    for (var i = 0; i < N; i++) {
+      var rev = 0;
+      var x = i;
+      for (var b = 0; b < bits; b++) {
+        rev = (rev << 1) | (x & 1);
+        x >>= 1;
+      }
+      bitRev[i] = rev;
+    }
+    var cosT = new Float32Array(half);
+    var sinT = new Float32Array(half);
+    for (var k = 0; k < half; k++) {
+      var ang = (2 * Math.PI * k) / N;
+      cosT[k] = Math.cos(ang);
+      sinT[k] = Math.sin(ang);
+    }
+    var win = new Float32Array(N);
+    var winSq = new Float32Array(N);
+    for (var n = 0; n < N; n++) {
+      var w = 0.5 * (1 - Math.cos((2 * Math.PI * n) / N));
+      win[n] = w;
+      winSq[n] = w * w;
+    }
+    stftTables = { bitRev: bitRev, cosT: cosT, sinT: sinT, win: win, winSq: winSq };
+    return stftTables;
+  }
+
+  function radix2Fft(re, im, inverse) {
+    var T = getStftTables();
+    var N = DENOISE_FFT_N;
+    var bitRev = T.bitRev;
+    var cosT = T.cosT;
+    var sinT = T.sinT;
+
+    for (var i = 0; i < N; i++) {
+      var j = bitRev[i];
+      if (i < j) {
+        var tr = re[i]; re[i] = re[j]; re[j] = tr;
+        var ti = im[i]; im[i] = im[j]; im[j] = ti;
+      }
+    }
+
+    for (var size = 2; size <= N; size <<= 1) {
+      var half = size >> 1;
+      var step = N / size;
+      for (var start = 0; start < N; start += size) {
+        for (var k = 0; k < half; k++) {
+          var tIdx = k * step;
+          var wr = cosT[tIdx];
+          var wi = inverse ? sinT[tIdx] : -sinT[tIdx];
+          var a = start + k;
+          var b = a + half;
+          var uRe = re[a];
+          var uIm = im[a];
+          var vRe = re[b];
+          var vIm = im[b];
+          var pRe = wr * vRe - wi * vIm;
+          var pIm = wr * vIm + wi * vRe;
+          re[a] = uRe + pRe;
+          im[a] = uIm + pIm;
+          re[b] = uRe - pRe;
+          im[b] = uIm - pIm;
+        }
+      }
+    }
+
+    if (inverse) {
+      var invN = 1 / N;
+      for (var m = 0; m < N; m++) {
+        re[m] *= invN;
+        im[m] *= invN;
+      }
+    }
+  }
+
+  function applyHighPass80(srcData, sampleRate) {
+    var len = srcData.length;
+    var out = new Float32Array(len);
+    var fc = 80;
+    var q = 0.70710678;
+    var w0 = (2 * Math.PI * fc) / sampleRate;
+    var cosW0 = Math.cos(w0);
+    var alpha = Math.sin(w0) / (2 * q);
+    var a0 = 1 + alpha;
+    var b0 = ((1 + cosW0) * 0.5) / a0;
+    var b1 = -(1 + cosW0) / a0;
+    var b2 = b0;
+    var a1 = (-2 * cosW0) / a0;
+    var a2 = (1 - alpha) / a0;
+    var z1 = 0;
+    var z2 = 0;
+    for (var i = 0; i < len; i++) {
+      var x = srcData[i];
+      var y = b0 * x + z1;
+      z1 = b1 * x - a1 * y + z2;
+      z2 = b2 * x - a2 * y;
+      out[i] = y;
+    }
+    return out;
+  }
+
+  function yieldUiTick() {
+    return new Promise(function (resolve) { setTimeout(resolve, 0); });
+  }
+
+  function computeMedianSpectrumForFrames(chData, frameStarts) {
+    var T = getStftTables();
+    var win = T.win;
+    var N = DENOISE_FFT_N;
+    var halfBins = DENOISE_FFT_HALF;
+    var count = frameStarts.length;
+    var profile = new Float32Array(halfBins);
+    if (count === 0) return profile;
+
+    var binVals = new Float32Array(halfBins * count);
+    var re = new Float32Array(N);
+    var im = new Float32Array(N);
+    var len = chData.length;
+
+    for (var fi = 0; fi < count; fi++) {
+      var st = frameStarts[fi];
+      for (var n = 0; n < N; n++) {
+        var idx = st + n;
+        re[n] = (idx >= 0 && idx < len) ? chData[idx] * win[n] : 0;
+        im[n] = 0;
+      }
+      radix2Fft(re, im, false);
+      for (var k = 0; k < halfBins; k++) {
+        binVals[k * count + fi] = Math.hypot(re[k], im[k]);
+      }
+    }
+
+    var scratch = new Float32Array(count);
+    var mid = count >> 1;
+    for (var b = 0; b < halfBins; b++) {
+      var off = b * count;
+      for (var f = 0; f < count; f++) scratch[f] = binVals[off + f];
+      scratch.sort();
+      if (count >= 4) {
+        var lo = Math.floor(count * 0.35);
+        var hi = Math.max(lo + 1, Math.ceil(count * 0.70));
+        var sum = 0;
+        for (var q = lo; q < hi; q++) sum += scratch[q];
+        profile[b] = sum / (hi - lo);
+      } else {
+        profile[b] = count % 2 === 1 ? scratch[mid] : 0.5 * (scratch[mid - 1] + scratch[mid]);
+      }
+    }
+    return profile;
+  }
+
+  function estimateAutoNoiseProfile(chData) {
+    var N = DENOISE_FFT_N;
+    var hop = DENOISE_HOP;
+    var len = chData.length;
+    if (len < N * 2) {
+      return new Float32Array(DENOISE_FFT_HALF);
+    }
+
+    var totalFrames = Math.floor((len - N) / hop) + 1;
+    var entries = [];
+    for (var fi = 0; fi < totalFrames; fi++) {
+      var st = fi * hop;
+      var sumSq = 0;
+      for (var n = 0; n < N; n += 2) {
+        var v = chData[st + n];
+        sumSq += v * v;
+      }
+      var rms = Math.sqrt(sumSq / (N >> 1));
+      if (rms > 1e-6) {
+        entries.push({ start: st, rms: rms });
+      }
+    }
+
+    if (entries.length === 0) {
+      return new Float32Array(DENOISE_FFT_HALF);
+    }
+
+    entries.sort(function (a, b) { return a.rms - b.rms; });
+    var takeCount = Math.max(6, Math.ceil(entries.length * 0.12));
+    if (takeCount > entries.length) takeCount = entries.length;
+
+    var selectedStarts = [];
+    var maxSample = 160;
+    if (takeCount <= maxSample) {
+      for (var i = 0; i < takeCount; i++) selectedStarts.push(entries[i].start);
+    } else {
+      for (var j = 0; j < maxSample; j++) {
+        var idx = Math.floor((j * takeCount) / maxSample);
+        selectedStarts.push(entries[idx].start);
+      }
+    }
+    return computeMedianSpectrumForFrames(chData, selectedStarts);
+  }
+
+  function updateDenoiseUI() {
+    var modeBtns = document.querySelectorAll('[data-denoise-mode]');
+    for (var i = 0; i < modeBtns.length; i++) {
+      var isAct = modeBtns[i].getAttribute('data-denoise-mode') === editor.denoise.intensity;
+      modeBtns[i].classList.toggle('active', isAct);
+      modeBtns[i].setAttribute('aria-pressed', isAct ? 'true' : 'false');
+    }
+    if (denoiseHpfEl) denoiseHpfEl.checked = !!editor.denoise.hpf80;
+    var prof = editor.denoise.customProfile;
+    if (denoiseProfileBarEl) denoiseProfileBarEl.classList.toggle('is-custom', !!prof);
+    if (denoiseProfileTextEl) {
+      denoiseProfileTextEl.textContent = prof
+        ? ('Профиль: выделение ' + prof.durationSec.toFixed(2) + ' с')
+        : 'Профиль: авто (12% тихих кадров)';
+    }
+    if (denoiseResetProfileBtn) {
+      denoiseResetProfileBtn.classList.toggle('au-hidden', !prof);
+    }
+  }
+
+  function captureNoiseProfileFromSelection() {
+    if (!editor.buffer || editor.denoise.busy) return;
+    if (!hasSelection()) {
+      API.toast('Выделите 0.3–1.0с чистого шума на волне, затем нажмите «Взять профиль из выделения»', 'warn');
+      return;
+    }
+    var buf = editor.buffer;
+    var sr = buf.sampleRate;
+    var b = getSelectionBounds();
+    var i0 = Math.floor(b.start * sr);
+    var i1 = Math.min(buf.length, Math.ceil(b.end * sr));
+    var segLen = i1 - i0;
+    if (segLen < Math.floor(sr * 0.04)) {
+      API.toast('Выделение слишком короткое — выделите минимум 0.1с шума', 'warn');
+      return;
+    }
+
+    var rawProfiles = [];
+    var hpfProfiles = [];
+    var numCh = Math.min(2, buf.numberOfChannels);
+    var padPre = Math.min(2048, i0);
+
+    for (var c = 0; c < numCh; c++) {
+      var fullCh = buf.getChannelData(c);
+      var segRaw = fullCh.slice(i0, i1);
+      var segHpfFull = applyHighPass80(fullCh.slice(i0 - padPre, i1), sr);
+      var segHpf = segHpfFull.subarray(padPre);
+
+      var frames = [];
+      if (segLen <= DENOISE_FFT_N) {
+        frames.push(0);
+      } else {
+        var nF = Math.floor((segLen - DENOISE_FFT_N) / DENOISE_HOP) + 1;
+        var stride = Math.max(1, Math.floor(nF / 160));
+        for (var f = 0; f < nF; f += stride) {
+          frames.push(f * DENOISE_HOP);
+        }
+      }
+      rawProfiles.push(computeMedianSpectrumForFrames(segRaw, frames));
+      hpfProfiles.push(computeMedianSpectrumForFrames(segHpf, frames));
+    }
+    if (numCh === 1) {
+      rawProfiles.push(rawProfiles[0]);
+      hpfProfiles.push(hpfProfiles[0]);
+    }
+
+    var durSec = segLen / sr;
+    editor.denoise.customProfile = {
+      sampleRate: sr,
+      durationSec: durSec,
+      raw: rawProfiles,
+      hpf: hpfProfiles
+    };
+    editor.selStart = 0;
+    editor.selEnd = 0;
+    updateDenoiseUI();
+    refreshEditorUI();
+    API.toast('Профиль шума захвачен (' + durSec.toFixed(2) + ' с) — нажмите «Очистить шум» для всего трека', 'ok');
+  }
+
+  async function editSpeechDenoise() {
+    if (!editor.buffer || editor.denoise.busy) return;
+    stopEditorPlayback();
+    var ctx = ensureAudioCtx();
+    if (!ctx) return;
+
+    var startBuf = editor.buffer;
+    var buf = startBuf;
+    var sr = buf.sampleRate;
+    var numCh = Math.min(2, buf.numberOfChannels);
+    var hasSel = hasSelection();
+    var b = getSelectionBounds();
+    var i0 = hasSel ? Math.floor(b.start * sr) : 0;
+    var i1 = hasSel ? Math.min(buf.length, Math.ceil(b.end * sr)) : buf.length;
+    var segLen = i1 - i0;
+    if (segLen < 64) {
+      API.toast('Слишком короткий фрагмент для шумоподавления', 'warn');
+      return;
+    }
+
+    var presetKey = editor.denoise.intensity || 'medium';
+    var preset = DENOISE_PRESETS[presetKey] || DENOISE_PRESETS.medium;
+    var useHpf = !!editor.denoise.hpf80;
+    var customProf = (editor.denoise.customProfile && editor.denoise.customProfile.sampleRate === sr)
+      ? editor.denoise.customProfile
+      : null;
+
+    if (!customProf && segLen < DENOISE_FFT_N * 2) {
+      var minMs = Math.ceil((DENOISE_FFT_N * 2 * 1000) / sr);
+      API.toast(
+        'Фрагмент слишком короткий для автопрофиля шума (нужно >= ' + minMs + ' мс) — выделите участок длиннее или снимите ручной профиль шума',
+        'warn'
+      );
+      return;
+    }
+
+    editor.denoise.busy = true;
+    var T = getStftTables();
+    var win = T.win;
+    var winSq = T.winSq;
+    var N = DENOISE_FFT_N;
+    var halfBins = DENOISE_FFT_HALF;
+    var hop = DENOISE_HOP;
+    var alpha = preset.alpha;
+    var floor = preset.floor;
+    var relSmooth = preset.releaseSmooth;
+    var eps = 1e-9;
+
+    var out = cloneBuffer(ctx, buf);
+    var firstFrameStart = -(N - hop);
+    var totalFramesPerCh = Math.floor((segLen - 1 - firstFrameStart) / hop) + 1;
+    var grandTotalFrames = totalFramesPerCh * numCh;
+    var doneFrames = 0;
+
+    API.progress.show(
+      'Шумодав голоса (STFT)...',
+      (customProf ? ('Профиль выделения (' + customProf.durationSec.toFixed(2) + ' с)') : 'Автооценка шума (12% тихих кадров)') +
+        ' · ' + preset.label,
+      2
+    );
+
+    try {
+      await yieldUiTick();
+      if (editor.buffer !== startBuf) return;
+
+      var padPre = Math.min(N, i0);
+      var padPost = Math.min(N, buf.length - i1);
+
+      var workFulls = [];
+      var noiseMags = [];
+      var outAccs = [];
+      var res = [];
+      var ims = [];
+      var mags = [];
+      var prevGains = [];
+      var curGains = [];
+      var smoothGains = [];
+
+      for (var cInit = 0; cInit < numCh; cInit++) {
+        var fullCh = buf.getChannelData(cInit);
+        var sliceWithPad = fullCh.slice(i0 - padPre, i1 + padPost);
+        var workFull = useHpf ? applyHighPass80(sliceWithPad, sr) : sliceWithPad;
+        var segSrc = workFull.subarray(padPre, padPre + segLen);
+        workFulls.push(workFull);
+
+        if (customProf) {
+          noiseMags.push(useHpf ? customProf.hpf[cInit] : customProf.raw[cInit]);
+        } else {
+          API.progress.update(
+            Math.round(((cInit + 1) / (numCh * 10)) * 100),
+            'Оценка профиля шума · Канал ' + (cInit === 0 ? 'L' : 'R') + '...'
+          );
+          await yieldUiTick();
+          if (editor.buffer !== startBuf) return;
+          noiseMags.push(estimateAutoNoiseProfile(segSrc));
+        }
+
+        outAccs.push(new Float32Array(segLen));
+        res.push(new Float32Array(N));
+        ims.push(new Float32Array(N));
+        mags.push(new Float32Array(halfBins));
+        var pgArr = new Float32Array(halfBins);
+        pgArr.fill(1.0);
+        prevGains.push(pgArr);
+        curGains.push(new Float32Array(halfBins));
+        smoothGains.push(new Float32Array(halfBins));
+      }
+
+      var winAcc = new Float32Array(segLen);
+      var chunkCounter = 0;
+
+      for (var fi = 0; fi < totalFramesPerCh; fi++) {
+        var fStart = firstFrameStart + fi * hop;
+
+        for (var c = 0; c < numCh; c++) {
+          var wf = workFulls[c];
+          var wfLen = wf.length;
+          var re = res[c];
+          var im = ims[c];
+          var mag = mags[c];
+          var noiseMag = noiseMags[c];
+          var prevGain = prevGains[c];
+          var curGain = curGains[c];
+          var smoothGain = smoothGains[c];
+
+          for (var n = 0; n < N; n++) {
+            var wIdx = padPre + fStart + n;
+            re[n] = (wIdx >= 0 && wIdx < wfLen) ? wf[wIdx] * win[n] : 0;
+            im[n] = 0;
+          }
+
+          radix2Fft(re, im, false);
+
+          for (var k = 0; k < halfBins; k++) {
+            mag[k] = Math.hypot(re[k], im[k]);
+          }
+
+          for (var k2 = 0; k2 < halfBins; k2++) {
+            var mCenter = mag[k2];
+            var mSmooth = (k2 > 0 && k2 < halfBins - 1)
+              ? (0.2 * mag[k2 - 1] + 0.6 * mCenter + 0.2 * mag[k2 + 1])
+              : mCenter;
+            var rawG = 1 - alpha * (noiseMag[k2] / (mSmooth + eps));
+            if (rawG < floor) rawG = floor;
+            else if (rawG > 1) rawG = 1;
+
+            var pg = prevGain[k2];
+            var gVal = rawG > pg
+              ? (0.32 * pg + 0.68 * rawG)
+              : (relSmooth * pg + (1 - relSmooth) * rawG);
+            curGain[k2] = gVal;
+            prevGain[k2] = gVal;
+          }
+
+          smoothGain[0] = curGain[0];
+          smoothGain[halfBins - 1] = curGain[halfBins - 1];
+          for (var k3 = 1; k3 < halfBins - 1; k3++) {
+            smoothGain[k3] = 0.15 * curGain[k3 - 1] + 0.70 * curGain[k3] + 0.15 * curGain[k3 + 1];
+          }
+        }
+
+        // Linked stereo gain prevents L/R stereo image pumping
+        if (numCh === 2) {
+          var gainL = smoothGains[0];
+          var gainR = smoothGains[1];
+          for (var kl = 0; kl < halfBins; kl++) {
+            var gLink = Math.min(gainL[kl], gainR[kl]);
+            gainL[kl] = gLink;
+            gainR[kl] = gLink;
+          }
+        }
+
+        var nLo = fStart < 0 ? -fStart : 0;
+        var nHi = fStart + N > segLen ? (segLen - fStart) : N;
+
+        for (var c2 = 0; c2 < numCh; c2++) {
+          var re2 = res[c2];
+          var im2 = ims[c2];
+          var sg2 = smoothGains[c2];
+          var outAcc = outAccs[c2];
+
+          re2[0] *= sg2[0];
+          im2[0] = 0;
+          re2[halfBins - 1] *= sg2[halfBins - 1];
+          im2[halfBins - 1] = 0;
+          for (var k4 = 1; k4 < halfBins - 1; k4++) {
+            var gk = sg2[k4];
+            var rVal = re2[k4] * gk;
+            var iVal = im2[k4] * gk;
+            re2[k4] = rVal;
+            im2[k4] = iVal;
+            re2[N - k4] = rVal;
+            im2[N - k4] = -iVal;
+          }
+
+          radix2Fft(re2, im2, true);
+
+          for (var s = nLo; s < nHi; s++) {
+            outAcc[fStart + s] += re2[s] * win[s];
+          }
+        }
+
+        for (var sw = nLo; sw < nHi; sw++) {
+          winAcc[fStart + sw] += winSq[sw];
+        }
+
+        doneFrames += numCh;
+        chunkCounter += numCh;
+        if (chunkCounter >= DENOISE_CHUNK_FRAMES) {
+          chunkCounter = 0;
+          var pct = Math.min(99, Math.round((doneFrames / Math.max(1, grandTotalFrames)) * 98));
+          API.progress.update(
+            pct,
+            'STFT очистка · ' + (numCh === 2 ? 'Стерео' : 'Моно') + ' · ' + pct + '%'
+          );
+          await yieldUiTick();
+          if (editor.buffer !== startBuf) return;
+        }
+      }
+
+      var xfade = hasSel ? Math.min(Math.floor(sr * 0.01), Math.floor(segLen / 4)) : 0;
+      for (var cOut = 0; cOut < numCh; cOut++) {
+        var dst = out.getChannelData(cOut);
+        var accOut = outAccs[cOut];
+        for (var p = 0; p < segLen; p++) {
+          var norm = winAcc[p] > 1e-6 ? (accOut[p] / winAcc[p]) : accOut[p];
+          var clamped = norm > 1 ? 1 : norm < -1 ? -1 : norm;
+          if (xfade > 0 && p < xfade) {
+            var mixIn = p / xfade;
+            dst[i0 + p] = dst[i0 + p] * (1 - mixIn) + clamped * mixIn;
+          } else if (xfade > 0 && p >= segLen - xfade) {
+            var mixOut = (segLen - 1 - p) / xfade;
+            dst[i0 + p] = dst[i0 + p] * (1 - mixOut) + clamped * mixOut;
+          } else {
+            dst[i0 + p] = clamped;
+          }
+        }
+      }
+
+      if (numCh === 1 && out.numberOfChannels > 1) {
+        out.getChannelData(1).set(out.getChannelData(0));
+      }
+
+      if (editor.buffer !== startBuf) return;
+
+      API.progress.update(100, 'Готово');
+      pushUndo('Шумодав голоса (' + preset.label + ')');
+      editor.buffer = out;
+      editor.peaks = buildPeaks(out);
+      refreshEditorUI();
+      API.toast('Шум удалён (профиль шума обработан)', 'ok');
+    } catch (err) {
+      API.toast('Ошибка шумоподавления: ' + (err && err.message ? err.message : 'unknown'), 'err');
+    } finally {
+      editor.denoise.busy = false;
+      setTimeout(function () { API.progress.hide(); }, 180);
+    }
   }
 
   // ── Offline FX Render + WAV, Discord Soundboard & Cross-Tool Handoff ─────────
@@ -3557,6 +4278,8 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
       if (seq.isPlaying) stopSequencer();
       var rendered = await renderBeatOffline(4);
       API.progress.hide();
+      editor.denoise.customProfile = null;
+      updateDenoiseUI();
       setBuffer(rendered, 'beat-' + seq.bpm + 'bpm-4bars.wav', 'Бит из Секвенсора');
       switchTab('editor');
       API.toast('Бит открыт в Волновом редакторе — попробуйте Slowed+Reverb или обрезку', 'ok');
@@ -4098,6 +4821,31 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   bindClick('auFadeOutBtn', function () { editFade('out'); });
   bindClick('auReverseBtn', editReverse);
   bindClick('auDiscord5sBtn', editDiscordSoundboard5s);
+  bindClick('auDenoiseRunBtn', editSpeechDenoise);
+  bindClick('auDenoiseProfileBtn', captureNoiseProfileFromSelection);
+  if (denoiseResetProfileBtn) {
+    denoiseResetProfileBtn.addEventListener('click', function () {
+      editor.denoise.customProfile = null;
+      updateDenoiseUI();
+      API.toast('Профиль сброшен на автооценку шума', 'ok');
+    });
+  }
+  if (denoiseHpfEl) {
+    denoiseHpfEl.addEventListener('change', function () {
+      editor.denoise.hpf80 = !!denoiseHpfEl.checked;
+    });
+  }
+  var denoiseModeNodes = document.querySelectorAll('[data-denoise-mode]');
+  for (var dni = 0; dni < denoiseModeNodes.length; dni++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        var mode = btn.getAttribute('data-denoise-mode');
+        if (!DENOISE_PRESETS[mode]) return;
+        editor.denoise.intensity = mode;
+        updateDenoiseUI();
+      });
+    })(denoiseModeNodes[dni]);
+  }
   bindClick('auTopExportWavBtn', function () {
     if (activeTab === 'sequencer') exportBeatWav();
     else exportEditorWav();
@@ -4250,6 +4998,7 @@ export const STUDIO_AUDIO_CLIENT_SCRIPT: string = String.raw`(function () {
   // ── Boot Studio ───────────────────────────────────────────────────────────────
   loadSeqPattern('phonk', true);
   syncFxControlsFromState();
+  updateDenoiseUI();
   initDiscordFormatIndicator();
   refreshEditorUI();
   updateUndoButtons();
@@ -4385,6 +5134,29 @@ function buildAudioBodyHtml(): string {
             <button type="button" class="st-btn au-preset-btn" data-au-preset="villain">${studioIcon('waveform', 12)}<span>Бас злодея</span></button>
             <button type="button" class="st-btn au-preset-btn" data-au-preset="chipmunk">${studioIcon('sparkles', 12)}<span>Бурундук</span></button>
             <button type="button" class="st-btn au-preset-btn" data-au-preset="broadcast">${studioIcon('mic', 12)}<span>Голос / Студия</span></button>
+          </div>
+        </div>
+      </details>
+
+      <details class="st-sec" open id="auDenoiseSec">
+        <summary class="st-sec-head"><span class="au-sec-title">${studioIcon('sparkles', 12)}<span>Шумодав голоса</span></span></summary>
+        <div class="st-sec-body">
+          <div class="au-denoise-box">
+            <div class="au-denoise-modes" role="group" aria-label="Интенсивность шумоподавления">
+              <button type="button" class="au-denoise-mode" data-denoise-mode="soft" aria-pressed="false">Мягкий (50%)</button>
+              <button type="button" class="au-denoise-mode active" data-denoise-mode="medium" aria-pressed="true">Средний (75%)</button>
+              <button type="button" class="au-denoise-mode" data-denoise-mode="strong" aria-pressed="false">Сильный (95%)</button>
+            </div>
+            <label class="au-check-row" title="Убирает низкочастотный гул сети 50/60 Hz и стук по столу">
+              <input type="checkbox" id="auDenoiseHpf" checked>
+              <span>Фильтр гула 80 Hz (HPF)</span>
+            </label>
+            <div class="au-denoise-profile" id="auDenoiseProfileBar">
+              <span id="auDenoiseProfileText">Профиль: авто (12% тихих кадров)</span>
+              <button type="button" class="au-denoise-clear-prof au-hidden" id="auDenoiseResetProfileBtn" title="Сбросить на автопрофиль" aria-label="Сбросить профиль шума">${studioIcon('close', 11)}</button>
+            </div>
+            <button type="button" class="st-btn st-btn-accent st-btn-block" id="auDenoiseRunBtn" data-au-needs-buf disabled title="Очистить выделение или весь трек (STFT спектральное вычитание, отменяется через Ctrl+Z)">${studioIcon('sparkles', 13)}<span>Очистить шум</span></button>
+            <button type="button" class="st-btn st-btn-sm st-btn-block" id="auDenoiseProfileBtn" data-au-needs-buf disabled title="Выделите ~0.5с чистого шума комнаты/вентилятора, чтобы очистить весь трек по точному профилю">${studioIcon('waveform', 13)}<span>Взять профиль из выделения</span></button>
           </div>
         </div>
       </details>

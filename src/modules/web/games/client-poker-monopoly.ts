@@ -22,6 +22,8 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
       '.pkr-lobby-seat{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:999px;background:linear-gradient(160deg,#1f140f,#130d0a);border:1.5px solid rgba(230,200,134,0.58);box-shadow:0 6px 16px rgba(0,0,0,0.42);font-size:12px;font-weight:800;color:#faf5e8;}',
       '.pkr-lobby-seat.me{border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,0.28),0 8px 18px rgba(0,0,0,0.48);}',
       '.pkr-lobby-seat.empty{background:rgba(4,22,14,0.46);border:1.5px dashed rgba(230,200,134,0.3);color:rgba(230,200,134,0.55);font-weight:700;padding:8px 14px;}',
+      '.pkr-start-cta{letter-spacing:0.04em;text-transform:uppercase;}',
+      '.pkr-start-cta:disabled{opacity:0.84 !important;background:linear-gradient(135deg,#d4b25c,#a47c26) !important;color:#160c02 !important;border:1.5px solid #f6e4bc !important;box-shadow:0 4px 0 #5c3d0c !important;cursor:not-allowed;}',
 
       /* ── Глиняные покерные фишки (CSS-полоски) ── */
       '.pkr-chip-dot{display:inline-block;width:15px;height:15px;border-radius:50%;flex-shrink:0;vertical-align:middle;border:2px dashed rgba(255,255,255,0.88);box-shadow:inset 0 0 0 2.5px rgba(0,0,0,0.26),0 2px 4px rgba(0,0,0,0.45);}',
@@ -242,8 +244,8 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
     }).join('');
 
     var rebuyOpts =
-      '<button type="button" class="' + (cfg.autoRebuy ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-pkr-cfg="rebuy" data-val="true">♻️ Авто-докупка</button>' +
-      '<button type="button" class="' + (!cfg.autoRebuy ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-pkr-cfg="rebuy" data-val="false">🏆 На выбывание</button>';
+      '<button type="button" class="' + (cfg.autoRebuy ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-pkr-cfg="rebuy" data-val="true">Авто-докупка</button>' +
+      '<button type="button" class="' + (!cfg.autoRebuy ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-pkr-cfg="rebuy" data-val="false">На выбывание</button>';
 
     var seatMedallions = seats.map(function (s) {
       var isMe = s.playerId === meId;
@@ -279,8 +281,8 @@ export const POKER_CLIENT_SCRIPT = String.raw`(function () {
 
         '<div class="p-row" style="justify-content:center;margin-top:4px">' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-gold p-btn-lg" data-pkr-start="1"' + (canStart ? '' : ' disabled') + '>♦ РАЗДАТЬ КАРТЫ</button>'
-            : '<span class="p-badge">⏳ Ждём, пока хост раздаст карты (' + seats.length + '/8)</span>') +
+            ? '<button type="button" class="p-btn p-btn-gold p-btn-lg pkr-start-cta" data-pkr-start="1"' + (canStart ? '' : ' disabled') + '>♦ РАЗДАТЬ КАРТЫ</button>'
+            : '<span class="p-badge">Ждём, пока хост раздаст карты (' + seats.length + '/8)</span>') +
         '</div>' +
         (isHost && seats.length < 2 ? '<span class="p-sub" style="margin:0;color:#f3dca4">Позови хотя бы ещё одного игрока за стол!</span>' : '') +
       '</section>' +
@@ -689,9 +691,10 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
       '.mnp-banner-wrap{display:inline-flex;flex-direction:column;align-items:center;gap:6px;}',
       '.mnp-lobby-title{margin:0;font-family:var(--display);font-size:clamp(20px,2.8vw,28px);font-weight:800;letter-spacing:0.03em;color:#122117;line-height:1.18;}',
       '.mnp-lobby-sub{margin:2px 0 0;font-size:13px;font-weight:600;color:#2c4736;max-width:500px;}',
-      '.mnp-token-tray{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;width:100%;max-width:780px;padding:4px 0;}',
-      '.mnp-metal-chip{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:8px 10px;border-radius:10px;background:#f8fcf9;border:2px solid #122117;box-shadow:3px 3px 0 #122117;color:#122117;font-size:12.5px;font-weight:800;}',
-      '.mnp-metal-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.mnp-svg{display:inline-block;vertical-align:middle;flex-shrink:0;}',
+      '.mnp-token-tray{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%;max-width:960px;padding:4px 0;}',
+      '.mnp-metal-chip{display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:0 1 auto;min-width:228px;max-width:100%;padding:9px 14px;border-radius:10px;background:#f8fcf9;border:2px solid #122117;box-shadow:3px 3px 0 #122117;color:#122117;font-size:12.5px;font-weight:800;}',
+      '.mnp-metal-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px;}',
       '.mnp-metal-chip.me{background:#fefce8;border-color:#d62828;}',
       '.mnp-metal-chip.empty{background:rgba(255,255,255,0.55);border:2px dashed rgba(18,33,23,0.34);box-shadow:none;color:#4b6355;font-weight:700;}',
       '.mnp-metal-disc{width:30px;height:30px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-size:16px;background:linear-gradient(145deg,#f8fafc 0%,#cbd5e1 55%,#94a3b8 100%);border:2px solid #122117;box-shadow:inset 0 2px 2px rgba(255,255,255,0.8),0 2px 4px rgba(18,33,23,0.28);}',
@@ -706,7 +709,7 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
 
       /* ── Полоса игроков-магнатов (светлые банковские квитанции) ── */
       '.mnp-players-bar{display:flex;flex-wrap:wrap;gap:8px;}',
-      '.mnp-pl{flex:1 1 154px;min-width:144px;padding:9px 11px;border-radius:10px;background:#f8fcf9;border:1.5px solid #122117;box-shadow:3px 3px 0 rgba(18,33,23,0.2);color:#122117;display:flex;flex-direction:column;gap:5px;transition:transform 0.16s,border-color 0.2s,box-shadow 0.2s;}',
+      '.mnp-pl{flex:1 1 180px;min-width:176px;padding:9px 11px;border-radius:10px;background:#f8fcf9;border:1.5px solid #122117;box-shadow:3px 3px 0 rgba(18,33,23,0.2);color:#122117;display:flex;flex-direction:column;gap:5px;transition:transform 0.16s,border-color 0.2s,box-shadow 0.2s;}',
       '.mnp-pl.me{background:#effaf2;border-color:#15803d;box-shadow:3px 3px 0 #15803d;}',
       '.mnp-pl.turn{background:#fffdf0;border-color:#d62828;box-shadow:0 0 0 2px rgba(214,40,40,0.28),4px 4px 0 #122117;transform:translateY(-2px);}',
       '.mnp-pl.bankrupt{opacity:0.5;filter:grayscale(0.75);}',
@@ -795,6 +798,12 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
       '@media (max-width:860px){.mnp-rules-grid{grid-template-columns:1fr;}.mnp-lobby-drawer .p-seg{flex-wrap:wrap;}.mnp-bottom-grid{grid-template-columns:1fr;}.mnp-board{gap:2px;}.mnp-bar{height:11px;font-size:7px;}.mnp-tok{width:15px;height:15px;font-size:9px;border-width:1.5px;}.mnp-center{padding:7px;gap:5px;}.mnp-die{width:34px;height:34px;padding:4px;}.mnp-pip{width:6px;height:6px;}.mnp-feed{max-height:56px;font-size:9.5px;}}'
     ].join(''));
   }
+
+  var MNP_ICO = {
+    topHat: '<svg class="mnp-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14"/><path d="M2 17h20"/><path d="M7 17V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v10"/><path d="M7 13h10"/></svg>',
+    topHatLg: '<svg class="mnp-svg" width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#122117" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20"/><path d="M6.5 18V7a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v11"/><path d="M6.5 14h11" stroke="#d62828" stroke-width="2.2"/></svg>',
+    bank: '<svg class="mnp-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 2 8 22 8 12 3"/><line x1="3" y1="21" x2="21" y2="21"/><line x1="6" y1="10" x2="6" y2="18"/><line x1="10" y1="10" x2="10" y2="18"/><line x1="14" y1="10" x2="14" y2="18"/><line x1="18" y1="10" x2="18" y2="18"/></svg>',
+  };
 
   var PIP_MAP = {
     1: [4],
@@ -887,8 +896,8 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
     }).join('');
 
     var turnOpts = [
-      { v: 40, label: '⚡ 40 ходов' },
-      { v: 60, label: '🎲 60 ходов' },
+      { v: 40, label: '40 ходов' },
+      { v: 60, label: '60 ходов' },
       { v: 0, label: '∞ До банкротства' }
     ].map(function (o) {
       return '<button type="button" class="' + (cfg.maxTurns === o.v ? 'active' : '') + '"' +
@@ -896,7 +905,7 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
     }).join('');
 
     var parkOpts =
-      '<button type="button" class="' + (cfg.freeParkingJackpot ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-mnp-cfg="park" data-val="true">🅿️ Банк штрафов ВКЛ</button>' +
+      '<button type="button" class="' + (cfg.freeParkingJackpot ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-mnp-cfg="park" data-val="true">Банк штрафов ВКЛ</button>' +
       '<button type="button" class="' + (!cfg.freeParkingJackpot ? 'active' : '') + '"' + (isHost ? '' : ' disabled') + ' data-mnp-cfg="park" data-val="false">Классика (0₽)</button>';
 
     var tokensHtml = pls.map(function (p) {
@@ -927,13 +936,13 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
 
         '<div class="p-row" style="justify-content:center">' +
           (isHost
-            ? '<button type="button" class="p-btn p-btn-green p-btn-lg mnp-start-cta" data-mnp-start="1"' + (canStart ? '' : ' disabled') + '>🎩 НАЧАТЬ МОНОПОЛИЮ</button>'
-            : '<span class="p-badge">⏳ Ждём старта от хоста (' + pls.length + '/6)</span>') +
+            ? '<button type="button" class="p-btn p-btn-green p-btn-lg mnp-start-cta" data-mnp-start="1"' + (canStart ? '' : ' disabled') + '>' + MNP_ICO.topHat + ' НАЧАТЬ МОНОПОЛИЮ</button>'
+            : '<span class="p-badge">Ждём старта от хоста (' + pls.length + '/6)</span>') +
         '</div>' +
         (isHost && pls.length < 2 ? '<span style="font-size:12px;font-weight:700;color:#b91c1c">Нужно минимум 2 игрока за доской!</span>' : '') +
 
         '<details class="p-rules-drawer mnp-lobby-drawer" id="mnpRulesDrawer"' + (rulesDrawerOpen ? ' open' : '') + '>' +
-          '<summary><span>🏦 ' + API.esc(rulesSummary) + '</span></summary>' +
+          '<summary><span style="display:inline-flex;align-items:center;gap:7px">' + MNP_ICO.bank + ' ' + API.esc(rulesSummary) + '</span></summary>' +
           '<div class="p-rules-drawer-body">' +
             '<div class="mnp-rules-grid">' +
               '<div><span class="p-label">Стартовый капитал</span><div class="p-seg">' + cashOpts + '</div></div>' +
@@ -1197,7 +1206,7 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
         manageBtns += '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-mnp-prop="sell_house" data-idx="' + tile.index + '">🏚️ Продать дом (+' + fmtRub(Math.floor(tile.houseCost / 2)) + ')</button>';
       }
       if (tile.canMortgage) {
-        manageBtns += '<button type="button" class="p-btn p-btn-red p-btn-sm" data-mnp-prop="mortgage" data-idx="' + tile.index + '">🏦 Заложить (+' + fmtRub(tile.mortgageValue) + ')</button>';
+        manageBtns += '<button type="button" class="p-btn p-btn-red p-btn-sm" data-mnp-prop="mortgage" data-idx="' + tile.index + '">' + MNP_ICO.bank + ' Заложить (+' + fmtRub(tile.mortgageValue) + ')</button>';
       }
       if (tile.canUnmortgage) {
         manageBtns += '<button type="button" class="p-btn p-btn-blue p-btn-sm" data-mnp-prop="mortgage" data-idx="' + tile.index + '">🔓 Выкупить (-' + fmtRub(tile.unmortgageCost) + ')</button>';
@@ -1298,7 +1307,7 @@ export const MONOPOLY_CLIENT_SCRIPT = String.raw`(function () {
 
     return '<div class="mnp-wrap">' +
       '<div class="mnp-podium">' +
-        '<div style="font-size:44px;margin-bottom:6px">🎩</div>' +
+        '<div style="display:flex;justify-content:center;margin-bottom:8px">' + MNP_ICO.topHatLg + '</div>' +
         '<h1 class="p-h1">' + (winner ? (API.esc(winner.avatar) + ' ' + API.esc(winner.name) + ' — Главный Магнат!') : 'Партия завершена') + '</h1>' +
         '<p class="p-sub">Ходов сыграно: ' + g.turnNumber + (winner ? (' · Итоговый капитал: ' + fmtRub(winner.netWorth)) : '') + '</p>' +
         '<div class="p-row" style="justify-content:center;margin-top:16px">' +

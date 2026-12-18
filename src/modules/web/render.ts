@@ -13,6 +13,21 @@ import { LINK_W, MATCH_H, PITCH, STYLE } from './theme.js';
 
 const AMBIENT_AND_TROPHY_CSS = `.ambient-gl{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
 .wrap{position:relative;z-index:2}
+.top{clip-path:none;border-radius:10px;overflow:visible;flex-wrap:nowrap}
+.top nav{flex-wrap:nowrap;white-space:nowrap}
+.nav-dd{position:relative;display:inline-flex;align-items:center}
+.nav-dd>summary{list-style:none;cursor:pointer;position:relative;display:inline-flex;align-items:center;gap:.38rem;padding:.34rem .62rem;border:1px solid transparent;border-radius:6px;color:var(--dim);user-select:none;transition:color .2s,border-color .2s,background .2s}
+.nav-dd>summary::-webkit-details-marker{display:none}
+.nav-dd>summary::after{content:'▾';font-size:.76em;opacity:.78;transition:transform .2s var(--ease)}
+.nav-dd[open]>summary::after{transform:rotate(180deg)}
+.nav-dd>summary:hover,.nav-dd>summary:focus-visible,.nav-dd[open]>summary{color:var(--bone);background:rgba(255,255,255,.04);border-color:var(--rule)}
+.nav-dd.has-current>summary{color:var(--bone);background:color-mix(in srgb,var(--accent) 12%,transparent);border-color:color-mix(in srgb,var(--accent) 36%,transparent)}
+.nav-dd-menu{position:absolute;top:calc(100% + 10px);right:0;min-width:204px;padding:.45rem;border-radius:10px;background:rgba(10,14,22,.96);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--rule-hi);box-shadow:0 22px 48px -16px rgba(0,0,0,.92);display:flex;flex-direction:column;gap:2px;z-index:60}
+.nav-dd-lbl{padding:.26rem .56rem .14rem;font-size:.6rem;letter-spacing:.18em;color:var(--dim);opacity:.72;pointer-events:none}
+.nav-dd-sep{height:1px;background:var(--rule);margin:.3rem .24rem}
+.nav-dd-menu a{display:flex;align-items:center;justify-content:space-between;padding:.42rem .58rem;border-radius:6px;white-space:nowrap}
+.nav-dd-menu a::after{display:none}
+@media (max-width:720px){.top{flex-wrap:wrap;gap:.65rem 1rem}.top nav{flex-wrap:wrap}.nav-dd-menu{left:0;right:auto}}
 .trophy-hero{position:relative;height:0;opacity:0;margin:0;border:0 solid rgba(240,196,108,.26);border-radius:18px;background:radial-gradient(58% 70% at 50% 48%,rgba(240,196,108,.18),rgba(8,12,22,.64) 72%);backdrop-filter:blur(16px);overflow:hidden;transition:height .4s ease,opacity .45s ease}
 .trophy-hero.ready{height:300px;opacity:1;margin:1.25rem 0 1.85rem;border-width:1px}
 .trophy-hero canvas{width:100%;height:100%;display:block;cursor:grab}
@@ -107,20 +122,24 @@ function medalColor(entry: LeaderboardEntry): string {
 }
 
 const NAV = [
-  { href: '/worlds', label: 'Миры' },
   { href: '/games', label: 'Игры' },
   { href: '/arcade', label: 'Аркада' },
   { href: '/studio', label: 'Студия' },
-  { href: '/krillion', label: 'Krillion' },
   { href: '/apps', label: 'Софт' },
-  { href: '/rules', label: 'Правила' },
+] as const;
+
+const TOURNAMENT_CORE_NAV = [
   { href: '/season', label: 'Сезон' },
   { href: '/hall', label: 'Зал славы' },
+  { href: '/rules', label: 'Правила' },
+] as const;
+
+const TOURNAMENT_LEADERBOARD_NAV = [
   { href: '/leaderboard/dota2', label: 'Dota 2' },
   { href: '/leaderboard/deadlock', label: 'Deadlock' },
   { href: '/leaderboard/valorant', label: 'Valorant' },
   { href: '/leaderboard/genshin', label: 'Genshin' },
-];
+] as const;
 // LoL и TFT в навигации нет, а маршруты у них остались рабочими нарочно: ссылки на эти
 // лидерборды разошлись по чатам, и 404 на месте живой страницы — худший способ сказать
 // «этой дисциплиной больше не занимаемся».
@@ -238,10 +257,26 @@ function warpDock(currentGame?: TournamentGame, current?: string): string {
 export function page(title: string, body: string, chrome: PageChrome = {}): string {
   const identity = chrome.game ? GAME_IDENTITY[chrome.game] : null;
   const accent = identity?.accent ?? '#3fd4e8';
-  const nav = NAV.map(
+  const primaryNav = NAV.map(
     (item) =>
       `<a href="${item.href}"${chrome.current === item.href ? ' aria-current="page"' : ''}>${escape(item.label)}</a>`,
   ).join('');
+  const renderDdLink = (item: { readonly href: string; readonly label: string }): string =>
+    `<a href="${item.href}"${chrome.current === item.href ? ' aria-current="page"' : ''}>${escape(item.label)}</a>`;
+  const isTournamentCurrent =
+    TOURNAMENT_CORE_NAV.some((item) => item.href === chrome.current) ||
+    TOURNAMENT_LEADERBOARD_NAV.some((item) => item.href === chrome.current) ||
+    Boolean(chrome.current?.startsWith('/t/') || chrome.current?.startsWith('/leaderboard/'));
+  const tournamentsDropdown = `<details class="nav-dd${isTournamentCurrent ? ' has-current' : ''}">
+      <summary>Турниры</summary>
+      <div class="nav-dd-menu" role="menu">
+        ${TOURNAMENT_CORE_NAV.map(renderDdLink).join('')}
+        <div class="nav-dd-sep" role="separator"></div>
+        <span class="nav-dd-lbl">Лидерборды</span>
+        ${TOURNAMENT_LEADERBOARD_NAV.map(renderDdLink).join('')}
+      </div>
+    </details>`;
+  const nav = `${primaryNav}${tournamentsDropdown}`;
 
   const description =
     chrome.description ?? 'Турниры игрового сервера: сетки, драфт, ранги и зал славы.';
@@ -267,6 +302,8 @@ export function page(title: string, body: string, chrome: PageChrome = {}): stri
 <meta name="description" content="${escape(description)}">
 <meta name="theme-color" content="${accent}">
 <link rel="icon" href="${favicon(accent)}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(description)}">
@@ -283,7 +320,7 @@ ${COSMOS_MARKUP}
 ${band(identity?.band ?? SERVER_BAND)}
 <div class="wrap">
   <header class="top">
-    <a href="/" class="mark">Турниры сервера</a>
+    <a href="/" class="mark">Цитадель</a>
     <nav>${nav}</nav>
   </header>
   <main id="main">
@@ -297,6 +334,8 @@ ${body}
 </div>
 ${chrome.live ? LIVE_SCRIPT : ''}
 ${COSMOS_SCRIPT}
+<script>(function(){document.addEventListener('click',function(e){document.querySelectorAll('details.nav-dd[open]').forEach(function(d){if(!(e.target instanceof Node)||!d.contains(e.target))d.open=false;});});document.addEventListener('keydown',function(e){if(e.key==='Escape')document.querySelectorAll('details.nav-dd[open]').forEach(function(d){d.open=false;});});})();</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
 <script type="module">${buildAmbientAndTrophyModule(inv.hasLocalThree)}</script>
 </body>
 </html>`;

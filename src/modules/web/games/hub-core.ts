@@ -27,7 +27,8 @@ export type PartyGameId =
   | 'tierlist'
   | 'poker'
   | 'monopoly'
-  | 'karaoke';
+  | 'karaoke'
+  | 'framed';
 
 export interface PartyGameCatalogMeta {
   readonly id: PartyGameId | 'krillion' | 'craft';
@@ -480,6 +481,22 @@ export const PARTY_GAME_CATALOG: readonly PartyGameCatalogMeta[] = [
     maxPlayers: 6,
   },
   {
+    id: 'framed',
+    title: 'Кино / Аниме-Баттл',
+    subtitle: 'Framed · 6 кадров',
+    tagline: 'Угадай культовый фильм, сериал или аниме за 6 живых кадров быстрее друзей — подсказки жанра и года, автодополнение RU/EN!',
+    players: '1–12 игроков',
+    duration: '5–12 мин',
+    emoji: '🎞️',
+    accent: '#f59e0b',
+    accent2: '#f43f5e',
+    gradient: 'linear-gradient(135deg, #2e1805 0%, #300a1d 100%)',
+    badge: 'FRAMED',
+    href: '/games/framed',
+    minPlayers: 1,
+    maxPlayers: 12,
+  },
+  {
     id: 'craft',
     title: 'GigaCraft 3D',
     subtitle: '24/7 Воксельный мир в браузере',
@@ -653,6 +670,7 @@ const GAME_PREFIX: Record<PartyGameId, string> = {
   poker: 'PKR',
   monopoly: 'MON',
   karaoke: 'KAR',
+  framed: 'FRM',
 };
 
 export function sanitizePartyRoomId(raw: string): string | null {

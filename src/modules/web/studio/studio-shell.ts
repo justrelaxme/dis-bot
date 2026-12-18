@@ -268,9 +268,8 @@ const STUDIO_TOOL_BY_ID: Record<Exclude<StudioToolId, 'hub'>, StudioToolMeta> = 
 };
 
 const STUDIO_FONT_LINKS =
-  '<link rel="preconnect" href="https://fonts.googleapis.com">' +
-  '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
-  '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">';
+  '<link rel="manifest" href="/manifest.webmanifest">' +
+  '<link rel="stylesheet" href="/assets/fonts/fonts.css">';
 
 const STUDIO_FAVICON = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0b0c0f"/><rect x="1.5" y="1.5" width="29" height="29" rx="5.5" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/><path d="M16 6L25 16L16 26L7 16Z" fill="#3b82f6"/><path d="M16 10.5L21 16L16 21.5L11 16Z" fill="#0b0c0f"/></svg>',
@@ -293,9 +292,9 @@ export const STUDIO_BASE_CSS = `
   --st-ok: #22c55e;
   --st-warn: #f59e0b;
   --st-danger: #ef4444;
-  --st-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --st-font: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --st-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --st-brand: 'Space Grotesk', 'Inter', sans-serif;
+  --st-brand: 'Unbounded', 'Manrope', sans-serif;
   --st-topbar-h: 44px;
   --st-sidebar-w: 296px;
   --st-radius-xs: 4px;
@@ -319,7 +318,7 @@ body[data-tool="toolkit"] { --st-accent: #14b8a6; --st-accent-ink: #041715; }
 html, body {
   margin: 0;
   padding: 0;
-  height: 100%;
+  min-height: 100%;
   background: var(--st-bg);
   color: var(--st-ink);
   font-family: var(--st-font);
@@ -336,6 +335,14 @@ body.st-body {
   flex-direction: column;
   overflow: hidden;
   background: var(--st-bg);
+}
+
+body.st-body[data-tool="hub"] {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 a { color: inherit; text-decoration: none; }
@@ -358,8 +365,9 @@ img, svg, canvas, video { display: block; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
 * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
 
-/* ── Slim 44px Precision Darkroom Top Bar ── */
+/* ── Slim 44px Precision Darkroom Top Bar (5-Slot Architecture) ── */
 .st-topbar {
+  position: relative;
   height: var(--st-topbar-h);
   flex: 0 0 var(--st-topbar-h);
   display: flex;
@@ -370,8 +378,14 @@ img, svg, canvas, video { display: block; }
   background: var(--st-panel);
   border-bottom: 1px solid var(--st-line);
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
-  z-index: 50;
+  z-index: 80;
+  overflow: visible;
   user-select: none;
+}
+
+body.st-body[data-tool="hub"] .st-topbar {
+  position: sticky;
+  top: 0;
 }
 
 .st-top-l, .st-top-r {
@@ -380,19 +394,18 @@ img, svg, canvas, video { display: block; }
   gap: 6px;
   min-width: 0;
   flex-shrink: 0;
+  overflow: visible;
 }
 
 .st-top-c {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: center;
   height: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow: visible;
 }
-.st-top-c::-webkit-scrollbar { display: none; }
 
 .st-back-link {
   height: 28px;
@@ -449,79 +462,270 @@ img, svg, canvas, video { display: block; }
   box-shadow: inset 0 0 0 1px var(--st-accent-border);
 }
 
-.st-tool-nav {
-  display: inline-flex;
-  align-items: stretch;
-  gap: 1px;
-  height: 100%;
-}
-
-.st-tool-tab {
+/* ── Topbar Interactive Dropdown Switchers ── */
+.st-dd {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 0 9px;
-  height: 100%;
-  color: var(--st-muted);
-  font-size: 11.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  border-radius: 0;
-  transition: color 0.12s, background 0.12s;
-}
-.st-tool-tab:hover {
-  color: var(--st-ink);
-  background: rgba(255, 255, 255, 0.035);
-}
-.st-tool-tab-ic {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1;
-  opacity: 0.78;
-  transition: opacity 0.12s, color 0.12s;
-}
-.st-tool-tab:hover .st-tool-tab-ic { opacity: 1; }
-.st-tool-tab.active {
-  color: var(--st-ink);
-  font-weight: 600;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), color-mix(in srgb, var(--tab-ac, var(--st-accent)) 9%, transparent));
-}
-.st-tool-tab.active .st-tool-tab-ic {
-  opacity: 1;
-  color: var(--tab-ac, var(--st-accent));
-}
-.st-tool-tab.active::after {
-  content: '';
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--tab-ac, var(--st-accent));
-  box-shadow: 0 0 10px var(--tab-ac, var(--st-accent));
 }
 
-.st-engine-pill {
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
+.st-dd-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--st-radius-sm);
   border: 1px solid var(--st-line);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--st-muted);
-  font-family: var(--st-mono);
-  font-size: 10px;
+  background: var(--st-panel-2);
+  color: var(--st-ink);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.07em;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
+.st-dd-btn:hover,
+.st-dd-btn[aria-expanded="true"] {
+  background: var(--st-panel-3);
+  border-color: var(--st-line-hi);
+  color: var(--st-ink);
+}
+
+.st-tool-trigger {
+  border-color: var(--st-accent-border);
+  background: color-mix(in srgb, var(--st-accent) 12%, var(--st-panel-2));
+  max-width: min(280px, 44vw);
+}
+.st-tool-trigger:hover,
+.st-tool-trigger[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--st-accent) 18%, var(--st-panel-2));
+  border-color: color-mix(in srgb, var(--st-accent) 68%, #ffffff);
+}
+.st-tool-trigger-ic {
+  display: inline-flex;
+  align-items: center;
+  color: var(--st-accent);
+  flex-shrink: 0;
+}
+.st-tool-trigger-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-site-trigger {
+  background: transparent;
+  color: var(--st-muted);
+  font-weight: 500;
+  font-size: 11.5px;
+}
+.st-site-trigger:hover,
+.st-site-trigger[aria-expanded="true"] {
+  background: var(--st-panel-2);
+  border-color: var(--st-line-hi);
+  color: var(--st-ink);
+}
+
+.st-dd-caret {
+  display: inline-flex;
+  align-items: center;
+  color: var(--st-muted);
+  transform: rotate(90deg);
+  transition: transform 0.14s ease, color 0.12s ease;
+  flex-shrink: 0;
+}
+.st-dd-btn[aria-expanded="true"] .st-dd-caret {
+  transform: rotate(270deg);
+  color: var(--st-ink);
+}
+
+.st-pop {
+  position: absolute;
+  top: calc(100% + 7px);
+  z-index: 120;
+  border-radius: 10px;
+  border: 1px solid var(--st-line-hi);
+  background: rgba(16, 19, 26, 0.98);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  padding: 10px;
+}
+.st-pop[hidden] { display: none; }
+
+.st-tool-pop {
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(620px, calc(100vw - 20px));
+  max-height: calc(100dvh - 64px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.st-site-pop {
+  right: 0;
+  width: 210px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.st-pop[hidden] { display: none !important; }
+
+.st-pop-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.st-pop-sec + .st-pop-sec {
+  padding-top: 8px;
+  border-top: 1px solid var(--st-line);
+}
+
+.st-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+  font-family: var(--st-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--st-muted);
+}
+.st-pop-head strong {
+  color: var(--st-ink);
+  font-weight: 700;
+}
+
+.st-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.st-pop-craft-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.st-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--st-ink);
+  min-width: 0;
+  transition: background 0.12s, border-color 0.12s;
+}
+.st-pop-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--st-line);
+}
+.st-pop-item.is-active {
+  background: color-mix(in srgb, var(--item-ac, var(--st-accent)) 14%, rgba(255, 255, 255, 0.03));
+  border-color: color-mix(in srgb, var(--item-ac, var(--st-accent)) 52%, transparent);
+}
+
+.st-pop-ic {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--item-ac, var(--st-accent));
+  background: color-mix(in srgb, var(--item-ac, var(--st-accent)) 14%, #0d1016);
+  border: 1px solid color-mix(in srgb, var(--item-ac, var(--st-accent)) 32%, transparent);
+}
+.st-pop-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.st-pop-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--st-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-pop-sub {
+  font-size: 10.5px;
+  color: var(--st-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.st-pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--st-line);
+}
+.st-pop-foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--st-muted);
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: color 0.12s, background 0.12s;
+}
+.st-pop-foot-link:hover {
+  color: var(--st-ink);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.st-site-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  color: var(--st-ink);
+  transition: background 0.12s, border-color 0.12s;
+}
+.st-site-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--st-line);
+}
+.st-site-item-ic {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--st-panel-2);
+  border: 1px solid var(--st-line);
+  color: var(--st-muted);
+}
+.st-site-item:hover .st-site-item-ic {
+  color: var(--st-ink);
+  border-color: var(--st-line-hi);
+}
+
 .st-engine-dot {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--st-ok);
   box-shadow: 0 0 6px rgba(34, 197, 94, 0.7);
@@ -571,6 +775,13 @@ img, svg, canvas, video { display: block; }
   color: var(--st-ink);
 }
 
+.st-help-caps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
 /* ── App Body Container ── */
 .st-app-body {
   flex: 1 1 auto;
@@ -582,8 +793,8 @@ img, svg, canvas, video { display: block; }
 }
 
 body[data-tool="hub"] .st-app-body {
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: visible;
+  flex: 1 0 auto;
 }
 
 /* ── Shared Precision Pro Layout Primitives ── */
@@ -1343,45 +1554,28 @@ details.st-sec[open] > summary.st-sec-head::after {
 .st-toast.is-err { border-left-color: var(--st-danger); }
 
 /* ── Responsive Graceful Scroll (< 960px) ── */
-@media (max-width: 1360px) {
-  .st-engine-pill { display: none; }
-}
-@media (max-width: 1120px) {
-  .st-nav-chip-lbl, .st-back-lbl { display: none; }
-}
-
 @media (max-width: 960px) {
   html, body {
     height: auto;
     min-height: 100%;
-    overflow: auto;
+    overflow-x: clip;
   }
   body.st-body {
     height: auto;
     min-height: 100vh;
-    overflow: visible;
+    overflow-x: clip;
+    overflow-y: visible;
   }
   .st-topbar {
     position: sticky;
     top: 0;
-    height: auto;
-    flex: 0 0 auto;
-    flex-wrap: wrap;
-    padding: 6px 10px;
-    row-gap: 4px;
-  }
-  .st-top-c {
-    order: 3;
-    flex: 1 0 100%;
-    height: 36px;
-    justify-content: flex-start;
-    border-top: 1px solid var(--st-line);
-    margin: 2px -10px -6px;
+    height: var(--st-topbar-h);
+    flex: 0 0 var(--st-topbar-h);
     padding: 0 8px;
   }
   .st-app-body {
     overflow: visible;
-    min-height: calc(100vh - 88px);
+    min-height: calc(100vh - 44px);
   }
   .st-workspace {
     flex-direction: column;
@@ -1399,15 +1593,35 @@ details.st-sec[open] > summary.st-sec-head::after {
   .st-hk-grid { grid-template-columns: 1fr; }
 }
 
+@media (max-width: 720px) {
+  .st-back-lbl { display: none; }
+  .st-tool-pop {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    top: 50px;
+    transform: none;
+    width: auto;
+  }
+  .st-pop-grid,
+  .st-pop-craft-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 560px) {
-  .st-nav-chip-lbl, .st-back-lbl { display: none; }
-  .st-brand { font-size: 12px; letter-spacing: 0.06em; padding: 0 5px; }
-  .st-tool-tab { padding: 0 9px; font-size: 11.5px; }
+  .st-brand { font-size: 11.5px; letter-spacing: 0.05em; padding: 0 5px; }
+  .st-vdiv { display: none; }
+  .st-pop-grid,
+  .st-pop-craft-grid {
+    grid-template-columns: 1fr;
+  }
 }
 `;
 
 const STUDIO_HUB_CSS = `
 .st-hub {
+  flex: 0 0 auto;
   width: min(1280px, 100%);
   margin: 0 auto;
   padding: clamp(24px, 3.2vw, 40px) clamp(14px, 2.8vw, 32px) 44px;
@@ -1520,7 +1734,8 @@ const STUDIO_HUB_CSS = `
   gap: 16px;
 }
 
-.st-tool-card {
+.st-tool-card,
+.st-hub-card {
   grid-column: span 2;
   position: relative;
   display: flex;
@@ -1529,34 +1744,44 @@ const STUDIO_HUB_CSS = `
   border: 1px solid var(--st-line);
   border-radius: 12px;
   overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
   transition: border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background 0.2s ease;
 }
-.st-tool-card.is-featured {
+.st-tool-card.is-featured,
+.st-hub-card.is-featured {
   grid-column: span 3;
 }
 .st-tool-card:hover,
-.st-tool-card.is-focused {
+.st-tool-card.is-focused,
+.st-hub-card:hover,
+.st-hub-card.is-focused {
   border-color: color-mix(in srgb, var(--card-ac) 52%, rgba(255, 255, 255, 0.16));
   background: #151820;
   transform: translateY(-2px);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56);
 }
 
-/* ── Full-Bleed 16:9 Studio Cover Art ── */
-.st-card-media {
+/* ── Full-Bleed 16:9 Studio Cover Art (Strictly Contained) ── */
+.st-card-media,
+.st-hub-media {
   position: relative;
+  flex: 0 0 auto;
   width: 100%;
   aspect-ratio: 16 / 9;
   overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
   background: #08090d;
   border-bottom: 1px solid var(--st-line);
 }
 .st-card-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
-  transform: scale(1.001);
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
 }
 .st-tool-card:hover .st-card-img,
@@ -1566,15 +1791,17 @@ const STUDIO_HUB_CSS = `
 .st-card-vignette {
   position: absolute;
   inset: 0;
+  z-index: 1;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(11, 12, 15, 0.16) 0%, rgba(11, 12, 15, 0.04) 36%, rgba(15, 17, 23, 0.88) 100%);
+    linear-gradient(180deg, rgba(11, 12, 15, 0.18) 0%, rgba(11, 12, 15, 0.05) 36%, rgba(15, 17, 23, 0.88) 100%);
 }
 .st-card-media-top {
   position: absolute;
   top: 12px;
   left: 12px;
   right: 12px;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1585,8 +1812,7 @@ const STUDIO_HUB_CSS = `
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: rgba(11, 13, 18, 0.76);
-  backdrop-filter: blur(10px);
+  background: rgba(11, 13, 18, 0.88);
   border: 1px solid color-mix(in srgb, var(--card-ac) 42%, rgba(255, 255, 255, 0.14));
   color: var(--card-ac);
   display: inline-flex;
@@ -1597,7 +1823,7 @@ const STUDIO_HUB_CSS = `
 }
 .st-tool-card:hover .st-card-ic,
 .st-tool-card.is-focused .st-card-ic {
-  background: color-mix(in srgb, var(--card-ac) 20%, rgba(11, 13, 18, 0.86));
+  background: color-mix(in srgb, var(--card-ac) 20%, rgba(11, 13, 18, 0.94));
   border-color: color-mix(in srgb, var(--card-ac) 72%, rgba(255, 255, 255, 0.2));
 }
 .st-card-badge {
@@ -1607,9 +1833,8 @@ const STUDIO_HUB_CSS = `
   letter-spacing: 0.07em;
   padding: 3px 7px;
   border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(11, 13, 18, 0.74);
-  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(11, 13, 18, 0.88);
   color: #dbe2ef;
   white-space: nowrap;
 }
@@ -1868,7 +2093,9 @@ const STUDIO_HUB_CSS = `
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .st-tool-card,
-  .st-tool-card.is-featured {
+  .st-tool-card.is-featured,
+  .st-hub-card,
+  .st-hub-card.is-featured {
     grid-column: span 1;
   }
 }
@@ -1957,8 +2184,80 @@ const STUDIO_SHELL_SCRIPT = `(function () {
   var helpModal = document.getElementById('stHelpModal');
   var helpBtn = document.getElementById('stHelpBtn');
   var helpClose = document.getElementById('stHelpClose');
+  var helpCaps = document.getElementById('stHelpCaps');
+
+  var toolMenuWrap = document.getElementById('stToolMenuWrap');
+  var toolMenuBtn = document.getElementById('stToolMenuBtn');
+  var toolMenuPop = document.getElementById('stToolMenuPop');
+  var siteMenuWrap = document.getElementById('stSiteMenuWrap');
+  var siteMenuBtn = document.getElementById('stSiteMenuBtn');
+  var siteMenuPop = document.getElementById('stSiteMenuPop');
+
+  function setPopOpen(btn, pop, open) {
+    if (!btn || !pop) return;
+    pop.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function closeMenus() {
+    setPopOpen(toolMenuBtn, toolMenuPop, false);
+    setPopOpen(siteMenuBtn, siteMenuPop, false);
+  }
+
+  if (toolMenuBtn && toolMenuPop) {
+    toolMenuBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var nextOpen = toolMenuPop.hidden;
+      setPopOpen(siteMenuBtn, siteMenuPop, false);
+      setPopOpen(toolMenuBtn, toolMenuPop, nextOpen);
+    });
+  }
+
+  if (siteMenuBtn && siteMenuPop) {
+    siteMenuBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var nextOpen = siteMenuPop.hidden;
+      setPopOpen(toolMenuBtn, toolMenuPop, false);
+      setPopOpen(siteMenuBtn, siteMenuPop, nextOpen);
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var target = ev.target;
+    if (toolMenuWrap && target instanceof Node && !toolMenuWrap.contains(target)) {
+      setPopOpen(toolMenuBtn, toolMenuPop, false);
+    }
+    if (siteMenuWrap && target instanceof Node && !siteMenuWrap.contains(target)) {
+      setPopOpen(siteMenuBtn, siteMenuPop, false);
+    }
+  });
+
+  if (helpCaps) {
+    var hasRec = typeof window.MediaRecorder === 'function';
+    var hasAudio = typeof window.AudioContext === 'function' || typeof window.webkitAudioContext === 'function';
+    var hasRtc = typeof window.RTCPeerConnection === 'function';
+    var hasGl = false;
+    try {
+      var glc = document.createElement('canvas');
+      hasGl = !!(glc.getContext('webgl2') || glc.getContext('webgl'));
+    } catch (e) {
+      hasGl = false;
+    }
+    var cores = navigator.hardwareConcurrency || 0;
+    var caps = [
+      { label: 'MediaRecorder', ok: hasRec },
+      { label: 'WebAudio', ok: hasAudio },
+      { label: 'WebRTC', ok: hasRtc },
+      { label: 'WebGL', ok: hasGl },
+      { label: cores ? ('CPU ' + cores + 'T') : 'CPU Local', ok: true }
+    ];
+    helpCaps.innerHTML = caps.map(function (c) {
+      return '<span class="st-badge ' + (c.ok ? 'st-badge-ok' : 'st-badge-warn') + '">' + esc(c.label) + '</span>';
+    }).join('');
+  }
 
   function openHelp() {
+    closeMenus();
     if (helpModal) helpModal.classList.add('open');
   }
   function closeHelp() {
@@ -2045,6 +2344,7 @@ const STUDIO_SHELL_SCRIPT = `(function () {
 
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape') {
+      closeMenus();
       var openModals = document.querySelectorAll('.st-modal-backdrop.open');
       if (openModals.length > 0) {
         openModals.forEach(function (m) {
@@ -2077,6 +2377,12 @@ const STUDIO_SHELL_SCRIPT = `(function () {
     closeHelp: closeHelp,
     progress: progress
   };
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js').catch(function () {});
+    });
+  }
 })();`;
 
 export const STUDIO_HUB_CLIENT_SCRIPT = `(function () {
@@ -2200,11 +2506,15 @@ function renderHelpModal(activeTool: StudioToolId): string {
           ${renderRows(toolRows)}
         </div>
       </div>
-      <div class="st-card st-between" style="background:#0f1116;gap:12px">
-        <div style="font-size:12px;color:var(--st-muted)">
-          <strong style="color:var(--st-ink)">Локальный движок:</strong> монтаж, фото, аудио, PDF и утилиты выполняются в вашем браузере через Canvas, WebAudio, MediaRecorder и WebRTC. Сетевые запросы используются только для опциональных AI-функций.
+      <div class="st-card" style="background:#0f1116;display:flex;flex-direction:column;gap:8px">
+        <div class="st-between" style="gap:12px">
+          <strong style="font-size:12px;color:var(--st-ink)">Локальный движок обработки</strong>
+          <span class="st-badge st-badge-ok"><span class="st-engine-dot" aria-hidden="true"></span>LOCAL ENGINE</span>
         </div>
-        <span class="st-badge st-badge-ok">LOCAL</span>
+        <div style="font-size:12px;color:var(--st-muted)">
+          Монтаж, фото, аудио, PDF, запись экрана и утилиты выполняются локально в браузере через Canvas, WebAudio, MediaRecorder и WebRTC. Сетевые запросы используются только для опциональных AI-функций.
+        </div>
+        <div class="st-help-caps" id="stHelpCaps" aria-label="Возможности локального движка"></div>
       </div>
     </div>
   </div>
@@ -2228,6 +2538,7 @@ function renderProgressModal(): string {
 
 export function renderStudioPage(options: StudioShellOptions): string {
   const theme = STUDIO_TOOL_ACCENTS[options.activeTool];
+  const activeMeta = options.activeTool === 'hub' ? null : STUDIO_TOOL_BY_ID[options.activeTool];
   const fullTitle = options.title.includes('GigaStudio')
     ? options.title
     : `${options.title} · GigaStudio`;
@@ -2237,10 +2548,54 @@ export function renderStudioPage(options: StudioShellOptions): string {
     ? `${options.publicBaseUrl.replace(/\/$/, '')}${toolPath}`
     : '';
 
-  const toolTabsHtml = STUDIO_TOOLS.map((tool) => {
+  const activeTriggerIcon: StudioIconName = activeMeta ? activeMeta.icon : 'grid';
+  const activeTriggerLabel = activeMeta ? activeMeta.title : 'Все инструменты';
+
+  const quickToolsMenuHtml = STUDIO_TOOLS.map((tool) => {
     const isActive = options.activeTool === tool.id;
-    return `<a class="st-tool-tab${isActive ? ' active' : ''}" href="${tool.href}" data-tool-tab="${tool.id}" style="--tab-ac:${tool.accent}"${isActive ? ' aria-current="page"' : ''} title="${escape(tool.title)} (Alt+${tool.hotkey})"><span class="st-tool-tab-ic" aria-hidden="true">${studioIcon(tool.icon, 14)}</span><span>${escape(tool.navLabel)}</span></a>`;
+    return `<a class="st-pop-item${isActive ? ' is-active' : ''}" href="${tool.href}" data-tool-tab="${tool.id}" role="menuitem" style="--item-ac:${tool.accent}"${isActive ? ' aria-current="page"' : ''} title="${escape(tool.title)} (Alt+${tool.hotkey})">
+      <span class="st-pop-ic" aria-hidden="true">${studioIcon(tool.icon, 14)}</span>
+      <span class="st-pop-meta">
+        <span class="st-pop-title">${escape(tool.title)}</span>
+        <span class="st-pop-sub">${escape(tool.badge)}</span>
+      </span>
+      <kbd class="st-kbd">${tool.hotkey}</kbd>
+    </a>`;
   }).join('');
+
+  const craftToolsMenuHtml = CRAFT_PRO_APPS.map((app) => {
+    return `<a class="st-pop-item" href="/studio/craft/${escape(app.id)}" role="menuitem" style="--item-ac:${escape(app.accent)}" title="${escape(app.name)} — ${escape(app.ruRole)}">
+      <span class="st-pop-ic" aria-hidden="true">${studioIcon(app.icon, 13)}</span>
+      <span class="st-pop-meta">
+        <span class="st-pop-title">${escape(app.name)}</span>
+        <span class="st-pop-sub">${escape(app.ruRole)}</span>
+      </span>
+    </a>`;
+  }).join('');
+
+  const siteMenuItems: readonly {
+    href: string;
+    label: string;
+    sub: string;
+    icon: StudioIconName;
+  }[] = [
+    { href: '/games', label: 'Игры', sub: 'Пати-комнаты и витрина', icon: 'gamepad' },
+    { href: '/arcade', label: 'Аркада', sub: 'Быстрые мини-игры', icon: 'joystick' },
+    { href: '/krillion', label: 'Krillion', sub: 'Кооперативный экшен', icon: 'sparkles' },
+    { href: '/apps', label: 'Софт', sub: 'Приложения и сборки', icon: 'download' },
+  ];
+
+  const siteMenuHtml = siteMenuItems
+    .map(
+      (item) => `<a class="st-site-item" href="${item.href}" role="menuitem">
+        <span class="st-site-item-ic" aria-hidden="true">${studioIcon(item.icon, 14)}</span>
+        <span class="st-pop-meta">
+          <span class="st-pop-title">${escape(item.label)}</span>
+          <span class="st-pop-sub">${escape(item.sub)}</span>
+        </span>
+      </a>`,
+    )
+    .join('');
 
   return `<!doctype html>
 <html lang="ru">
@@ -2263,18 +2618,52 @@ ${options.extraHead ?? ''}
 <body class="st-body" data-tool="${options.activeTool}" style="--st-accent:${theme.accent};--st-accent-ink:${theme.ink}">
 <header class="st-topbar">
   <div class="st-top-l">
-    <a class="st-back-link" href="/worlds" title="Вернуться на сайт">${studioIcon('arrowLeft', 13)}<span class="st-back-lbl">На сайт</span></a>
+    <a class="st-back-link" href="/" title="Вернуться на главную">${studioIcon('arrowLeft', 13)}<span class="st-back-lbl">На сайт</span></a>
     <span class="st-vdiv" aria-hidden="true"></span>
     <a class="st-brand${options.activeTool === 'hub' ? ' active' : ''}" href="/studio"${options.activeTool === 'hub' ? ' aria-current="page"' : ''} title="GigaStudio — все инструменты (Alt+0)"><span class="st-brand-mark" aria-hidden="true">${studioIcon('layers', 14)}</span><span>GIGASTUDIO</span></a>
   </div>
   <nav class="st-top-c" aria-label="Инструменты GigaStudio">
-    <div class="st-tool-nav">${toolTabsHtml}</div>
+    <div class="st-dd" id="stToolMenuWrap">
+      <button type="button" class="st-dd-btn st-tool-trigger" id="stToolMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="stToolMenuPop" title="Переключить инструмент GigaStudio или Craft Pro">
+        <span class="st-tool-trigger-ic" aria-hidden="true">${studioIcon(activeTriggerIcon, 14)}</span>
+        <span class="st-tool-trigger-lbl">${escape(activeTriggerLabel)}</span>
+        <span class="st-dd-caret" aria-hidden="true">${studioIcon('chevronRight', 12)}</span>
+      </button>
+      <div class="st-pop st-tool-pop" id="stToolMenuPop" role="menu" hidden>
+        <div class="st-pop-sec">
+          <div class="st-pop-head">
+            <strong>Быстрые инструменты · 8</strong>
+            <span>Alt + 1..8</span>
+          </div>
+          <div class="st-pop-grid">${quickToolsMenuHtml}</div>
+        </div>
+        <div class="st-pop-sec">
+          <div class="st-pop-head">
+            <strong>Craft Pro WASM · 11</strong>
+            <span>Rust / WebAssembly</span>
+          </div>
+          <div class="st-pop-craft-grid">${craftToolsMenuHtml}</div>
+        </div>
+        ${
+          options.activeTool === 'hub'
+            ? ''
+            : `<div class="st-pop-foot">
+          <a class="st-pop-foot-link" href="/studio" role="menuitem">${studioIcon('grid', 13)}<span>Все инструменты GigaStudio</span></a>
+          <kbd class="st-kbd">Alt+0</kbd>
+        </div>`
+        }
+      </div>
+    </div>
   </nav>
   <div class="st-top-r">
-    <span class="st-engine-pill" title="Локальный движок обработки медиа в браузере"><span class="st-engine-dot" aria-hidden="true"></span>LOCAL ENGINE</span>
-    <a class="st-nav-chip" href="/games" title="Игры и пати-комнаты">${studioIcon('gamepad', 14)}<span class="st-nav-chip-lbl">Игры</span></a>
-    <a class="st-nav-chip" href="/arcade" title="Аркада">${studioIcon('joystick', 14)}<span class="st-nav-chip-lbl">Аркада</span></a>
-    <button type="button" class="st-help-btn" id="stHelpBtn" title="Горячие клавиши и справка (?)" aria-label="Горячие клавиши">?</button>
+    <div class="st-dd" id="stSiteMenuWrap">
+      <button type="button" class="st-dd-btn st-site-trigger" id="stSiteMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="stSiteMenuPop" title="Перейти в другие разделы сайта">
+        <span>Перейти</span>
+        <span class="st-dd-caret" aria-hidden="true">${studioIcon('chevronRight', 12)}</span>
+      </button>
+      <div class="st-pop st-site-pop" id="stSiteMenuPop" role="menu" hidden>${siteMenuHtml}</div>
+    </div>
+    <button type="button" class="st-help-btn" id="stHelpBtn" title="Горячие клавиши и статус движка (?)" aria-label="Справка и горячие клавиши">?</button>
   </div>
 </header>
 
@@ -2297,8 +2686,8 @@ export function renderStudioHubPage(options?: {
   const cardsHtml = STUDIO_TOOLS.map((tool, index) => {
     const items = tool.features.map((f) => `<li>${escape(f)}</li>`).join('');
     const loadingAttr = index < 2 ? 'eager' : 'lazy';
-    return `<a class="st-tool-card${tool.featured ? ' is-featured' : ''}" href="${tool.href}" data-hub-card data-card-id="${tool.id}" style="--card-ac:${tool.accent};--card-ac-ink:${tool.accentInk}">
-      <div class="st-card-media">
+    return `<a class="st-tool-card st-hub-card${tool.featured ? ' is-featured' : ''}" href="${tool.href}" data-hub-card data-card-id="${tool.id}" style="--card-ac:${tool.accent};--card-ac-ink:${tool.accentInk}">
+      <div class="st-card-media st-hub-media">
         <img class="st-card-img" src="${tool.cover}" alt="${escape(tool.title)}" loading="${loadingAttr}" decoding="async">
         <div class="st-card-vignette" aria-hidden="true"></div>
         <div class="st-card-media-top">

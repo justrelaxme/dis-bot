@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { flipKeyboardLayout, translateQueryGtx, transliterateRuToLat } from './smart-search.js';
 
 /**
  * Медиа-ядро игры «🎬 Студия Дубляжа» (`dub`):
@@ -429,8 +430,8 @@ export function parseYoutubeVideoId(rawUrl: string): string | null {
 // INTERNET CLIP SEARCH (INTERNET ARCHIVE + WIKIMEDIA COMMONS)
 // ═══════════════════════════════════════════════════════════════════════════
 
-const SEARCH_DEADLINE_MS = 4_500;
-const ARCHIVE_META_TIMEOUT_MS = 3_600;
+const SEARCH_DEADLINE_MS = 5_400;
+const ARCHIVE_META_TIMEOUT_MS = 2_500;
 const FETCH_HEADERS = {
   'user-agent': 'DisBotDubStudio/1.0 (+https://archive.org; party-game-clip-search)',
   accept: 'application/json',
@@ -548,7 +549,11 @@ async function resolveArchiveMp4(
   };
 }
 
-async function searchInternetArchive(query: string, deadlineMs: number): Promise<DubSearchResult[]> {
+async function searchInternetArchive(
+  query: string,
+  deadlineMs: number,
+  onResult?: (item: DubSearchResult) => void,
+): Promise<DubSearchResult[]> {
   const cleanQ = query
     .replace(/[:"()[\]{}^~*?\\]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -563,40 +568,39 @@ async function searchInternetArchive(query: string, deadlineMs: number): Promise
       q: lucene,
       'fl[]': 'identifier',
       output: 'json',
-      rows: '12',
+      rows: '10',
       page: '1',
       'sort[]': 'downloads desc',
     }).toString() +
     '&fl[]=title&fl[]=description&fl[]=runtime';
 
-  const remainingForSearch = Math.max(800, Math.min(2_600, deadlineMs - Date.now()));
+  const remainingForSearch = Math.max(700, Math.min(2_200, deadlineMs - Date.now()));
   const raw = await fetchJsonWithTimeout(searchUrl, remainingForSearch);
   if (!isRecord(raw) || !isRecord(raw.response) || !Array.isArray(raw.response.docs)) {
     return [];
   }
 
-  const docs = raw.response.docs.slice(0, 8);
-  const metaTimeout = Math.max(600, Math.min(ARCHIVE_META_TIMEOUT_MS, deadlineMs - Date.now()));
+  const docs = raw.response.docs.slice(0, 6);
+  const metaTimeout = Math.max(500, Math.min(ARCHIVE_META_TIMEOUT_MS, deadlineMs - Date.now() - 100));
   if (metaTimeout <= 300) return [];
 
-  const resolved = await Promise.allSettled(
-    docs.map((doc) => {
-      if (!isRecord(doc)) return Promise.resolve(null);
+  const out: DubSearchResult[] = [];
+  await Promise.allSettled(
+    docs.map(async (doc) => {
+      if (!isRecord(doc)) return;
       const identifier = asString(doc.identifier).trim();
-      if (!identifier) return Promise.resolve(null);
+      if (!identifier) return;
       const title = asString(doc.title).trim() || identifier;
       const desc = asString(doc.description);
       const runtimeSec = parseRuntimeSec(doc.runtime);
-      return resolveArchiveMp4(identifier, title, desc, runtimeSec, metaTimeout);
+      const item = await resolveArchiveMp4(identifier, title, desc, runtimeSec, metaTimeout);
+      if (item) {
+        out.push(item);
+        onResult?.(item);
+      }
     }),
   );
 
-  const out: DubSearchResult[] = [];
-  for (const r of resolved) {
-    if (r.status === 'fulfilled' && r.value) {
-      out.push(r.value);
-    }
-  }
   return out;
 }
 
@@ -690,54 +694,150 @@ const RU_TO_EN_VIDEO_MAP: ReadonlyArray<readonly [RegExp, string]> = [
   [/кино|фильм|сцена/i, 'classic movie scene'],
 ];
 
-function expandDubSearchQuery(rawQuery: string): string {
-  const trimmed = rawQuery.trim();
-  if (!trimmed) return '';
-  if (!/[а-яё]/i.test(trimmed)) return trimmed;
+function matchMappedVideoTopic(rawQuery: string): string | null {
   for (const [re, en] of RU_TO_EN_VIDEO_MAP) {
-    if (re.test(trimmed)) return en;
+    if (re.test(rawQuery)) return en;
   }
-  return 'cartoon comedy classic movie';
+  return null;
 }
 
-/**
- * Ищет бесплатные видеоотрывки в Internet Archive и Wikimedia Commons параллельно
- * (с умным переводом RU-запросов на EN для максимальной выдачи).
- * Никогда не бросает исключений при оффлайне или таймауте — возвращает то, что успело загрузиться за 4.5с.
- */
-export async function searchInternetDubClips(query: string): Promise<DubSearchResult[]> {
-  const effectiveQuery = expandDubSearchQuery(query);
-  const deadlineMs = Date.now() + SEARCH_DEADLINE_MS;
-  const collected: DubSearchResult[] = [];
+function pickRelaxedKeyword(enQuery: string, rawRuQuery: string): string | null {
+  const mapped = /[а-яё]/i.test(rawRuQuery) ? matchMappedVideoTopic(rawRuQuery) : null;
+  const words = enQuery
+    .replace(/[^a-z0-9\s-]/gi, ' ')
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 3 && !/^(?:the|and|for|with|from|movie|video|clip)$/i.test(w));
 
-  const iaPromise = searchInternetArchive(effectiveQuery, deadlineMs)
-    .then((items) => {
-      collected.push(...items);
-      return items;
-    })
-    .catch(() => [] as DubSearchResult[]);
+  if (words.length >= 2) {
+    const longest = [...words].sort((a, b) => b.length - a.length)[0];
+    if (longest && longest.toLowerCase() !== enQuery.toLowerCase()) {
+      return longest;
+    }
+  }
+  if (mapped && mapped.toLowerCase() !== enQuery.toLowerCase()) {
+    return mapped;
+  }
+  return null;
+}
 
-  const wmPromise = searchWikimediaVideos(effectiveQuery, deadlineMs)
-    .then((items) => {
-      collected.push(...items);
-      return items;
-    })
-    .catch(() => [] as DubSearchResult[]);
+async function resolveDubQueries(rawQuery: string): Promise<{
+  enQuery: string;
+  cyrillicQuery: string | null;
+  effectiveRaw: string;
+}> {
+  const trimmed = rawQuery.replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (!trimmed) {
+    return { enQuery: '', cyrillicQuery: null, effectiveRaw: '' };
+  }
 
-  const timeoutPromise = new Promise<void>((resolve) => {
-    setTimeout(resolve, SEARCH_DEADLINE_MS);
-  });
+  const effectiveRaw = flipKeyboardLayout(trimmed) ?? trimmed;
+  const hasCyr = /[а-яё]/i.test(effectiveRaw);
+  if (!hasCyr) {
+    return { enQuery: effectiveRaw, cyrillicQuery: null, effectiveRaw };
+  }
 
-  await Promise.race([Promise.allSettled([iaPromise, wmPromise]), timeoutPromise]);
+  const mapped = matchMappedVideoTopic(effectiveRaw);
+  const translated = await translateQueryGtx(effectiveRaw, 'en');
+  const enQuery =
+    translated?.trim() ||
+    mapped ||
+    transliterateRuToLat(effectiveRaw).replace(/[^a-z0-9\s-]/gi, ' ').replace(/\s+/g, ' ').trim();
 
+  return {
+    enQuery: enQuery || 'comedy cartoon movie',
+    cyrillicQuery: effectiveRaw,
+    effectiveRaw,
+  };
+}
+
+function dedupeDubResults(items: readonly DubSearchResult[], limit = 16): DubSearchResult[] {
   const seenUrls = new Set<string>();
   const deduped: DubSearchResult[] = [];
-  for (const item of collected) {
+  for (const item of items) {
     if (!item.videoUrl || seenUrls.has(item.videoUrl)) continue;
     seenUrls.add(item.videoUrl);
     deduped.push(item);
-    if (deduped.length >= 16) break;
+    if (deduped.length >= limit) break;
   }
+  return deduped;
+}
+
+/**
+ * Ищет бесплатные видеоотрывки в Internet Archive и Wikimedia Commons параллельно:
+ * - авто-исправляет раскладку клавиатуры;
+ * - переводит ЛЮБЫЕ русские запросы на английский через Google Translate GTX + быстрый словарь тем (и одновременно ищет кириллицей в Wikimedia Commons);
+ * - при слабой выдаче (< 3 клипов) мягко расширяет запрос по ключевому слову, а при 0 результатах — отдаёт подборку классических клипов.
+ * Никогда не бросает исключений — укладывается в общий дедлайн <= 5.4с.
+ */
+export async function searchInternetDubClips(query: string): Promise<DubSearchResult[]> {
+  const deadlineMs = Date.now() + SEARCH_DEADLINE_MS;
+  const { enQuery, cyrillicQuery, effectiveRaw } = await resolveDubQueries(query);
+
+  const collected: DubSearchResult[] = [];
+  const pushLive = (item: DubSearchResult): void => {
+    collected.push(item);
+  };
+  const runBatch = async (tasks: readonly Promise<DubSearchResult[]>[], batchDeadlineMs: number): Promise<void> => {
+    const remaining = Math.min(deadlineMs, batchDeadlineMs) - Date.now();
+    if (remaining <= 250 || tasks.length === 0) return;
+    const wrapped = tasks.map((p) =>
+      p
+        .then((items) => {
+          collected.push(...items);
+          return items;
+        })
+        .catch(() => [] as DubSearchResult[]),
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, remaining);
+    });
+    await Promise.race([Promise.allSettled(wrapped), timeoutPromise]);
+    if (timer !== undefined) clearTimeout(timer);
+  };
+
+  // Round 1: Parallel Internet Archive (EN, streaming results) + Wikimedia Commons (EN + optional RU)
+  const round1Deadline = Math.min(deadlineMs, Date.now() + 3_500);
+  const round1Tasks: Promise<DubSearchResult[]>[] = [
+    searchInternetArchive(enQuery, round1Deadline, pushLive),
+    searchWikimediaVideos(enQuery || 'cartoon', round1Deadline),
+  ];
+  if (cyrillicQuery && cyrillicQuery.toLowerCase() !== enQuery.toLowerCase()) {
+    round1Tasks.push(searchWikimediaVideos(cyrillicQuery, round1Deadline));
+  }
+  await runBatch(round1Tasks, round1Deadline);
+
+  let deduped = dedupeDubResults(collected);
+
+  // Round 2: Relaxed fallback if primary returned < 3 clips and budget remains
+  if (deduped.length < 3 && enQuery && deadlineMs - Date.now() > 750) {
+    const relaxed = pickRelaxedKeyword(enQuery, effectiveRaw);
+    if (relaxed) {
+      const round2Deadline = Math.min(deadlineMs, Date.now() + 1_800);
+      await runBatch(
+        [
+          searchInternetArchive(relaxed, round2Deadline, pushLive),
+          searchWikimediaVideos(relaxed, round2Deadline),
+        ],
+        round2Deadline,
+      );
+      deduped = dedupeDubResults(collected);
+    }
+  }
+
+  // Round 3: Last-resort non-empty fallback only if zero results came back
+  if (deduped.length === 0 && deadlineMs - Date.now() > 600) {
+    await runBatch(
+      [
+        searchWikimediaVideos('cartoon', deadlineMs),
+        searchInternetArchive('comedy cartoon movie', deadlineMs, pushLive),
+      ],
+      deadlineMs,
+    );
+    deduped = dedupeDubResults(collected);
+  }
+
   return deduped;
 }
 

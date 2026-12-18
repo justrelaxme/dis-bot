@@ -98,9 +98,7 @@ function inhabitantsPhrase(game: TournamentGame, count: number): string {
   return plural(count, 'герой', 'героя', 'героев');
 }
 
-const FONT_LINKS = `<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@300;400;600;700&display=swap" media="print" onload="this.media='all'">`;
+const FONT_LINKS = `<link rel="stylesheet" href="/assets/fonts/fonts.css">`;
 
 function favicon(accent: string): string {
   const svg =
@@ -124,8 +122,8 @@ const UNIVERSE_STYLE = `
   --glass-hi: rgba(11, 16, 29, 0.82);
   --accent: #f0c46c;
   --neb: 214, 152, 54;
-  --display: 'Unbounded', 'Segoe UI', system-ui, sans-serif;
-  --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --display: 'Unbounded', 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --sans: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -309,32 +307,85 @@ body.studio .topbar {
   -webkit-backdrop-filter: blur(22px) saturate(145%);
   border: 1px solid var(--line);
 }
-.nav-pill button {
-  padding: 0.44rem 0.9rem; border-radius: 999px;
+.nav-pill button, .nav-pill a {
+  display: inline-flex; align-items: center;
+  padding: 0.44rem 0.92rem; border-radius: 999px;
   font-size: 0.76rem; font-weight: 400; color: var(--muted); white-space: nowrap;
   transition: color 0.22s, background-color 0.28s var(--ease);
 }
-.nav-pill button:hover { color: var(--ink); }
-.nav-pill button.active { background: var(--ink); color: var(--bg); font-weight: 500; }
+.nav-pill button:hover, .nav-pill a:hover { color: var(--ink); }
+.nav-pill button.active, .nav-pill a.active { background: var(--ink); color: var(--bg); font-weight: 500; }
 
 .nav-right {
-  justify-self: end; display: inline-flex; align-items: center; gap: 0.85rem;
+  justify-self: end; display: inline-flex; align-items: center; gap: 0.55rem;
 }
-.nav-link {
-  font-size: 0.74rem; color: var(--muted); white-space: nowrap; transition: color 0.2s;
-}
-.nav-link:hover { color: var(--ink); }
 .pill-ghost {
-  padding: 0.42rem 0.84rem; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.38rem;
+  padding: 0.44rem 0.84rem; border-radius: 999px;
   border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(16px);
-  font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase;
+  -webkit-backdrop-filter: blur(16px);
+  font-family: var(--mono); font-size: 0.63rem; letter-spacing: 0.12em; text-transform: uppercase;
+  white-space: nowrap; color: var(--ink);
   transition: border-color 0.22s, background-color 0.22s;
 }
-.pill-ghost:hover { border-color: var(--line-hi); }
+.pill-ghost:hover { border-color: var(--line-hi); background: var(--glass-hi); }
+
+.mood-btn {
+  width: 34px; height: 34px; padding: 0; flex-shrink: 0;
+}
+.mood-btn svg { width: 15px; height: 15px; display: block; }
+.mood-btn .mood-ico-moon { display: none; }
+body.studio .mood-btn .mood-ico-sun { display: none; }
+body.studio .mood-btn .mood-ico-moon { display: block; }
+
+.u-dd { position: relative; display: inline-flex; align-items: center; }
+.u-dd > summary { list-style: none; cursor: pointer; user-select: none; }
+.u-dd > summary::-webkit-details-marker { display: none; }
+.u-dd-caret { display: inline-flex; transition: transform 0.2s var(--ease); opacity: 0.78; }
+.u-dd[open] > summary { border-color: var(--line-hi); background: var(--glass-hi); }
+.u-dd[open] > summary .u-dd-caret { transform: rotate(180deg); opacity: 1; }
+.u-dd-panel {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 70;
+  min-width: 214px; padding: 6px; border-radius: 14px;
+  background: var(--glass-hi); backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid var(--line-hi);
+  box-shadow: 0 22px 54px -16px rgba(0, 0, 0, 0.72);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.u-dd-lbl {
+  padding: 5px 10px 3px;
+  font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--faint);
+}
+.u-dd-sep { height: 1px; background: var(--line); margin: 4px 6px; }
+.u-dd-item {
+  width: 100%; text-align: left;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 0.48rem 0.68rem; border-radius: 9px;
+  font-size: 0.78rem; font-weight: 500; color: var(--muted); white-space: nowrap;
+  transition: color 0.16s, background-color 0.16s;
+}
+.u-dd-item:hover, .u-dd-item:focus-visible {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.u-dd-item.active {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.u-dd-meta {
+  font-family: var(--mono); font-size: 0.6rem; color: var(--faint);
+  max-width: 108px; overflow: hidden; text-overflow: ellipsis;
+}
+.u-dd-arrow { font-family: var(--mono); font-size: 0.66rem; color: var(--faint); }
+.mobile-menu-dd { display: none; }
+.u-dd-mobile-tourn { display: none; flex-direction: column; gap: 2px; }
+
 .pill-cta {
   padding: 0.48rem 1.05rem; border-radius: 999px;
   background: var(--accent); color: #090c12;
-  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.01em;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.01em; white-space: nowrap;
   transition: transform 0.25s var(--ease), filter 0.22s;
 }
 .pill-cta:hover { transform: translateY(-1px); filter: brightness(1.08); }
@@ -734,9 +785,9 @@ body.studio .below-deck {
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 @media (max-width: 1020px) {
-  .topbar { grid-template-columns: auto 1fr; }
-  .nav-pill { grid-column: 1 / -1; order: 3; overflow-x: auto; max-width: 100%; justify-self: start; }
-  .nav-link { display: none; }
+  .topbar { grid-template-columns: auto 1fr; padding: 14px 16px 22px; gap: 0.65rem; }
+  .nav-pill { display: none; }
+  .mobile-menu-dd { display: inline-flex; }
   .sys-hud { flex-direction: column; align-items: flex-start; gap: 1rem; }
   .sys-rail { align-items: flex-start; }
   .hall-mid { grid-template-columns: 1fr; gap: 1rem; align-content: space-between; }
@@ -744,6 +795,14 @@ body.studio .below-deck {
   .hall-tags { justify-content: flex-start; }
   .wh-worlds-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .modal-card { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .tourn-menu-dd { display: none; }
+  .u-dd-mobile-tourn { display: flex; }
+  .nav-right { gap: 0.4rem; }
+  .brand { font-size: 0.66rem; letter-spacing: 0.14em; gap: 0.5rem; }
+  .pill-ghost { padding: 0.42rem 0.68rem; }
+  .pill-cta { padding: 0.44rem 0.84rem; font-size: 0.72rem; }
 }
 `;
 
@@ -886,9 +945,8 @@ export const UNIVERSE_CLIENT_CODE = String.raw`(function () {
   }
 
   function syncNav() {
-    var activeKey = currentView || 'system';
     document.querySelectorAll('[data-nav]').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.nav === activeKey);
+      b.classList.toggle('active', b.dataset.nav === 'system');
     });
     document.querySelectorAll('[data-rail]').forEach(function (b) {
       b.classList.toggle('active', b.dataset.rail === focusId);
@@ -1353,11 +1411,26 @@ export const UNIVERSE_CLIENT_CODE = String.raw`(function () {
     drawerBg.classList.remove('open');
     drawerBody.innerHTML = '';
   }
+  function closeDropdowns(except) {
+    document.querySelectorAll('details.u-dd[open]').forEach(function (d) {
+      if (d !== except) d.open = false;
+    });
+  }
+  document.querySelectorAll('details.u-dd').forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      if (d.open) closeDropdowns(d);
+    });
+  });
   document.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('[data-drawer]') : null;
-    if (!btn) return;
-    e.preventDefault();
-    openDrawer(btn.getAttribute('data-drawer'), btn.getAttribute('data-title'));
+    if (btn) {
+      e.preventDefault();
+      closeDropdowns(null);
+      openDrawer(btn.getAttribute('data-drawer'), btn.getAttribute('data-title'));
+      return;
+    }
+    var inside = e.target && e.target.closest ? e.target.closest('details.u-dd') : null;
+    if (!inside) closeDropdowns(null);
   });
   var dc = document.getElementById('drawerClose');
   if (dc) dc.addEventListener('click', closeDrawer);
@@ -1367,6 +1440,7 @@ export const UNIVERSE_CLIENT_CODE = String.raw`(function () {
   document.querySelectorAll('[data-nav]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var key = btn.dataset.nav;
+      closeDropdowns(null);
       if (key === 'system') goSystem(true);
       else enterView(key, true);
     });
@@ -1386,7 +1460,8 @@ export const UNIVERSE_CLIENT_CODE = String.raw`(function () {
   if (moodBtn) {
     moodBtn.addEventListener('click', function () {
       var on = document.body.classList.toggle('studio');
-      moodBtn.textContent = on ? 'Космос' : 'Студия';
+      moodBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      moodBtn.setAttribute('title', on ? 'Смена освещения сцены: тёмный космос' : 'Смена освещения сцены: светлая студия');
       if (engine) engine.setStudio(on);
     });
   }
@@ -1403,6 +1478,7 @@ export const UNIVERSE_CLIENT_CODE = String.raw`(function () {
 
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
+      if (document.querySelector('details.u-dd[open]')) { closeDropdowns(null); return; }
       if (modal && modal.classList.contains('open')) return closeHeroModal();
       if (drawerBg && drawerBg.classList.contains('open')) return closeDrawer();
       if (currentView !== null) return goSystem(true);
@@ -1578,18 +1654,34 @@ export function renderUniversePage(input: UniverseBootData): string {
       ? `Звезда · ${serverTitle}`
       : `${serverTitle} — звёздная система`;
 
-  const navButtons = [
-    `<button type="button" data-nav="system"${!input.initialGame ? ' class="active"' : ''}>Система</button>`,
-    `<button type="button" data-nav="founder"${input.initialGame === 'founder' ? ' class="active"' : ''}>★ Звезда</button>`,
-    ...worlds.map(
-      (w) => `<button type="button" data-nav="${escape(w.game)}"${input.initialGame === w.game ? ' class="active"' : ''}>${escape(w.label)}</button>`,
-    ),
+  const chevronSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+  const sunSvg = `<svg class="mood-ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
+  const moonSvg = `<svg class="mood-ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+
+  const navItemsHtml = [
+    `<button type="button" class="active" data-nav="system">Миры</button>`,
+    `<a href="/games">Игры</a>`,
+    `<a href="/arcade">Аркада</a>`,
+    `<a href="/studio">Студия</a>`,
+    `<a href="/apps">Софт</a>`,
+  ].join('');
+
+  const tournamentItemsHtml = [
+    latestTournament
+      ? `<button type="button" class="u-dd-item" data-drawer="/t/${latestTournament.id}" data-title="${escape(latestTournament.name)}"><span>Сетка</span><span class="u-dd-meta">${escape(latestTournament.name)}</span></button>`
+      : '',
+    `<button type="button" class="u-dd-item" data-drawer="/hall" data-title="Зал славы"><span>Зал славы</span></button>`,
+    `<button type="button" class="u-dd-item" data-drawer="/season" data-title="Сезон"><span>Сезон</span></button>`,
+    `<button type="button" class="u-dd-item" data-drawer="/rules" data-title="Правила"><span>Правила</span></button>`,
+    `<div class="u-dd-sep" role="separator"></div>`,
+    `<a class="u-dd-item" href="/deadlock/player"><span>Стата Deadlock</span><span class="u-dd-arrow">↗</span></a>`,
+    `<a class="u-dd-item" href="/genshin/player"><span>Стата Genshin</span><span class="u-dd-arrow">↗</span></a>`,
   ].join('');
 
   const railButtons = [
-    `<button type="button" class="rail-btn active" data-rail="founder" style="--rc:#f0c46c"><i></i>00</button>`,
+    `<button type="button" class="rail-btn active" data-rail="founder" style="--rc:#f0c46c" title="${escape(serverTitle)}"><i></i>00</button>`,
     ...worlds.map(
-      (w) => `<button type="button" class="rail-btn" data-rail="${escape(w.game)}" style="--rc:${escape(w.accent)}"><i></i>${escape(w.index)}</button>`,
+      (w) => `<button type="button" class="rail-btn" data-rail="${escape(w.game)}" style="--rc:${escape(w.accent)}" title="${escape(w.label)}"><i></i>${escape(w.index)}</button>`,
     ),
   ].join('');
 
@@ -1643,24 +1735,33 @@ ${buildThreeImportMap(hasLocalThree)}
 <div id="hudLabels"></div>
 
 <header class="topbar">
-  <a class="brand" id="brandBtn" href="/worlds">
+  <a class="brand" id="brandBtn" href="/">
     <span class="brand-mark" aria-hidden="true"></span>
     <span>${escape(serverTitle)}</span>
   </a>
-  <nav class="nav-pill" aria-label="Навигация по мирам">${navButtons}</nav>
+  <nav class="nav-pill" aria-label="Разделы сайта">${navItemsHtml}</nav>
   <div class="nav-right">
-    ${latestTournament ? `<button type="button" class="nav-link" data-drawer="/t/${latestTournament.id}" data-title="${escape(latestTournament.name)}">Сетка</button>` : ''}
-    <button type="button" class="nav-link" data-drawer="/hall" data-title="Зал славы">Зал</button>
-    <button type="button" class="nav-link" data-drawer="/season" data-title="Сезон">Сезон</button>
-    <button type="button" class="nav-link" data-drawer="/rules" data-title="Правила">Правила</button>
-    <a class="nav-link" href="/deadlock/player">Стата DL</a>
-    <a class="nav-link" href="/genshin/player">Стата GI</a>
-    <a class="nav-link" href="/games">🎮 Игры</a>
-    <a class="nav-link" href="/arcade">🕹️ Аркада</a>
-    <a class="nav-link" href="/studio">🎬 Студия</a>
-    <a class="nav-link" href="/krillion">🦐 Krillion</a>
-    <a class="nav-link" href="/apps">⬇ Софт</a>
-    <button type="button" class="pill-ghost" id="moodBtn">Студия</button>
+    <details class="u-dd mobile-menu-dd" id="mobileMenu">
+      <summary class="pill-ghost"><span>Меню</span><span class="u-dd-caret">${chevronSvg}</span></summary>
+      <div class="u-dd-panel" role="menu">
+        <span class="u-dd-lbl">Разделы</span>
+        <button type="button" class="u-dd-item active" data-nav="system"><span>Миры</span></button>
+        <a class="u-dd-item" href="/games"><span>Игры</span></a>
+        <a class="u-dd-item" href="/arcade"><span>Аркада</span></a>
+        <a class="u-dd-item" href="/studio"><span>Студия</span></a>
+        <a class="u-dd-item" href="/apps"><span>Софт</span></a>
+        <div class="u-dd-mobile-tourn">
+          <div class="u-dd-sep" role="separator"></div>
+          <span class="u-dd-lbl">Турниры</span>
+          ${tournamentItemsHtml}
+        </div>
+      </div>
+    </details>
+    <details class="u-dd tourn-menu-dd" id="tournMenu">
+      <summary class="pill-ghost"><span>Турниры</span><span class="u-dd-caret">${chevronSvg}</span></summary>
+      <div class="u-dd-panel" role="menu">${tournamentItemsHtml}</div>
+    </details>
+    <button type="button" class="pill-ghost mood-btn" id="moodBtn" title="Смена освещения сцены" aria-label="Смена освещения сцены" aria-pressed="false">${sunSvg}${moonSvg}</button>
     ${defaultDraftUrl ? `<a class="pill-cta" href="${escape(defaultDraftUrl)}">Драфт</a>` : ''}
   </div>
 </header>
@@ -1751,8 +1852,8 @@ const DRAFT_STUDIO_OVERRIDE = `
   --panel: none;
   --shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.85);
   --glow: 0 0 30px -12px var(--accent);
-  --display: 'Unbounded', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --display: 'Unbounded', 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --sans: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 }

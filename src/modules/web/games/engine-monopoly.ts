@@ -102,10 +102,11 @@ export interface MonopolyAuctionState {
 
 export interface MonopolyDebtState {
   debtorId: string;
-  creditorId: string | null; // null = bank / Free Parking pot
+  creditorId: string | null; // null = bank / Free Parking pot, 'all_others' = split across active opponents
   amount: number;
   reason: string;
   resumeRollAgain: boolean;
+  pendingJailRollSum?: number;
 }
 
 export interface MonopolyEventEntry {
@@ -217,6 +218,7 @@ const AUCTION_INITIAL_MS = 15_000;
 const AUCTION_EXTEND_MS = 8_000;
 const FREE_PARKING_SEED = 100;
 const MAX_EVENTS = 14;
+const CREDITOR_ALL_OTHERS = 'all_others';
 
 export const MONOPOLY_GROUP_COLORS: Record<MonopolyColorGroup, string> = {
   brown: '#b45309',
@@ -1039,6 +1041,38 @@ function advanceToNextPlayer(
   state.turnEndsAtMs = nowMs + TURN_TIMEOUT_MS;
 }
 
+function distributePayment(
+  state: MonopolyState,
+  debtorId: string,
+  creditorId: string | null,
+  amount: number,
+): void {
+  if (amount <= 0) return;
+  if (creditorId === CREDITOR_ALL_OTHERS) {
+    const others = getActivePlayers(state).filter((o) => o.playerId !== debtorId);
+    if (others.length > 0) {
+      const baseShare = Math.floor(amount / others.length);
+      let remainder = amount - baseShare * others.length;
+      for (const other of others) {
+        const extra = remainder > 0 ? 1 : 0;
+        if (remainder > 0) remainder -= 1;
+        other.cash += baseShare + extra;
+      }
+      return;
+    }
+  }
+  if (
+    creditorId &&
+    creditorId !== CREDITOR_ALL_OTHERS &&
+    state.players[creditorId] &&
+    !state.players[creditorId]!.bankrupt
+  ) {
+    state.players[creditorId]!.cash += amount;
+  } else if (state.config.freeParkingJackpot) {
+    state.freeParkingPot += amount;
+  }
+}
+
 function executeBankruptcy(
   state: MonopolyState,
   debtorId: string,
@@ -1057,11 +1091,7 @@ function executeBankruptcy(
   debtor.inJail = false;
   debtor.jailFreeCards = 0;
 
-  if (creditorId && state.players[creditorId] && !state.players[creditorId]!.bankrupt) {
-    state.players[creditorId]!.cash += salvagedCash;
-  } else if (state.config.freeParkingJackpot) {
-    state.freeParkingPot += salvagedCash;
-  }
+  distributePayment(state, debtorId, creditorId, salvagedCash);
 
   // Free all properties back to the market so the game stays lively!
   for (const tile of MONOPOLY_BOARD) {
@@ -1100,11 +1130,7 @@ function chargePlayer(
 
   if (debtor.cash >= amount) {
     debtor.cash -= amount;
-    if (creditorId && state.players[creditorId] && !state.players[creditorId]!.bankrupt) {
-      state.players[creditorId]!.cash += amount;
-    } else if (state.config.freeParkingJackpot) {
-      state.freeParkingPot += amount;
-    }
+    distributePayment(state, debtorId, creditorId, amount);
     return 'paid';
   }
 
@@ -1138,9 +1164,7 @@ function chargePlayer(
   // Non-current player owes small card fee (e.g. Birthday): deduct what they have or auto-pay up to cash
   const paid = Math.max(0, debtor.cash);
   debtor.cash = 0;
-  if (creditorId && state.players[creditorId]) {
-    state.players[creditorId]!.cash += paid;
-  }
+  distributePayment(state, debtorId, creditorId, paid);
   return 'paid';
 }
 
@@ -1368,15 +1392,23 @@ function resolveLanding(
       const fee = card.amount ?? 30;
       const others = getActivePlayers(state).filter((o) => o.playerId !== player.playerId);
       const total = fee * others.length;
-      if (player.cash >= total) {
-        for (const other of others) {
-          player.cash -= fee;
-          other.cash += fee;
-        }
+      if (total <= 0) {
         state.turnStage = 'post_roll';
         state.turnEndsAtMs = nowMs + TURN_TIMEOUT_MS;
-      } else {
-        chargePlayer(state, player.playerId, null, total, card.title, nowMs, pushSystemChat);
+        return;
+      }
+      const res = chargePlayer(
+        state,
+        player.playerId,
+        CREDITOR_ALL_OTHERS,
+        total,
+        card.title,
+        nowMs,
+        pushSystemChat,
+      );
+      if (res === 'paid') {
+        state.turnStage = 'post_roll';
+        state.turnEndsAtMs = nowMs + TURN_TIMEOUT_MS;
       }
       return;
     }
@@ -1597,6 +1629,10 @@ function executeDiceRoll(
         nowMs,
         pushSystemChat,
       );
+      if (res === 'debt' && state.debt) {
+        state.debt.pendingJailRollSum = sum;
+        return;
+      }
       if (res !== 'paid') return;
       pushEvent(
         state,
@@ -1847,6 +1883,9 @@ export const monopolyEngine: PartyGameEngine<MonopolyState> = {
       const auc = state.auction;
       if (auc.passedIds.includes(playerId)) {
         return { ok: false, error: 'Ты уже спасовал в этом аукционе.' };
+      }
+      if (auc.highestBidderId === playerId) {
+        return { ok: false, error: 'Твоя ставка уже лидирует.' };
       }
       const minNext = auc.currentBid === 0 ? 10 : auc.currentBid + 10;
       const amount = Math.floor(Number(payload.amount));
@@ -2114,15 +2153,9 @@ export const monopolyEngine: PartyGameEngine<MonopolyState> = {
         };
       }
       player.cash -= debt.amount;
-      if (debt.creditorId && state.players[debt.creditorId] && !state.players[debt.creditorId]!.bankrupt) {
-        state.players[debt.creditorId]!.cash += debt.amount;
-      } else if (state.config.freeParkingJackpot) {
-        state.freeParkingPot += debt.amount;
-      }
+      distributePayment(state, playerId, debt.creditorId, debt.amount);
       state.debt = null;
       state.canRollAgain = debt.resumeRollAgain;
-      state.turnStage = 'post_roll';
-      state.turnEndsAtMs = nowMs + TURN_TIMEOUT_MS;
       pushEvent(
         state,
         `✅ ${player.name} погасил долг ${debt.amount}₽ (${debt.reason})!`,
@@ -2130,6 +2163,19 @@ export const monopolyEngine: PartyGameEngine<MonopolyState> = {
         nowMs,
         pushSystemChat,
       );
+      if (debt.pendingJailRollSum !== undefined && debt.pendingJailRollSum > 0) {
+        player.position = (player.position + debt.pendingJailRollSum) % BOARD_SIZE;
+        pushEvent(
+          state,
+          `🎲 ${player.name} вышел из Тюрьмы и прошёл на ${debt.pendingJailRollSum} → «${getTile(player.position).name}»`,
+          'info',
+          nowMs,
+        );
+        resolveLanding(state, player, nowMs, pushSystemChat);
+        return { ok: true };
+      }
+      state.turnStage = 'post_roll';
+      state.turnEndsAtMs = nowMs + TURN_TIMEOUT_MS;
       return { ok: true };
     }
 
@@ -2200,13 +2246,18 @@ export const monopolyEngine: PartyGameEngine<MonopolyState> = {
       if (player.cash >= state.debt.amount) {
         const debt = state.debt;
         player.cash -= debt.amount;
-        if (debt.creditorId && state.players[debt.creditorId]) {
-          state.players[debt.creditorId]!.cash += debt.amount;
-        } else if (state.config.freeParkingJackpot) {
-          state.freeParkingPot += debt.amount;
-        }
+        distributePayment(state, debt.debtorId, debt.creditorId, debt.amount);
         state.debt = null;
-        advanceToNextPlayer(state, nowMs, pushSystemChat);
+        if (debt.pendingJailRollSum !== undefined && debt.pendingJailRollSum > 0) {
+          player.position = (player.position + debt.pendingJailRollSum) % BOARD_SIZE;
+          resolveLanding(state, player, nowMs, pushSystemChat);
+          const stageAfterLanding = state.turnStage as MonopolyTurnStage;
+          if (state.phase === 'playing' && stageAfterLanding === 'post_roll' && !state.canRollAgain) {
+            advanceToNextPlayer(state, nowMs, pushSystemChat);
+          }
+        } else {
+          advanceToNextPlayer(state, nowMs, pushSystemChat);
+        }
       } else {
         executeBankruptcy(state, player.playerId, state.debt.creditorId, nowMs, pushSystemChat);
       }
@@ -2353,7 +2404,12 @@ export const monopolyEngine: PartyGameEngine<MonopolyState> = {
         state.debt !== null &&
         me !== null &&
         me.cash >= state.debt.amount,
-      canBidAuction: inAuction && me !== null && me.cash >= minAuctionBid,
+      canBidAuction:
+        inAuction &&
+        state.auction !== null &&
+        state.auction.highestBidderId !== me?.playerId &&
+        me !== null &&
+        me.cash >= minAuctionBid,
       canPassAuction:
         inAuction && state.auction !== null && state.auction.highestBidderId !== me?.playerId,
       minAuctionBid,

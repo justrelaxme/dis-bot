@@ -225,15 +225,79 @@ const STUDIO_DOCS_CSS = `${SHARED_TOOL_CSS}
 
 .pdf-stage {
   flex: 1 1 auto; min-width: 0; min-height: 0;
-  overflow-y: auto; padding: 18px 24px 28px;
+  overflow-y: auto; padding: 20px 24px 32px;
 }
 .pdf-stage-inner { max-width: 1040px; margin: 0 auto; }
+.pdf-stage .td-dropzone { padding: 26px 20px; }
 .pdf-op-head {
   display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--st-line);
 }
 .pdf-op-title { font-size: 14px; font-weight: 700; color: var(--st-ink); display: inline-flex; align-items: center; gap: 7px; }
 .pdf-op-desc { font-size: 12px; color: var(--st-muted); }
+
+/* ── Minimal 3-Step Empty-State PDF Workflow Strip ── */
+.pdf-workflow-strip {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+.pdf-wf-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: var(--st-radius);
+  background: var(--st-panel);
+  border: 1px solid var(--st-line);
+}
+.pdf-wf-ico {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: var(--st-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--st-accent-soft);
+  border: 1px solid var(--st-accent-border);
+  color: var(--st-accent);
+}
+.pdf-wf-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.pdf-wf-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--st-ink);
+  line-height: 1.3;
+}
+.pdf-wf-sub {
+  font-size: 11px;
+  color: var(--st-muted);
+  line-height: 1.4;
+}
+.pdf-wf-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--st-muted);
+  opacity: 0.65;
+}
+@media (max-width: 780px) {
+  .pdf-workflow-strip {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .pdf-wf-arrow {
+    display: none;
+  }
+}
 
 @media (max-width: 860px) {
   .pdf-workspace { flex-direction: column; }
@@ -1116,6 +1180,7 @@ export const STUDIO_DOCS_CLIENT_SCRIPT: string = String.raw`(function () {
   var mergeItems = [];
   var mergeListEl = document.getElementById('mergeFileList');
   var mergeSummaryEl = document.getElementById('mergeSummary');
+  var mergeWorkflowEl = document.getElementById('mergeWorkflowStrip');
   var btnMergeRun = document.getElementById('btnMergeRun');
   var btnMergeClear = document.getElementById('btnMergeClear');
 
@@ -1187,6 +1252,7 @@ export const STUDIO_DOCS_CLIENT_SCRIPT: string = String.raw`(function () {
     mergeSummaryEl.textContent = mergeItems.length
       ? ('Файлов: ' + mergeItems.length + ' · Всего страниц: ' + totalPages + ' · ' + formatBytes(totalBytes))
       : 'Добавьте 2 или более PDF-файлов для объединения.';
+    if (mergeWorkflowEl) mergeWorkflowEl.classList.toggle('td-hidden', mergeItems.length > 0);
     if (btnMergeRun) btnMergeRun.disabled = mergeItems.length < 2;
     if (btnMergeClear) btnMergeClear.disabled = mergeItems.length === 0;
   }
@@ -1292,6 +1358,8 @@ export const STUDIO_DOCS_CLIENT_SCRIPT: string = String.raw`(function () {
         pagesState.bytes = bytes;
         pagesState.items = [];
         if (pagesWorkspaceEl) pagesWorkspaceEl.classList.remove('td-hidden');
+        var pagesWorkflowEl = document.getElementById('pagesWorkflowStrip');
+        if (pagesWorkflowEl) pagesWorkflowEl.classList.add('td-hidden');
         if (pagesGridEl) pagesGridEl.innerHTML = '<div style="color:var(--st-muted);padding:10px;">Рендерим превью страниц...</div>';
 
         return eng.pdfjsLib.getDocument({ data: bytes.slice() }).promise.then(function (pdfDoc) {
@@ -2024,6 +2092,8 @@ export const STUDIO_DOCS_CLIENT_SCRIPT: string = String.raw`(function () {
           stampState.numPages = doc.numPages;
           stampState.currentPage = 1;
           if (stampWorkspaceEl) stampWorkspaceEl.classList.remove('td-hidden');
+          var stampWorkflowEl = document.getElementById('stampWorkflowStrip');
+          if (stampWorkflowEl) stampWorkflowEl.classList.add('td-hidden');
           initSigPad();
           renderStampPreviewPage();
           toast('PDF загружен (' + doc.numPages + ' стр.)', 'ok');
@@ -3991,11 +4061,40 @@ export const STUDIO_DROP_CLIENT_SCRIPT: string = String.raw`(function () {
   var BUFFER_LOW_THRESHOLD = 256 * 1024;
   var MAX_BUFFERED_AMOUNT = 1024 * 1024;
   var COMPACT_THRESHOLD_BYTES = 32 * 1024 * 1024;
-  var ICE_SERVERS = [
+  var DEFAULT_ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' }
   ];
+  var ICE_SERVERS = DEFAULT_ICE_SERVERS.slice();
+  var iceServersPromise = null;
+
+  function normalizeIceServers(raw) {
+    var list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.iceServers) ? raw.iceServers : null);
+    if (!list || !list.length) return null;
+    var valid = list.filter(function (s) {
+      return s && (typeof s.urls === 'string' ? s.urls.length > 0 : (Array.isArray(s.urls) && s.urls.length > 0));
+    });
+    return valid.length ? valid : null;
+  }
+
+  function loadDropIceServers() {
+    if (iceServersPromise) return iceServersPromise;
+    var loader = (window.STUDIO_AI && typeof window.STUDIO_AI.getIceServers === 'function')
+      ? Promise.resolve().then(function () { return window.STUDIO_AI.getIceServers(); })
+      : fetch('/api/webrtc/ice', { headers: { Accept: 'application/json' } }).then(function (r) {
+          return r.ok ? r.json() : null;
+        });
+    var timeout = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1800); });
+    iceServersPromise = Promise.race([loader.catch(function () { return null; }), timeout]).then(function (data) {
+      var parsed = normalizeIceServers(data);
+      if (parsed) ICE_SERVERS = parsed;
+      return ICE_SERVERS;
+    }).catch(function () {
+      return ICE_SERVERS;
+    });
+    return iceServersPromise;
+  }
   var NAME_KEY = 'gigastudio_drop_name_v1';
   var PEER_KEY = 'gigastudio_drop_peer_v1';
 
@@ -5535,9 +5634,39 @@ export const STUDIO_DROP_CLIENT_SCRIPT: string = String.raw`(function () {
     }).catch(function () {});
   }
 
-  connectRoom(currentRoom);
+  loadDropIceServers().then(function () {
+    if (roomConnectSeq === 0) connectRoom(currentRoom);
+  });
   checkDropHandoff();
 })();`;
+
+function renderPdfWorkflowStrip(id: string): string {
+  return `<div id="${id}" class="pdf-workflow-strip" aria-label="Порядок работы с PDF">
+            <div class="pdf-wf-step">
+              <span class="pdf-wf-ico">${studioIcon('upload', 15)}</span>
+              <span class="pdf-wf-body">
+                <span class="pdf-wf-title">1. Перетащите PDF</span>
+                <span class="pdf-wf-sub">Выберите один или несколько файлов в область выше</span>
+              </span>
+            </div>
+            <span class="pdf-wf-arrow" aria-hidden="true">${studioIcon('arrowRight', 14)}</span>
+            <div class="pdf-wf-step">
+              <span class="pdf-wf-ico">${studioIcon('layers', 15)}</span>
+              <span class="pdf-wf-body">
+                <span class="pdf-wf-title">2. Соберите страницы / подпись</span>
+                <span class="pdf-wf-sub">Задайте порядок, поворот, водяной знак или подпись</span>
+              </span>
+            </div>
+            <span class="pdf-wf-arrow" aria-hidden="true">${studioIcon('arrowRight', 14)}</span>
+            <div class="pdf-wf-step">
+              <span class="pdf-wf-ico">${studioIcon('download', 15)}</span>
+              <span class="pdf-wf-body">
+                <span class="pdf-wf-title">3. Сохраните локально</span>
+                <span class="pdf-wf-sub">Экспорт на устройстве без отправки файлов в облако</span>
+              </span>
+            </div>
+          </div>`;
+}
 
 function buildDocsBodyHtml(): string {
   return `<div class="docs-root">
@@ -5609,6 +5738,7 @@ function buildDocsBodyHtml(): string {
             <div class="td-drop-title">Перетащите несколько PDF сюда или нажмите для выбора</div>
             <div class="td-drop-hint">Поддерживается множественный выбор и перестановка порядка</div>
           </div>
+          ${renderPdfWorkflowStrip('mergeWorkflowStrip')}
           <div id="mergeFileList" class="merge-list"></div>
           <div class="pdf-action-bar">
             <span id="mergeSummary" style="font-family:var(--st-mono);font-size:11px;color:var(--st-muted);">Добавьте 2 или более PDF-файлов для объединения.</span>
@@ -5631,6 +5761,7 @@ function buildDocsBodyHtml(): string {
             <div class="td-drop-title">Загрузите PDF — покажем визуальные миниатюры каждой страницы</div>
             <div class="td-drop-hint">Кликайте по миниатюрам для выбора, поворота или удаления лишних страниц</div>
           </div>
+          ${renderPdfWorkflowStrip('pagesWorkflowStrip')}
 
           <div id="pagesWorkspace" class="td-hidden">
             <div class="pages-toolbar">
@@ -5733,6 +5864,7 @@ function buildDocsBodyHtml(): string {
             <div class="td-drop-title">Загрузите PDF для водяного знака или рукописной подписи</div>
             <div class="td-drop-hint">Живое превью на странице · клик по листу задаёт точную позицию подписи</div>
           </div>
+          ${renderPdfWorkflowStrip('stampWorkflowStrip')}
 
           <div id="stampWorkspace" class="stamp-layout td-hidden">
             <div class="stamp-panel">

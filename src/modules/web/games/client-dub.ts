@@ -22,7 +22,14 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     'border:1.5px solid rgba(239,68,68,0.48);box-shadow:0 12px 30px rgba(0,0,0,0.52),inset 0 1px 0 rgba(245,158,11,0.18)}' +
     '.dub-booth-wrap{display:flex;flex-direction:column;gap:8px}' +
     '.dub-ico{width:15px;height:15px;flex-shrink:0;display:inline-block;vertical-align:-2px}' +
+    '.dub-ico-sm{width:13px;height:13px;flex-shrink:0;display:inline-block;vertical-align:-2px}' +
+    '.dub-ico-xs{width:12px;height:12px;flex-shrink:0;display:inline-block;vertical-align:-1px}' +
     '.dub-ico-lg{width:18px;height:18px;flex-shrink:0;display:inline-block;vertical-align:-3px}' +
+    '.dub-ico-xl{width:34px;height:34px;flex-shrink:0;display:inline-block}' +
+    '.dub-role-dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex-shrink:0}' +
+    '.dub-role-num{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase}' +
+    '.dub-scene-idx{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#fbbf24}' +
+    '.dub-actor-monogram{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-family:var(--display);font-size:14px;font-weight:800;color:#0b080a;border:1.5px solid rgba(255,246,232,0.45);flex-shrink:0}' +
     '.dub-spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,0.28);border-top-color:currentColor;border-radius:50%;animation:dubSpin 0.72s linear infinite;flex-shrink:0}' +
     '@keyframes dubSpin{to{transform:rotate(360deg)}}' +
     '.dub-onair-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:999px;' +
@@ -88,8 +95,8 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     '.dub-scene-card:disabled{cursor:default;opacity:0.86}' +
     '.dub-cat-pill{font-family:var(--mono);font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;' +
     'background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.48);color:#fde68a}' +
-    '.dub-role-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;' +
-    'font-size:10px;font-weight:800;background:rgba(255,244,230,0.08);border:1px solid rgba(255,244,230,0.18);color:#faf5f0}' +
+    '.dub-role-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;' +
+    'font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.02em;background:rgba(255,244,230,0.06);border:1px solid rgba(255,244,230,0.18);color:#faf5f0}' +
 
     '.dub-search-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:10px;max-height:340px;overflow-y:auto;padding-right:4px}' +
     '.dub-topic-chips{display:flex;gap:6px;flex-wrap:wrap}' +
@@ -222,7 +229,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     '.dub-tl-cue:hover{opacity:1;z-index:4;box-shadow:0 0 0 1.5px rgba(255,255,255,0.85)}' +
     '.dub-tl-cue.active{opacity:1;box-shadow:0 0 0 2px #fff;z-index:3}' +
     '.dub-tl-sfx-lane{position:relative;height:18px;border-radius:6px;background:rgba(245,158,11,0.08)}' +
-    '.dub-tl-sfx-dot{position:absolute;top:0;transform:translateX(-50%);font-size:12px;line-height:18px;pointer-events:none}' +
+    '.dub-tl-sfx-dot{position:absolute;top:2px;transform:translateX(-50%);display:inline-flex;align-items:center;justify-content:center;color:#fbbf24;pointer-events:none}' +
     '.dub-playhead-rail{position:absolute;top:0;bottom:0;left:168px;right:10px;pointer-events:none}' +
     '.dub-playhead{position:absolute;top:0;bottom:0;left:0%;width:2px;background:#ef4444;box-shadow:0 0 10px #ef4444;z-index:6;pointer-events:none}' +
 
@@ -324,11 +331,34 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
     alert: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
     reel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="6.8" r="1.2"/><circle cx="16.5" cy="14.5" r="1.2"/><circle cx="7.5" cy="14.5" r="1.2"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
+    tv: '<rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/>',
+    sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
   };
 
   function dubIcon(name, cls) {
     var path = DUB_ICON_PATHS[name] || DUB_ICON_PATHS.film;
-    return '<svg class="' + (cls || 'dub-ico') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+    return '<svg class="' + (cls || 'dub-ico') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  }
+
+  function dubRoleCode(idx) {
+    var n = Number(idx || 0) + 1;
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function dubInitial(name) {
+    var s = String(name || 'A').trim();
+    return s ? s.slice(0, 1).toUpperCase() : 'A';
+  }
+
+  function sceneIconName(sc) {
+    var cat = String((sc && sc.category) || '').toLowerCase();
+    if (cat.indexOf('тв') !== -1 || cat.indexOf('новост') !== -1 || cat.indexOf('шоу') !== -1) return 'tv';
+    if (cat.indexOf('экшен') !== -1 || cat.indexOf('фантаст') !== -1 || cat.indexOf('аниме') !== -1) return 'bolt';
+    if (cat.indexOf('драм') !== -1 || cat.indexOf('нуар') !== -1 || cat.indexOf('трилл') !== -1) return 'reel';
+    if (cat.indexOf('комед') !== -1 || cat.indexOf('офис') !== -1) return 'mic';
+    return 'film';
   }
 
   var VOICE_FX_LIST = [
@@ -1336,10 +1366,11 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       ctx.ellipse(0, -4, isSpeaking ? 12 : 7, Math.min(16, mouthOpen), 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Role Emoji crest
-      ctx.font = '22px sans-serif';
+      // Role Number Crest (clean 35mm cinema typography)
+      ctx.font = 'bold 13px monospace';
+      ctx.fillStyle = isSpeaking ? '#fef3c7' : '#94a3b8';
       ctx.textAlign = 'center';
-      ctx.fillText(role.emoji || '🎭', 0, 56);
+      ctx.fillText('R' + dubRoleCode(ri), 0, 56);
 
       // Role Name Plate
       ctx.fillStyle = isSpeaking ? col : 'rgba(15,23,42,0.88)';
@@ -1360,7 +1391,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         ctx.stroke();
         ctx.fillStyle = '#fef08a';
         ctx.font = 'bold 11px sans-serif';
-        ctx.fillText('🎭 ' + activeCue.emotion.slice(0, 18), 0, -67);
+        ctx.fillText(activeCue.emotion.slice(0, 20), 0, -67);
       }
 
       ctx.restore();
@@ -1442,7 +1473,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     var cues = scene.cues || [];
     var lanes = roles.map(function (r) {
       var mineTag = r.index === myRoleIndex ? ' (ТЫ)' : '';
-      var trackLabel = r.emoji + ' ' + r.name + mineTag;
+      var trackLabel = dubRoleCode(r.index) + ' · ' + r.name + mineTag;
       var blocks = cues
         .filter(function (c) { return c.roleIndex === r.index; })
         .map(function (c, cIdx) {
@@ -1457,7 +1488,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         }).join('');
       return '<div class="dub-tl-row">' +
         '<div class="dub-tl-track-lbl" style="color:' + API.esc(r.color) + '" title="' + API.esc(trackLabel) + '">' +
-          API.esc(trackLabel) +
+          '<span class="dub-role-dot" style="background:' + API.esc(r.color) + ';margin-right:6px"></span>' + API.esc(trackLabel) +
         '</div>' +
         '<div class="dub-tl-lane">' + blocks + '</div>' +
       '</div>';
@@ -1467,7 +1498,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       var info = SFX_MAP[st.sfx];
       var leftPct = Math.min(98, Math.max(2, (st.t / dur) * 100)).toFixed(2);
       return '<span class="dub-tl-sfx-dot" style="left:' + leftPct + '%" title="' + API.esc((info ? info.label : st.sfx) + ' @ ' + st.t + 'с') + '">' +
-        (info ? info.emoji : '●') +
+        (info ? dubIcon(info.icon, 'dub-ico-xs') : '●') +
       '</span>';
     }).join('');
 
@@ -1638,14 +1669,14 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
   function renderConfigSummaryText(g) {
     var cfg = g.config || {};
-    var modeTxt = cfg.mode === 'improv' ? '🎭 Импровизация' : '📖 По сценарию';
-    var volTxt = cfg.origVolume ? (cfg.origVolume + '%') : '🔇 0%';
-    return '🎚️ Настройки пульта · ' + modeTxt + ' · ' + (cfg.recordSeconds || 90) + 'с в студии · Оригинал ' + volTxt;
+    var modeTxt = cfg.mode === 'improv' ? 'Импровизация' : 'По сценарию';
+    var volTxt = cfg.origVolume ? (cfg.origVolume + '%') : '0%';
+    return 'Настройки пульта · ' + modeTxt + ' · ' + (cfg.recordSeconds || 90) + 'с в студии · Оригинал ' + volTxt;
   }
 
   function renderSelectedBannerHtml(g, snap, isHost) {
-    var sc = g.scene || { title: 'Сцена', description: '', category: 'Кино', durationSec: 25, thumbnailEmoji: '🎬', roles: [] };
-    var modeTxt = g.config.mode === 'improv' ? '🎭 Импровизация' : '📖 По сценарию';
+    var sc = g.scene || { title: 'Сцена', description: '', category: 'Кино', durationSec: 25, roles: [] };
+    var modeHtml = g.config.mode === 'improv' ? (dubIcon('spark', 'dub-ico-sm') + ' Импровизация') : (dubIcon('book', 'dub-ico-sm') + ' По сценарию');
     var rolesCount = (sc.roles || []).length;
     var playersCount = snap && snap.players ? snap.players.length : 0;
     return '<div class="dub-clapper-hero">' +
@@ -1657,15 +1688,15 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
           '<div class="dub-slate-grid">' +
             '<span class="dub-onair-pill"><span class="dub-onair-dot"></span> ДУБЛЬ #' + g.roundNumber + '</span>' +
             '<span class="dub-cat-pill">' + API.esc(sc.category || 'Кино') + '</span>' +
-            (g.isBattleMode ? '<span class="p-badge" style="border-color:#f59e0b;color:#fde68a">⚔️ Баттл-роли</span>' : '') +
+            (g.isBattleMode ? '<span class="p-badge" style="border-color:#f59e0b;color:#fde68a">' + dubIcon('bolt', 'dub-ico-sm') + ' Баттл-роли</span>' : '') +
           '</div>' +
-          '<h1 class="dub-slate-title">' + API.esc((sc.thumbnailEmoji || '🎬') + ' ' + sc.title) + '</h1>' +
+          '<h1 class="dub-slate-title">' + API.esc(sc.title) + '</h1>' +
           (sc.description ? '<div class="dub-slate-desc">' + API.esc(sc.description) + '</div>' : '') +
           '<div class="dub-slate-chips">' +
-            '<span class="dub-slate-chip">⏱ ' + sc.durationSec + 'с</span>' +
-            '<span class="dub-slate-chip">' + modeTxt + '</span>' +
-            '<span class="dub-slate-chip">🎭 Ролей: ' + rolesCount + '</span>' +
-            '<span class="dub-slate-chip">👥 В студии: <b id="dubLobbyPlayerCount">' + playersCount + '</b></span>' +
+            '<span class="dub-slate-chip">' + dubIcon('clock', 'dub-ico-sm') + ' ' + sc.durationSec + 'с</span>' +
+            '<span class="dub-slate-chip">' + modeHtml + '</span>' +
+            '<span class="dub-slate-chip">' + dubIcon('mic', 'dub-ico-sm') + ' Ролей: ' + rolesCount + '</span>' +
+            '<span class="dub-slate-chip">' + dubIcon('users', 'dub-ico-sm') + ' В студии: <b id="dubLobbyPlayerCount">' + playersCount + '</b></span>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1689,18 +1720,19 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       return '<button type="button" class="dub-role-card' + (isMine ? ' mine' : '') + '" data-dub-role="' + r.index + '" style="border-color:' + (isMine ? API.esc(r.color) : 'rgba(245,158,11,0.24)') + '">' +
         '<div class="dub-chair-back" style="border-top:4px solid ' + API.esc(r.color) + '">' +
           '<div class="p-between" style="padding:0 4px">' +
-            '<span style="font-size:21px">' + API.esc(r.emoji) + '</span>' +
+            '<span class="dub-role-num" style="color:' + API.esc(r.color) + '">' + dubIcon('mic', 'dub-ico-sm') + ' РОЛЬ ' + dubRoleCode(r.index) + '</span>' +
             '<span class="p-badge" style="border-color:' + API.esc(r.color) + ';color:' + API.esc(r.color) + '">' + cueCount + ' репл.</span>' +
           '</div>' +
           '<div class="dub-chair-title">' + API.esc(r.name) + '</div>' +
         '</div>' +
         '<div class="dub-chair-plate">' +
-          '<span class="dub-chair-plate-lbl">' + (isMine ? '★ ТВОЁ КРЕСЛО' : 'КРЕСЛО АКТЁРА') + '</span>' +
+          '<span class="dub-chair-plate-lbl">' + (isMine ? 'ТВОЁ КРЕСЛО' : 'КРЕСЛО АКТЁРА') + '</span>' +
           '<div style="display:flex;gap:5px;flex-wrap:wrap">' +
             (occupants.length
               ? occupants.map(function (p) {
                   return '<span class="dub-role-chip" style="border-color:' + API.esc(p.color) + '">' +
-                    API.esc(p.avatar + ' ' + p.name) + (p.playerId === meId ? ' ★' : '') +
+                    '<span class="dub-role-dot" style="background:' + API.esc(p.color) + '"></span>' +
+                    API.esc(p.name) + (p.playerId === meId ? ' (ты)' : '') +
                   '</span>';
                 }).join('')
               : '<span class="dub-chair-empty">Свободно · нажми чтобы сесть</span>') +
@@ -1949,20 +1981,20 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
   function renderScriptSummaryText(g) {
     var cnt = (g && g.scene && g.scene.cues && g.scene.cues.length) || 0;
-    return '📝 Сценарий / Субтитры (.srt или свои реплики) · ' + cnt + ' репл.';
+    return 'Сценарий / Субтитры (.srt или свои реплики) · ' + cnt + ' репл.';
   }
 
   function renderScriptTargetHintHtml(g) {
     var sc = g && g.scene;
     if (!sc) return '';
     var rolesStr = (sc.roles || []).map(function (r, idx) {
-      return '<b>' + (idx + 1) + ':</b> ' + API.esc(r.emoji + ' ' + r.name);
+      return '<b>' + (idx + 1) + ':</b> ' + API.esc(r.name);
     }).join(' · ');
     if (sc.sourceType === 'builtin_anim') {
-      return '<div>💡 Сейчас выбрана встроенная сцена <b>«' + API.esc(sc.title) + '»</b> (' + sc.durationSec + 'с). Выбери любой клип в <b>«Поиске в сети»</b> или <b>«YouTube / MP4 / Свой файл»</b>, чтобы применить туда свой сценарий, <code>.srt</code> или Whisper AI.</div>' +
+      return '<div>Сейчас выбрана встроенная сцена <b>«' + API.esc(sc.title) + '»</b> (' + sc.durationSec + 'с). Выбери любой клип в <b>«Поиске в сети»</b> или <b>«YouTube / MP4 / Свой файл»</b>, чтобы применить туда свой сценарий, <code>.srt</code> или Whisper AI.</div>' +
         (rolesStr ? '<div style="margin-top:4px;opacity:0.88">Роли: ' + rolesStr + '</div>' : '');
     }
-    return '<div>✅ Сценарий применится к ролику <b>«' + API.esc(sc.title) + '»</b> (' + sc.durationSec + 'с' + (sc.startSec ? (', старт ' + sc.startSec + 'с') : '') + '). Поддерживаются <code>.srt</code> / <code>.vtt</code> и построчный текст (<code>1: текст</code>, <code>Имя: текст</code>).</div>' +
+    return '<div>Сценарий применится к ролику <b>«' + API.esc(sc.title) + '»</b> (' + sc.durationSec + 'с' + (sc.startSec ? (', старт ' + sc.startSec + 'с') : '') + '). Поддерживаются <code>.srt</code> / <code>.vtt</code> и построчный текст (<code>1: текст</code>, <code>Имя: текст</code>).</div>' +
       (rolesStr ? '<div style="margin-top:4px;opacity:0.88">Роли: ' + rolesStr + '</div>' : '');
   }
 
@@ -1990,7 +2022,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
   function applyScriptCuesToScene(cues, isHost, successToast) {
     if (!isHost) {
-      API.toast('👑 Применить сценарий может только хост комнаты!');
+      API.toast('Применить сценарий может только хост комнаты!');
       return Promise.resolve(false);
     }
     var sc = currentLobbyScene;
@@ -2001,14 +2033,14 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     }
     if (!sc || sc.sourceType === 'builtin_anim' || (!sc.videoUrl && !sc.youtubeId)) {
       API.sfx.click();
-      API.toast('🎬 Сначала выбери клип в «Поиске в сети», YouTube / MP4 или загрузи файл — затем нажми «Применить к сцене»!');
+      API.toast('Сначала выбери клип в «Поиске в сети», YouTube / MP4 или загрузи файл — затем нажми «Применить к сцене»!');
       return Promise.resolve(false);
     }
     return API.act('select_scene', {
       customScene: buildCustomScenePayload(sc, cues),
     }).then(function () {
       API.sfx.pop();
-      API.toast(successToast || ('📝 Сценарий применён (' + cues.length + ' реплик)!'));
+      API.toast(successToast || ('Сценарий применён (' + cues.length + ' реплик)!'));
       return true;
     }).catch(function () {
       return false;
@@ -2073,21 +2105,48 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     return { pcm: linearResampleSliceTo16kMono(audioBuffer, sliceStart, sliceDur), sliceDur: sliceDur };
   }
 
+  function isCrossOriginUrl(url) {
+    try {
+      var parsed = new URL(url, window.location.href);
+      return parsed.origin !== window.location.origin;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  function resolveBrowserWhisperLanguage(sc) {
+    var explicit = String((sc && (sc.language || sc.lang)) || '').trim().toLowerCase();
+    if (explicit) {
+      if (explicit === 'en' || explicit === 'eng' || explicit === 'english') return 'english';
+      if (explicit === 'ru' || explicit === 'rus' || explicit === 'russian') return 'russian';
+      if (explicit !== 'auto') return explicit;
+    }
+    var url = String((sc && sc.videoUrl) || '').toLowerCase();
+    var title = String((sc && sc.title) || '').trim();
+    var isEnglishArchiveHost = url.indexOf('archive.org/') !== -1 || url.indexOf('wikimedia.org/') !== -1;
+    if (isEnglishArchiveHost && title && !/[а-яё]/i.test(title) && /[a-z]{3,}/i.test(title)) {
+      return 'english';
+    }
+    return 'russian';
+  }
+
   function getLocalWhisperPipeline(onLoadPct) {
     localWhisperProgressCb = onLoadPct || null;
     if (localWhisperPipePromise) return localWhisperPipePromise;
 
     var filesProg = Object.create(null);
     localWhisperPipePromise = (async function () {
-      var mod = await import(LOCAL_WHISPER_CDN);
-      if (mod && mod.env) {
-        mod.env.allowLocalModels = false;
-        mod.env.useBrowserCache = true;
+      var tf = await import(LOCAL_WHISPER_CDN);
+      if (tf && tf.env) {
+        tf.env.allowLocalModels = false;
+        tf.env.remoteHost = window.location.origin + '/api/studio/hf-proxy/';
+        tf.env.remotePathTemplate = '{model}/resolve/{revision}/';
+        tf.env.useBrowserCache = true;
       }
-      if (!mod || typeof mod.pipeline !== 'function') {
+      if (!tf || typeof tf.pipeline !== 'function') {
         throw new Error('Не удалось загрузить @huggingface/transformers');
       }
-      return await mod.pipeline('automatic-speech-recognition', LOCAL_WHISPER_MODEL, {
+      return await tf.pipeline('automatic-speech-recognition', LOCAL_WHISPER_MODEL, {
         dtype: 'q8',
         progress_callback: function (info) {
           if (!localWhisperProgressCb || !info || typeof info !== 'object') return;
@@ -2175,19 +2234,57 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   async function runLocalBrowserWhisper(sc, winStart, winDur, roleCount, onStatus) {
-    onStatus('⏳ Скачиваем аудио клипа...');
+    var isExternal = isCrossOriginUrl(sc.videoUrl);
+    var corsFallbackMsg = 'Внешний видеохостинг блокирует CORS-доступ из браузера. Загрузи ролик файлом (.mp4/.webm) во вкладке «Ссылка / Файл» или вставь субтитры .srt вручную.';
+
+    onStatus('Скачиваем аудио клипа...');
     var resp;
     try {
-      resp = await fetch(sc.videoUrl);
+      resp = await fetch(sc.videoUrl, isExternal ? { mode: 'cors', credentials: 'omit' } : undefined);
     } catch (_netErr) {
-      throw new Error('Не удалось загрузить видео для браузерного AI (возможно, сайт блокирует CORS — загрузи .mp4/.webm файлом).');
+      throw new Error(
+        isExternal
+          ? corsFallbackMsg
+          : 'Не удалось загрузить видео для браузерного AI. Попробуй загрузить .mp4/.webm заново.'
+      );
+    }
+    if (!resp || resp.type === 'opaque') {
+      throw new Error(corsFallbackMsg);
     }
     if (!resp.ok) {
-      throw new Error('Не удалось скачать видеоклип (HTTP ' + resp.status + ').');
+      throw new Error(
+        isExternal
+          ? ('Внешний видеохостинг отклонил CORS-запрос (HTTP ' + resp.status + '). Загрузи ролик файлом (.mp4/.webm) или вставь субтитры .srt вручную.')
+          : ('Не удалось скачать видеоклип (HTTP ' + resp.status + ').')
+      );
     }
-    var arrBuf = await resp.arrayBuffer();
+    var contentType = String((resp.headers && resp.headers.get('content-type')) || '').toLowerCase();
+    if (contentType.indexOf('text/html') !== -1) {
+      throw new Error(
+        isExternal
+          ? corsFallbackMsg
+          : 'Сервер вернул HTML вместо видеофайла. Загрузи .mp4/.webm или вставь субтитры .srt вручную.'
+      );
+    }
+    var arrBuf;
+    try {
+      arrBuf = await resp.arrayBuffer();
+    } catch (_bufErr) {
+      throw new Error(
+        isExternal
+          ? corsFallbackMsg
+          : 'Не удалось прочитать аудиоданные видеоклипа. Попробуй загрузить .mp4/.webm файлом.'
+      );
+    }
+    if (!arrBuf || arrBuf.byteLength < 256) {
+      throw new Error(
+        isExternal
+          ? corsFallbackMsg
+          : 'Видеофайл пуст или повреждён. Загрузи .mp4/.webm или используй субтитры .srt.'
+      );
+    }
 
-    onStatus('⏳ Декодируем аудио (16 кГц)...');
+    onStatus('Декодируем аудио (16 кГц)...');
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) {
       throw new Error('Браузер не поддерживает Web Audio API (AudioContext).');
@@ -2203,22 +2300,24 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     var resampled = await resampleAudioSliceTo16kMono(decoded, winStart, winDur);
-    onStatus('⏳ Загрузка браузерного Whisper AI...');
+    onStatus('Загрузка браузерного Whisper AI...');
 
     var transcriber;
     try {
       transcriber = await getLocalWhisperPipeline(function (pct) {
-        onStatus('⏳ Загрузка Whisper AI (' + pct + '%)...');
+        onStatus('Загрузка Whisper AI (' + pct + '%)...');
       });
     } finally {
       localWhisperProgressCb = null;
     }
 
-    onStatus('⏳ Браузерный AI распознаёт речь...');
+    onStatus('Браузерный AI распознаёт речь...');
+    var whisperLang = resolveBrowserWhisperLanguage(sc);
     var rawOut = await transcriber(resampled.pcm, {
       return_timestamps: true,
       chunk_length_s: 30,
       stride_length_s: 5,
+      language: whisperLang,
       task: 'transcribe',
     });
     var output = Array.isArray(rawOut) ? rawOut[0] : rawOut;
@@ -2332,18 +2431,18 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
   function renderBuiltinShelfHtml(g, isHost) {
     var list = g.builtinScenes || [];
     return '<div class="dub-scene-grid">' +
-      list.map(function (sc) {
+      list.map(function (sc, idx) {
         var active = g.scene && g.scene.id === sc.id ? ' active' : '';
         return '<button type="button" class="dub-scene-card' + active + '" data-dub-builtin="' + API.esc(sc.id) + '"' + (isHost ? '' : ' disabled') + '>' +
           '<div class="p-between">' +
-            '<span style="font-size:24px">' + API.esc(sc.thumbnailEmoji) + '</span>' +
+            '<span class="dub-scene-idx">' + dubIcon(sceneIconName(sc), 'dub-ico-sm') + ' СЦЕНА ' + dubRoleCode(idx) + '</span>' +
             '<span class="dub-cat-pill">' + API.esc(sc.category) + ' · ' + sc.durationSec + 'с</span>' +
           '</div>' +
           '<div style="font-family:var(--display);font-size:13px;font-weight:800;color:#fff">' + API.esc(sc.title) + '</div>' +
           '<div style="font-size:11px;color:#9eb2cf;line-height:1.35">' + API.esc(sc.description) + '</div>' +
-          '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px">' +
+          '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px">' +
             (sc.roles || []).map(function (r) {
-              return '<span class="dub-role-chip" style="border-color:' + API.esc(r.color) + '">' + API.esc(r.emoji + ' ' + r.name) + '</span>';
+              return '<span class="dub-role-chip" style="border-color:' + API.esc(r.color) + '"><span class="dub-role-dot" style="background:' + API.esc(r.color) + '"></span>' + API.esc(r.name) + '</span>';
             }).join('') +
           '</div>' +
         '</button>';
@@ -2456,7 +2555,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
             durationSec: dur,
           },
         }).then(function () {
-          API.toast('🎬 Клип «' + item.title + '» выбран!');
+          API.toast('Клип «' + item.title + '» выбран!');
         }).catch(function () {});
       });
     });
@@ -2471,7 +2570,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       return;
     }
     uploadingVideo = true;
-    uploadVideoStatus = '⏳ Загружаем «' + file.name + '»...';
+    uploadVideoStatus = 'Загружаем «' + file.name + '»...';
     var stEl = document.getElementById('dubUploadVidStatus');
     if (stEl) stEl.textContent = uploadVideoStatus;
 
@@ -2492,7 +2591,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       })
       .then(function (d) {
         uploadingVideo = false;
-        uploadVideoStatus = '✅ Видео загружено!';
+        uploadVideoStatus = 'Видео загружено!';
         var stEl2 = document.getElementById('dubUploadVidStatus');
         if (stEl2) stEl2.textContent = uploadVideoStatus;
         var dur = Math.max(15, Math.min(45, Number(customDurVal) || 25));
@@ -2510,7 +2609,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       })
       .then(function () {
         API.sfx.pop();
-        API.toast('📁 Видео готово к дубляжу!');
+        API.toast('Видео готово к дубляжу!');
       })
       .catch(function (err) {
         uploadingVideo = false;
@@ -2822,11 +2921,11 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
           applyScriptCuesToScene(
             parsed.cues,
             isHost,
-            '🎲 Сценарий «' + pack.name + '» применён (' + parsed.cues.length + ' реплик)!',
+            'Сценарий «' + pack.name + '» применён (' + parsed.cues.length + ' реплик)!',
           );
         } else {
           API.sfx.pop();
-          API.toast('🎲 «' + pack.name + '» в редакторе! Выбери клип в «Поиске в сети» / YouTube / файле и нажми «Применить»!');
+          API.toast('«' + pack.name + '» в редакторе! Выбери клип в «Поиске в сети» / YouTube / файле и нажми «Применить»!');
         }
       });
     }
@@ -2839,7 +2938,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         if (scInp) scInp.value = scriptDraft;
         var metaEl = root.querySelector('#dubScriptParseMeta');
         if (metaEl) metaEl.textContent = getScriptParseMetaText(scriptDraft, currentLobbyScene);
-        API.toast('📋 Текущие реплики загружены в редактор (.srt)!');
+        API.toast('Текущие реплики загружены в редактор (.srt)!');
       });
     }
     var scWhisperBtn = root.querySelector('#dubWhisperBtn');
@@ -2887,7 +2986,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
             durationSec: durationSec,
           },
         }).then(function () {
-          API.toast('🎬 Ссылка заряжена в студию!');
+          API.toast('Ссылка заряжена в студию!');
         }).catch(function () {});
       });
     }
@@ -2948,7 +3047,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         '<div>' +
           '<span class="dub-onair-pill"><span class="dub-onair-dot"></span> КАСТИНГ РОЛЕЙ</span>' +
           '<h1 class="p-h1" style="margin-top:8px">Выберите своих персонажей</h1>' +
-          '<p class="p-sub">Сцена: <b>' + API.esc(g.scene.thumbnailEmoji + ' ' + g.scene.title) + '</b> (' + g.scene.durationSec + 'с)</p>' +
+          '<p class="p-sub">Сцена: <b>' + API.esc(g.scene.title) + '</b> (' + g.scene.durationSec + 'с)</p>' +
         '</div>' +
         (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="dubBackLobBtn">' + dubIcon('arrowLeft') + ' Назад в лобби</button>' : '') +
       '</div>' +
@@ -2990,13 +3089,13 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         if (takes[i].playerId === p.playerId) { tk = takes[i]; break; }
       }
       var rIdx = tk ? tk.roleIndex : (g.roleAssignments[p.playerId] || 0);
-      var r = roles[rIdx] || roles[0] || { emoji: '🎭', name: 'Роль', color: '#ef4444' };
+      var r = roles[rIdx] || roles[0] || { index: rIdx, name: 'Роль', color: '#ef4444' };
       var ready = Boolean(tk && tk.ready);
       return '<div class="dub-cast-pill' + (ready ? ' ready' : '') + '">' +
-        '<span class="pr-av" style="background:' + API.esc(p.color) + '">' + API.esc(p.avatar) + '</span>' +
+        '<span class="dub-role-dot" style="background:' + API.esc(p.color) + '"></span>' +
         '<span>' + API.esc(p.name) + '</span>' +
-        '<span style="color:' + API.esc(r.color) + ';font-size:11px">' + API.esc(r.emoji + ' ' + r.name) + '</span>' +
-        '<span>' + (ready ? '✅' : '🎙️') + '</span>' +
+        '<span class="dub-role-chip" style="border-color:' + API.esc(r.color) + ';color:' + API.esc(r.color) + '"><span class="dub-role-dot" style="background:' + API.esc(r.color) + '"></span>' + API.esc(r.name) + '</span>' +
+        '<span style="color:' + (ready ? '#34d399' : '#f59e0b') + '">' + (ready ? dubIcon('check', 'dub-ico-sm') : dubIcon('mic', 'dub-ico-sm')) + '</span>' +
       '</div>';
     }).join('');
   }
@@ -3005,7 +3104,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     var pop = document.getElementById(prefix + 'SfxPop');
     var info = SFX_MAP[sfxId];
     if (!pop || !info) return;
-    pop.textContent = info.emoji + ' ' + info.label.toUpperCase() + '!';
+    pop.innerHTML = dubIcon(info.icon, 'dub-ico-sm') + ' ' + API.esc(info.label.toUpperCase()) + '!';
     pop.classList.add('on');
     clearTimeout(prefix === 'dubRec' ? recState.activeSfxPopTimer : premState.sfxPopTimer);
     var tId = setTimeout(function () {
@@ -3023,7 +3122,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     lane.innerHTML = recState.sfxCues.map(function (st) {
       var info = SFX_MAP[st.sfx];
       var leftPct = Math.min(98, Math.max(2, (st.t / dur) * 100)).toFixed(2);
-      return '<span class="dub-tl-sfx-dot" style="left:' + leftPct + '%">' + (info ? info.emoji : '🔊') + '</span>';
+      return '<span class="dub-tl-sfx-dot" style="left:' + leftPct + '%">' + (info ? dubIcon(info.icon, 'dub-ico-xs') : dubIcon('volume', 'dub-ico-xs')) + '</span>';
     }).join('');
   }
 
@@ -3066,15 +3165,16 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       if (prTag) {
         prTag.innerHTML =
           '<span class="p-badge" style="border-color:' + API.esc(r.color) + ';color:' + API.esc(r.color) + '">' +
-            API.esc(r.emoji + ' ' + r.name) + (isMine ? ' — ТВОЯ РЕПЛИКА! 🎙️' : ' (другая роль)') +
+            '<span class="dub-role-dot" style="background:' + API.esc(r.color) + '"></span>' +
+            API.esc(r.name) + (isMine ? (' — ТВОЯ РЕПЛИКА ' + dubIcon('mic', 'dub-ico-xs')) : ' (другая роль)') +
           '</span>' +
-          '<span class="dub-cat-pill">🎭 ' + API.esc(activeCue.emotion) + '</span>';
+          '<span class="dub-cat-pill">' + API.esc(activeCue.emotion) + '</span>';
       }
       var customTxt = recState.textLines[activeCue.id];
       var displayTxt = customTxt
         ? customTxt
         : (config.mode === 'improv'
-            ? (isMine ? ('🎭 ИМПРОВИЗИРУЙ! Эмоция: «' + activeCue.emotion + '»') : ('(Говорит ' + r.name + ' · ' + activeCue.emotion + ')'))
+            ? (isMine ? ('ИМПРОВИЗИРУЙ! Эмоция: «' + activeCue.emotion + '»') : ('(Говорит ' + r.name + ' · ' + activeCue.emotion + ')'))
             : activeCue.text);
       prMain.textContent = displayTxt;
       prMain.style.color = isMine ? '#ffffff' : '#94a3b8';
@@ -3083,7 +3183,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     } else {
       pr.classList.remove('my-turn');
       if (prTag) {
-        prTag.innerHTML = '<span class="p-badge">🎬 Пауза между репликами</span>';
+        prTag.innerHTML = '<span class="p-badge">' + dubIcon('film', 'dub-ico-xs') + ' Пауза между репликами</span>';
       }
       prMain.textContent = nextCue
         ? ('Готовься... через ' + Math.max(0.1, nextCue.startSec - tSec).toFixed(1) + 'с!')
@@ -3099,11 +3199,11 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         var nextTxt = config.mode === 'improv' ? ('Эмоция: ' + nextCue.emotion) : nextCue.text;
         prNext.innerHTML =
           '<span style="color:' + (nextMine ? '#fde047' : '#94a3b8') + ';font-weight:800">' +
-            (nextMine ? '⚡ ДАЛЕЕ ТЫ (' : 'Далее ') + API.esc(nr.emoji + ' ' + nr.name) + (nextMine ? ')' : '') +
+            (nextMine ? 'ДАЛЕЕ ТЫ (' : 'Далее: ') + API.esc(nr.name) + (nextMine ? ')' : '') +
             ' @ ' + nextCue.startSec.toFixed(1) + 'с:</span> ' +
           '<span>' + API.esc(nextTxt) + '</span>';
       } else {
-        prNext.innerHTML = '<span>🏁 Последняя реплика в этой сцене!</span>';
+        prNext.innerHTML = '<span>Последняя реплика в этой сцене!</span>';
       }
     }
   }
@@ -3220,11 +3320,11 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     }
     if (stText) {
       if (recState.submitted) {
-        stText.textContent = '✅ Твой дубль принят! Ждём остальных актёров (или можешь перезаписать).';
+        stText.textContent = 'Твой дубль принят! Ждём остальных актёров (или можешь перезаписать).';
       } else if (recState.recordedBlob) {
-        stText.textContent = '🎙️ Дубль записан (' + recState.recordedDuration.toFixed(1) + 'с, SFX: ' + recState.sfxCues.length + '). Прослушай с фильтром и отправляй!';
+        stText.textContent = 'Дубль записан (' + recState.recordedDuration.toFixed(1) + 'с, SFX: ' + recState.sfxCues.length + '). Прослушай с фильтром и отправляй!';
       } else if (recState.mode === 'text') {
-        stText.textContent = '⌨️ Режим без микрофона: впиши свои реплики ниже — на премьере их озвучит голосовой синтезатор + SFX!';
+        stText.textContent = 'Режим без микрофона: впиши свои реплики ниже — на премьере их озвучит голосовой синтезатор + SFX!';
       } else {
         stText.textContent = 'Нажми «НАЧАТЬ ЗАПИСЬ» — после 3-2-1 читай подсвеченные реплики и жми SFX-кнопки!';
       }
@@ -3274,7 +3374,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       recState.isCountingDown = true;
       updateRecControlsUI();
       var cdEl = document.getElementById('dubRecCountdown');
-      var steps = ['3', '2', '1', '🎙️ ГОВОРИ!'];
+      var steps = ['3', '2', '1', 'ГОВОРИ!'];
       var stepIdx = 0;
 
       function nextCountdown() {
@@ -3370,7 +3470,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       if (t >= scene.durationSec) {
         API.sfx.reveal();
         stopRecordingSession(true);
-        API.toast('🎙️ Дубль записан! Нажми «Прослушать» или «Отправить в премьеру»!');
+        API.toast('Дубль записан! Нажми «Прослушать» или «Отправить в премьеру»!');
         return;
       }
       recState.rafId = requestAnimationFrame(recLoop);
@@ -3504,7 +3604,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       recState.uploadingTake = false;
       recState.submitted = true;
       API.sfx.win();
-      API.toast('✅ Дубль отправлен в премьеру!');
+      API.toast('Дубль отправлен в премьеру!');
       updateRecControlsUI();
     }).catch(function (err) {
       recState.uploadingTake = false;
@@ -3533,7 +3633,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     stopRecordingSession(false);
     var scene = g.scene;
     var myRoleIdx = g.myRoleIndex != null ? g.myRoleIndex : 0;
-    var myRole = (scene.roles && scene.roles[myRoleIdx]) || (scene.roles && scene.roles[0]) || { emoji: '🎭', name: 'Актёр', color: '#ef4444' };
+    var myRole = (scene.roles && scene.roles[myRoleIdx]) || (scene.roles && scene.roles[0]) || { index: myRoleIdx, name: 'Актёр', color: '#ef4444' };
     var myCues = (scene.cues || []).filter(function (c) { return c.roleIndex === myRoleIdx; });
 
     // Pre-fill textLines if user already submitted earlier in this round
@@ -3552,7 +3652,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         : (g.config.mode === 'scripted' ? c.text : '');
       return '<div style="display:flex;flex-direction:column;gap:4px">' +
         '<div style="font-size:11px;color:#cbd5e1;display:flex;justify-content:space-between">' +
-          '<span><b>' + c.startSec.toFixed(1) + 'с – ' + c.endSec.toFixed(1) + 'с</b> · 🎭 ' + API.esc(c.emotion) + '</span>' +
+          '<span><b>' + c.startSec.toFixed(1) + 'с – ' + c.endSec.toFixed(1) + 'с</b> · ' + API.esc(c.emotion) + '</span>' +
         '</div>' +
         '<input class="p-input" data-dub-text-cue="' + API.esc(c.id) + '" maxlength="160" placeholder="Впиши свою смешную реплику..." value="' + API.esc(val) + '">' +
       '</div>';
@@ -3563,7 +3663,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       '<div class="dub-studio-head">' +
         '<div class="p-row">' +
           '<span class="dub-onair-pill"><span class="dub-onair-dot"></span> ON AIR · ЗАПИСЬ ДУБЛЯ</span>' +
-          '<span class="p-badge" style="border-color:' + API.esc(myRole.color) + ';color:' + API.esc(myRole.color) + '">Твоя роль: ' + API.esc(myRole.emoji + ' ' + myRole.name) + '</span>' +
+          '<span class="p-badge" style="border-color:' + API.esc(myRole.color) + ';color:' + API.esc(myRole.color) + '"><span class="dub-role-dot" style="background:' + API.esc(myRole.color) + '"></span>Роль ' + dubRoleCode(myRoleIdx) + ': ' + API.esc(myRole.name) + '</span>' +
           '<span class="p-badge">' + (g.config.mode === 'improv' ? 'Импровизация' : 'По сценарию') + '</span>' +
         '</div>' +
         '<div class="p-row">' +
@@ -3765,7 +3865,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       var stampT = Number(Math.min(scene.durationSec - 0.5, 1.5 + recState.sfxCues.length * 2.8).toFixed(2));
       recState.sfxCues.push({ t: stampT, sfx: sfxId });
       updateRecTimelineSfx(scene);
-      API.toast('🔊 SFX добавлен на ' + stampT + 'с!');
+      API.toast('SFX добавлен на ' + stampT + 'с!');
     }
   }
 
@@ -3803,14 +3903,14 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         if (takes[i].playerId === p.playerId) { tk = takes[i]; break; }
       }
       var rIdx = tk ? tk.roleIndex : 0;
-      var r = roles[rIdx] || roles[0] || { emoji: '🎭', name: 'Актёр', color: '#f59e0b' };
+      var r = roles[rIdx] || roles[0] || { index: rIdx, name: 'Актёр', color: '#f59e0b' };
       var isSpk = Boolean(speakingPlayerIds && speakingPlayerIds[p.playerId]);
       var fxTxt = tk && tk.voiceFx && tk.voiceFx !== 'none' ? (' · ' + (FX_LABEL_MAP[tk.voiceFx] || tk.voiceFx)) : '';
       return '<div class="dub-cast-pill' + (isSpk ? ' speaking' : '') + '" data-prem-actor="' + API.esc(p.playerId) + '">' +
-        '<span class="pr-av" style="background:' + API.esc(p.color) + '">' + API.esc(p.avatar) + '</span>' +
+        '<span class="dub-role-dot" style="background:' + API.esc(p.color) + '"></span>' +
         '<span>' + API.esc(p.name) + '</span>' +
-        '<span style="color:' + API.esc(r.color) + ';font-size:11px">' + API.esc(r.emoji + ' ' + r.name + fxTxt) + '</span>' +
-        (tk && tk.hasAudio ? '<span title="Голосовая дорожка">🎙️</span>' : '<span title="Текст/TTS">⌨️</span>') +
+        '<span class="dub-role-chip" style="border-color:' + API.esc(r.color) + ';color:' + API.esc(r.color) + '"><span class="dub-role-dot" style="background:' + API.esc(r.color) + '"></span>' + API.esc(r.name + fxTxt) + '</span>' +
+        (tk && tk.hasAudio ? '<span title="Голосовая дорожка" style="color:#fbbf24">' + dubIcon('mic', 'dub-ico-sm') + '</span>' : '<span title="Текст/TTS" style="color:#c7b5bd">' + dubIcon('keyboard', 'dub-ico-sm') + '</span>') +
       '</div>';
     }).join('');
   }
@@ -3831,7 +3931,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     if (cdEl) {
       cdEl.classList.remove('hidden');
       cdEl.innerHTML =
-        '<div style="font-size:34px">🎬</div>' +
+        '<div style="color:#fbbf24">' + dubIcon('reel', 'dub-ico-xl') + '</div>' +
         '<div style="font-family:var(--display);font-size:17px;font-weight:800;color:#fde047">Загружаем голоса актёров...</div>';
     }
 
@@ -3864,7 +3964,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
           if (cdEl) {
             cdEl.classList.remove('hidden');
             cdEl.innerHTML =
-              '<div style="font-size:40px">🔊</div>' +
+              '<div style="color:#fbbf24">' + dubIcon('volume', 'dub-ico-xl') + '</div>' +
               '<div style="font-family:var(--display);font-size:17px;font-weight:800;color:#fff">Нажми, чтобы включить звук премьеры!</div>' +
               '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="dubUnlockPremBtn">' + dubIcon('play') + ' СМОТРЕТЬ СО ЗВУКОМ</button>';
             var uBtn = document.getElementById('dubUnlockPremBtn');
@@ -3945,17 +4045,17 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
           var subOv = document.getElementById('dubPremSubOv');
           var speakingMap = {};
           if (activeCue) {
-            var role = roles[activeCue.roleIndex] || roles[0] || { emoji: '🎭', name: 'Роль', color: '#facc15' };
+            var role = roles[activeCue.roleIndex] || roles[0] || { index: 0, name: 'Роль', color: '#facc15' };
             var roleTakes = actorsByRole[activeCue.roleIndex] || [];
             roleTakes.forEach(function (rt) { speakingMap[rt.playerId] = true; });
 
             var speakerNames = roleTakes.map(function (rt) {
               var pl = findPlayer(snap, rt.playerId);
-              return pl ? (pl.avatar + ' ' + pl.name) : '';
+              return pl ? pl.name : '';
             }).filter(Boolean).join(', ');
 
             // Pick custom text line if any actor typed one
-            var displayLine = g.config.mode === 'improv' ? ('🎭 ' + activeCue.emotion) : activeCue.text;
+            var displayLine = g.config.mode === 'improv' ? activeCue.emotion : activeCue.text;
             for (var rti = 0; rti < roleTakes.length; rti++) {
               var tk = roleTakes[rti];
               var customLine = tk.textLines && tk.textLines[activeCue.id];
@@ -3983,7 +4083,8 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
               subOv.classList.remove('hidden');
               subOv.innerHTML =
                 '<div class="dub-sub-pill" style="border-color:' + API.esc(role.color) + '">' +
-                  '<span style="color:' + API.esc(role.color) + '">' + API.esc(role.emoji + ' ' + role.name) + '</span>' +
+                  '<span class="dub-role-dot" style="background:' + API.esc(role.color) + '"></span>' +
+                  '<span style="color:' + API.esc(role.color) + '">' + API.esc(role.name) + '</span>' +
                   (speakerNames ? '<span style="color:#cbd5e1">· ' + API.esc(speakerNames) + '</span>' : '<span style="color:#94a3b8">· Авто-дубляж</span>') +
                 '</div>' +
                 '<div class="dub-sub-line">' + API.esc(displayLine) + '</div>';
@@ -4004,7 +4105,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
             if (cdEl) {
               cdEl.classList.remove('hidden');
               cdEl.innerHTML =
-                '<div style="font-size:46px">🎬🏆</div>' +
+                '<div>' + oscarStatuetteSvg(38, 'gold') + '</div>' +
                 '<div style="font-family:var(--display);font-size:22px;font-weight:800;color:#fde047">FIN · Конец дубляжа!</div>' +
                 '<div style="font-size:13px;color:#cbd5e1">Аплодисменты актёрам! Пересмотрите шедевр или переходите к Оскару!</div>';
             }
@@ -4026,7 +4127,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         if (cdEl) {
           cdEl.classList.remove('hidden');
           cdEl.innerHTML =
-            '<div class="dub-countdown-num">🎬</div>' +
+            '<div style="color:#fbbf24">' + dubIcon('film', 'dub-ico-xl') + '</div>' +
             '<div style="font-family:var(--display);font-size:16px;font-weight:800;color:#fef08a">Свет гаснет... синхронизация премьеры!</div>';
         }
         premState.leadTimer = setTimeout(function () { launchNow(0); }, Math.min(2000, delayMs));
@@ -4108,10 +4209,10 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fef3c7';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(((scene.thumbnailEmoji || '🎬') + ' ' + (scene.title || 'Дубляж')).slice(0, 46), W / 2, 58);
+    ctx.fillText(String(scene.title || 'Дубляж').toUpperCase().slice(0, 46), W / 2, 58);
 
     // Role cards with active speaker spotlight + audio waveform bars
-    var rList = roles && roles.length ? roles : [{ index: 0, name: 'Актёр', color: '#ef4444', emoji: '🎬' }];
+    var rList = roles && roles.length ? roles : [{ index: 0, name: 'Актёр', color: '#ef4444' }];
     var count = Math.min(4, rList.length);
     var spacing = Math.min(148, (W - 90) / Math.max(1, count));
     var startX = W / 2 - ((count - 1) * spacing) / 2;
@@ -4137,9 +4238,9 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       ctx.strokeStyle = r.color || '#f59e0b';
       ctx.stroke();
 
-      ctx.font = '26px sans-serif';
+      ctx.font = 'bold 16px monospace';
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(r.emoji || '🎭', cx, cy + 9);
+      ctx.fillText(dubRoleCode(ri), cx, cy + 6);
 
       ctx.font = 'bold 11px sans-serif';
       ctx.fillStyle = isSpk ? '#fef08a' : '#cbd5e1';
@@ -4191,7 +4292,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     ctx.fillText(tcTxt, 21, 28);
 
     // Top-right studio badge
-    var wmTxt = '🎬 СТУДИЯ ДУБЛЯЖА';
+    var wmTxt = '35MM · СТУДИЯ ДУБЛЯЖА';
     var wmW = ctx.measureText(wmTxt).width + 18;
     ctx.fillStyle = 'rgba(14,9,11,0.76)';
     traceRoundRect(ctx, W - wmW - 12, 12, wmW, 24, 7);
@@ -4205,7 +4306,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
     // Active SFX pop pill
     if (lastSfxPop && lastSfxPop.until > t && SFX_MAP[lastSfxPop.id]) {
       var sfxInfo = SFX_MAP[lastSfxPop.id];
-      var popTxt = sfxInfo.emoji + ' ' + sfxInfo.label.toUpperCase() + '!';
+      var popTxt = 'SFX · ' + sfxInfo.label.toUpperCase() + '!';
       ctx.font = 'bold 13px sans-serif';
       var popW = ctx.measureText(popTxt).width + 24;
       var px = W - popW - 14;
@@ -4223,14 +4324,14 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
 
     // Active styled karaoke subtitle bar at bottom
     if (activeCue) {
-      var role = (roles && roles[activeCue.roleIndex]) || (roles && roles[0]) || { emoji: '🎭', name: 'Роль', color: '#facc15' };
+      var role = (roles && roles[activeCue.roleIndex]) || (roles && roles[0]) || { index: 0, name: 'Роль', color: '#facc15' };
       var roleTakes = (actorsByRole && actorsByRole[activeCue.roleIndex]) || [];
       var speakerNames = roleTakes.map(function (rt) {
         var pl = findPlayer(snap, rt.playerId);
-        return pl ? (pl.avatar + ' ' + pl.name) : '';
+        return pl ? pl.name : '';
       }).filter(Boolean).join(', ');
 
-      var displayLine = (g && g.config && g.config.mode === 'improv') ? ('🎭 ' + activeCue.emotion) : activeCue.text;
+      var displayLine = (g && g.config && g.config.mode === 'improv') ? activeCue.emotion : activeCue.text;
       for (var rti = 0; rti < roleTakes.length; rti++) {
         var cLine = roleTakes[rti].textLines && roleTakes[rti].textLines[activeCue.id];
         if (cLine) displayLine = cLine;
@@ -4247,7 +4348,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       var boxY = H - boxH - 14;
 
       // Speaker role pill above subtitle box
-      var pillTxt = (role.emoji || '🎭') + ' ' + (role.name || 'Роль') + (speakerNames ? (' · ' + speakerNames) : '');
+      var pillTxt = (role.name || 'Роль').toUpperCase() + (speakerNames ? (' · ' + speakerNames) : '');
       ctx.font = 'bold 11.5px sans-serif';
       var pillW = Math.min(W - 40, ctx.measureText(pillTxt).width + 24);
       var pillX = (W - pillW) / 2;
@@ -4508,7 +4609,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
           try { URL.revokeObjectURL(dlUrl); } catch (e) {}
         }, 2500);
         API.sfx.win();
-        API.toast('✅ Ролик сохранён (.webm)!');
+        API.toast('Ролик сохранён (.webm)!');
       };
 
       // Build SFX list & actorsByRole map
@@ -4628,7 +4729,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       '<div class="dub-studio-head">' +
         '<div class="p-row">' +
           '<span class="dub-onair-pill premiere"><span class="dub-onair-dot"></span> МИРОВАЯ ПРЕМЬЕРА</span>' +
-          '<span class="p-badge">' + API.esc(scene.thumbnailEmoji + ' ' + scene.title) + '</span>' +
+          '<span class="p-badge">' + dubIcon('film', 'dub-ico-sm') + ' ' + API.esc(scene.title) + '</span>' +
         '</div>' +
         '<div class="p-row">' +
           (isHost
@@ -4767,7 +4868,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       '<div class="dub-studio-head">' +
         '<div>' +
           '<span class="dub-onair-pill premiere"><span class="dub-onair-dot"></span> ПРЕМИЯ «ОСКАР» · ГОЛОСОВАНИЕ</span>' +
-          '<h1 class="p-h1" style="margin-top:8px">🏆 Кто озвучил смешнее всех?</h1>' +
+          '<h1 class="p-h1" style="margin-top:8px">Кто озвучил смешнее всех?</h1>' +
           '<p class="p-sub">Проголосовали: <b>' + votedCount + ' / ' + totalPlayers + '</b> · Выбери лучшего актёра этого раунда!</p>' +
         '</div>' +
         '<div class="p-row">' +
@@ -4779,21 +4880,21 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
       '<div class="dub-oscar-grid">' +
         candidates.map(function (c) {
           var picked = g.myVote === c.playerId;
-          var fxBadge = c.voiceFx && c.voiceFx !== 'none' ? (FX_LABEL_MAP[c.voiceFx] || c.voiceFx) : '🎙️ Чистый голос';
+          var fxBadge = c.voiceFx && c.voiceFx !== 'none' ? (dubIcon('sliders', 'dub-ico-sm') + ' ' + API.esc(FX_LABEL_MAP[c.voiceFx] || c.voiceFx)) : (dubIcon('mic', 'dub-ico-sm') + ' Чистый голос');
           return '<button type="button" class="dub-oscar-card' + (c.canPick ? ' clickable' : '') + (picked ? ' picked' : '') + '" data-dub-vote="' + API.esc(c.playerId) + '"' + (c.canPick ? '' : ' disabled') + '>' +
             '<div class="p-between" style="align-items:flex-start">' +
               '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">' +
-                '<span style="font-size:32px;line-height:1">' + API.esc(c.avatar) + '</span>' +
-                '<span class="p-badge" style="border-color:' + API.esc(c.roleColor) + ';color:' + API.esc(c.roleColor) + '">' + API.esc(c.roleEmoji + ' ' + c.roleName) + '</span>' +
+                '<span class="dub-actor-monogram" style="background:' + API.esc(c.roleColor || '#f59e0b') + '">' + API.esc(dubInitial(c.name)) + '</span>' +
+                '<span class="dub-role-chip" style="border-color:' + API.esc(c.roleColor) + ';color:' + API.esc(c.roleColor) + '"><span class="dub-role-dot" style="background:' + API.esc(c.roleColor) + '"></span>' + API.esc(c.roleName) + '</span>' +
               '</div>' +
               oscarStatuetteSvg(34, picked ? 'gold' : 'dim') +
             '</div>' +
             '<div style="font-family:var(--display);font-size:16px;font-weight:700;color:#fef3c7;text-align:left;letter-spacing:0.02em">' + API.esc(c.name) + '</div>' +
             '<div style="font-size:11px;color:#fde68a;text-align:left">' +
-              (c.hasAudio ? fxBadge : '⌨️ Текст/TTS') + (c.sfxCount ? (' · 💥 ' + c.sfxCount + ' SFX') : '') +
+              (c.hasAudio ? fxBadge : (dubIcon('keyboard', 'dub-ico-sm') + ' Текст/TTS')) + (c.sfxCount ? (' · ' + dubIcon('bolt', 'dub-ico-sm') + ' ' + c.sfxCount + ' SFX') : '') +
             '</div>' +
             '<div style="margin-top:4px;font-size:12px;font-weight:800;color:' + (picked ? '#fde047' : '#e7d7d0') + ';text-align:left">' +
-              (picked ? '★ Твой Оскар отдан!' : (c.canPick ? '✨ Вручить Оскар' : '🚫 Своя роль')) +
+              (picked ? (dubIcon('star', 'dub-ico-sm') + ' Твой Оскар отдан!') : (c.canPick ? (dubIcon('spark', 'dub-ico-sm') + ' Вручить Оскар') : 'Своя роль')) +
             '</div>' +
           '</button>';
         }).join('') +
@@ -4835,7 +4936,7 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
           '<h1 class="p-h1">Премия «Оскар» · Раунд ' + g.roundNumber + '</h1>' +
           (winners.length
             ? '<p class="p-sub">Золотую статуэтку за «' + API.esc(g.scene.title) + '» забирает <b style="color:#fde047">' +
-                API.esc(winners.map(function (w) { return w.avatar + ' ' + w.name; }).join(', ')) +
+                API.esc(winners.map(function (w) { return w.name; }).join(', ')) +
               '</b>!</p>'
             : '<p class="p-sub">Сцена «' + API.esc(g.scene.title) + '» отгремела! Всем актёрам по аплодисментам!</p>') +
         '</div>' +
@@ -4845,15 +4946,15 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
             return '<div class="dub-oscar-card' + (r.isOscarWinner ? ' winner' : '') + '">' +
               '<div class="p-between" style="align-items:flex-start">' +
                 '<div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start">' +
-                  '<span style="font-size:32px;line-height:1">' + API.esc(r.avatar) + '</span>' +
+                  '<span class="dub-actor-monogram" style="background:' + API.esc(r.roleColor || '#f59e0b') + '">' + API.esc(dubInitial(r.name)) + '</span>' +
                   '<span class="dub-cat-pill">' + API.esc(r.badge) + '</span>' +
                 '</div>' +
                 oscarStatuetteSvg(36, r.isOscarWinner ? 'gold' : 'dim') +
               '</div>' +
               '<div style="font-family:var(--display);font-size:16px;font-weight:700;color:#fef3c7">' + API.esc(r.name) + '</div>' +
-              '<div style="font-size:12px;color:' + API.esc(r.roleColor) + ';font-weight:700">' + API.esc(r.roleEmoji + ' ' + r.roleName) + '</div>' +
+              '<div style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:' + API.esc(r.roleColor) + ';font-weight:700"><span class="dub-role-dot" style="background:' + API.esc(r.roleColor) + '"></span>' + API.esc(r.roleName) + '</div>' +
               '<div class="p-between" style="margin-top:4px;font-family:var(--mono);font-size:12px">' +
-                '<span style="color:#fde047">🗳 ' + r.votes + ' голос.</span>' +
+                '<span style="color:#fde047">' + dubIcon('check', 'dub-ico-sm') + ' ' + r.votes + ' голос.</span>' +
                 '<span style="color:#34d399;font-weight:800">+' + r.pointsEarned + ' очк.</span>' +
               '</div>' +
             '</div>';
@@ -4861,16 +4962,16 @@ export const DUB_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
 
         '<div style="border-top:1px solid var(--line);padding-top:12px">' +
-          '<span class="p-label">🌟 Общий рейтинг студии</span>' +
+          '<span class="p-label">Общий рейтинг студии</span>' +
           '<div class="dub-podium">' +
             board.slice(0, 3).map(function (p) {
               var rIdx = Math.min(3, Math.max(1, p.rank || 1));
               return '<div class="dub-pod-card r' + rIdx + '">' +
                 '<div style="display:flex;justify-content:center;margin-bottom:4px">' + oscarStatuetteSvg(30, podVariants[rIdx - 1] || 'bronze') + '</div>' +
-                '<div style="font-size:30px;margin:2px 0">' + API.esc(p.avatar) + '</div>' +
+                '<div style="font-family:var(--mono);font-size:11px;font-weight:800;color:#fde68a;margin:2px 0">#' + rIdx + ' МЕСТО</div>' +
                 '<div style="font-weight:800;font-size:14px;color:#fef3c7">' + API.esc(p.name) + '</div>' +
                 '<div style="font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:18px;font-weight:800;color:#fde047;margin-top:4px">' + p.score + ' очк.</div>' +
-                '<div style="font-size:11px;color:#fde68a">★ Оскаров: ' + p.oscars + '</div>' +
+                '<div style="font-size:11px;color:#fde68a">Оскаров: ' + p.oscars + '</div>' +
               '</div>';
             }).join('') +
           '</div>' +

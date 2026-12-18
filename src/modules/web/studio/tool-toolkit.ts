@@ -28,6 +28,24 @@ export const STUDIO_TOOLKIT_CSS = `
   vertical-align: middle;
 }
 
+.tk-app .st-btn:disabled,
+.tk-app .st-btn[aria-disabled="true"] {
+  opacity: 0.65;
+  color: #cbd5e1;
+  background: var(--tk-surface-2);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+}
+
+.tk-app .st-btn-accent:disabled,
+.tk-app .st-btn-accent[aria-disabled="true"] {
+  opacity: 0.82;
+  color: #ccfbf1;
+  background: rgba(20, 184, 166, 0.16);
+  border-color: rgba(45, 212, 191, 0.48);
+  box-shadow: none;
+}
+
 .tk-top-strip {
   display: flex;
   align-items: center;
@@ -1985,7 +2003,7 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
   }
 
   // ═══════════════════════════════════════════════════════════════
-  // TOOL 1: AI-OCR (TESSERACT.JS v5 CDN + STUDIO_HANDOFF.save)
+  // TOOL 1: AI-OCR (TESSERACT.JS v5 CDN + SAME-ORIGIN TESSDATA + STUDIO_HANDOFF.save)
   // ═══════════════════════════════════════════════════════════════
   const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
   const ocrDrop = document.getElementById('tkOcrDrop');
@@ -2015,9 +2033,44 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
 
   let ocrFile = null;
   let ocrObjectUrl = null;
+  let cachedOcrWorker = null;
+  let cachedOcrLang = '';
   let ocrActiveWorker = null;
   let ocrCancelled = false;
   let ocrRunning = false;
+
+  function handleOcrLogger(m) {
+    if (ocrCancelled || !ocrRunning || !m) return;
+    const pct = typeof m.progress === 'number' ? m.progress * 100 : 0;
+    const st = String(m.status || '');
+    const weighted = st.indexOf('recognizing') !== -1 ? (25 + pct * 0.75) : (5 + pct * 0.2);
+    setOcrProgress(weighted, translateOcrStatus(st, pct));
+  }
+
+  async function disposeCachedOcrWorker() {
+    const worker = cachedOcrWorker;
+    cachedOcrWorker = null;
+    cachedOcrLang = '';
+    if (ocrActiveWorker === worker) ocrActiveWorker = null;
+    if (worker) {
+      try { await worker.terminate(); } catch (_e) { /* ignore */ }
+    }
+  }
+
+  window.addEventListener('pagehide', function () {
+    const worker = cachedOcrWorker || ocrActiveWorker;
+    cachedOcrWorker = null;
+    cachedOcrLang = '';
+    ocrActiveWorker = null;
+    if (worker) {
+      try {
+        const termRes = worker.terminate();
+        if (termRes && typeof termRes.catch === 'function') {
+          termRes.catch(function () {});
+        }
+      } catch (_e) { /* ignore */ }
+    }
+  });
 
   function updateOcrTextStats() {
     if (!ocrOutput || !ocrTextStats) return;
@@ -2122,38 +2175,61 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
     const t0 = performance.now();
 
     try {
-      setOcrProgress(4, 'Загрузка нейросети Tesseract.js v5...');
-      if (!window.Tesseract) {
-        await loadScriptOnce(TESSERACT_CDN);
+      const langPath = window.location.origin + '/api/studio/tessdata';
+      const hasCachedWorker = !!(cachedOcrWorker && cachedOcrLang === lang);
+      if (hasCachedWorker) {
+        setOcrProgress(18, 'Распознавание текста (кэш)...');
+      } else {
+        setOcrProgress(4, 'Загрузка нейросети Tesseract.js v5...');
+        if (!window.Tesseract) {
+          await loadScriptOnce(TESSERACT_CDN);
+        }
+        if (ocrCancelled) return;
+        if (!window.Tesseract) throw new Error('Tesseract.js не инициализировался');
       }
-      if (ocrCancelled) return;
-      if (!window.Tesseract) throw new Error('Tesseract.js не инициализировался');
 
       const source = await buildOcrSource(ocrFile);
       if (ocrCancelled) return;
 
-      const logger = function (m) {
-        if (ocrCancelled || !m) return;
-        const pct = typeof m.progress === 'number' ? m.progress * 100 : 0;
-        const st = String(m.status || '');
-        const weighted = st.indexOf('recognizing') !== -1 ? (25 + pct * 0.75) : (5 + pct * 0.2);
-        setOcrProgress(weighted, translateOcrStatus(st, pct));
-      };
-
       let result = null;
       if (typeof window.Tesseract.createWorker === 'function') {
-        const worker = await window.Tesseract.createWorker(lang, 1, { logger: logger });
-        ocrActiveWorker = worker;
-        if (ocrCancelled) {
-          try { await worker.terminate(); } catch (_e) { /* ignore */ }
-          ocrActiveWorker = null;
-          return;
+        let worker = cachedOcrWorker && cachedOcrLang === lang ? cachedOcrWorker : null;
+        if (!worker) {
+          if (cachedOcrWorker) {
+            await disposeCachedOcrWorker();
+            if (ocrCancelled) return;
+          }
+          worker = await window.Tesseract.createWorker(lang, 1, {
+            langPath: langPath,
+            gzip: true,
+            logger: handleOcrLogger,
+          });
+          if (ocrCancelled) {
+            try { await worker.terminate(); } catch (_e) { /* ignore */ }
+            return;
+          }
+          cachedOcrWorker = worker;
+          cachedOcrLang = lang;
         }
-        result = await worker.recognize(source);
-        try { await worker.terminate(); } catch (_e) { /* ignore */ }
-        ocrActiveWorker = null;
+        ocrActiveWorker = worker;
+        try {
+          result = await worker.recognize(source);
+        } catch (recErr) {
+          if (cachedOcrWorker === worker) {
+            cachedOcrWorker = null;
+            cachedOcrLang = '';
+          }
+          try { await worker.terminate(); } catch (_e) { /* ignore */ }
+          throw recErr;
+        } finally {
+          if (ocrActiveWorker === worker) ocrActiveWorker = null;
+        }
       } else {
-        result = await window.Tesseract.recognize(source, lang, { logger: logger });
+        result = await window.Tesseract.recognize(source, lang, {
+          langPath: langPath,
+          gzip: true,
+          logger: handleOcrLogger,
+        });
       }
 
       if (ocrCancelled) return;
@@ -2192,9 +2268,14 @@ export const STUDIO_TOOLKIT_CLIENT_SCRIPT: string = String.raw`(function () {
   if (ocrCancelBtn) {
     ocrCancelBtn.addEventListener('click', async function () {
       ocrCancelled = true;
-      if (ocrActiveWorker) {
-        try { await ocrActiveWorker.terminate(); } catch (_e) { /* ignore */ }
-        ocrActiveWorker = null;
+      const worker = ocrActiveWorker || cachedOcrWorker;
+      ocrActiveWorker = null;
+      if (cachedOcrWorker === worker) {
+        cachedOcrWorker = null;
+        cachedOcrLang = '';
+      }
+      if (worker) {
+        try { await worker.terminate(); } catch (_e) { /* ignore */ }
       }
       setOcrProgress(0, 'Отменено пользователем');
       toast('Распознавание остановлено', 'warn');

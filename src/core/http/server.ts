@@ -14,6 +14,25 @@ const COMPRESSIBLE_CT_RE =
 const MIN_COMPRESS_BYTES = 1_024;
 const MAX_SYNC_BUFFER_COMPRESS_BYTES = 4 * 1024 * 1024;
 
+function acceptsEncoding(acceptEnc: string, target: 'br' | 'gzip'): boolean {
+  for (const part of acceptEnc.split(',')) {
+    const segments = part.trim().split(';');
+    const token = segments[0]?.trim().toLowerCase();
+    if (token !== target) continue;
+    let q = 1;
+    for (let i = 1; i < segments.length; i += 1) {
+      const param = segments[i]?.trim().toLowerCase() ?? '';
+      const eqIdx = param.indexOf('=');
+      if (eqIdx > 0 && param.slice(0, eqIdx).trim() === 'q') {
+        const parsed = Number.parseFloat(param.slice(eqIdx + 1).trim());
+        q = Number.isFinite(parsed) ? parsed : 0;
+      }
+    }
+    if (q > 0) return true;
+  }
+  return false;
+}
+
 export interface HealthChecks {
   database(): Promise<void>;
   cache(): Promise<void>;
@@ -67,7 +86,14 @@ export function createHttpServer(deps: HttpServerDeps): FastifyInstance {
   // Встроенное Brotli/Gzip сжатие без лишних зависимостей: уменьшает тяжёлые HTML/JS/CSS/JSON/WASM
   // страницы GigaStudio и Игрового клуба в ~4–5 раз (200 КБ → ~40 КБ) и ускоряет открытие на мобильных сетях.
   server.addHook('onSend', async (request, reply, payload) => {
-    if (request.method === 'HEAD' || reply.statusCode < 200 || reply.statusCode === 204 || reply.statusCode === 304) {
+    if (
+      request.method === 'HEAD' ||
+      reply.statusCode < 200 ||
+      reply.statusCode === 204 ||
+      reply.statusCode === 206 ||
+      reply.statusCode === 304 ||
+      reply.getHeader('content-range')
+    ) {
       return payload;
     }
     if (reply.getHeader('content-encoding')) return payload;
@@ -78,8 +104,8 @@ export function createHttpServer(deps: HttpServerDeps): FastifyInstance {
     }
 
     const acceptEnc = String(request.headers['accept-encoding'] ?? '');
-    const useBr = /\bbr\b/i.test(acceptEnc);
-    const useGzip = !useBr && /\bgzip\b/i.test(acceptEnc);
+    const useBr = acceptsEncoding(acceptEnc, 'br');
+    const useGzip = !useBr && acceptsEncoding(acceptEnc, 'gzip');
     if (!useBr && !useGzip) return payload;
 
     let rawBuf: Buffer;
@@ -95,12 +121,15 @@ export function createHttpServer(deps: HttpServerDeps): FastifyInstance {
       return payload;
     }
 
+    const isWasm = rawCt.toLowerCase().includes('application/wasm');
     try {
       const compressed = useBr
         ? await brotliAsync(rawBuf, {
             params: {
               [zlibConstants.BROTLI_PARAM_QUALITY]: 4,
-              [zlibConstants.BROTLI_PARAM_MODE]: zlibConstants.BROTLI_MODE_TEXT,
+              [zlibConstants.BROTLI_PARAM_MODE]: isWasm
+                ? zlibConstants.BROTLI_MODE_GENERIC
+                : zlibConstants.BROTLI_MODE_TEXT,
             },
           })
         : await gzipAsync(rawBuf, { level: 6 });
@@ -108,6 +137,13 @@ export function createHttpServer(deps: HttpServerDeps): FastifyInstance {
       if (compressed.length >= rawBuf.length) return payload;
 
       reply.header('content-encoding', useBr ? 'br' : 'gzip');
+      const existingEtag = reply.getHeader('etag');
+      if (typeof existingEtag === 'string') {
+        const trimmedEtag = existingEtag.trim();
+        if (trimmedEtag.startsWith('"') && !trimmedEtag.startsWith('W/')) {
+          reply.header('etag', `W/${trimmedEtag}`);
+        }
+      }
       const existingVary = reply.getHeader('vary');
       if (!existingVary) {
         reply.header('vary', 'Accept-Encoding');

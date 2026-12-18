@@ -36,22 +36,30 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     '.sig-air-btn:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-2px);box-shadow:0 8px 0 #92400e,0 16px 36px rgba(250,204,21,0.52),inset 0 2px 0 rgba(255,255,255,0.7)}' +
     '.sig-air-btn:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 #92400e,0 4px 14px rgba(250,204,21,0.34)}' +
     '.sig-catalog-wrap{display:flex;flex-direction:column;gap:10px}' +
-    '.sig-pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(204px,1fr));gap:9px;padding:2px}' +
-    '.sig-pack-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:9px 11px;border-radius:12px;' +
+    '.sig-pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(216px,1fr));gap:10px;padding:2px;align-items:stretch}' +
+    '.sig-pack-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:7px;min-height:132px;height:100%;padding:11px 12px;border-radius:12px;' +
     'border:1.5px solid rgba(255,255,255,0.14);background:linear-gradient(160deg,rgba(15,32,78,0.88),rgba(8,15,38,0.94));' +
     'text-align:left;cursor:pointer;transition:transform 0.12s,border-color 0.16s,box-shadow 0.16s}' +
     '.sig-pack-card:hover:not(:disabled){transform:translateY(-2px);border-color:#60a5fa;box-shadow:0 8px 20px rgba(0,0,0,0.36)}' +
     '.sig-pack-card.active{border-color:#facc15;background:linear-gradient(155deg,rgba(30,58,138,0.95),rgba(19,34,82,0.98));' +
     'box-shadow:0 0 0 2px rgba(250,204,21,0.36),0 10px 24px rgba(250,204,21,0.18)}' +
     '.sig-pack-card:disabled{cursor:default;opacity:0.86}' +
-    '.sig-pack-title{font-family:var(--display);font-size:12.5px;font-weight:700;color:#fff;line-height:1.25}' +
-    '.sig-pack-meta{font-size:10.5px;color:#9eb2cf;display:flex;align-items:center;gap:5px;flex-wrap:wrap}' +
-    '.sig-pack-tag{font-family:var(--mono);font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:999px;' +
-    'background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.42);color:#bae6fd}' +
-    '.sig-pack-tag.siq{background:rgba(250,204,21,0.18);border-color:rgba(250,204,21,0.55);color:#fef08a}' +
-    '.sig-pack-tag.music{background:rgba(236,72,153,0.2);border-color:rgba(244,114,182,0.62);color:#fbcfe8}' +
-    '.sig-pack-pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:1px}' +
-    '.sig-pack-pill{font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:999px;background:rgba(255,255,255,0.07);color:#cbd5e1}' +
+    '.sig-pack-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:22px}' +
+    '.sig-pack-sel{display:inline-flex;align-items:center;gap:3px;color:#fde047;font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;flex-shrink:0}' +
+    '.sig-pack-title{font-family:var(--display);font-size:12px;font-weight:700;color:#fff;line-height:1.34;min-height:calc(1.34em * 2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+    '.sig-pack-foot{display:flex;flex-direction:column;gap:5px;margin-top:auto}' +
+    '.sig-pack-meta{font-family:var(--mono);font-size:10px;color:#9eb2cf;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.sig-pack-tag{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:9.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;padding:2px 7px;border-radius:6px;' +
+    'background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.38);color:#bae6fd}' +
+    '.sig-pack-tag .sig-ico{width:11px;height:11px;vertical-align:0}' +
+    '.sig-pack-tag.siq{background:rgba(250,204,21,0.16);border-color:rgba(250,204,21,0.5);color:#fef08a}' +
+    '.sig-pack-tag.music{background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.48);color:#fde68a}' +
+    '.sig-pack-tag.cat-games{background:rgba(56,189,248,0.15);border-color:rgba(56,189,248,0.42);color:#bae6fd}' +
+    '.sig-pack-tag.cat-cinema{background:rgba(251,146,60,0.15);border-color:rgba(251,146,60,0.44);color:#fed7aa}' +
+    '.sig-pack-tag.cat-memes{background:rgba(167,139,250,0.16);border-color:rgba(167,139,250,0.44);color:#ddd6fe}' +
+    '.sig-pack-tag.cat-world{background:rgba(52,211,153,0.14);border-color:rgba(52,211,153,0.42);color:#a7f3d0}' +
+    '.sig-pack-pills{display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden;min-height:18px}' +
+    '.sig-pack-pill{font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,0.07);color:#cbd5e1;white-space:nowrap;flex-shrink:0}' +
     '.sig-toolbar{display:flex;flex-direction:column;gap:7px}' +
     '.sig-search-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
     '.sig-search-box{position:relative;flex:1;min-width:210px}' +
@@ -79,19 +87,20 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     '.sig-comm-qchip{background:rgba(30,58,138,0.45);border-color:rgba(96,165,250,0.28);color:#dbeafe;font-size:11px;padding:4px 9px}' +
     '.sig-comm-qchip:hover{border-color:#38bdf8;background:rgba(37,99,235,0.42);color:#fff}' +
     '.sig-comm-qchip.active{border-color:#38bdf8;background:rgba(56,189,248,0.24);color:#e0f2fe;box-shadow:0 0 10px rgba(56,189,248,0.22)}' +
-    '.sig-comm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:10px;padding:2px}' +
-    '.sig-comm-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:11px 12px;border-radius:13px;' +
+    '.sig-comm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:10px;padding:2px;align-items:stretch}' +
+    '.sig-comm-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:178px;height:100%;padding:11px 12px;border-radius:13px;' +
     'border:1.5px solid rgba(96,165,250,0.24);background:linear-gradient(160deg,rgba(15,32,78,0.9),rgba(7,14,36,0.96));' +
     'transition:transform 0.12s,border-color 0.16s,box-shadow 0.16s}' +
     '.sig-comm-card:hover{transform:translateY(-2px);border-color:rgba(96,165,250,0.68);box-shadow:0 10px 24px rgba(0,0,0,0.4)}' +
     '.sig-comm-card.selected{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,0.32),0 10px 24px rgba(250,204,21,0.16)}' +
     '.sig-comm-head{display:flex;flex-direction:column;gap:4px}' +
-    '.sig-comm-title{font-family:var(--display);font-size:13px;font-weight:800;color:#fff;line-height:1.25;word-break:break-word}' +
-    '.sig-comm-author{font-size:11px;color:#93c5fd;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.sig-comm-title{font-family:var(--display);font-size:12.5px;font-weight:800;color:#fff;line-height:1.3;min-height:calc(1.3em * 2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}' +
+    '.sig-comm-author{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#93c5fd;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.sig-comm-metrics{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10.5px;color:#cbd5e1;font-family:var(--mono)}' +
     '.sig-comm-badge{padding:2px 6px;border-radius:999px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);color:#e2e8f0;font-weight:700}' +
     '.sig-comm-badge.size{background:rgba(56,189,248,0.13);border-color:rgba(56,189,248,0.35);color:#bae6fd}' +
-    '.sig-comm-media{font-size:11px;color:#9eb2cf;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-family:var(--mono)}' +
+    '.sig-comm-media{font-size:11px;color:#9eb2cf;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--mono)}' +
+    '.sig-comm-mitem{display:inline-flex;align-items:center;gap:4px}' +
     '.sig-comm-themes{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}' +
     '.sig-comm-theme{font-size:10px;font-weight:600;padding:2px 6px;border-radius:7px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);color:#cbd5e1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.sig-comm-act{width:100%;justify-content:center;margin-top:2px}' +
@@ -105,12 +114,19 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     '.sig-url-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
     '.sig-url-form input{flex:1;min-width:210px}' +
     '.sig-music-gen{position:relative;display:flex;flex-direction:column;gap:9px;padding:13px 15px;border-radius:14px;' +
-    'border:1.5px solid rgba(244,114,182,0.58);' +
-    'background:radial-gradient(circle at 8% 0%,rgba(236,72,153,0.22),transparent 54%),radial-gradient(circle at 92% 100%,rgba(56,189,248,0.2),transparent 52%),linear-gradient(135deg,rgba(49,17,84,0.88),rgba(13,20,52,0.95));' +
-    'box-shadow:0 0 24px rgba(236,72,153,0.16),inset 0 1px 0 rgba(255,255,255,0.12)}' +
+    'border:1.5px solid rgba(245,158,11,0.44);' +
+    'background:radial-gradient(circle at 8% 0%,rgba(245,158,11,0.14),transparent 54%),radial-gradient(circle at 92% 100%,rgba(56,189,248,0.16),transparent 52%),linear-gradient(135deg,rgba(18,32,74,0.92),rgba(10,18,46,0.96));' +
+    'box-shadow:0 8px 24px rgba(0,0,0,0.36),inset 0 1px 0 rgba(255,255,255,0.1)}' +
     '.sig-music-form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
     '.sig-music-form input{flex:1;min-width:210px}' +
     '.sig-ico{width:14px;height:14px;flex-shrink:0;display:inline-block;vertical-align:-2px}' +
+    '.sig-ico-xl{width:40px;height:40px;flex-shrink:0;display:inline-block;color:#fde047}' +
+    '.sig-ico-buzz{width:28px;height:28px;flex-shrink:0;display:inline-block}' +
+    '.sig-special-crest{width:68px;height:68px;border-radius:18px;display:grid;place-items:center;background:rgba(250,204,21,0.14);border:1.5px solid rgba(250,204,21,0.52);color:#fde047;box-shadow:0 8px 22px rgba(0,0,0,0.38)}' +
+    '.sig-rank-tag{display:inline-flex;align-items:center;justify-content:center;padding:3px 10px;border-radius:999px;font-family:var(--mono);font-size:13px;font-weight:800;letter-spacing:0.06em;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);color:#e2e8f0}' +
+    '.sig-pod.r1 .sig-rank-tag{background:rgba(250,204,21,0.2);border-color:#facc15;color:#fef08a}' +
+    '.sig-pod.r2 .sig-rank-tag{background:rgba(203,213,225,0.18);border-color:#cbd5e1;color:#f1f5f9}' +
+    '.sig-pod.r3 .sig-rank-tag{background:rgba(251,146,60,0.18);border-color:#fb923c;color:#fed7aa}' +
     '.sig-media-status{padding:7px 12px;border-radius:10px;background:rgba(251,113,133,0.14);border:1px solid rgba(251,113,133,0.45);color:#fecdd3;font-size:12px;font-weight:700;text-align:center}' +
     '.sig-spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:sigSpin 0.7s linear infinite;vertical-align:-2px;margin-right:6px}' +
     '@keyframes sigSpin{to{transform:rotate(360deg)}}' +
@@ -317,11 +333,48 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
     upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
     arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+    gamepad: '<rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/>',
+    film: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/>',
+    cpu: '<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="2" x2="9" y2="5"/><line x1="15" y1="2" x2="15" y2="5"/><line x1="9" y1="19" x2="9" y2="22"/><line x1="15" y1="19" x2="15" y2="22"/><line x1="2" y1="9" x2="5" y2="9"/><line x1="2" y1="15" x2="5" y2="15"/><line x1="19" y1="9" x2="22" y2="9"/><line x1="19" y1="15" x2="22" y2="15"/>',
+    folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+    tv: '<rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/>',
+    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+    video: '<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    gift: '<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
+    x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   };
 
-  function sigIcon(name) {
+  function sigIcon(name, cls) {
     var path = SIG_ICON_PATHS[name] || SIG_ICON_PATHS.play;
-    return '<svg class="sig-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+    return '<svg class="' + (cls || 'sig-ico') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  }
+
+  function stripLeadingEmoji(str) {
+    var raw = String(str || '');
+    var cleaned = raw.replace(/^(?:[\u2300-\u27BF\uFE0E\uFE0F\u200D]|[\uD83C-\uDBFF][\uDC00-\uDFFF]|\s)+/, '').trim();
+    return cleaned || raw.trim();
+  }
+
+  function packCategoryInfo(pk) {
+    var src = (pk && (pk.source || (pk.builtin ? 'builtin' : 'siq'))) || 'builtin';
+    var cat = (pk && pk.category ? String(pk.category) : '').toLowerCase();
+    if (src === 'music') return { cls: 'sig-pack-tag music', icon: 'music', label: 'AUDIO' };
+    if (src === 'siq' || (pk && !pk.builtin)) return { cls: 'sig-pack-tag siq', icon: 'folder', label: '.SIQ' };
+    if (cat === 'games') return { cls: 'sig-pack-tag cat-games', icon: 'gamepad', label: 'GAMES' };
+    if (cat === 'cinema') return { cls: 'sig-pack-tag cat-cinema', icon: 'film', label: 'CINEMA' };
+    if (cat === 'music') return { cls: 'sig-pack-tag music', icon: 'music', label: 'MUSIC' };
+    if (cat === 'memes') return { cls: 'sig-pack-tag cat-memes', icon: 'cpu', label: 'MEMES / IT' };
+    if (cat === 'world') return { cls: 'sig-pack-tag cat-world', icon: 'globe', label: 'WORLD' };
+    return { cls: 'sig-pack-tag', icon: 'tv', label: 'STUDIO' };
+  }
+
+  function episodeTagHtml(pack) {
+    var info = packCategoryInfo(pack);
+    return sigIcon(info.icon) + ' ' + info.label;
   }
 
   var COMM_SORTS = [
@@ -367,27 +420,28 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     }
     return filtered.map(function (pk) {
       var active = selectedPackId === pk.id ? ' active' : '';
-      var src = pk.source || (pk.builtin ? 'builtin' : 'siq');
-      var tagCls = src === 'music' ? 'sig-pack-tag music' : (pk.builtin ? 'sig-pack-tag' : 'sig-pack-tag siq');
-      var tagTxt = src === 'music' ? '🎵 Аудио-пак' : (pk.builtin ? 'Встроенный' : '.SIQ пак');
+      var catInfo = packCategoryInfo(pk);
+      var cleanTitle = stripLeadingEmoji(pk.title);
       var pills = (pk.tags && pk.tags.length)
         ? '<div class="sig-pack-pills">' + pk.tags.slice(0, 3).map(function (tg) {
             return '<span class="sig-pack-pill">#' + API.esc(tg) + '</span>';
           }).join('') + '</div>'
-        : '';
+        : '<div class="sig-pack-pills"></div>';
       return '<button type="button" class="sig-pack-card' + active + '" data-sig-pack="' + API.esc(pk.id) + '"' + (isHost ? '' : ' disabled') + '>' +
-        '<div class="p-between" style="gap:6px">' +
-          '<span class="' + tagCls + '">' + tagTxt + '</span>' +
-          (selectedPackId === pk.id ? '<span style="color:#fde047;font-size:12px;font-weight:800">✓ Выбран</span>' : '') +
+        '<div class="sig-pack-head">' +
+          '<span class="' + catInfo.cls + '">' + sigIcon(catInfo.icon) + ' ' + catInfo.label + '</span>' +
+          (selectedPackId === pk.id ? '<span class="sig-pack-sel">' + sigIcon('check') + ' Выбран</span>' : '') +
         '</div>' +
-        '<div class="sig-pack-title">' + API.esc(pk.title) + '</div>' +
-        '<div class="sig-pack-meta">' +
-          '<span>' + pk.rounds + ' раунд.</span>' +
-          '<span>·</span>' +
-          '<span>' + pk.questionCount + ' вопр.</span>' +
-          (pk.author ? '<span>· ' + API.esc(pk.author) + '</span>' : '') +
+        '<div class="sig-pack-title">' + API.esc(cleanTitle) + '</div>' +
+        '<div class="sig-pack-foot">' +
+          '<div class="sig-pack-meta">' +
+            '<span>' + pk.rounds + ' раунд.</span>' +
+            '<span>·</span>' +
+            '<span>' + pk.questionCount + ' вопр.</span>' +
+            (pk.author ? '<span>· ' + API.esc(pk.author) + '</span>' : '') +
+          '</div>' +
+          pills +
         '</div>' +
-        pills +
       '</button>';
     }).join('');
   }
@@ -525,14 +579,16 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
 
       return '<div class="sig-comm-card' + (isSelected ? ' selected' : '') + '">' +
         '<div class="sig-comm-head">' +
-          '<div class="sig-comm-title">' + API.esc(item.name || 'Пользовательский пак') + '</div>' +
-          '<div class="sig-comm-author">👤 ' + API.esc(item.author || 'Сообщество') + '</div>' +
+          '<div class="sig-comm-title">' + API.esc(stripLeadingEmoji(item.name || 'Пользовательский пак')) + '</div>' +
+          '<div class="sig-comm-author">' + sigIcon('user') + ' ' + API.esc(item.author || 'Сообщество') + '</div>' +
           '<div class="sig-comm-metrics">' +
             '<span class="sig-comm-badge">' + (item.questionCount || 0) + ' вопросов</span>' +
             '<span class="sig-comm-badge size">' + (item.sizeMb || 0.1) + ' МБ</span>' +
           '</div>' +
           '<div class="sig-comm-media">' +
-            '<span>🖼 ' + (item.imageCount || 0) + ' · 🎵 ' + (item.audioCount || 0) + ' · 🎬 ' + (item.videoCount || 0) + '</span>' +
+            '<span class="sig-comm-mitem">' + sigIcon('image') + ' ' + (item.imageCount || 0) + '</span>' +
+            '<span class="sig-comm-mitem">' + sigIcon('music') + ' ' + (item.audioCount || 0) + '</span>' +
+            '<span class="sig-comm-mitem">' + sigIcon('video') + ' ' + (item.videoCount || 0) + '</span>' +
           '</div>' +
           themesHtml +
         '</div>' +
@@ -689,13 +745,14 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
       .then(function (pack) {
         commImportingId = '';
         API.sfx.pop();
-        API.toast('🌐 Пак «' + (pack.title || item.name) + '» загружен и выбран!');
+        var cleanImportedTitle = stripLeadingEmoji(pack.title || item.name);
+        API.toast('Пак «' + cleanImportedTitle + '» загружен и выбран!');
         var epTitleEl = root && root.querySelector('#sigEpisodeTitle');
-        if (epTitleEl) epTitleEl.textContent = pack.title || item.name;
+        if (epTitleEl) epTitleEl.textContent = cleanImportedTitle;
         var epTagEl = root && root.querySelector('#sigEpisodeTag');
         if (epTagEl) {
           epTagEl.className = 'sig-pack-tag siq';
-          epTagEl.textContent = '📂 .SIQ ПАК';
+          epTagEl.innerHTML = sigIcon('folder') + ' .SIQ';
         }
         var epMetaEl = root && root.querySelector('#sigEpisodeMeta');
         if (epMetaEl) epMetaEl.textContent = formatPackEpisodeStats(pack);
@@ -721,7 +778,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     if (!endsAtMs) return '';
     var sec = API.timeLeftSec(endsAtMs);
     var cls = 'p-timer' + (sec <= 5 && sec > 0 ? ' danger' : sec <= 15 && sec > 5 ? ' warn' : '');
-    return '<span class="' + cls + '" data-countdown-ms="' + endsAtMs + '">⏱ ' + API.fmtTimer(sec) + '</span>';
+    return '<span class="' + cls + '" data-countdown-ms="' + endsAtMs + '">' + sigIcon('clock') + ' ' + API.fmtTimer(sec) + '</span>';
   }
 
   function computeProgressPct(g) {
@@ -764,7 +821,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '</div>' +
           '<div class="sig-lectern-plate">' +
             '<span class="pr-av" style="width:20px;height:20px;font-size:11px;background:' + API.esc(p.color) + '">' + API.esc(p.avatar) + '</span>' +
-            '<span class="sig-lectern-name">' + (isBuzzed ? '🎤 ' : isChooser ? '🎯 ' : '') + API.esc(p.name) + '</span>' +
+            '<span class="sig-lectern-name">' + (isBuzzed ? sigIcon('mic') + ' ' : isChooser ? sigIcon('target') + ' ' : '') + API.esc(p.name) + '</span>' +
           '</div>' +
         '</div>';
       }).join('') +
@@ -979,7 +1036,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     uploadingSiq = true;
-    uploadStatusText = '⏳ Загружаем и разбираем «' + file.name + '»...';
+    uploadStatusText = 'Загружаем и разбираем «' + file.name + '»...';
     var statusEl = root && root.querySelector('#sigUploadStatus');
     var dzEl = root && root.querySelector('#sigDropZone');
     if (statusEl) statusEl.textContent = uploadStatusText;
@@ -1054,7 +1111,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         var pack = (data && data.pack) || data;
         if (!pack || !pack.id) throw new Error('Сервер не вернул импортированный пак.');
         API.sfx.pop();
-        API.toast('🔗 Пак «' + (pack.title || 'SIGame') + '» загружен по ссылке!');
+        API.toast('Пак «' + stripLeadingEmoji(pack.title || 'SIGame') + '» загружен по ссылке!');
         return API.act('select_pack', { packId: pack.id });
       })
       .catch(function (err) {
@@ -1097,7 +1154,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         var pack = (data && data.pack) || data;
         if (!pack || !pack.id) throw new Error('Сервер не вернул музыкальный пак.');
         API.sfx.pop();
-        API.toast('🎵 Пак «' + (pack.title || 'Музыкальный SIGame') + '» готов (' + (pack.questionCount || 25) + ' треков)!');
+        API.toast('Пак «' + stripLeadingEmoji(pack.title || 'Музыкальный SIGame') + '» готов (' + (pack.questionCount || 25) + ' треков)!');
         return API.act('select_pack', { packId: pack.id });
       })
       .catch(function (err) {
@@ -1183,13 +1240,13 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     }).length;
     var countText = filteredCount === packs.length ? String(packs.length) : (filteredCount + ' из ' + packs.length);
 
-    var epTitle = (activePack && activePack.title) || g.packTitle || 'Выберите пак';
-    var epSrc = activePack ? (activePack.source || (activePack.builtin ? 'builtin' : 'siq')) : 'builtin';
-    var epTagCls = epSrc === 'music' ? 'sig-pack-tag music' : (epSrc === 'siq' ? 'sig-pack-tag siq' : 'sig-pack-tag');
-    var epTagTxt = epSrc === 'music' ? '🎵 LIVE AUDIO' : (epSrc === 'siq' ? '📂 .SIQ ПАК' : '📺 ЭФИРНЫЙ ПАК');
+    var epTitle = stripLeadingEmoji((activePack && activePack.title) || g.packTitle || 'Выберите пак');
+    var epInfo = packCategoryInfo(activePack);
+    var epTagCls = epInfo.cls;
+    var epTagHtml = episodeTagHtml(activePack);
     var epStats = formatPackEpisodeStats(activePack);
     var epTagsHtml = formatPackEpisodeTagsHtml(activePack);
-    var rulesSummary = '⚙️ Правила эфира · Штрафы: ' + (cfg.penalties ? 'Вкл' : 'Выкл') + ' · Баззер ' + (cfg.buzzSeconds || 20) + 'с · Ответ ' + (cfg.answerSeconds || 15) + 'с';
+    var rulesSummary = 'Правила эфира · Штрафы: ' + (cfg.penalties ? 'Вкл' : 'Выкл') + ' · Баззер ' + (cfg.buzzSeconds || 20) + 'с · Ответ ' + (cfg.answerSeconds || 15) + 'с';
     var openImport = importDrawerOpen || uploadingSiq || importingUrl || generatingMusicPack;
 
     var studioSvg =
@@ -1209,7 +1266,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '<div class="sig-episode-info">' +
             '<div class="sig-episode-kicker">' +
               '<span class="sig-live-badge"><span class="sig-live-dot"></span>ЭПИЗОД ВЕЧЕРА</span>' +
-              '<span class="' + epTagCls + '" id="sigEpisodeTag">' + epTagTxt + '</span>' +
+              '<span class="' + epTagCls + '" id="sigEpisodeTag">' + epTagHtml + '</span>' +
             '</div>' +
             '<h1 class="sig-episode-title" id="sigEpisodeTitle">' + API.esc(epTitle) + '</h1>' +
             '<div class="sig-episode-meta">' +
@@ -1618,19 +1675,18 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="sig-studio-banner">' +
           '<div class="p-between" style="gap:10px;flex-wrap:wrap">' +
             '<div class="p-row" style="gap:8px;flex-wrap:wrap">' +
-              '<span class="sig-live-badge"><span class="sig-live-dot"></span>В ЭФИРЕ · СВОЯ ИГРА</span>' +
-              '<span class="p-badge" style="border-color:#facc15;color:#fef08a">Раунд ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
+              '<span class="p-badge" style="border-color:#facc15;color:#fef08a">РАУНД ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
               '<span class="p-badge">Осталось: ' + g.remainingQuestions + '</span>' +
             '</div>' +
             '<div class="p-row" style="gap:8px;flex-wrap:wrap">' +
-              '<span class="p-badge" style="border-color:#38bdf8;color:#bae6fd">🎯 Выбирает: <b>' + API.esc(chooserLabel) + '</b></span>' +
+              '<span class="p-badge" style="border-color:#38bdf8;color:#bae6fd">' + sigIcon('target') + ' Выбирает: <b>' + API.esc(chooserLabel) + '</b></span>' +
               (isHost ? '<button type="button" class="p-btn p-btn-ghost p-btn-sm" id="sigLobbyBtn">В лобби</button>' : '') +
             '</div>' +
           '</div>' +
           '<div style="display:flex;flex-direction:column;gap:2px">' +
-            '<h2 class="sig-studio-title">' + API.esc(g.roundName || g.packTitle || 'Табло Своей Игры') + '</h2>' +
+            '<h2 class="sig-studio-title">' + API.esc(stripLeadingEmoji(g.roundName || g.packTitle || 'Игровое табло')) + '</h2>' +
             (g.packTitle && g.roundName && g.packTitle !== g.roundName
-              ? '<div style="font-size:12px;color:#93c5fd;font-weight:700">' + API.esc(g.packTitle) + '</div>'
+              ? '<div style="font-size:12px;color:#93c5fd;font-weight:700">' + API.esc(stripLeadingEmoji(g.packTitle)) + '</div>'
               : '') +
           '</div>' +
         '</div>' +
@@ -1657,7 +1713,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '</div>' +
         '</div>' +
         (canPick
-          ? '<div style="text-align:center;font-size:12px;color:#fde047;font-weight:700">✨ Твоя очередь! Выбери любой золотой номинал на табло.</div>'
+          ? '<div style="text-align:center;font-size:12px;color:#fde047;font-weight:700">Твоя очередь — выбери любой золотой номинал на табло.</div>'
           : '<div style="text-align:center;font-size:12px;color:#9eb2cf">Ждём, пока ' + API.esc(chooserLabel) + ' откроет следующий вопрос...</div>') +
       '</div>';
 
@@ -1694,7 +1750,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="p-between">' +
           '<div class="p-row">' +
             '<span class="p-badge">Раунд ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
-            (q ? '<span class="sig-price-pill">🐱 ' + q.effectivePrice + '</span>' : '') +
+            (q ? '<span class="sig-price-pill">' + sigIcon('gift') + ' ' + q.effectivePrice + '</span>' : '') +
           '</div>' +
           '<div class="p-row">' +
             timerHtml(g.phaseEndsAtMs) +
@@ -1703,7 +1759,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         '<div class="sig-progress"><div class="sig-progress-fill" id="sigTimeBar" style="width:' + computeProgressPct(g) + '%"></div></div>' +
         '<div class="sig-special-card cat">' +
-          '<div style="font-size:52px;line-height:1">🐱🎒</div>' +
+          '<div class="sig-special-crest">' + sigIcon('gift', 'sig-ico-xl') + '</div>' +
           '<h1 class="p-h1" style="color:#fde047">КОТ В МЕШКЕ!</h1>' +
           '<p class="p-sub" style="margin:0;max-width:520px;color:#e2ecff">' +
             (q ? 'Тема: <b>«' + API.esc(q.themeName) + '»</b> · Номинал: <b style="color:#fde047">' + q.effectivePrice + '</b>. ' : '') +
@@ -1720,7 +1776,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
                   '</button>';
                 }).join('') +
               '</div>'
-            : '<span class="p-badge" style="padding:8px 14px;font-size:13px">⏳ ' + API.esc(chooserLabel) + ' решает, кому отдать Кота...</span>') +
+            : '<span class="p-badge" style="padding:8px 14px;font-size:13px">' + sigIcon('clock') + ' ' + API.esc(chooserLabel) + ' решает, кому отдать Кота...</span>') +
         '</div>' +
       '</div>';
 
@@ -1760,7 +1816,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         '<div class="sig-progress"><div class="sig-progress-fill" id="sigTimeBar" style="width:' + computeProgressPct(g) + '%"></div></div>' +
         '<div class="sig-special-card stake">' +
-          '<div style="font-size:52px;line-height:1">💰🔥</div>' +
+          '<div class="sig-special-crest">' + sigIcon('coins', 'sig-ico-xl') + '</div>' +
           '<h1 class="p-h1" style="color:#fde047">ВОПРОС СО СТАВКОЙ!</h1>' +
           '<p class="p-sub" style="margin:0;max-width:520px;color:#e2ecff">' +
             API.esc(chooserLabel) + ' может поставить от <b style="color:#fde047">' + range.min + '</b> до <b style="color:#fde047">' + range.max + '</b> очков и пойти ва-банк!' +
@@ -1777,7 +1833,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
                 '</div>' +
                 '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="sigPlaceStakeBtn">' + sigIcon('coins') + ' Сделать ставку!</button>' +
               '</div>'
-            : '<span class="p-badge" style="padding:8px 14px;font-size:13px">⏳ ' + API.esc(chooserLabel) + ' выбирает размер ставки...</span>') +
+            : '<span class="p-badge" style="padding:8px 14px;font-size:13px">' + sigIcon('clock') + ' ' + API.esc(chooserLabel) + ' выбирает размер ставки...</span>') +
         '</div>' +
       '</div>';
 
@@ -1821,7 +1877,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     var buzzedPlayer = findPlayer(snap, g.buzzedPlayerId);
     var buzzedLabel = buzzedPlayer ? (buzzedPlayer.avatar + ' ' + buzzedPlayer.name) : 'Игрок';
     var alreadyTried = (g.triedPlayerIds || []).indexOf(meId) >= 0;
-    var typeTag = q.type === 'cat' ? '🐱 Кот в мешке' : q.type === 'stake' ? '💰 Ставка' : '';
+    var typeTag = q.type === 'cat' ? (sigIcon('gift') + ' Кот в мешке') : q.type === 'stake' ? (sigIcon('coins') + ' Ставка') : '';
     var shouldAutoplay = Boolean(
       q.mediaUrl &&
       (q.mediaType === 'audio' || q.mediaType === 'video') &&
@@ -1836,21 +1892,21 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '<div class="sig-buzzer-wrap">' +
             '<div class="sig-buzzer-ring">' +
               '<button type="button" class="sig-buzz-btn" id="sigBuzzBtn">' +
-                '<span class="sig-buzz-bolt" aria-hidden="true">⚡</span>' +
+                '<span class="sig-buzz-bolt" aria-hidden="true">' + sigIcon('bolt', 'sig-ico-buzz') + '</span>' +
                 '<span>ОТВЕТИТЬ</span>' +
               '</button>' +
             '</div>' +
             '<div class="sig-buzz-kbd">Жми кнопку или <kbd>ПРОБЕЛ</kbd> быстрее всех!</div>' +
           '</div>';
       } else if (alreadyTried) {
-        actionBlock = '<span class="p-badge" style="border-color:#fb7185;color:#fecdd3;padding:8px 14px;font-size:13px">❌ Ты уже пробовал ответить на этот вопрос — ждём остальных</span>';
+        actionBlock = '<span class="p-badge" style="border-color:#fb7185;color:#fecdd3;padding:8px 14px;font-size:13px">' + sigIcon('x') + ' Ты уже пробовал ответить на этот вопрос — ждём остальных</span>';
       } else {
-        actionBlock = '<span class="p-badge" style="padding:8px 14px">⏳ Ожидание ответа...</span>';
+        actionBlock = '<span class="p-badge" style="padding:8px 14px">' + sigIcon('clock') + ' Ожидание ответа...</span>';
       }
     } else if (g.canAnswer) {
       actionBlock =
         '<div class="sig-ans-box">' +
-          '<div style="font-family:var(--display);font-size:14px;font-weight:700;color:#bae6fd">🎤 Твой ход! Вводи ответ:</div>' +
+          '<div style="font-family:var(--display);font-size:14px;font-weight:700;color:#bae6fd;display:inline-flex;align-items:center;justify-content:center;gap:6px">' + sigIcon('mic') + ' Твой ход! Вводи ответ:</div>' +
           '<form class="sig-ans-form" id="sigAnswerForm">' +
             '<input class="p-input" id="sigAnswerInput" placeholder="Напиши ответ и жми Enter..." maxlength="160" autocomplete="off">' +
             '<button type="submit" class="p-btn p-btn-gold p-btn-lg">Отправить ответ →</button>' +
@@ -1859,7 +1915,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
     } else {
       actionBlock =
         '<div class="p-badge" style="border-color:#38bdf8;color:#bae6fd;padding:10px 18px;font-size:15px">' +
-          '🎤 Отвечает <b>' + API.esc(buzzedLabel) + '</b>...' +
+          sigIcon('mic') + ' Отвечает <b>' + API.esc(buzzedLabel) + '</b>...' +
         '</div>';
     }
 
@@ -1868,7 +1924,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
       ? '<div class="p-row" style="justify-content:center">' +
           wrongAttempts.map(function (a) {
             return '<span class="p-badge" style="border-color:rgba(251,113,133,0.5);color:#fecdd3">' +
-              API.esc(a.avatar + ' ' + a.playerName) + ': «' + API.esc(a.text) + '» ✕' +
+              API.esc(a.avatar + ' ' + a.playerName) + ': «' + API.esc(a.text) + '» ' + sigIcon('x') +
             '</span>';
           }).join('') +
         '</div>'
@@ -1881,7 +1937,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '<div class="p-row">' +
             '<span class="p-badge">Раунд ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
             '<span class="p-badge" style="border-color:#60a5fa;color:#dbeafe">' + API.esc(q.themeName) + '</span>' +
-            '<span class="sig-price-pill">💎 ' + q.effectivePrice + '</span>' +
+            '<span class="sig-price-pill">' + sigIcon('coins') + ' ' + q.effectivePrice + '</span>' +
             (typeTag ? '<span class="p-badge" style="border-color:#facc15;color:#fef08a">' + typeTag + '</span>' : '') +
           '</div>' +
           '<div class="p-row">' +
@@ -1951,13 +2007,13 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
       if (appeal.approved) {
         appealHtml =
           '<div class="sig-appeal-box" style="border-color:#34d399;background:rgba(52,211,153,0.16)">' +
-            '<span style="font-weight:800;color:#bbf7d0">⚖️ Апелляция одобрена! Ответ «' + API.esc(appeal.answerText) + '» засчитан игроку ' + API.esc(appeal.targetPlayerName) + '!</span>' +
+            '<span style="font-weight:800;color:#bbf7d0">' + sigIcon('scale') + ' Апелляция одобрена! Ответ «' + API.esc(appeal.answerText) + '» засчитан игроку ' + API.esc(appeal.targetPlayerName) + '!</span>' +
           '</div>';
       } else if (appeal.eligible) {
         appealHtml =
           '<div class="sig-appeal-box">' +
             '<div style="font-size:13px;line-height:1.4">' +
-              '<b style="color:#fef08a">⚖️ Спорный ответ?</b> Игрок <b>' + API.esc(appeal.targetPlayerName) + '</b> ответил «<b>' + API.esc(appeal.answerText) + '</b>».' +
+              '<b style="color:#fef08a">' + sigIcon('scale') + ' Спорный ответ?</b> Игрок <b>' + API.esc(appeal.targetPlayerName) + '</b> ответил «<b>' + API.esc(appeal.answerText) + '</b>».' +
             '</div>' +
             (appeal.canVote
               ? '<button type="button" class="p-btn p-btn-gold p-btn-sm" id="sigAppealBtn">' + sigIcon('scale') + ' Засчитать спорный ответ (' + votesCount + '/' + needed + ')</button>'
@@ -1977,9 +2033,9 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
             return '<div class="' + cls + '">' +
               '<span class="pr-av" style="background:' + API.esc(a.color) + '">' + API.esc(a.avatar) + '</span>' +
               '<span style="font-weight:800">' + API.esc(a.playerName) + '</span>' +
-              '<span style="flex:1;color:#cbd5e1">«' + API.esc(a.text) + '»' + (a.appealed ? ' ⚖️' : '') + '</span>' +
-              '<span style="font-family:var(--mono);font-weight:800;color:' + (a.correct ? '#34d399' : '#fb7185') + '">' +
-                (a.correct ? '✅ ' : '❌ ') + deltaTxt +
+              '<span style="flex:1;color:#cbd5e1">«' + API.esc(a.text) + '»' + (a.appealed ? (' ' + sigIcon('scale')) : '') + '</span>' +
+              '<span style="font-family:var(--mono);font-weight:800;display:inline-flex;align-items:center;gap:4px;color:' + (a.correct ? '#34d399' : '#fb7185') + '">' +
+                (a.correct ? sigIcon('check') : sigIcon('x')) + ' ' + deltaTxt +
               '</span>' +
             '</div>';
           }).join('') +
@@ -1991,7 +2047,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '<span>' + API.esc(lastAtt.playerName) + ': «' + API.esc(lastAtt.text) + '»</span>' +
         '</div>';
     } else {
-      attemptsHtml = '<div class="p-badge" style="align-self:center;padding:7px 14px">⏱️ Никто не ответил на этот вопрос</div>';
+      attemptsHtml = '<div class="p-badge" style="align-self:center;padding:7px 14px">' + sigIcon('clock') + ' Никто не ответил на этот вопрос</div>';
     }
 
     root.innerHTML =
@@ -2001,7 +2057,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '<div class="p-row">' +
             '<span class="p-badge">Раунд ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
             (q ? '<span class="p-badge" style="border-color:#60a5fa;color:#dbeafe">' + API.esc(q.themeName) + '</span>' : '') +
-            (q ? '<span class="sig-price-pill">💎 ' + q.effectivePrice + '</span>' : '') +
+            (q ? '<span class="sig-price-pill">' + sigIcon('coins') + ' ' + q.effectivePrice + '</span>' : '') +
           '</div>' +
           timerHtml(g.phaseEndsAtMs) +
         '</div>' +
@@ -2014,7 +2070,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
             '<div style="font-family:var(--display);font-size:clamp(18px,2.5vw,26px);font-weight:800;color:#fff">' + API.esc(primaryAns) + '</div>' +
             (altAnswers.length ? '<div style="font-size:12px;color:#bbf7d0;margin-top:6px">Также засчитывалось: ' + API.esc(altAnswers.join(' · ')) + '</div>' : '') +
           '</div>' +
-          (q && q.comment ? '<div style="padding:11px 14px;border-radius:12px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.38);font-size:13px;color:#e0f2fe;max-width:680px"><b>💡 Комментарий:</b> ' + API.esc(q.comment) + '</div>' : '') +
+          (q && q.comment ? '<div style="padding:11px 14px;border-radius:12px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.38);font-size:13px;color:#e0f2fe;max-width:680px"><b>Комментарий:</b> ' + API.esc(q.comment) + '</div>' : '') +
         '</div>' +
         attemptsHtml +
         appealHtml +
@@ -2022,7 +2078,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
           '<span class="p-sub" style="margin:0">Автопереход к табло по таймеру</span>' +
           (isHost
             ? '<button type="button" class="p-btn p-btn-gold" id="sigNextBtn">К табло →</button>'
-            : '<span class="p-badge">⏳ Ждём переход к табло</span>') +
+            : '<span class="p-badge">' + sigIcon('clock') + ' Ждём переход к табло</span>') +
         '</div>' +
       '</div>';
 
@@ -2044,28 +2100,31 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
 
   function renderFinished(root, g, isHost) {
     var board = g.podium || g.leaderboard || [];
-    var medals = ['🥇', '🥈', '🥉'];
     var top3 = board.slice(0, 3);
     var order = top3.length >= 2 ? [top3[1], top3[0], top3[2]].filter(Boolean) : top3;
 
     root.innerHTML =
       '<div class="p-card p-card-glow" style="display:flex;flex-direction:column;gap:14px">' +
-        '<div style="text-align:center">' +
-          '<div style="font-size:44px">🎯🏆</div>' +
+        '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">' +
+          '<div class="sig-special-crest">' + sigIcon('trophy', 'sig-ico-xl') + '</div>' +
           '<h1 class="p-h1">Своя Игра завершена!</h1>' +
           (board[0]
-            ? '<p class="p-sub">Чемпион игры: <b style="color:#fde047">' + API.esc(board[0].avatar + ' ' + board[0].name) + '</b> (' + board[0].score + ' очков) · Пак «' + API.esc(g.packTitle || '') + '»</p>'
+            ? '<p class="p-sub">Чемпион игры: <b style="color:#fde047">' + API.esc(board[0].avatar + ' ' + board[0].name) + '</b> (' + board[0].score + ' очков) · Пак «' + API.esc(stripLeadingEmoji(g.packTitle || '')) + '»</p>'
             : '') +
         '</div>' +
         '<div class="sig-podium">' +
           order.map(function (p) {
             var r = Math.min(3, Math.max(1, p.rank || 1));
             return '<div class="sig-pod r' + r + '">' +
-              '<div style="font-size:28px">' + (medals[r - 1] || ('#' + p.rank)) + '</div>' +
-              '<div style="font-size:34px;margin:4px 0">' + API.esc(p.avatar) + '</div>' +
+              '<span class="sig-rank-tag">#' + (p.rank || r) + '</span>' +
+              '<div style="font-size:34px;margin:6px 0 4px">' + API.esc(p.avatar) + '</div>' +
               '<div style="font-weight:800;font-size:14px">' + API.esc(p.name) + '</div>' +
               '<div style="font-family:var(--mono);font-size:20px;font-weight:800;color:#fde047;margin-top:4px">' + p.score + '</div>' +
-              '<div style="font-size:11px;color:#9eb2cf;margin-top:3px">✅ ' + (p.correctCount || 0) + ' · ❌ ' + (p.wrongCount || 0) + '</div>' +
+              '<div style="font-family:var(--mono);font-size:11px;color:#9eb2cf;margin-top:4px;display:inline-flex;align-items:center;gap:6px">' +
+                '<span style="color:#34d399">' + sigIcon('check') + ' ' + (p.correctCount || 0) + '</span>' +
+                '<span>·</span>' +
+                '<span style="color:#fb7185">' + sigIcon('x') + ' ' + (p.wrongCount || 0) + '</span>' +
+              '</div>' +
             '</div>';
           }).join('') +
         '</div>' +
@@ -2075,7 +2134,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
               '<span style="width:26px;font-family:var(--mono);font-weight:800;color:#9eb2cf">#' + e.rank + '</span>' +
               '<span class="pr-av" style="background:' + API.esc(e.color) + '">' + API.esc(e.avatar) + '</span>' +
               '<span style="flex:1">' + API.esc(e.name) + '</span>' +
-              '<span class="p-badge">✅ ' + (e.correctCount || 0) + ' / ❌ ' + (e.wrongCount || 0) + '</span>' +
+              '<span class="p-badge">' + sigIcon('check') + ' ' + (e.correctCount || 0) + ' / ' + sigIcon('x') + ' ' + (e.wrongCount || 0) + '</span>' +
               '<b style="font-family:var(--mono);font-size:14px;color:#fde047">' + e.score + '</b>' +
             '</div>';
           }).join('') +
@@ -2085,7 +2144,7 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
               '<button type="button" class="p-btn p-btn-gold p-btn-lg" id="sigRematchBtn">' + sigIcon('refresh') + ' Реванш</button>' +
               '<button type="button" class="p-btn p-btn-ghost p-btn-lg" id="sigLobbyBtn">В лобби</button>' +
             '</div>'
-          : '<div style="text-align:center"><span class="p-badge">👑 Ждём решение хоста</span></div>') +
+          : '<div style="text-align:center"><span class="p-badge">Ждём решение хоста</span></div>') +
       '</div>';
 
     var rBtn = root.querySelector('#sigRematchBtn');
@@ -2127,14 +2186,14 @@ export const SIGAME_CLIENT_SCRIPT = String.raw`(function () {
         var curPacks = g.availablePacks || [];
         var curSel = (g.config && g.config.packId) || g.packId;
         var curActive = findActivePack(curPacks, curSel);
-        var curSrc = curActive ? (curActive.source || (curActive.builtin ? 'builtin' : 'siq')) : 'builtin';
+        var curInfo = packCategoryInfo(curActive);
         var epTagEl = root.querySelector('#sigEpisodeTag');
         if (epTagEl) {
-          epTagEl.className = curSrc === 'music' ? 'sig-pack-tag music' : (curSrc === 'siq' ? 'sig-pack-tag siq' : 'sig-pack-tag');
-          epTagEl.textContent = curSrc === 'music' ? '🎵 LIVE AUDIO' : (curSrc === 'siq' ? '📂 .SIQ ПАК' : '📺 ЭФИРНЫЙ ПАК');
+          epTagEl.className = curInfo.cls;
+          epTagEl.innerHTML = episodeTagHtml(curActive);
         }
         var epTitleEl = root.querySelector('#sigEpisodeTitle');
-        if (epTitleEl) epTitleEl.textContent = (curActive && curActive.title) || g.packTitle || 'Выберите пак';
+        if (epTitleEl) epTitleEl.textContent = stripLeadingEmoji((curActive && curActive.title) || g.packTitle || 'Выберите пак');
         var epMetaEl = root.querySelector('#sigEpisodeMeta');
         if (epMetaEl) {
           epMetaEl.textContent = formatPackEpisodeStats(curActive);
@@ -2266,14 +2325,15 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
   if (!API) return;
 
   API.injectStyle('musExtraCss',
-    /* ── Hi-Fi Vinyl Club Palette (Obsidian Charcoal + Warm Champagne Gold + Deep Ruby) ── */
-    'body[data-game="music"]{--bg:#0b090c;--ac:#e2b866 !important;--ac2:#b91c42 !important;--ink:#f7f1e8;--muted:#b9a99d;--line:rgba(212,162,76,0.34);--panel:rgba(20,16,19,0.92);--hud-bg:rgba(16,13,16,0.92);--hud-border:rgba(212,162,76,0.38)}' +
-    'body[data-game="music"] .mus-sun{background:radial-gradient(circle at 50% 42%,rgba(226,184,102,0.22),rgba(185,28,66,0.16) 52%,transparent 76%) !important;box-shadow:none !important;opacity:0.65}' +
-    'body[data-game="music"] .mus-grid{background-image:linear-gradient(to right,rgba(212,162,76,0.14) 1px,transparent 1px),linear-gradient(to bottom,rgba(185,28,66,0.14) 1px,transparent 1px) !important;opacity:0.28}' +
-    'body[data-game="music"] .mus-horizon{background:linear-gradient(90deg,transparent,rgba(212,162,76,0.5),rgba(185,28,66,0.55),rgba(212,162,76,0.5),transparent) !important;box-shadow:0 0 24px rgba(212,162,76,0.28) !important}' +
-    'body[data-game="music"] .mh-mus-eq i{background:linear-gradient(180deg,#f5deb0,#d4a24c,#9f1239) !important}' +
+    /* ── Hi-Fi Vinyl Lounge Component Styles (Obsidian Charcoal + Champagne Gold + Deep Ruby) ── */
     '.mus-ico{width:15px;height:15px;flex-shrink:0;display:inline-block;vertical-align:-2px}' +
     '.mus-ico-lg{width:22px;height:22px;flex-shrink:0;display:inline-block}' +
+    '.mus-ico-xl{width:34px;height:34px;flex-shrink:0;display:inline-block}' +
+    '.mus-special-crest{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;background:rgba(226,184,102,0.12);border:1px solid rgba(226,184,102,0.42);color:#e2b866;box-shadow:0 8px 22px rgba(0,0,0,0.4)}' +
+    '.mus-rank-tag{display:inline-flex;align-items:center;justify-content:center;padding:3px 10px;border-radius:999px;font-family:var(--mono);font-size:13px;font-weight:800;letter-spacing:0.06em;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);color:#e2e8f0}' +
+    '.mus-pod.r1 .mus-rank-tag{background:rgba(226,184,102,0.2);border-color:#e6c27a;color:#f5deb0}' +
+    '.mus-pod.r2 .mus-rank-tag{background:rgba(203,213,225,0.16);border-color:#cbd5e1;color:#f1f5f9}' +
+    '.mus-pod.r3 .mus-rank-tag{background:rgba(194,120,72,0.18);border-color:#c27848;color:#fed7aa}' +
     '.mus-spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,0.28);border-top-color:currentColor;border-radius:50%;animation:musSpin 0.72s linear infinite;flex-shrink:0}' +
     '.mus-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}' +
     '.mus-preset-card{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 15px;' +
@@ -2301,10 +2361,10 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     'border-radius:20px;background:radial-gradient(circle at 50% 0%,rgba(212,162,76,0.14),rgba(15,11,14,0.96) 66%);' +
     'border:1.5px solid rgba(212,162,76,0.34);box-shadow:0 16px 40px rgba(0,0,0,0.58),inset 0 1px 0 rgba(245,222,176,0.12)}' +
     '.mus-turntable{position:relative;width:244px;height:244px;display:grid;place-items:center;flex-shrink:0}' +
-    '.mus-turntable-glow{position:absolute;inset:-8px;border-radius:50%;pointer-events:none;' +
-    'background:radial-gradient(circle,rgba(212,162,76,0.34) 0%,rgba(185,28,66,0.24) 48%,rgba(120,24,44,0.12) 68%,transparent 76%);' +
-    'filter:blur(8px);transition:opacity 0.35s ease,transform 0.35s ease}' +
-    '.mus-turntable-glow.idle{opacity:0.32;transform:scale(0.92)}' +
+    '.mus-turntable-glow{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;' +
+    'background:radial-gradient(circle,rgba(226,184,102,0.22) 0%,rgba(159,18,57,0.14) 48%,transparent 74%);' +
+    'filter:blur(10px);transition:opacity 0.35s ease,transform 0.35s ease}' +
+    '.mus-turntable-glow.idle{opacity:0.28;transform:scale(0.94)}' +
     '.mus-vinyl-disc{position:relative;z-index:1;width:222px;height:222px;border-radius:50%;display:grid;place-items:center;' +
     'background:repeating-radial-gradient(circle at 50% 50%,#141115 0px,#141115 2px,#080608 3px,#0e0b0f 5px);' +
     'border:2.5px solid rgba(212,162,76,0.58);' +
@@ -2355,8 +2415,8 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     '.mus-progress{width:100%;height:7px;border-radius:999px;background:rgba(245,222,176,0.1);overflow:hidden}' +
     '.mus-progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#9f1239 0%,#d4a24c 64%,#f5deb0 100%);transition:width 0.45s linear}' +
     '.mus-final-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;' +
-    'background:linear-gradient(135deg,#f5deb0,#d4a24c);color:#1a1004;font-family:var(--mono);font-size:11px;font-weight:800;' +
-    'box-shadow:0 0 18px rgba(212,162,76,0.45);animation:pPulse 0.6s infinite alternate}' +
+    'background:linear-gradient(135deg,#ebd092,#c99742);color:#1a1004;border:1px solid rgba(245,222,176,0.5);font-family:var(--mono);font-size:11px;font-weight:800;' +
+    'box-shadow:0 3px 10px rgba(0,0,0,0.34)}' +
     '.mus-type-form{display:flex;gap:8px;width:100%;max-width:560px;flex-wrap:wrap}' +
     '.mus-type-form input{flex:1;min-width:210px;font-size:15px;padding:12px 14px}' +
     '.mus-reveal-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center;width:100%}' +
@@ -2369,6 +2429,9 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     '#musStage .qz-opt.c1{background:linear-gradient(145deg,#2a2130,#17121b)}' +
     '#musStage .qz-opt.c2{background:linear-gradient(145deg,#784e18,#3d260b)}' +
     '#musStage .qz-opt.c3{background:linear-gradient(145deg,#193b32,#0e211c)}' +
+    '#musStage .qz-opt.correct{box-shadow:0 0 0 2.5px #34d399,0 8px 20px rgba(16,185,129,0.26)}' +
+    '#musStage .p-btn-gold{background:linear-gradient(180deg,#ebd092 0%,#c99742 100%);color:#160e05;border:1px solid rgba(247,232,198,0.42);box-shadow:0 3px 0 #6e4f1a,0 8px 20px rgba(0,0,0,0.36)}' +
+    '#musStage .p-btn-gold:disabled{background:#251c20;color:#f7efe2;border:1.5px solid #c99742;box-shadow:none;opacity:0.62}' +
     '.mus-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0}' +
     '.mus-pod{border-radius:16px;padding:14px 10px;text-align:center;border:1.5px solid rgba(212,162,76,0.22);background:linear-gradient(180deg,#1a1419,#110d10)}' +
     '.mus-pod.r1{border-color:#e6c27a;background:linear-gradient(180deg,rgba(212,162,76,0.22),rgba(17,13,16,0.96));padding-top:24px;box-shadow:0 0 28px rgba(212,162,76,0.2)}' +
@@ -2394,11 +2457,22 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     wave: '<path d="M2 12h2l2-5 3 10 3-13 3 11 2-3h5"/>',
     close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
     arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
+    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    vinyl: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="6" opacity="0.55"/><circle cx="12" cy="12" r="2.5"/><path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5" opacity="0.7"/>',
   };
 
   function musIcon(name, cls) {
     var path = MUS_ICON_PATHS[name] || MUS_ICON_PATHS.disc;
     return '<svg class="' + (cls || 'mus-ico') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  }
+
+  function stripMusEmoji(str) {
+    var raw = String(str || '');
+    var cleaned = raw.replace(/^(?:[\u2300-\u27BF\uFE0E\uFE0F\u200D]|[\uD83C-\uDBFF][\uDC00-\uDFFF]|\s)+/, '').trim();
+    return cleaned || raw.trim();
   }
 
   var PRESET_ICON_BY_ID = {
@@ -2784,7 +2858,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     var html = '<div class="mus-eq' + (isPlayingAudio ? '' : ' paused') + '" id="musEq" aria-hidden="true">';
     for (var i = 0; i < bars.length; i++) {
       var b = bars[i];
-      html += '<span class="mus-eq-bar v' + (i % 3) + '" style="background:' + b.grad + ';box-shadow:0 0 10px ' + b.glow + ';animation-duration:' + b.dur + 's;animation-delay:-' + (i * 0.07).toFixed(2) + 's"></span>';
+      html += '<span class="mus-eq-bar v' + (i % 3) + '" style="background:' + b.grad + ';box-shadow:0 0 5px ' + b.glow + ';animation-duration:' + b.dur + 's;animation-delay:-' + (i * 0.07).toFixed(2) + 's"></span>';
     }
     html += '</div>';
     return html;
@@ -2840,7 +2914,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     if (!endsAtMs) return '';
     var sec = API.timeLeftSec(endsAtMs);
     var cls = 'p-timer' + (sec <= 5 && sec > 0 ? ' danger' : sec <= 15 && sec > 5 ? ' warn' : '');
-    return '<span class="' + cls + '" data-countdown-ms="' + endsAtMs + '">⏱ ' + API.fmtTimer(sec) + '</span>';
+    return '<span class="' + cls + '" data-countdown-ms="' + endsAtMs + '">' + musIcon('clock') + ' ' + API.fmtTimer(sec) + '</span>';
   }
 
   function computeProgressPct(g) {
@@ -2854,9 +2928,8 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     var shouldSpin = isPlayingAudio && blurred;
     var labelInner = url
       ? '<img class="mus-cover-img ' + (blurred ? 'blurred' : 'unblurred') + '" src="' + API.esc(url) + '" alt="Обложка трека">' +
-        (blurred ? '<div class="mus-cover-badge">🎵</div>' : '')
-      : '<div class="mus-vinyl-fallback">' + (blurred ? '💿' : '🎹') + '</div>' +
-        (blurred ? '<div class="mus-cover-badge">?</div>' : '');
+        (blurred ? '<div class="mus-cover-badge">' + musIcon('music', 'mus-ico-xl') + '</div>' : '')
+      : '<div class="mus-vinyl-fallback">' + musIcon(blurred ? 'vinyl' : 'music', 'mus-ico-xl') + '</div>';
 
     return '<div class="mus-turntable">' +
       '<div class="mus-turntable-glow' + (shouldSpin ? '' : ' idle') + '" id="musTurntableGlow" aria-hidden="true"></div>' +
@@ -2914,7 +2987,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
               var icName = PRESET_ICON_BY_ID[pr.id] || 'disc';
               return '<button type="button" class="mus-preset-card p' + (idx % 6) + active + '" data-mus-preset="' + API.esc(pr.id) + '"' + (isHost ? '' : ' disabled') + '>' +
                 '<span class="mus-preset-icon">' + musIcon(icName, 'mus-ico-lg') + '</span>' +
-                '<span style="font-family:var(--display);font-size:12.5px;font-weight:700;line-height:1.25">' + API.esc(pr.label) + '</span>' +
+                '<span style="font-family:var(--display);font-size:12.5px;font-weight:700;line-height:1.25">' + API.esc(stripMusEmoji(pr.label)) + '</span>' +
               '</button>';
             }).join('') +
           '</div>' +
@@ -3064,9 +3137,9 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
               isPreparing = false;
               localCustomQuery = null;
               if (d && d.usingFallback) {
-                API.toast('🎹 Запущены встроенные чиптюн-мелодии!');
+                API.toast('Запущены встроенные чиптюн-мелодии!');
               } else if (d && d.loadedCount) {
-                API.toast('🎵 Загружено треков: ' + d.loadedCount + '! Поехали!');
+                API.toast('Загружено треков: ' + d.loadedCount + '! Поехали!');
               }
               if (startBtn && startBtn.isConnected) {
                 startBtn.disabled = false;
@@ -3113,7 +3186,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     } else if (g.myAnswer) {
       inputArea =
         '<div class="p-badge" style="border-color:#34d399;color:#bbf7d0;padding:10px 16px;font-size:14px">' +
-          '✅ Твой ответ: «<b>' + API.esc(g.myAnswer.text || '') + '</b>» (' + (g.myAnswer.answerTimeMs / 1000).toFixed(1) + 'с)' +
+          musIcon('check') + ' Твой ответ: «<b>' + API.esc(g.myAnswer.text || '') + '</b>» (' + (g.myAnswer.answerTimeMs / 1000).toFixed(1) + 'с)' +
         '</div>';
     } else {
       inputArea =
@@ -3128,8 +3201,8 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="p-between">' +
           '<div class="p-row">' +
             '<span class="p-badge">Трек ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
-            (g.isFinal ? '<span class="mus-final-badge">🔥 ФИНАЛ ×2</span>' : '') +
-            (g.usingFallback ? '<span class="p-badge" style="border-color:#a855f7;color:#e9d5ff">🎹 Chiptune</span>' : '') +
+            (g.isFinal ? '<span class="mus-final-badge">' + musIcon('flame') + ' ФИНАЛ ×2</span>' : '') +
+            (g.usingFallback ? '<span class="p-badge" style="border-color:rgba(226,184,102,0.48);color:#f5deb0">' + musIcon('wave') + ' Chiptune</span>' : '') +
           '</div>' +
           timerHtml(g.phaseEndsAtMs) +
         '</div>' +
@@ -3143,7 +3216,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="p-between">' +
           '<span class="p-badge" id="musAnsweredBadge">Ответили: <b>' + g.answeredCount + ' / ' + g.expectedCount + '</b></span>' +
           (g.myAnswer
-            ? '<span class="p-badge" style="border-color:#34d399;color:#bbf7d0">✅ Принято за ' + (g.myAnswer.answerTimeMs / 1000).toFixed(1) + 'с</span>'
+            ? '<span class="p-badge" style="border-color:#34d399;color:#bbf7d0">' + musIcon('check') + ' Принято за ' + (g.myAnswer.answerTimeMs / 1000).toFixed(1) + 'с</span>'
             : (mode === 'choice'
                 ? '<span class="p-sub" style="margin:0">Клавиши 1–4 для быстрого ответа</span>'
                 : '<span class="p-sub" style="margin:0">Подойдёт название трека или имя артиста!</span>')) +
@@ -3207,7 +3280,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
                 '<span class="mus-shape">' + (isCorr ? '✓' : SHAPES[i]) + '</span>' +
                 '<span>' + API.esc(opt) + '</span>' +
               '</span>' +
-              '<span class="mus-count-pill">👥 ' + cnt + '</span>' +
+              '<span class="mus-count-pill">' + musIcon('users') + ' ' + cnt + '</span>' +
             '</button>';
           }).join('') +
         '</div>';
@@ -3223,14 +3296,14 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
     }
     var myBadgeHtml = myRes
       ? (myRes.correct
-          ? '<span class="p-badge" style="border-color:#34d399;color:#bbf7d0">✅ Верно! +' + myRes.delta + '</span>'
+          ? '<span class="p-badge" style="border-color:#34d399;color:#bbf7d0">' + musIcon('check') + ' Верно! +' + myRes.delta + '</span>'
           : (myRes.answerTimeMs !== null
-              ? '<span class="p-badge" style="border-color:#ff4d6d;color:#fecdd3">❌ Мимо</span>'
-              : '<span class="p-badge">⏱️ Без ответа</span>'))
+              ? '<span class="p-badge" style="border-color:#ff4d6d;color:#fecdd3">' + musIcon('close') + ' Мимо</span>'
+              : '<span class="p-badge">' + musIcon('clock') + ' Без ответа</span>'))
       : '';
 
     var fastestHtml = rev.fastestPlayer
-      ? '<span class="p-badge" style="border-color:#facc15;color:#fef08a">⚡ Быстрее всех: <b>' +
+      ? '<span class="p-badge" style="border-color:#e2b866;color:#f5deb0">' + musIcon('bolt') + ' Быстрее всех: <b>' +
           API.esc(rev.fastestPlayer.avatar + ' ' + rev.fastestPlayer.name) +
         '</b> (' + (rev.fastestPlayer.answerTimeMs / 1000).toFixed(1) + 'с)</span>'
       : '';
@@ -3240,7 +3313,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="p-between">' +
           '<div class="p-row">' +
             '<span class="p-badge">Трек ' + g.roundNumber + ' / ' + g.totalRounds + '</span>' +
-            (g.isFinal ? '<span class="mus-final-badge">🔥 ФИНАЛ ×2</span>' : '') +
+            (g.isFinal ? '<span class="mus-final-badge">' + musIcon('flame') + ' ФИНАЛ ×2</span>' : '') +
             myBadgeHtml +
             fastestHtml +
           '</div>' +
@@ -3264,7 +3337,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
           '<span class="p-label">Таблица после трека</span>' +
           (rev.playerResults || []).map(function (r) {
             var streakTag = r.streak >= 2
-              ? '<span class="mus-streak">🔥 ' + r.streak + (r.streakMultiplier > 1 ? ' ×' + r.streakMultiplier : '') + '</span>'
+              ? '<span class="mus-streak">' + musIcon('flame') + ' ' + r.streak + (r.streakMultiplier > 1 ? ' ×' + r.streakMultiplier : '') + '</span>'
               : '';
             var typedNote = (mode === 'type' && r.text)
               ? '<span style="font-size:11px;color:#9eb2cf">«' + API.esc(r.text) + '»</span>'
@@ -3272,7 +3345,7 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
             return '<div class="pr-roster-item">' +
               '<span class="pr-av" style="background:' + API.esc(r.color) + '">' + API.esc(r.avatar) + '</span>' +
               '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
-                (r.isFastest ? '⚡ ' : '') + API.esc(r.name) + ' ' + typedNote +
+                (r.isFastest ? (musIcon('bolt') + ' ') : '') + API.esc(r.name) + ' ' + typedNote +
               '</span>' +
               streakTag +
               '<span style="font-family:var(--mono);font-size:12px;font-weight:800;color:' + (r.correct ? '#34d399' : '#64748b') + '">' +
@@ -3297,28 +3370,31 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
 
   function renderFinished(stage, g, isHost) {
     var board = g.podium || g.leaderboard || [];
-    var medals = ['🥇', '🥈', '🥉'];
     var top3 = board.slice(0, 3);
     var order = top3.length >= 2 ? [top3[1], top3[0], top3[2]].filter(Boolean) : top3;
 
     stage.innerHTML =
       '<div class="p-card p-card-glow" style="display:flex;flex-direction:column;gap:14px">' +
-        '<div style="text-align:center">' +
-          '<div style="font-size:44px">🎵🏆</div>' +
+        '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">' +
+          '<div class="mus-special-crest">' + musIcon('trophy', 'mus-ico-xl') + '</div>' +
           '<h1 class="p-h1">Итоги «Угадай мелодию»!</h1>' +
           (board[0]
-            ? '<p class="p-sub">Главный меломан: <b style="color:#fde047">' + API.esc(board[0].avatar + ' ' + board[0].name) + '</b> (' + board[0].score + ' очк., точность ' + board[0].accuracyPct + '%)</p>'
+            ? '<p class="p-sub">Главный меломан: <b style="color:#e6c27a">' + API.esc(board[0].avatar + ' ' + board[0].name) + '</b> (' + board[0].score + ' очк., точность ' + board[0].accuracyPct + '%)</p>'
             : '') +
         '</div>' +
         '<div class="mus-podium">' +
           order.map(function (p) {
             var r = Math.min(3, Math.max(1, p.rank || 1));
             return '<div class="mus-pod r' + r + '">' +
-              '<div style="font-size:28px">' + (medals[r - 1] || ('#' + p.rank)) + '</div>' +
-              '<div style="font-size:34px;margin:4px 0">' + API.esc(p.avatar) + '</div>' +
+              '<span class="mus-rank-tag">#' + (p.rank || r) + '</span>' +
+              '<div style="font-size:34px;margin:6px 0 4px">' + API.esc(p.avatar) + '</div>' +
               '<div style="font-weight:800;font-size:14px">' + API.esc(p.name) + '</div>' +
-              '<div style="font-family:var(--mono);font-size:20px;font-weight:800;color:#fde047;margin-top:4px">' + p.score + '</div>' +
-              '<div style="font-size:11px;color:#9eb2cf;margin-top:3px">🎯 ' + p.accuracyPct + '% · 🔥 ' + (p.bestStreak || 0) + '</div>' +
+              '<div style="font-family:var(--mono);font-size:20px;font-weight:800;color:#e6c27a;margin-top:4px">' + p.score + '</div>' +
+              '<div style="font-family:var(--mono);font-size:11px;color:#b8a89c;margin-top:4px;display:inline-flex;align-items:center;gap:6px">' +
+                '<span>' + musIcon('target') + ' ' + p.accuracyPct + '%</span>' +
+                '<span>·</span>' +
+                '<span>' + musIcon('flame') + ' ' + (p.bestStreak || 0) + '</span>' +
+              '</div>' +
             '</div>';
           }).join('') +
         '</div>' +
@@ -3326,12 +3402,12 @@ export const MUSIC_CLIENT_SCRIPT = String.raw`(function () {
           board.map(function (e) {
             var avgTxt = e.avgAnswerMs != null ? ((e.avgAnswerMs / 1000).toFixed(1) + 'с') : '—';
             return '<div class="pr-roster-item">' +
-              '<span style="width:26px;font-family:var(--mono);font-weight:800;color:#9eb2cf">#' + e.rank + '</span>' +
+              '<span style="width:26px;font-family:var(--mono);font-weight:800;color:#b8a89c">#' + e.rank + '</span>' +
               '<span class="pr-av" style="background:' + API.esc(e.color) + '">' + API.esc(e.avatar) + '</span>' +
               '<span style="flex:1">' + API.esc(e.name) + '</span>' +
-              '<span class="p-badge">🎯 ' + e.correctCount + '/' + e.totalTracks + '</span>' +
-              '<span class="p-badge">⚡ ' + avgTxt + '</span>' +
-              '<b style="font-family:var(--mono);font-size:14px;color:#fde047">' + e.score + '</b>' +
+              '<span class="p-badge">' + musIcon('target') + ' ' + e.correctCount + '/' + e.totalTracks + '</span>' +
+              '<span class="p-badge">' + musIcon('bolt') + ' ' + avgTxt + '</span>' +
+              '<b style="font-family:var(--mono);font-size:14px;color:#e6c27a">' + e.score + '</b>' +
             '</div>';
           }).join('') +
         '</div>' +

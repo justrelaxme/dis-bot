@@ -1540,9 +1540,9 @@ ${FONT_FACE}
   --text: #eef3fb;
   --dim: #93a3ba;
   --danger: #fb7185;
-  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
-  --display: 'Unbounded', var(--sans);
+  --sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --display: 'Unbounded', 'Manrope', sans-serif;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -1680,33 +1680,6 @@ button { font: inherit; color: inherit; }
   color: var(--dim);
   margin-left: 1px;
   transform: rotate(90deg);
-}
-
-.craft-siblings {
-  display: none;
-  align-items: center;
-  gap: 4px;
-  padding-left: 4px;
-  margin-left: 2px;
-  border-left: 1px solid var(--border);
-}
-@media (min-width: 1240px) {
-  .craft-siblings {
-    display: flex;
-  }
-}
-.cb-sibling {
-  height: 26px;
-  padding: 0 8px;
-  font-size: 11.5px;
-  color: var(--dim);
-  border-color: transparent;
-  background: transparent;
-}
-.cb-sibling:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--border);
 }
 
 .craft-menu {
@@ -2133,18 +2106,6 @@ function renderSwitcherMenuHtml(activeAppId: CraftProAppId): string {
   </div>`;
 }
 
-function renderSiblingPillsHtml(app: CraftProAppMeta): string {
-  const siblings = CRAFT_PRO_APPS.filter((item) => item.category === app.category && item.id !== app.id).slice(0, 3);
-  if (siblings.length === 0) return '';
-  const links = siblings
-    .map(
-      (item) =>
-        `<a class="cb-btn cb-sibling" href="/studio/craft/${escapeHtml(item.id)}" title="${escapeHtml(item.ruRole)}">${studioIcon(item.icon, 13)}<span>${escapeHtml(item.name)}</span></a>`,
-    )
-    .join('');
-  return `<div class="craft-siblings" aria-label="Похожие приложения">${links}</div>`;
-}
-
 /**
  * Рендерит полноэкранную (100vh) русскоязычную darkroom-оболочку вокруг выбранного
  * Rust/WASM приложения Storytold с 42px верхней панелью и экраном живой подготовки кэша.
@@ -2216,6 +2177,7 @@ export function renderCraftProAppPage(
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>${escapeHtml(app.name)} — ${escapeHtml(app.ruRole)} · GigaStudio</title>
+  <link rel="stylesheet" href="/assets/fonts/fonts.css">
   <style>${CRAFT_PAGE_STYLE}</style>
 </head>
 <body>
@@ -2248,18 +2210,10 @@ export function renderCraftProAppPage(
           </button>
           ${renderSwitcherMenuHtml(app.id)}
         </div>
-        ${renderSiblingPillsHtml(app)}
         <a class="cb-btn cb-btn-quick" href="${escapeHtml(app.quickHref)}" title="Открыть мгновенный облегчённый инструмент GigaStudio">${studioIcon('zap', 13)}<span class="cb-hide-sm">Быстрый режим</span></a>
       </div>
 
       <div class="craft-bar-right">
-        <a
-          class="cb-btn cb-btn-msi"
-          href="${escapeHtml(winUrl)}"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Скачать официальный нативный установщик Windows (${escapeHtml(app.winName)})"
-        >${studioIcon('download', 13)}<span class="cb-hide-sm">Windows .msi</span></a>
         <button type="button" id="craftFullscreenBtn" class="cb-btn" aria-pressed="false" title="Переключить полноэкранный режим"><span id="craftFsEnterIcon" class="cb-icon-wrap" aria-hidden="true">${studioIcon('maximize', 13)}</span><span id="craftFsExitIcon" class="cb-icon-wrap" aria-hidden="true" hidden>${studioIcon('close', 13)}</span><span id="craftFullscreenLabel" class="cb-hide-sm">Полный экран</span></button>
         <div id="craftLicenseWrap" class="craft-license-wrap">
           <button
@@ -2268,8 +2222,8 @@ export function renderCraftProAppPage(
             class="cb-btn cb-btn-license"
             aria-haspopup="dialog"
             aria-expanded="false"
-            title="Лицензия и исходный код"
-          >${studioIcon('shieldCheck', 13)}<span class="cb-hide-sm">Apache-2.0 (storytold)</span></button>
+            title="Лицензия, исходный код и Windows .msi"
+          >${studioIcon('shieldCheck', 13)}<span class="cb-hide-sm">Apache-2.0 / Инфо</span></button>
           <div id="craftLicensePopover" class="craft-popover" role="dialog" aria-label="Атрибуция и лицензия" hidden>
             <div class="craft-popover-title">
               <span>${escapeHtml(app.name)} · ${escapeHtml(app.ruRole)}</span>

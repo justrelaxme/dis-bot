@@ -944,11 +944,48 @@ export const STUDIO_AI_CLIENT_SCRIPT: string = String.raw`(function () {
     'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
   var WHISPER_MODEL_ID = 'Xenova/whisper-tiny';
   var WHISPER_SAMPLE_RATE = 16000;
+  var RMBG_PRIMARY_MODEL_ID = 'briaai/RMBG-1.4';
+  var RMBG_FALLBACK_MODEL_ID = 'Xenova/modnet';
+  var DEFAULT_ICE_SERVERS = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' }
+  ];
 
+  var transformersModPromise = null;
   var asrPipelinePromise = null;
   var asrPipelineReady = false;
   var activeAsrProgressCb = null;
+  var bgRemovalPromise = null;
+  var bgRemovalReady = false;
+  var activeBgProgressCb = null;
   var tesseractLoadPromise = null;
+  var iceServersCache = null;
+  var iceServersPromise = null;
+
+  function loadTransformersModule() {
+    if (transformersModPromise) {
+      return transformersModPromise;
+    }
+    transformersModPromise = import(TRANSFORMERS_CDN)
+      .then(function (mod) {
+        if (!mod) {
+          throw new Error('Не удалось инициализировать @huggingface/transformers');
+        }
+        if (mod.env) {
+          mod.env.allowLocalModels = false;
+          mod.env.useBrowserCache = true;
+          mod.env.remoteHost = window.location.origin + '/api/studio/hf-proxy/';
+          mod.env.remotePathTemplate = '{model}/resolve/{revision}/';
+        }
+        return mod;
+      })
+      .catch(function (err) {
+        transformersModPromise = null;
+        throw err;
+      });
+    return transformersModPromise;
+  }
 
   var WHISPER_LANG_ALIASES = {
     ru: 'russian',
@@ -1054,11 +1091,7 @@ export const STUDIO_AI_CLIENT_SCRIPT: string = String.raw`(function () {
     var fileProgress = Object.create(null);
 
     asrPipelinePromise = (async function () {
-      var mod = await import(TRANSFORMERS_CDN);
-      if (mod && mod.env) {
-        mod.env.allowLocalModels = false;
-        mod.env.useBrowserCache = true;
-      }
+      var mod = await loadTransformersModule();
       if (!mod || typeof mod.pipeline !== 'function') {
         throw new Error('Не удалось инициализировать @huggingface/transformers');
       }
@@ -1336,7 +1369,11 @@ export const STUDIO_AI_CLIENT_SCRIPT: string = String.raw`(function () {
   }
 
   function loadTesseract() {
-    if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+    if (
+      window.Tesseract &&
+      (typeof window.Tesseract.createWorker === 'function' ||
+        typeof window.Tesseract.recognize === 'function')
+    ) {
       return Promise.resolve(window.Tesseract);
     }
     if (tesseractLoadPromise) {
@@ -1349,11 +1386,15 @@ export const STUDIO_AI_CLIENT_SCRIPT: string = String.raw`(function () {
       el.async = true;
       el.crossOrigin = 'anonymous';
       el.onload = function () {
-        if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+        if (
+          window.Tesseract &&
+          (typeof window.Tesseract.createWorker === 'function' ||
+            typeof window.Tesseract.recognize === 'function')
+        ) {
           resolve(window.Tesseract);
         } else {
           tesseractLoadPromise = null;
-          reject(new Error('Tesseract.js загрузился, но API recognize недоступен'));
+          reject(new Error('Tesseract.js загрузился, но API OCR недоступен'));
         }
       };
       el.onerror = function () {
@@ -1391,7 +1432,9 @@ export const STUDIO_AI_CLIENT_SCRIPT: string = String.raw`(function () {
     var Tesseract = await loadTesseract();
     emitPct(10);
 
-    var result = await Tesseract.recognize(imageSource, targetLang, {
+    var tessOptions = {
+      langPath: window.location.origin + '/api/studio/tessdata',
+      gzip: true,
       logger: function (msg) {
         if (!msg || typeof msg !== 'object') return;
         var p = typeof msg.progress === 'number' && isFinite(msg.progress) ? clamp(msg.progress, 0, 1) : 0;
@@ -1410,12 +1453,398 @@ export const STUDIO_AI_CLIENT_SCRIPT: string = String.raw`(function () {
           emitPct(10 + p * 85);
         }
       }
-    });
+    };
+
+    var result;
+    if (typeof Tesseract.createWorker === 'function') {
+      var worker = await Tesseract.createWorker(targetLang, 1, tessOptions);
+      try {
+        result = await worker.recognize(imageSource);
+      } finally {
+        try {
+          await worker.terminate();
+        } catch (_) {}
+      }
+    } else {
+      result = await Tesseract.recognize(imageSource, targetLang, tessOptions);
+    }
 
     emitPct(100);
     var text =
       result && result.data && typeof result.data.text === 'string' ? result.data.text : '';
     return text.replace(/\r\n/g, '\n').trim();
+  }
+
+  function cloneIceServers(list) {
+    return list.map(function (entry) {
+      var copy = {
+        urls: Array.isArray(entry.urls) ? entry.urls.slice() : entry.urls
+      };
+      if (typeof entry.username === 'string') copy.username = entry.username;
+      if (typeof entry.credential === 'string') copy.credential = entry.credential;
+      return copy;
+    });
+  }
+
+  function getIceServers() {
+    if (iceServersCache) {
+      return Promise.resolve(cloneIceServers(iceServersCache));
+    }
+    if (iceServersPromise) {
+      return iceServersPromise.then(cloneIceServers);
+    }
+    iceServersPromise = fetch('/api/webrtc/ice', {
+      method: 'GET',
+      headers: { accept: 'application/json' }
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        if (data && Array.isArray(data.iceServers) && data.iceServers.length > 0) {
+          iceServersCache = data.iceServers;
+          return iceServersCache;
+        }
+        return DEFAULT_ICE_SERVERS;
+      })
+      .catch(function () {
+        iceServersPromise = null;
+        return DEFAULT_ICE_SERVERS;
+      });
+    return iceServersPromise.then(cloneIceServers);
+  }
+
+  async function sourceToFullResCanvas(source) {
+    if (!source) {
+      throw new Error('STUDIO_AI.removeBackground: не передано изображение');
+    }
+    if (typeof HTMLCanvasElement !== 'undefined' && source instanceof HTMLCanvasElement) {
+      if (!source.width || !source.height) {
+        throw new Error('STUDIO_AI.removeBackground: пустой холст');
+      }
+      var copyCanvas = document.createElement('canvas');
+      copyCanvas.width = source.width;
+      copyCanvas.height = source.height;
+      var copyCtx = copyCanvas.getContext('2d');
+      if (!copyCtx) throw new Error('Контекст Canvas 2D недоступен');
+      copyCtx.drawImage(source, 0, 0);
+      return copyCanvas;
+    }
+    if (typeof HTMLImageElement !== 'undefined' && source instanceof HTMLImageElement) {
+      if (!source.complete || !source.naturalWidth) {
+        if (typeof source.decode === 'function') {
+          await source.decode();
+        } else {
+          await new Promise(function (resolve, reject) {
+            source.addEventListener('load', resolve, { once: true });
+            source.addEventListener(
+              'error',
+              function () {
+                reject(new Error('Не удалось загрузить изображение'));
+              },
+              { once: true }
+            );
+          });
+        }
+      }
+      var iw = source.naturalWidth || source.width;
+      var ih = source.naturalHeight || source.height;
+      if (!iw || !ih) {
+        throw new Error('STUDIO_AI.removeBackground: нулевой размер изображения');
+      }
+      var imgCanvas = document.createElement('canvas');
+      imgCanvas.width = iw;
+      imgCanvas.height = ih;
+      var imgCtx = imgCanvas.getContext('2d');
+      if (!imgCtx) throw new Error('Контекст Canvas 2D недоступен');
+      imgCtx.drawImage(source, 0, 0, iw, ih);
+      return imgCanvas;
+    }
+
+    var objectUrl = null;
+    var urlStr = '';
+    if (typeof Blob !== 'undefined' && source instanceof Blob) {
+      objectUrl = URL.createObjectURL(source);
+      urlStr = objectUrl;
+    } else if (typeof source === 'string' && source.trim().length > 0) {
+      urlStr = source.trim();
+    } else {
+      throw new Error('STUDIO_AI.removeBackground: неподдерживаемый источник изображения');
+    }
+
+    try {
+      var loadedImg = await new Promise(function (resolve, reject) {
+        var img = new Image();
+        if (!/^data:|^blob:/i.test(urlStr)) {
+          img.crossOrigin = 'anonymous';
+        }
+        img.onload = function () {
+          resolve(img);
+        };
+        img.onerror = function () {
+          reject(new Error('Не удалось декодировать изображение для удаления фона'));
+        };
+        img.src = urlStr;
+      });
+      var lw = loadedImg.naturalWidth || loadedImg.width;
+      var lh = loadedImg.naturalHeight || loadedImg.height;
+      if (!lw || !lh) {
+        throw new Error('STUDIO_AI.removeBackground: пустое изображение');
+      }
+      var out = document.createElement('canvas');
+      out.width = lw;
+      out.height = lh;
+      var outCtx = out.getContext('2d');
+      if (!outCtx) throw new Error('Контекст Canvas 2D недоступен');
+      outCtx.drawImage(loadedImg, 0, 0, lw, lh);
+      return out;
+    } finally {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+  }
+
+  function makeBgProgressHandler(modelId, fileProgress) {
+    return function (info) {
+      if (!activeBgProgressCb || !info || typeof info !== 'object') return;
+      if (info.status === 'ready') {
+        activeBgProgressCb({ stage: 'load', pct: 74, model: modelId, status: 'ready' });
+        return;
+      }
+      var fileKey = String(info.file || info.name || 'model');
+      if (typeof info.loaded === 'number' && typeof info.total === 'number' && info.total > 0) {
+        fileProgress[fileKey] = { loaded: info.loaded, total: info.total };
+        var sumLoaded = 0;
+        var sumTotal = 0;
+        var keys = Object.keys(fileProgress);
+        for (var i = 0; i < keys.length; i += 1) {
+          sumLoaded += fileProgress[keys[i]].loaded;
+          sumTotal += fileProgress[keys[i]].total;
+        }
+        var ratio = sumTotal > 0 ? clamp(sumLoaded / sumTotal, 0, 1) : 0;
+        activeBgProgressCb({
+          stage: 'load',
+          pct: Math.round(12 + ratio * 60),
+          model: modelId,
+          status: String(info.status || 'progress'),
+          file: fileKey
+        });
+      } else if (typeof info.progress === 'number' && isFinite(info.progress)) {
+        var p = clamp(info.progress, 0, 100) / 100;
+        activeBgProgressCb({
+          stage: 'load',
+          pct: Math.round(12 + p * 60),
+          model: modelId,
+          status: String(info.status || 'progress'),
+          file: fileKey
+        });
+      }
+    };
+  }
+
+  function getBgRemovalState(onLoadProgress) {
+    activeBgProgressCb = onLoadProgress || null;
+    if (bgRemovalPromise) {
+      return bgRemovalPromise;
+    }
+
+    bgRemovalPromise = (async function () {
+      var mod = await loadTransformersModule();
+      if (!mod || !mod.AutoModel || !mod.AutoProcessor || !mod.RawImage) {
+        throw new Error('API AutoModel / AutoProcessor недоступен в @huggingface/transformers');
+      }
+
+      try {
+        var primaryProgress = Object.create(null);
+        var primaryCb = makeBgProgressHandler(RMBG_PRIMARY_MODEL_ID, primaryProgress);
+        var rmbgModel = await mod.AutoModel.from_pretrained(RMBG_PRIMARY_MODEL_ID, {
+          config: { model_type: 'custom' },
+          dtype: 'q8',
+          progress_callback: primaryCb
+        });
+        var rmbgProcessor = await mod.AutoProcessor.from_pretrained(RMBG_PRIMARY_MODEL_ID);
+        bgRemovalReady = true;
+        return {
+          mod: mod,
+          model: rmbgModel,
+          processor: rmbgProcessor,
+          modelId: RMBG_PRIMARY_MODEL_ID
+        };
+      } catch (_) {
+        // Automatic fallback to Xenova/modnet if RMBG-1.4 fails to load
+        var fallbackProgress = Object.create(null);
+        var fallbackCb = makeBgProgressHandler(RMBG_FALLBACK_MODEL_ID, fallbackProgress);
+        var modnetModel;
+        try {
+          modnetModel = await mod.AutoModel.from_pretrained(RMBG_FALLBACK_MODEL_ID, {
+            dtype: 'q8',
+            progress_callback: fallbackCb
+          });
+        } catch (__) {
+          modnetModel = await mod.AutoModel.from_pretrained(RMBG_FALLBACK_MODEL_ID, {
+            dtype: 'fp32',
+            progress_callback: fallbackCb
+          });
+        }
+        var modnetProcessor = await mod.AutoProcessor.from_pretrained(RMBG_FALLBACK_MODEL_ID);
+        bgRemovalReady = true;
+        return {
+          mod: mod,
+          model: modnetModel,
+          processor: modnetProcessor,
+          modelId: RMBG_FALLBACK_MODEL_ID
+        };
+      }
+    })().catch(function (err) {
+      bgRemovalPromise = null;
+      bgRemovalReady = false;
+      throw err;
+    });
+
+    return bgRemovalPromise;
+  }
+
+  function applyAlphaMatteToCanvas(srcCanvas, outTensor) {
+    var dims = outTensor && outTensor.dims ? outTensor.dims : null;
+    var data = outTensor && outTensor.data ? outTensor.data : null;
+    if (!dims || dims.length < 2 || !data || !data.length) {
+      throw new Error('Модель удаления фона вернула некорректный тензор маски');
+    }
+    var maskH = Number(dims[dims.length - 2]);
+    var maskW = Number(dims[dims.length - 1]);
+    var pixelCount = maskW * maskH;
+    if (!maskW || !maskH || data.length < pixelCount) {
+      throw new Error('Некорректные размеры маски удаления фона');
+    }
+
+    var minVal = Infinity;
+    var maxVal = -Infinity;
+    for (var k = 0; k < pixelCount; k += 1) {
+      var v0 = data[k];
+      if (v0 < minVal) minVal = v0;
+      if (v0 > maxVal) maxVal = v0;
+    }
+    var useSigmoid = minVal < -0.5 || maxVal > 1.5;
+
+    var maskCanvas = document.createElement('canvas');
+    maskCanvas.width = maskW;
+    maskCanvas.height = maskH;
+    try {
+      var maskCtx = maskCanvas.getContext('2d');
+      if (!maskCtx) throw new Error('Контекст Canvas 2D недоступен');
+
+      var maskImg = maskCtx.createImageData(maskW, maskH);
+      var dst = maskImg.data;
+      for (var i = 0; i < pixelCount; i += 1) {
+        var raw = data[i];
+        var prob = useSigmoid ? 1 / (1 + Math.exp(-raw)) : clamp(raw, 0, 1);
+        var off = i * 4;
+        dst[off] = 255;
+        dst[off + 1] = 255;
+        dst[off + 2] = 255;
+        dst[off + 3] = Math.round(prob * 255);
+      }
+      maskCtx.putImageData(maskImg, 0, 0);
+
+      var origW = srcCanvas.width;
+      var origH = srcCanvas.height;
+      var outCanvas = document.createElement('canvas');
+      outCanvas.width = origW;
+      outCanvas.height = origH;
+      var outCtx = outCanvas.getContext('2d');
+      if (!outCtx) throw new Error('Контекст Canvas 2D недоступен');
+
+      outCtx.drawImage(srcCanvas, 0, 0, origW, origH);
+      outCtx.save();
+      outCtx.globalCompositeOperation = 'destination-in';
+      outCtx.imageSmoothingEnabled = true;
+      outCtx.imageSmoothingQuality = 'high';
+      outCtx.drawImage(maskCanvas, 0, 0, origW, origH);
+      outCtx.restore();
+
+      return outCanvas;
+    } finally {
+      maskCanvas.width = 0;
+      maskCanvas.height = 0;
+    }
+  }
+
+  async function removeBackground(source, opts) {
+    var options = opts && typeof opts === 'object' ? opts : {};
+    var onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+    var skipBlob = options.skipBlob === true;
+    var emit = function (info) {
+      if (!onProgress) return;
+      try {
+        onProgress(info);
+      } catch (_) {}
+    };
+
+    emit({ stage: 'prepare', pct: 5 });
+    var srcCanvas = await sourceToFullResCanvas(source);
+    var origW = srcCanvas.width;
+    var origH = srcCanvas.height;
+
+    try {
+      var wasReady = bgRemovalReady;
+      if (!wasReady) {
+        emit({ stage: 'load', pct: 10, model: RMBG_PRIMARY_MODEL_ID });
+      }
+
+      var state;
+      try {
+        state = await getBgRemovalState(function (info) {
+          emit(info);
+        });
+      } finally {
+        activeBgProgressCb = null;
+      }
+
+      emit({ stage: 'segment', pct: wasReady ? 35 : 78, model: state.modelId });
+
+      var rawImage = state.mod.RawImage.fromCanvas(srcCanvas);
+      var processed = await state.processor(rawImage);
+      var inputTensor =
+        processed.pixel_values || processed.input || processed[Object.keys(processed)[0]];
+      var modelArgs =
+        state.modelId === RMBG_PRIMARY_MODEL_ID ? { input: inputTensor } : processed;
+      var modelOut = await state.model(modelArgs);
+      var outTensor =
+        modelOut.output ||
+        modelOut.alphas ||
+        modelOut.logits ||
+        modelOut[Object.keys(modelOut)[0]];
+
+      emit({ stage: 'compose', pct: 90, model: state.modelId });
+      var outCanvas = applyAlphaMatteToCanvas(srcCanvas, outTensor);
+
+      srcCanvas.width = 0;
+      srcCanvas.height = 0;
+
+      var blob = null;
+      if (!skipBlob) {
+        blob = await new Promise(function (resolve, reject) {
+          outCanvas.toBlob(function (b) {
+            if (b) resolve(b);
+            else reject(new Error('Не удалось сформировать PNG после удаления фона'));
+          }, 'image/png');
+        });
+      }
+
+      emit({ stage: 'done', pct: 100, model: state.modelId });
+      return {
+        canvas: outCanvas,
+        blob: blob,
+        width: origW,
+        height: origH,
+        model: state.modelId
+      };
+    } finally {
+      srcCanvas.width = 0;
+      srcCanvas.height = 0;
+    }
   }
 
   function generateImageUrl(prompt, opts) {
@@ -1699,6 +2128,8 @@ export const STUDIO_AI_CLIENT_SCRIPT: string = String.raw`(function () {
   window.STUDIO_AI = {
     transcribeAudioBuffer: transcribeAudioBuffer,
     ocrImage: ocrImage,
+    removeBackground: removeBackground,
+    getIceServers: getIceServers,
     generateImageUrl: generateImageUrl,
     rewriteText: rewriteText,
     findHighlightPeaks: findHighlightPeaks

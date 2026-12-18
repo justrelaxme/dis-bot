@@ -13,19 +13,7 @@ export interface GameThemeSpec {
   label: string;
 }
 
-const FONT_PRECONNECT =
-  '<link rel="preconnect" href="https://fonts.googleapis.com">' +
-  '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
-
-function buildFontLink(extraFamilies: readonly string[]): string {
-  const base = [
-    'Inter:wght@400;500;600;700;800',
-    'JetBrains+Mono:wght@500;700;800',
-  ];
-  const all = [...base, ...extraFamilies];
-  const query = all.map((f) => `family=${f}`).join('&');
-  return `${FONT_PRECONNECT}<link href="https://fonts.googleapis.com/css2?${query}&display=swap" rel="stylesheet">`;
-}
+const LOCAL_FONT_LINK = '<link rel="stylesheet" href="/assets/fonts/fonts.css">';
 
 /**
  * Единая WCAG AA+ контрастная база для всех 8 светлых тем
@@ -286,11 +274,11 @@ body[data-scheme="light"] .p-card [style*="color:#94a3b8"]:not(.spy-card-spy *):
 const GAME_THEMES: Record<PartyGameId, GameThemeSpec> = {
   /* ── 1. CODENAMES: Секретный стол разведки (ореховый стол + манила-папки + штамп TOP SECRET) ── */
   codenames: {
-    label: '🕵️ Секретный стол разведки',
+    label: 'Секретный стол разведки',
     themeColor: '#1b110a',
     colorScheme: 'dark',
     layout: 'tabletop',
-    fontLink: buildFontLink(['Special+Elite', 'PT+Mono']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-cn">' +
         '<span class="mh-cn-tab">FILE #05-X</span>' +
@@ -319,8 +307,9 @@ body[data-game="codenames"] {
   --hud-border: rgba(212, 164, 89, 0.5);
   --hud-ink: #f5e7c9;
   --drawer-bg: #f1e3c2;
-  --display: 'Special Elite', 'PT Mono', 'JetBrains Mono', monospace;
-  --mono: 'PT Mono', 'JetBrains Mono', monospace;
+  --display: 'JetBrains Mono', 'Unbounded', monospace;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
   color: #f4e8cd;
 }
 body[data-game="codenames"] .pr-bg {
@@ -338,7 +327,7 @@ body[data-game="codenames"] .pr-bg {
 .cn-desk-ring { position: absolute; right: 28px; bottom: 26px; width: 170px; height: 170px; opacity: 0.7; }
 .cn-desk-stamp {
   position: absolute; left: 26px; bottom: 64px;
-  font-family: 'Special Elite', monospace; font-size: 13px; letter-spacing: 0.22em;
+  font-family: var(--mono); font-size: 13px; letter-spacing: 0.22em;
   color: rgba(215, 58, 73, 0.22); border: 2px solid rgba(215, 58, 73, 0.2);
   padding: 5px 12px; transform: rotate(-6deg);
 }
@@ -350,7 +339,7 @@ body[data-game="codenames"] .pr-bg {
 .mh-cn-tab {
   padding: 3px 14px 2px; border-radius: 6px 6px 0 0;
   background: #e3cea0; border: 1.5px solid #a88758; border-bottom: none;
-  font-family: 'PT Mono', monospace; font-size: 10px; font-weight: 800;
+  font-family: var(--mono); font-size: 10px; font-weight: 800;
   letter-spacing: 0.14em; color: #5b401e; margin-left: 14px;
 }
 .mh-cn-body {
@@ -361,14 +350,14 @@ body[data-game="codenames"] .pr-bg {
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 250, 235, 0.8);
 }
 .mh-cn-title {
-  font-family: 'Special Elite', 'PT Mono', monospace;
-  font-size: clamp(15px, 2.2vw, 22px); font-weight: 700;
+  font-family: var(--mono);
+  font-size: clamp(14px, 2vw, 20px); font-weight: 700;
   letter-spacing: 0.08em; color: #23180e;
 }
 .mh-cn-stamp {
   padding: 3px 9px; border-radius: 3px;
   border: 2.5px solid #b91c1c; color: #b91c1c;
-  font-family: 'Special Elite', monospace; font-size: 11px; font-weight: 800;
+  font-family: var(--mono); font-size: 11px; font-weight: 800;
   letter-spacing: 0.16em; transform: rotate(-6deg);
   box-shadow: inset 0 0 0 1px rgba(185, 28, 28, 0.25);
 }
@@ -409,6 +398,11 @@ body[data-game="codenames"] .p-btn-primary {
   background: linear-gradient(180deg, #b91c1c, #991b1b);
   color: #fef3c7; border-radius: 5px; box-shadow: 0 4px 0 #5c1010;
 }
+body[data-game="codenames"] .p-btn-primary:disabled,
+body[data-game="codenames"] .p-btn-gold:disabled {
+  background: #6e141c; color: #fff8eb; border: 1.5px solid #4a0d13;
+  box-shadow: 0 2px 0 #4a0d13; opacity: 0.62;
+}
 body[data-game="codenames"] .p-btn-ghost,
 body[data-game="codenames"] .p-btn-sec {
   background: rgba(94, 67, 36, 0.12); border-color: rgba(94, 67, 36, 0.42);
@@ -448,7 +442,7 @@ body[data-game="codenames"] .cn-card {
   background: linear-gradient(180deg, #fcf7ea 0%, #efe2c4 100%);
   color: #1f160d;
   box-shadow: 0 3px 0 #a38552, 0 5px 10px rgba(0, 0, 0, 0.18);
-  font-family: 'PT Mono', 'JetBrains Mono', monospace;
+  font-family: var(--mono);
 }
 body[data-game="codenames"] .cn-card:hover:not(.revealed) { border-color: #991b1b; }
 body[data-game="codenames"] .cn-card.key-red { border-color: #b91c1c; background: linear-gradient(180deg, #fde8e8, #f7c6c6); color: #5c0f15; }
@@ -483,17 +477,17 @@ body[data-game="codenames"] .p-card [style*="color:#fde047"]:not(.cn-clue-pill *
 
   /* ── 2. BUNKER: Терминал Убежища Fallout (фосфорный амбер/оливковый CRT + полосы опасности) ── */
   bunker: {
-    label: '☢️ Терминал Убежища Fallout',
+    label: 'Терминал Убежища Fallout',
     themeColor: '#080b05',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['VT323']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-bnk">' +
         '<div class="mh-bnk-hazard"></div>' +
         '<div class="mh-bnk-screen">' +
           '<span class="mh-bnk-prompt">&gt; VAULT-OS v4.2 // ПРОТОКОЛ «БУНКЕР»<span class="mh-bnk-cur"></span></span>' +
-          '<span class="mh-bnk-stat">☢ RAD 4.8 Sv</span>' +
+          '<span class="mh-bnk-stat">RAD 4.8 Sv · SEALED</span>' +
         '</div>' +
         '<div class="mh-bnk-hazard"></div>' +
       '</div>',
@@ -520,8 +514,8 @@ body[data-game="bunker"] {
   --hud-border: rgba(245, 158, 11, 0.48);
   --hud-ink: #f4e6b8;
   --drawer-bg: #0d1208;
-  --display: 'VT323', 'JetBrains Mono', monospace;
-  --body: 'JetBrains Mono', 'Inter', monospace;
+  --display: 'JetBrains Mono', 'Unbounded', monospace;
+  --body: 'JetBrains Mono', 'Manrope', monospace;
   --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="bunker"] .pr-bg {
@@ -557,19 +551,19 @@ body[data-game="bunker"] .pr-bg {
   padding: 10px 18px;
 }
 .mh-bnk-prompt {
-  font-family: 'VT323', 'JetBrains Mono', monospace;
-  font-size: clamp(22px, 3vw, 30px); letter-spacing: 0.06em;
-  color: #bef264; text-shadow: 0 0 12px rgba(190, 242, 100, 0.55);
+  font-family: var(--mono);
+  font-size: clamp(15px, 2.1vw, 21px); font-weight: 700; letter-spacing: 0.05em;
+  color: #bef264; text-shadow: 0 0 12px rgba(190, 242, 100, 0.45);
 }
 .mh-bnk-cur {
-  display: inline-block; width: 11px; height: 22px; margin-left: 6px; vertical-align: -3px;
+  display: inline-block; width: 10px; height: 18px; margin-left: 6px; vertical-align: -3px;
   background: #f59e0b; box-shadow: 0 0 10px #f59e0b;
   animation: bnkCur 0.85s steps(1) infinite;
 }
 @keyframes bnkCur { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
 .mh-bnk-stat {
   padding: 3px 9px; border: 1px solid #f59e0b; border-radius: 2px;
-  font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+  font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
   color: #fde68a; background: rgba(245, 158, 11, 0.14);
 }
 body[data-game="bunker"] .pr-title-pill {
@@ -601,11 +595,16 @@ body[data-game="bunker"] .p-card:not(.bnk-cat-card):not(.bnk-result-banner):not(
 body[data-game="bunker"] .bnk-cat-card,
 body[data-game="bunker"] .bnk-result-banner,
 body[data-game="bunker"] .bnk-verdict-card { border-radius: 4px; backdrop-filter: none; }
-body[data-game="bunker"] .p-h1 { font-size: clamp(24px, 3.2vw, 34px); letter-spacing: 0.04em; color: #fde68a; text-shadow: 0 0 12px rgba(245, 158, 11, 0.35); }
-body[data-game="bunker"] .p-h2 { font-size: 20px; letter-spacing: 0.04em; color: #f59e0b; }
+body[data-game="bunker"] .p-h1 { font-size: clamp(19px, 2.5vw, 26px); letter-spacing: 0.04em; color: #fde68a; text-shadow: 0 0 12px rgba(245, 158, 11, 0.35); }
+body[data-game="bunker"] .p-h2 { font-size: 18px; letter-spacing: 0.04em; color: #f59e0b; }
 body[data-game="bunker"] .p-label { color: #b5c48c; }
-body[data-game="bunker"] .p-btn { border-radius: 3px; text-transform: uppercase; letter-spacing: 0.06em; font-family: 'JetBrains Mono', monospace; }
+body[data-game="bunker"] .p-btn { border-radius: 3px; text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--mono); }
 body[data-game="bunker"] .p-btn-primary { background: #f59e0b; color: #12150a; box-shadow: 0 0 18px rgba(245, 158, 11, 0.42); }
+body[data-game="bunker"] .p-btn-primary:disabled,
+body[data-game="bunker"] .p-btn-gold:disabled {
+  background: #27200a; color: #fef3c7; border: 1.5px solid #f59e0b;
+  box-shadow: none !important; opacity: 0.62;
+}
 body[data-game="bunker"] .p-input { background: #090d06; border-color: rgba(245, 158, 11, 0.5); border-radius: 3px; color: #fef3c7; }
 body[data-game="bunker"] .p-seg button { border-radius: 2px; border-color: rgba(245, 158, 11, 0.38); }
 body[data-game="bunker"] .p-invite-strip { border-radius: 3px; border-color: #f59e0b; background: rgba(14, 20, 9, 0.94); }
@@ -618,17 +617,17 @@ body[data-game="bunker"] .pr-modal { background: #10150b; border-color: #f59e0b;
 
   /* ── 3. MAFIA: Красный бархат Чикаго 30-х (ар-деко золото + луна + день/ночь) ── */
   mafia: {
-    label: '🎭 Красный бархат Чикаго 30-х',
+    label: 'Красный бархат Чикаго 30-х',
     themeColor: '#14050a',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Playfair+Display:ital,wght@0,600;0,700;0,800;1,600']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-mf">' +
         '<span class="mh-mf-line"></span>' +
         '<div class="mh-mf-plaque">' +
           '<span class="mh-mf-sub">GRAND NOIR PLAYBILL</span>' +
-          '<span class="mh-mf-title">◆ MAFIA · CHICAGO 1932 ◆</span>' +
+          '<span class="mh-mf-title">MAFIA · CHICAGO 1932</span>' +
         '</div>' +
         '<span class="mh-mf-line"></span>' +
       '</div>',
@@ -654,7 +653,9 @@ body[data-game="mafia"] {
   --hud-border: rgba(246, 211, 121, 0.45);
   --hud-ink: #f6dca0;
   --drawer-bg: #18050c;
-  --display: 'Playfair Display', Georgia, serif;
+  --display: 'Unbounded', Georgia, serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="mafia"] .pr-bg {
   background:
@@ -710,8 +711,8 @@ body[data-game="mafia"].mafia-day .mf-moon {
   font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: 0.28em; color: #d6b267;
 }
 .mh-mf-title {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: clamp(18px, 2.6vw, 26px); font-weight: 800; letter-spacing: 0.1em;
+  font-family: var(--display);
+  font-size: clamp(15px, 2.2vw, 22px); font-weight: 800; letter-spacing: 0.1em;
   color: #f9e3ac; text-shadow: 0 2px 12px rgba(226, 184, 87, 0.35);
 }
 body[data-game="mafia"] .pr-title-pill {
@@ -751,14 +752,14 @@ body[data-game="mafia"] .pr-modal { background: #1c060e; border-color: #e2b857; 
 
   /* ── 4. SPY: Винтажный паспорт (СВЕТЛАЯ ТЕМА: пергамент + бордо и золото + посадочный талон) ── */
   spy: {
-    label: '🔍 Винтажный паспорт',
+    label: 'Винтажный паспорт',
     themeColor: '#641220',
     colorScheme: 'light',
     layout: 'theater',
-    fontLink: buildFontLink(['Playfair+Display:wght@700;800', 'PT+Serif:wght@400;700']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-spy">' +
-        '<div class="mh-spy-crest">🛂</div>' +
+        '<div class="mh-spy-crest">PASS</div>' +
         '<div class="mh-spy-mid">' +
           '<span class="mh-spy-title">SPYFALL · МЕЖДУНАРОДНЫЙ РОЗЫСК</span>' +
           '<span class="mh-spy-sub">BOARDING PASS · PRIORITY CLEARANCE · NO REG</span>' +
@@ -786,8 +787,9 @@ body[data-game="spy"] {
   --line: rgba(94, 67, 42, 0.3);
   --panel: #fbf5e6;
   --drawer-bg: #faf1dc;
-  --display: 'Playfair Display', Georgia, serif;
-  --body: 'PT Serif', 'Inter', Georgia, serif;
+  --display: 'Unbounded', Georgia, serif;
+  --body: 'Manrope', Georgia, serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="spy"] .pr-bg {
   background:
@@ -818,17 +820,17 @@ body[data-game="spy"] .pr-bg {
   box-shadow: 0 10px 24px rgba(68, 43, 18, 0.18);
 }
 .mh-spy-crest {
-  display: grid; place-items: center; padding: 10px 16px;
+  display: grid; place-items: center; padding: 10px 14px;
   background: linear-gradient(180deg, #6e1423, #4a0b16);
-  border-right: 2px solid #d4af64; font-size: 22px; color: #f6dca0;
+  border-right: 2px solid #d4af64; font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #f6dca0;
 }
 .mh-spy-mid {
   display: flex; flex-direction: column; justify-content: center; gap: 2px;
   padding: 8px 18px;
 }
 .mh-spy-title {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: clamp(14px, 2.2vw, 20px); font-weight: 800; letter-spacing: 0.05em; color: #6e1423;
+  font-family: var(--display);
+  font-size: clamp(13px, 1.9vw, 17px); font-weight: 800; letter-spacing: 0.04em; color: #6e1423;
 }
 .mh-spy-sub {
   font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; color: #1d3557;
@@ -893,15 +895,15 @@ body[data-game="spy"] .spy-vote-box .spy-vote-btn { background: rgba(255, 250, 2
 
   /* ── 5. DRAW: Скетчбук художника (СВЕТЛАЯ ТЕМА + studio_chat: физический блокнот справа!) ── */
   draw: {
-    label: '🎨 Скетчбук художника',
+    label: 'Скетчбук художника',
     themeColor: '#fffdf7',
     colorScheme: 'light',
     layout: 'studio_chat',
-    fontLink: buildFontLink(['Balsamiq+Sans:wght@400;700', 'Caveat:wght@700']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-drw">' +
         '<span class="mh-drw-tape mh-drw-tl"></span>' +
-        '<span class="mh-drw-title">🎨 КРОКОДИЛ</span>' +
+        '<span class="mh-drw-title">КРОКОДИЛ</span>' +
         '<span class="mh-drw-tag">SKETCH &amp; GUESS</span>' +
         '<span class="mh-drw-tape mh-drw-tr"></span>' +
       '</div>',
@@ -926,8 +928,9 @@ body[data-game="draw"] {
   --line: #1e293b;
   --panel: #ffffff;
   --drawer-bg: #fffef5;
-  --display: 'Balsamiq Sans', 'Inter', cursive, sans-serif;
-  --body: 'Balsamiq Sans', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="draw"] .pr-bg {
   background:
@@ -948,8 +951,8 @@ body[data-game="draw"] .pr-bg {
   transform: rotate(-1.2deg);
 }
 .mh-drw-title {
-  font-family: 'Balsamiq Sans', cursive, sans-serif;
-  font-size: clamp(20px, 2.8vw, 28px); font-weight: 700; color: #1e293b; letter-spacing: 0.02em;
+  font-family: var(--display);
+  font-size: clamp(17px, 2.4vw, 24px); font-weight: 800; color: #1e293b; letter-spacing: 0.02em;
 }
 .mh-drw-tag {
   padding: 3px 9px; border-radius: 8px;
@@ -983,7 +986,7 @@ body[data-game="draw"] .pr-drawer {
   padding-left: 30px;
 }
 body[data-game="draw"] .pr-drawer-head { border-bottom: 2px dashed rgba(30, 41, 59, 0.28); }
-body[data-game="draw"] .pr-drawer-title { font-family: 'Balsamiq Sans', cursive, sans-serif; font-size: 14px; color: #1e293b; }
+body[data-game="draw"] .pr-drawer-title { font-family: var(--display); font-size: 13px; color: #1e293b; }
 body[data-game="draw"] .p-card {
   background: #ffffff;
   border: 2.5px solid #1e293b;
@@ -1029,14 +1032,13 @@ body[data-game="draw"] .drw-pod-col.r3 { background: #ffedd5; }
 
   /* ── 6. GARTIC: Акварельная мастерская (СВЕТЛАЯ ТЕМА: пастельная прошитая лента + нео-брутализм) ── */
   gartic: {
-    label: '🖍️ Акварельная мастерская',
+    label: 'Акварельная мастерская',
     themeColor: '#fef6e4',
     colorScheme: 'light',
     layout: 'theater',
-    fontLink: buildFontLink(['Balsamiq+Sans:wght@400;700', 'Rubik:wght@600;700;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-gar">' +
-        '<span class="mh-gar-ic">📞</span>' +
         '<span class="mh-gar-title">СЛОМАННЫЙ ТЕЛЕФОН</span>' +
         '<span class="mh-gar-pill">ALBUM CHAIN</span>' +
       '</div>',
@@ -1056,8 +1058,9 @@ body[data-game="gartic"] {
   --line: #1e293b;
   --panel: #ffffff;
   --drawer-bg: #fffdf7;
-  --display: 'Balsamiq Sans', 'Rubik', sans-serif;
-  --body: 'Rubik', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="gartic"] .pr-bg {
   background:
@@ -1083,8 +1086,8 @@ body[data-game="gartic"] .pr-bg {
 .mh-gar-ic { font-size: 22px; animation: garBounce 2.2s ease-in-out infinite; }
 @keyframes garBounce { 0%, 100% { transform: rotate(-8deg) translateY(0); } 50% { transform: rotate(8deg) translateY(-3px); } }
 .mh-gar-title {
-  font-family: 'Balsamiq Sans', 'Rubik', sans-serif;
-  font-size: clamp(18px, 2.6vw, 25px); font-weight: 700; color: #231942; letter-spacing: 0.02em;
+  font-family: var(--display);
+  font-size: clamp(15px, 2.2vw, 21px); font-weight: 800; color: #231942; letter-spacing: 0.02em;
 }
 .mh-gar-pill {
   padding: 3px 9px; border-radius: 999px; background: #14b8a6; color: #ffffff;
@@ -1137,14 +1140,14 @@ body[data-game="gartic"] .gar-showcase-bar { background: #fef6e4; border: 2px so
 
   /* ── 7. BLUFF: Jackbox Поп-Арт Шоу (электрический фиолетовый + неон-маджента + жёлтые тени) ── */
   bluff: {
-    label: '🤡 Jackbox Поп-Арт Шоу',
+    label: 'Jackbox Поп-Арт Шоу',
     themeColor: '#1e0845',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Bungee', 'Unbounded:wght@700;800', 'Rubik:wght@600;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-blf">' +
-        '<span class="mh-blf-title">🤡 БЛЕФ-ШОУ!</span>' +
+        '<span class="mh-blf-title">БЛЕФ-ШОУ!</span>' +
         '<span class="mh-blf-pow">FAKE IT!</span>' +
       '</div>',
     sceneHtml:
@@ -1166,8 +1169,9 @@ body[data-game="bluff"] {
   --hud-border: #09090b;
   --hud-ink: #ffffff;
   --drawer-bg: #260a58;
-  --display: 'Bungee', 'Unbounded', sans-serif;
-  --body: 'Rubik', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="bluff"] .pr-bg {
   background: radial-gradient(70% 60% at 50% 35%, #3b1080 0%, #1e0845 65%, #110429 100%);
@@ -1195,14 +1199,14 @@ body[data-game="bluff"] .pr-bg {
   transform: rotate(-2deg);
 }
 .mh-blf-title {
-  font-family: 'Bungee', 'Unbounded', sans-serif;
-  font-size: clamp(20px, 3vw, 30px); color: #ffffff;
+  font-family: var(--display);
+  font-size: clamp(18px, 2.6vw, 26px); font-weight: 800; color: #ffffff;
   text-shadow: 3px 3px 0 #09090b; letter-spacing: 0.03em;
 }
 .mh-blf-pow {
   padding: 4px 10px; border-radius: 8px;
   background: #facc15; color: #09090b; border: 2.5px solid #09090b;
-  font-family: 'Bungee', sans-serif; font-size: 11px; transform: rotate(5deg);
+  font-family: var(--mono); font-size: 11px; font-weight: 800; transform: rotate(5deg);
 }
 body[data-game="bluff"] .pr-title-pill {
   background: #facc15; color: #09090b; border: 2.5px solid #09090b;
@@ -1239,16 +1243,16 @@ body[data-game="bluff"] .pr-modal { background: #2c0c64; border: 3px solid #0909
 
   /* ── 8. QUIZ: Телевизионная Арена Kahoot (полуночный индиго + лучи прожекторов + поп-аркада) ── */
   quiz: {
-    label: '⚡ Телевизионная Арена Kahoot',
+    label: 'Телевизионная Арена Kahoot',
     themeColor: '#0e052b',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Rubik:wght@600;700;800;900', 'Unbounded:wght@700;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-qz">' +
         '<span class="mh-qz-spd"></span>' +
-        '<span class="mh-qz-title">⚡ КВИЗ-БАТТЛ</span>' +
-        '<span class="mh-qz-live">● LIVE</span>' +
+        '<span class="mh-qz-title">КВИЗ-БАТТЛ</span>' +
+        '<span class="mh-qz-live">LIVE</span>' +
         '<span class="mh-qz-spd mh-qz-spd-r"></span>' +
       '</div>',
     sceneHtml:
@@ -1268,8 +1272,9 @@ body[data-game="quiz"] {
   --hud-border: rgba(250, 204, 21, 0.45);
   --hud-ink: #ffffff;
   --drawer-bg: #160842;
-  --display: 'Unbounded', 'Rubik', sans-serif;
-  --body: 'Rubik', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="quiz"] .pr-bg {
   background:
@@ -1307,8 +1312,8 @@ body[data-game="quiz"] .pr-bg {
 }
 .mh-qz-spd-r { background: linear-gradient(270deg, transparent, #38bdf8, #facc15); }
 .mh-qz-title {
-  font-family: 'Unbounded', 'Rubik', sans-serif;
-  font-size: clamp(18px, 2.7vw, 26px); font-weight: 800; color: #ffffff;
+  font-family: var(--display);
+  font-size: clamp(16px, 2.3vw, 22px); font-weight: 800; color: #ffffff;
   text-shadow: 0 0 18px rgba(250, 204, 21, 0.55);
 }
 .mh-qz-live {
@@ -1338,11 +1343,11 @@ body[data-game="quiz"] .qz-opt:active:not(:disabled) { transform: translateY(3px
 
   /* ── 9. WAVELENGTH: Ретро-радиола 70-х (СВЕТЛАЯ ТЕМА: винтажный крем + орех и латунь + FM-шкала) ── */
   wavelength: {
-    label: '📡 Ретро-радиола 70-х',
+    label: 'Ретро-радиола 70-х',
     themeColor: '#4a2c18',
     colorScheme: 'light',
     layout: 'theater',
-    fontLink: buildFontLink(['Rubik:wght@600;700;800', 'Playfair+Display:wght@700;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-wl">' +
         '<div class="mh-wl-face">' +
@@ -1372,8 +1377,9 @@ body[data-game="wavelength"] {
   --line: rgba(92, 58, 33, 0.34);
   --panel: #fbf5e6;
   --drawer-bg: #faf0da;
-  --display: 'Rubik', 'Inter', sans-serif;
-  --body: 'Rubik', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="wavelength"] .pr-bg {
   background:
@@ -1402,8 +1408,8 @@ body[data-game="wavelength"] .pr-bg {
   padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); border: 1px solid #d4a24c;
 }
 .mh-wl-title {
-  font-family: 'Rubik', sans-serif; font-size: clamp(16px, 2.3vw, 22px); font-weight: 800;
-  letter-spacing: 0.08em; color: #fae5b2;
+  font-family: var(--display); font-size: clamp(14px, 2vw, 19px); font-weight: 800;
+  letter-spacing: 0.06em; color: #fae5b2;
 }
 .mh-wl-led {
   font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 0.12em;
@@ -1466,17 +1472,19 @@ body[data-game="wavelength"] .wl-pod.r3 { background: #ffedd5; border-color: #d9
 `,
   },
 
-  /* ── 10. SIGAME: Телестудия «Своя Игра» (королевский ТВ-синий + золотой маркюи + В ЭФИРЕ) ── */
+  /* ── 10. SIGAME: Телестудия «Своя Игра» (королевский ТВ-синий + золотой маркюи + ON AIR) ── */
   sigame: {
-    label: '📺 Телестудия «Своя Игра»',
+    label: 'Телестудия «Своя Игра»',
     themeColor: '#04103a',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Russo+One', 'Unbounded:wght@700;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-si">' +
-        '<span class="mh-si-title">★ СВОЯ ИГРА ★</span>' +
-        '<span class="mh-si-air">● В ЭФИРЕ</span>' +
+        '<span class="mh-si-kicker">STUDIO A · QUIZ</span>' +
+        '<span class="mh-si-sep" aria-hidden="true">/</span>' +
+        '<span class="mh-si-title">СВОЯ ИГРА</span>' +
+        '<span class="mh-si-air"><i class="mh-si-dot" aria-hidden="true"></i>ON AIR</span>' +
       '</div>',
     sceneHtml:
       '<div class="si-spot si-spot-1"></div>' +
@@ -1495,7 +1503,9 @@ body[data-game="sigame"] {
   --hud-border: rgba(251, 191, 36, 0.45);
   --hud-ink: #f8fbff;
   --drawer-bg: #07174d;
-  --display: 'Russo One', 'Unbounded', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="sigame"] .pr-bg {
   background:
@@ -1518,26 +1528,35 @@ body[data-game="sigame"] .pr-bg {
 }
 @keyframes siSpotL { from { transform: rotate(-16deg); } to { transform: rotate(8deg); } }
 @keyframes siSpotR { from { transform: rotate(16deg); } to { transform: rotate(-8deg); } }
-/* Мастхед Своей Игры: ТВ-табло с золотой подсветкой и индикатором В ЭФИРЕ */
+/* Мастхед Своей Игры: ТВ-планка студии с индикатором ON AIR */
 .mh-si {
-  display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center;
-  padding: 9px 26px; border-radius: 10px;
+  display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+  padding: 8px 22px; border-radius: 10px;
   background: linear-gradient(180deg, #0f2c8c, #071752);
-  border: 2px solid #fbbf24;
-  box-shadow: 0 0 28px rgba(251, 191, 36, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  border: 1.5px solid rgba(251, 191, 36, 0.72);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
+.mh-si-kicker {
+  font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.16em;
+  color: #93c5fd; text-transform: uppercase;
+}
+.mh-si-sep { color: rgba(255, 255, 255, 0.25); font-family: var(--mono); font-size: 11px; }
 .mh-si-title {
-  font-family: 'Russo One', 'Unbounded', sans-serif;
-  font-size: clamp(20px, 2.8vw, 28px); letter-spacing: 0.1em; color: #fef08a;
-  text-shadow: 0 2px 16px rgba(251, 191, 36, 0.55);
+  font-family: var(--display);
+  font-size: clamp(15px, 2.1vw, 21px); font-weight: 800; letter-spacing: 0.08em; color: #fef08a;
+  text-shadow: 0 2px 12px rgba(251, 191, 36, 0.38);
 }
 .mh-si-air {
-  padding: 3px 9px; border-radius: 5px; background: #dc2626; color: #ffffff;
-  font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 0.1em;
-  box-shadow: 0 0 14px rgba(239, 68, 68, 0.78);
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 9px; border-radius: 5px; background: rgba(220, 38, 38, 0.9); color: #ffffff;
+  font-family: var(--mono); font-size: 10px; font-weight: 800; letter-spacing: 0.12em;
+  border: 1px solid rgba(254, 202, 202, 0.45);
+}
+.mh-si-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: #ffffff; display: block;
   animation: siBlink 1.4s ease-in-out infinite alternate;
 }
-@keyframes siBlink { from { opacity: 0.7; } to { opacity: 1; } }
+@keyframes siBlink { from { opacity: 0.45; } to { opacity: 1; } }
 body[data-game="sigame"] .pr-title-pill {
   background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(37, 99, 235, 0.4));
   border: 1.5px solid #fbbf24; color: #fef08a; letter-spacing: 0.04em;
@@ -1552,122 +1571,175 @@ body[data-game="sigame"] .p-card {
 body[data-game="sigame"] .p-btn-primary {
   background: linear-gradient(180deg, #fde047, #d97706); color: #05103a; box-shadow: 0 0 18px rgba(251, 191, 36, 0.4);
 }
+body[data-game="sigame"] .p-btn-primary:disabled,
+body[data-game="sigame"] .p-btn-gold:disabled {
+  background: #112668; color: #fef9c3; border: 1.5px solid #fbbf24;
+  box-shadow: none; opacity: 0.62;
+}
 body[data-game="sigame"] .p-h1 { color: #fef08a; text-shadow: 0 2px 14px rgba(251, 191, 36, 0.35); }
 `,
   },
 
-  /* ── 11. MUSIC: Виниловый Синтвейв-Клуб (хромированный неон + эквалайзер + 3D-сетка) ── */
+  /* ── 11. MUSIC: Hi-Fi Винил-Лаунж (обсидиан + тёплое шампань-золото + глубокий рубин) ── */
   music: {
-    label: '💿 Виниловый Синтвейв-Клуб',
+    label: 'Hi-Fi Винил-Лаунж',
     themeColor: '#110421',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Orbitron:wght@700;800', 'Russo+One']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-mus">' +
-        '<div class="mh-mus-eq"><i></i><i></i><i></i><i></i></div>' +
-        '<span class="mh-mus-title">💿 УГАДАЙ МЕЛОДИЮ</span>' +
-        '<div class="mh-mus-eq"><i></i><i></i><i></i><i></i></div>' +
+        '<span class="mh-mus-rule" aria-hidden="true"></span>' +
+        '<div class="mh-mus-plaque">' +
+          '<div class="mh-mus-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+          '<span class="mh-mus-kicker">HI-FI VINYL</span>' +
+          '<span class="mh-mus-sep" aria-hidden="true">/</span>' +
+          '<span class="mh-mus-title">УГАДАЙ МЕЛОДИЮ</span>' +
+          '<div class="mh-mus-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+        '</div>' +
+        '<span class="mh-mus-rule" aria-hidden="true"></span>' +
       '</div>',
     sceneHtml:
-      '<div class="mus-sun"></div>' +
-      '<div class="mus-grid-wrap"><div class="mus-grid"></div></div>' +
-      '<div class="mus-horizon"></div>',
+      '<div class="mus-lounge-glow"></div>' +
+      '<svg class="mus-vinyl-rings" viewBox="0 0 360 360" fill="none">' +
+        '<circle cx="180" cy="180" r="168" stroke="#e2b866" stroke-width="1.2"/>' +
+        '<circle cx="180" cy="180" r="142" stroke="#e2b866" stroke-width="0.9" stroke-dasharray="6 10"/>' +
+        '<circle cx="180" cy="180" r="116" stroke="#e2b866" stroke-width="0.8"/>' +
+        '<circle cx="180" cy="180" r="90" stroke="#b91c42" stroke-width="1"/>' +
+        '<circle cx="180" cy="180" r="56" stroke="#e2b866" stroke-width="1.1"/>' +
+        '<circle cx="180" cy="180" r="12" stroke="#e2b866" stroke-width="1.4"/>' +
+      '</svg>' +
+      '<div class="mus-lounge-vig"></div>',
     css: `
 body[data-game="music"] {
-  --bg: #110421;
-  --ac: #ff2e97 !important;
-  --ac2: #22d3ee !important;
-  --ink: #fdf4ff;
-  --muted: #d8b4fe;
-  --line: rgba(255, 46, 151, 0.42);
-  --panel: rgba(22, 6, 44, 0.88);
-  --hud-bg: rgba(22, 5, 44, 0.88);
-  --hud-border: rgba(34, 211, 238, 0.45);
-  --hud-ink: #fdf4ff;
-  --drawer-bg: #16052d;
-  --display: 'Orbitron', 'Russo One', sans-serif;
+  --bg: #0c090b;
+  --ac: #e2b866 !important;
+  --ac2: #9f1239 !important;
+  --ink: #f7f1e8;
+  --muted: #b8a89c;
+  --line: rgba(226, 184, 102, 0.24);
+  --panel: rgba(20, 15, 18, 0.92);
+  --panel-hi: rgba(29, 22, 26, 0.95);
+  --hud-bg: rgba(15, 11, 14, 0.92);
+  --hud-border: rgba(226, 184, 102, 0.3);
+  --hud-ink: #f7f1e8;
+  --drawer-bg: #110c0f;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="music"] .pr-bg {
   background:
-    radial-gradient(60% 45% at 50% 62%, rgba(255, 46, 151, 0.28), transparent 64%),
-    radial-gradient(50% 45% at 88% 15%, rgba(34, 211, 238, 0.2), transparent 60%),
-    linear-gradient(180deg, #0b0217 0%, #1c0536 58%, #26063b 100%);
+    radial-gradient(56% 44% at 16% 8%, rgba(226, 184, 102, 0.11), transparent 64%),
+    radial-gradient(52% 46% at 86% 90%, rgba(159, 18, 57, 0.14), transparent 66%),
+    linear-gradient(180deg, #130e11 0%, #0c090b 58%, #080607 100%);
 }
-.mus-sun {
-  position: absolute; left: 50%; bottom: 18vh; transform: translateX(-50%);
-  width: min(360px, 68vw); height: min(360px, 68vw); border-radius: 50%;
-  background: linear-gradient(180deg, #fde047 0%, #fb7185 45%, #ec4899 78%, #7e22ce 100%);
-  opacity: 0.34; mask-image: repeating-linear-gradient(to bottom, #000 0 14px, transparent 14px 19px);
-  box-shadow: 0 0 90px rgba(255, 46, 151, 0.55);
+.mus-lounge-glow {
+  position: absolute; top: -80px; left: 50%; transform: translateX(-50%);
+  width: min(820px, 100vw); height: 320px;
+  background: radial-gradient(ellipse at 50% 20%, rgba(226, 184, 102, 0.12), rgba(159, 18, 57, 0.05) 52%, transparent 74%);
 }
-.mus-horizon {
-  position: absolute; left: 0; right: 0; bottom: 26vh; height: 2px;
-  background: linear-gradient(90deg, transparent, #22d3ee, #ff2e97, #22d3ee, transparent);
-  box-shadow: 0 0 18px #ff2e97;
+.mus-vinyl-rings {
+  position: absolute; right: -70px; bottom: -70px;
+  width: min(380px, 65vw); height: min(380px, 65vw); opacity: 0.09;
 }
-.mus-grid-wrap { position: absolute; left: 0; right: 0; bottom: 0; height: 28vh; perspective: 260px; overflow: hidden; }
-.mus-grid {
-  position: absolute; inset: -40% -50% 0 -50%;
-  background:
-    linear-gradient(to right, rgba(34, 211, 238, 0.34) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 46, 151, 0.42) 1px, transparent 1px);
-  background-size: 46px 34px; transform: rotateX(68deg); animation: musGridMove 4s linear infinite;
+.mus-lounge-vig {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 78% 74% at 50% 44%, transparent 40%, rgba(6, 4, 5, 0.72) 100%);
 }
-@keyframes musGridMove { from { background-position: 0 0; } to { background-position: 0 34px; } }
-/* Мастхед Угадай Мелодию: хром-неон + живой эквалайзер */
+/* Мастхед Угадай Мелодию: тёплая винил-лаунж планка с латунным обрамлением */
 .mh-mus {
-  display: inline-flex; align-items: center; gap: 16px;
-  padding: 10px 24px; border-radius: 14px;
-  background: rgba(20, 5, 42, 0.88);
-  border: 1.5px solid #ff2e97;
-  box-shadow: 0 0 26px rgba(255, 46, 151, 0.35), inset 0 0 18px rgba(34, 211, 238, 0.16);
+  display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%;
 }
+.mh-mus-rule {
+  flex: 1; height: 1px; max-width: 180px;
+  background: linear-gradient(90deg, transparent, rgba(226, 184, 102, 0.34), transparent);
+}
+.mh-mus-plaque {
+  display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+  padding: 8px 20px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(26, 19, 23, 0.94), rgba(14, 10, 12, 0.96));
+  border: 1px solid rgba(226, 184, 102, 0.34);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(245, 222, 176, 0.1);
+}
+.mh-mus-kicker {
+  font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.16em;
+  color: #e2b866; text-transform: uppercase;
+}
+.mh-mus-sep { color: rgba(247, 241, 232, 0.24); font-family: var(--mono); font-size: 11px; }
 .mh-mus-title {
-  font-family: 'Orbitron', 'Russo One', sans-serif;
-  font-size: clamp(17px, 2.5vw, 25px); font-weight: 800; letter-spacing: 0.06em;
-  background: linear-gradient(180deg, #ffffff 0%, #67e8f9 48%, #ff2e97 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 12px rgba(255, 46, 151, 0.55));
+  font-family: var(--display);
+  font-size: clamp(13px, 1.8vw, 17px); font-weight: 800; letter-spacing: 0.08em;
+  color: #faf4ea;
 }
-.mh-mus-eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 22px; }
+.mh-mus-eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 16px; }
 .mh-mus-eq i {
-  display: block; width: 4px; border-radius: 2px;
-  background: linear-gradient(to top, #ff2e97, #22d3ee);
-  animation: musEq 0.75s ease-in-out infinite alternate;
+  display: block; width: 3px; border-radius: 2px;
+  background: linear-gradient(to top, #9f1239, #e2b866);
+  animation: musEq 0.85s ease-in-out infinite alternate;
 }
-.mh-mus-eq i:nth-child(1) { height: 10px; animation-delay: 0s; }
-.mh-mus-eq i:nth-child(2) { height: 20px; animation-delay: 0.18s; }
-.mh-mus-eq i:nth-child(3) { height: 14px; animation-delay: 0.35s; }
-.mh-mus-eq i:nth-child(4) { height: 18px; animation-delay: 0.12s; }
-@keyframes musEq { from { transform: scaleY(0.32); } to { transform: scaleY(1); } }
-body[data-game="music"] .pr-drawer { border-left: 1.5px solid #ff2e97; background: #14042a; }
+.mh-mus-eq i:nth-child(1) { height: 7px; animation-delay: 0s; }
+.mh-mus-eq i:nth-child(2) { height: 14px; animation-delay: 0.18s; }
+.mh-mus-eq i:nth-child(3) { height: 10px; animation-delay: 0.35s; }
+.mh-mus-eq i:nth-child(4) { height: 13px; animation-delay: 0.12s; }
+@keyframes musEq { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
+body[data-game="music"] .pr-title-pill {
+  background: linear-gradient(180deg, rgba(26, 19, 23, 0.94), rgba(15, 11, 14, 0.96));
+  border: 1px solid rgba(226, 184, 102, 0.34); color: #faf4ea; border-radius: 10px;
+}
+body[data-game="music"] .pr-code-pill {
+  background: rgba(16, 12, 14, 0.94); border-color: rgba(226, 184, 102, 0.3); color: #e2b866; border-radius: 10px;
+}
+body[data-game="music"] .pr-chip {
+  background: rgba(16, 12, 14, 0.9); border-color: rgba(245, 222, 176, 0.14); color: #efe7dc; border-radius: 10px;
+}
+body[data-game="music"] .pr-drawer { border-left: 1px solid rgba(226, 184, 102, 0.28); background: #110c0f; }
 body[data-game="music"] .p-card {
-  background: linear-gradient(160deg, rgba(27, 8, 54, 0.9), rgba(14, 4, 30, 0.94));
-  border: 1.5px solid rgba(255, 46, 151, 0.52);
-  border-radius: 14px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52), 0 0 24px rgba(34, 211, 238, 0.16);
+  background: linear-gradient(180deg, rgba(24, 18, 21, 0.94), rgba(14, 10, 13, 0.96));
+  border: 1px solid rgba(226, 184, 102, 0.24);
+  border-radius: 16px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(245, 222, 176, 0.08);
 }
-body[data-game="music"] .p-btn-primary {
-  background: linear-gradient(90deg, #ff2e97, #22d3ee); color: #090212;
-  box-shadow: 0 0 22px rgba(255, 46, 151, 0.45);
+body[data-game="music"] .p-card-glow {
+  border-color: rgba(226, 184, 102, 0.34);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 24px rgba(226, 184, 102, 0.07);
 }
-body[data-game="music"] .p-h1 { text-shadow: 0 0 16px rgba(255, 46, 151, 0.5); }
+body[data-game="music"] .p-btn-primary,
+body[data-game="music"] .p-btn-gold {
+  background: linear-gradient(180deg, #ebd092 0%, #c99742 100%);
+  color: #160e05;
+  border: 1px solid rgba(247, 232, 198, 0.42);
+  box-shadow: 0 3px 0 #6e4f1a, 0 8px 20px rgba(0, 0, 0, 0.36);
+}
+body[data-game="music"] .p-btn-primary:disabled,
+body[data-game="music"] .p-btn-gold:disabled {
+  background: #251c20; color: #f7efe2; border: 1.5px solid #c99742;
+  box-shadow: none; opacity: 0.62;
+}
+body[data-game="music"] .p-seg button.active {
+  background: linear-gradient(135deg, #e2b866, #c4923e); color: #160e05; border-color: transparent;
+}
+body[data-game="music"] .p-input {
+  background: rgba(11, 8, 10, 0.92); border-color: rgba(226, 184, 102, 0.24); color: #f7f1e8;
+}
+body[data-game="music"] .pr-chat-log { background: rgba(10, 7, 9, 0.88); border-color: rgba(226, 184, 102, 0.16); }
+body[data-game="music"] .pr-modal { background: #161013; border-color: rgba(226, 184, 102, 0.38); }
+body[data-game="music"] .p-h1 { color: #faf4ea; text-shadow: none; }
 `,
   },
 
   /* ── 12. BOMB: Взрывной Аркад-Комикс (вулканический уголь + трафарет + шевроны опасности) ── */
   bomb: {
-    label: '💣 Взрывной Аркад-Комикс',
+    label: 'Взрывной Аркад-Комикс',
     themeColor: '#180808',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Russo+One', 'Rubik:wght@600;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-bmb">' +
         '<div class="mh-bmb-chev"></div>' +
         '<div class="mh-bmb-mid">' +
-          '<span class="mh-bmb-title">💣 БОМБА В СЛОВАХ</span>' +
+          '<span class="mh-bmb-title">БОМБА В СЛОВАХ</span>' +
           '<span class="mh-bmb-badge">8 SEC FUSE</span>' +
         '</div>' +
         '<div class="mh-bmb-chev"></div>' +
@@ -1689,8 +1761,9 @@ body[data-game="bomb"] {
   --hud-border: rgba(249, 115, 22, 0.55);
   --hud-ink: #fff5ed;
   --drawer-bg: #1e0a09;
-  --display: 'Russo One', 'Rubik', sans-serif;
-  --body: 'Rubik', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="bomb"] .pr-bg {
   background:
@@ -1725,8 +1798,8 @@ body[data-game="bomb"] .pr-bg {
   padding: 9px 18px;
 }
 .mh-bmb-title {
-  font-family: 'Russo One', sans-serif; font-size: clamp(19px, 2.8vw, 27px);
-  letter-spacing: 0.06em; color: #fff5ed; text-shadow: 2px 2px 0 #7c2d12;
+  font-family: var(--display); font-size: clamp(15px, 2.2vw, 22px); font-weight: 800;
+  letter-spacing: 0.05em; color: #fff5ed; text-shadow: 2px 2px 0 #7c2d12;
 }
 .mh-bmb-badge {
   padding: 3px 9px; border-radius: 5px; background: #ef4444; color: #fff;
@@ -1749,11 +1822,11 @@ body[data-game="bomb"] .pr-chat-log { background: #120505; border-color: rgba(24
 
   /* ── 13. UNO: Карнавальный Стол UNO (глянцевый изумруд + 4-цветный логотип + белые рамки) ── */
   uno: {
-    label: '🃏 Карнавальный Стол UNO',
+    label: 'Карнавальный Стол UNO',
     themeColor: '#0c3329',
     colorScheme: 'dark',
     layout: 'tabletop',
-    fontLink: buildFontLink(['Rubik:wght@600;700;800;900', 'Unbounded:wght@700;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-uno">' +
         '<span class="mh-uno-dots"><i style="background:#ef4444"></i><i style="background:#facc15"></i><i style="background:#22c55e"></i><i style="background:#3b82f6"></i></span>' +
@@ -1778,8 +1851,9 @@ body[data-game="uno"] {
   --hud-border: rgba(255, 255, 255, 0.55);
   --hud-ink: #ffffff;
   --drawer-bg: #0b3328;
-  --display: 'Rubik', 'Unbounded', sans-serif;
-  --body: 'Rubik', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="uno"] .pr-bg {
   background:
@@ -1811,7 +1885,7 @@ body[data-game="uno"] .pr-bg {
 .mh-uno-dots { display: inline-flex; gap: 4px; }
 .mh-uno-dots i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #fff; display: block; }
 .mh-uno-title {
-  font-family: 'Rubik', sans-serif; font-size: clamp(20px, 2.8vw, 28px); font-weight: 900;
+  font-family: var(--display); font-size: clamp(16px, 2.3vw, 22px); font-weight: 800;
   color: #fde047; letter-spacing: 0.06em;
   text-shadow: 2px 3px 0 #111827;
 }
@@ -1836,16 +1910,16 @@ body[data-game="uno"] .pr-modal { background: #0c3329; border: 2.5px solid #ffff
 
   /* ── 14. DURAK: Зелёное Сукно Казино (изумрудное сукно + табличка из красного дерева и золота) ── */
   durak: {
-    label: '♣️ Зелёное Сукно Казино',
+    label: 'Зелёное Сукно Казино',
     themeColor: '#0b3d24',
     colorScheme: 'dark',
     layout: 'tabletop',
-    fontLink: buildFontLink(['Playfair+Display:wght@700;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-drk">' +
-        '<span class="mh-drk-s">♠</span>' +
+        '<span class="mh-drk-kicker">TABLE 06</span>' +
+        '<span class="mh-drk-sep" aria-hidden="true">/</span>' +
         '<span class="mh-drk-title">ДУРАК ОНЛАЙН</span>' +
-        '<span class="mh-drk-s mh-drk-red">♥</span>' +
       '</div>',
     sceneHtml:
       '<div class="drk-felt-grain"></div>' +
@@ -1866,7 +1940,9 @@ body[data-game="durak"] {
   --hud-border: rgba(212, 175, 55, 0.58);
   --hud-ink: #f9e6b3;
   --drawer-bg: #09321d;
-  --display: 'Playfair Display', Georgia, serif;
+  --display: 'Unbounded', Georgia, serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="durak"] .pr-bg {
   background:
@@ -1892,12 +1968,12 @@ body[data-game="durak"] .pr-bg {
   border: 2px solid #d4af37;
   box-shadow: inset 0 1px 0 rgba(255, 226, 150, 0.45), 0 10px 26px rgba(0, 0, 0, 0.5);
 }
+.mh-drk-kicker { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; color: #d4af37; }
+.mh-drk-sep { font-family: var(--mono); font-size: 11px; color: rgba(249, 230, 179, 0.35); }
 .mh-drk-title {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: clamp(18px, 2.5vw, 25px); font-weight: 800; letter-spacing: 0.08em; color: #f9e6b3;
+  font-family: var(--display);
+  font-size: clamp(14px, 2vw, 20px); font-weight: 800; letter-spacing: 0.08em; color: #f9e6b3;
 }
-.mh-drk-s { font-size: 20px; color: #f9e6b3; }
-.mh-drk-red { color: #f87171; }
 body[data-game="durak"] .pr-title-pill {
   background: linear-gradient(180deg, #4b2013, #2c1008); border: 1.5px solid #d4af37; color: #f9e6b3; font-size: 13.5px;
 }
@@ -1917,16 +1993,17 @@ body[data-game="durak"] .pr-modal { background: #0a3620; border-color: #d4af37; 
 
   /* ── 15. POKER: VIP Клуб Монте-Карло (глубокий изумрудный бархат + шампань-золото + филигрань) ── */
   poker: {
-    label: '💎 VIP Клуб Монте-Карло',
+    label: 'VIP Клуб Монте-Карло',
     themeColor: '#05231b',
     colorScheme: 'dark',
     layout: 'tabletop',
-    fontLink: buildFontLink(['Playfair+Display:wght@700;800', 'Cormorant+Garamond:wght@600;700']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-pkr">' +
-        '<span class="mh-pkr-dia">♦</span>' +
-        '<span class="mh-pkr-title">TEXAS HOLD’EM · VIP CLUB</span>' +
-        '<span class="mh-pkr-sp">♠</span>' +
+        '<span class="mh-pkr-kicker">MONTE CARLO</span>' +
+        '<span class="mh-pkr-sep" aria-hidden="true">/</span>' +
+        '<span class="mh-pkr-title">TEXAS HOLD’EM</span>' +
+        '<span class="mh-pkr-tag">VIP CLUB</span>' +
       '</div>',
     sceneHtml:
       '<div class="pkr-halo"></div>' +
@@ -1953,7 +2030,9 @@ body[data-game="poker"] {
   --hud-border: rgba(230, 200, 134, 0.55);
   --hud-ink: #f6e4bc;
   --drawer-bg: #062119;
-  --display: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+  --display: 'Unbounded', Georgia, serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="poker"] .pr-bg {
   background:
@@ -1974,12 +2053,19 @@ body[data-game="poker"] .pr-bg {
   outline: 1px solid rgba(230, 200, 134, 0.28); outline-offset: -5px;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
 }
-.mh-pkr-title {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: clamp(16px, 2.4vw, 24px); font-weight: 800; letter-spacing: 0.12em; color: #f6e4bc;
+.mh-pkr-kicker {
+  font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; color: #e6c886;
 }
-.mh-pkr-dia { color: #f87171; font-size: 18px; }
-.mh-pkr-sp { color: #e6c886; font-size: 18px; }
+.mh-pkr-sep { font-family: var(--mono); font-size: 11px; color: rgba(246, 228, 188, 0.35); }
+.mh-pkr-title {
+  font-family: var(--display);
+  font-size: clamp(14px, 2vw, 20px); font-weight: 800; letter-spacing: 0.1em; color: #f6e4bc;
+}
+.mh-pkr-tag {
+  padding: 2px 8px; border-radius: 999px;
+  border: 1px solid rgba(230, 200, 134, 0.45); background: rgba(230, 200, 134, 0.12);
+  font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; color: #f6e4bc;
+}
 body[data-game="poker"] .pr-title-pill {
   background: rgba(34, 14, 10, 0.92); border: 1px solid #e6c886; color: #f6e4bc; font-size: 13.5px; letter-spacing: 0.04em;
 }
@@ -1998,6 +2084,11 @@ body[data-game="poker"] .p-label { color: #d6b879; }
 body[data-game="poker"] .p-btn-primary {
   background: linear-gradient(135deg, #f3dca4, #c79a44); color: #160904; box-shadow: 0 6px 18px rgba(230, 200, 134, 0.28);
 }
+body[data-game="poker"] .p-btn-primary:disabled,
+body[data-game="poker"] .p-btn-gold:disabled {
+  background: #173428; color: #f9ebc8; border: 1.5px solid #e6c886;
+  box-shadow: none; opacity: 0.62;
+}
 body[data-game="poker"] .pr-chat-log { background: rgba(3, 19, 15, 0.85); border-color: rgba(230, 200, 134, 0.28); }
 body[data-game="poker"] .pr-modal { background: #072920; border-color: #e6c886; }
 `,
@@ -2005,14 +2096,15 @@ body[data-game="poker"] .pr-modal { background: #072920; border-color: #e6c886; 
 
   /* ── 16. MONOPOLY: Классическая Настолка (СВЕТЛАЯ ТЕМА: знаменитый красный баннер + карты собственности) ── */
   monopoly: {
-    label: '🎩 Классическая Настолка',
+    label: 'Классическая Настолка',
     themeColor: '#d62828',
     colorScheme: 'light',
     layout: 'tabletop',
-    fontLink: buildFontLink(['Oswald:wght@600;700', 'Rubik:wght@500;700;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-mnp">' +
-        '<span class="mh-mnp-title">🎩 МОНОПОЛИЯ</span>' +
+        '<span class="mh-mnp-kicker">BOARD EDITION</span>' +
+        '<span class="mh-mnp-title">МОНОПОЛИЯ</span>' +
       '</div>',
     sceneHtml:
       '<div class="mnp-scene-frame"></div>' +
@@ -2029,8 +2121,9 @@ body[data-game="monopoly"] {
   --line: #111827;
   --panel: #f5fbf6;
   --drawer-bg: #f3faf5;
-  --display: 'Oswald', 'Rubik', sans-serif;
-  --body: 'Rubik', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="monopoly"] .pr-bg {
   background: radial-gradient(60% 55% at 50% 45%, rgba(255, 255, 255, 0.45), transparent 68%), #dceee0;
@@ -2042,20 +2135,25 @@ body[data-game="monopoly"] .pr-bg {
 }
 .mnp-watermark {
   position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-24deg);
-  font-family: 'Oswald', sans-serif; font-size: clamp(64px, 12vw, 150px); font-weight: 700;
+  font-family: var(--display); font-size: clamp(54px, 10vw, 128px); font-weight: 800;
   letter-spacing: 0.14em; color: rgba(214, 40, 40, 0.06);
   border: 6px solid rgba(214, 40, 40, 0.06); padding: 8px 34px;
 }
 /* Мастхед Монополии: знаменитая ярко-красная лента в чёрной рамке */
 .mh-mnp {
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 8px 36px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+  padding: 8px 28px; border-radius: 6px;
   background: #d62828; border: 3px solid #111111; color: #ffffff;
   box-shadow: inset 0 0 0 2px #ffffff, 5px 5px 0 #111111;
 }
+.mh-mnp-kicker {
+  padding: 2px 8px; border-radius: 3px; background: rgba(17, 17, 17, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; color: #ffffff;
+}
 .mh-mnp-title {
-  font-family: 'Oswald', sans-serif; font-size: clamp(22px, 3vw, 32px); font-weight: 700;
-  letter-spacing: 0.14em; color: #ffffff; text-shadow: 2px 2px 0 #111111;
+  font-family: var(--display); font-size: clamp(18px, 2.5vw, 26px); font-weight: 800;
+  letter-spacing: 0.1em; color: #ffffff; text-shadow: 2px 2px 0 #111111;
 }
 body[data-game="monopoly"] .pr-title-pill {
   background: #d62828; border: 2px solid #111827; color: #ffffff;
@@ -2096,14 +2194,14 @@ body[data-game="monopoly"] .pr-chat-log { background: #e8f5eb; border: 2px solid
 
   /* ── 17. AVALON: Средневековый Круглый Стол (замковый камень + факелы + геральдический штандарт) ── */
   avalon: {
-    label: '🛡️ Средневековый Круглый Стол',
+    label: 'Средневековый Круглый Стол',
     themeColor: '#16110c',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Cinzel:wght@600;700;800', 'Cormorant+Garamond:wght@600;700']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-av">' +
-        '<span class="mh-av-title">⚔ AVALON · КРУГЛЫЙ СТОЛ ⚔</span>' +
+        '<span class="mh-av-title">AVALON · КРУГЛЫЙ СТОЛ</span>' +
       '</div>',
     sceneHtml:
       '<div class="av-torch av-t-l"></div>' +
@@ -2127,7 +2225,9 @@ body[data-game="avalon"] {
   --hud-border: rgba(217, 164, 65, 0.5);
   --hud-ink: #f6dca0;
   --drawer-bg: #1a140e;
-  --display: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
+  --display: 'Unbounded', Georgia, serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="avalon"] .pr-bg {
   background:
@@ -2154,8 +2254,8 @@ body[data-game="avalon"] .pr-bg {
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.62);
 }
 .mh-av-title {
-  font-family: 'Cinzel', Georgia, serif; font-size: clamp(16px, 2.5vw, 24px); font-weight: 800;
-  letter-spacing: 0.12em; color: #f7df9d; text-shadow: 0 2px 12px rgba(217, 164, 65, 0.4);
+  font-family: var(--display); font-size: clamp(14px, 2vw, 20px); font-weight: 800;
+  letter-spacing: 0.1em; color: #f7df9d; text-shadow: 0 2px 12px rgba(217, 164, 65, 0.4);
 }
 body[data-game="avalon"] .pr-title-pill {
   background: rgba(34, 24, 15, 0.92); border: 1.5px solid #d9a441; color: #f6dca0;
@@ -2181,15 +2281,15 @@ body[data-game="avalon"] .pr-modal { background: #1e1710; border-color: #d9a441;
 
   /* ── 18. WHOAMI: Пробковая Доска со Стикерами (СВЕТЛАЯ ТЕМА: жёлтый Post-it на красной кнопке) ── */
   whoami: {
-    label: '🏷️ Пробковая Доска со Стикерами',
+    label: 'Пробковая Доска со Стикерами',
     themeColor: '#6b4423',
     colorScheme: 'light',
     layout: 'theater',
-    fontLink: buildFontLink(['Balsamiq+Sans:wght@400;700', 'Caveat:wght@700']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-who">' +
         '<span class="mh-who-pin" aria-hidden="true"></span>' +
-        '<span class="mh-who-title">📌 КТО Я?</span>' +
+        '<span class="mh-who-title">КТО Я?</span>' +
         '<span class="mh-who-sub">СТИКЕР НА ЛБУ</span>' +
       '</div>',
     sceneHtml:
@@ -2207,8 +2307,9 @@ body[data-game="whoami"] {
   --line: rgba(107, 68, 35, 0.34);
   --panel: #fef9c3;
   --drawer-bg: #fff9d6;
-  --display: 'Balsamiq Sans', 'Inter', sans-serif;
-  --body: 'Balsamiq Sans', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="whoami"] .pr-bg {
   background:
@@ -2235,7 +2336,7 @@ body[data-game="whoami"] .pr-bg {
   background: radial-gradient(circle at 35% 35%, #fca5a5, #dc2626 55%, #7f1d1d 100%);
   box-shadow: 0 3px 5px rgba(0, 0, 0, 0.4);
 }
-.mh-who-title { font-family: 'Caveat', 'Balsamiq Sans', cursive; font-size: clamp(24px, 3.2vw, 34px); font-weight: 700; color: #261a0d; line-height: 1; }
+.mh-who-title { font-family: var(--display); font-size: clamp(17px, 2.4vw, 24px); font-weight: 800; color: #261a0d; line-height: 1.05; }
 .mh-who-sub { font-family: var(--mono); font-size: 10px; font-weight: 800; color: #92400e; letter-spacing: 0.1em; }
 body[data-game="whoami"] .pr-title-pill {
   background: #fef08a; border: 1.5px solid #92400e; color: #261a0d;
@@ -2280,14 +2381,14 @@ body[data-game="whoami"] .who-podium-row { background: #fffdf0; border-color: #d
 
   /* ── 19. ALIAS: Яркая Вечеринка (СВЕТЛАЯ ТЕМА: сочный коралл-апельсин + 60 СЕК бейдж) ── */
   alias: {
-    label: '🗣️ Яркая Вечеринка',
+    label: 'Яркая Вечеринка',
     themeColor: '#fff5eb',
     colorScheme: 'light',
     layout: 'theater',
-    fontLink: buildFontLink(['Rubik:wght@600;700;800;900', 'Unbounded:wght@700;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-als">' +
-        '<span class="mh-als-title">⏳ АЛИАС</span>' +
+        '<span class="mh-als-title">АЛИАС</span>' +
         '<span class="mh-als-sec">60 СЕК</span>' +
       '</div>',
     sceneHtml:
@@ -2310,8 +2411,9 @@ body[data-game="alias"] {
   --line: rgba(249, 115, 22, 0.34);
   --panel: #ffffff;
   --drawer-bg: #fffaf5;
-  --display: 'Unbounded', 'Rubik', sans-serif;
-  --body: 'Rubik', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="alias"] .pr-bg {
   background:
@@ -2329,7 +2431,7 @@ body[data-game="alias"] .pr-bg {
   border: 2.5px solid #9a3412;
   box-shadow: 0 6px 0 #9a3412, 0 12px 24px rgba(249, 115, 22, 0.28);
 }
-.mh-als-title { font-family: 'Unbounded', 'Rubik', sans-serif; font-size: clamp(18px, 2.6vw, 25px); font-weight: 800; color: #ffffff; letter-spacing: 0.04em; }
+.mh-als-title { font-family: var(--display); font-size: clamp(16px, 2.3vw, 22px); font-weight: 800; color: #ffffff; letter-spacing: 0.04em; }
 .mh-als-sec {
   padding: 4px 10px; border-radius: 999px; background: #0d9488; color: #ffffff;
   border: 2px solid #ffffff; font-family: var(--mono); font-size: 11px; font-weight: 800;
@@ -2375,15 +2477,15 @@ body[data-game="alias"] .als-podium .p-sub { color: #f8fafc; }
 
   /* ── 20. WORDLE: Газетный Минимализм NYT (СВЕТЛАЯ ТЕМА: газетная полоса + двойные линейки + 2px радиус) ── */
   wordle: {
-    label: '🟩 Газетный Минимализм NYT',
+    label: 'Газетный Минимализм NYT',
     themeColor: '#f7f6f1',
     colorScheme: 'light',
     layout: 'theater',
-    fontLink: buildFontLink(['Playfair+Display:wght@700;800', 'PT+Serif:wght@400;700']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-wrd">' +
         '<div class="mh-wrd-title">THE DAILY WORDLE</div>' +
-        '<div class="mh-wrd-meta"><span>ЕЖЕДНЕВНЫЙ ВЫПУСК</span><span>◆</span><span>5 БУКВ · 6 ПОПЫТОК</span></div>' +
+        '<div class="mh-wrd-meta"><span>ЕЖЕДНЕВНЫЙ ВЫПУСК</span><span>·</span><span>5 БУКВ · 6 ПОПЫТОК</span></div>' +
       '</div>',
     sceneHtml: '<div class="wrd-columns"></div>',
     css:
@@ -2399,8 +2501,9 @@ body[data-game="wordle"] {
   --panel: #ffffff;
   --drawer-bg: #faf9f5;
   --stage-max: 960px;
-  --display: 'Playfair Display', Georgia, serif;
-  --body: 'Inter', -apple-system, sans-serif;
+  --display: 'Unbounded', Georgia, serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="wordle"] .pr-bg { background: #f7f6f1; }
 .wrd-columns {
@@ -2414,8 +2517,8 @@ body[data-game="wordle"] .pr-bg { background: #f7f6f1; }
   border-bottom: 1.5px solid #111111;
 }
 .mh-wrd-title {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: clamp(24px, 3.6vw, 36px); font-weight: 800; letter-spacing: 0.04em; color: #111111; line-height: 1.05;
+  font-family: var(--display);
+  font-size: clamp(20px, 3vw, 30px); font-weight: 800; letter-spacing: 0.04em; color: #111111; line-height: 1.05;
 }
 .mh-wrd-meta {
   display: inline-flex; align-items: center; gap: 10px; margin-top: 4px;
@@ -2423,7 +2526,7 @@ body[data-game="wordle"] .pr-bg { background: #f7f6f1; }
 }
 body[data-game="wordle"] .pr-title-pill {
   background: #ffffff; border: 1.5px solid #18181b; color: #111111;
-  font-family: 'Playfair Display', Georgia, serif; font-size: 15px; font-weight: 800;
+  font-family: var(--display); font-size: 13px; font-weight: 800;
   border-radius: 2px; box-shadow: none;
 }
 body[data-game="wordle"] .pr-code-pill,
@@ -2452,7 +2555,7 @@ body[data-game="wordle"] .p-seg button { border-radius: 2px; border: 1.5px solid
 body[data-game="wordle"] .p-seg button.active { background: #111111; color: #ffffff; border-color: #111111; }
 body[data-game="wordle"] .pr-chat-log { background: #faf9f5; border: 1.5px solid #18181b; border-radius: 2px; }
 body[data-game="wordle"] .pr-roster-item { border-radius: 2px; background: #ffffff; border-color: #d4d3cc; }
-body[data-game="wordle"] .wrd-tile { border-radius: 2px; border: 2px solid #d3d6da; background: #ffffff; color: #111111; font-family: 'Inter', sans-serif; }
+body[data-game="wordle"] .wrd-tile { border-radius: 2px; border: 2px solid #d3d6da; background: #ffffff; color: #111111; font-family: var(--body); }
 body[data-game="wordle"] .wrd-tile.filled { border-color: #878a8c; color: #111111; }
 body[data-game="wordle"] .wrd-tile.st-correct { background: #6aaa64; border-color: #6aaa64; color: #ffffff; box-shadow: none; }
 body[data-game="wordle"] .wrd-tile.st-present { background: #c9b458; border-color: #c9b458; color: #ffffff; box-shadow: none; }
@@ -2474,15 +2577,15 @@ body[data-game="wordle"] .wrd-secret-tile { background: #6aaa64; border-color: #
 
   /* ── 21. BATTLESHIP: Сонар Подводной Лодки (вращающийся радар + тактический зелёный HUD) ── */
   battleship: {
-    label: '🚢 Сонар Подводной Лодки',
+    label: 'Сонар Подводной Лодки',
     themeColor: '#021210',
     colorScheme: 'dark',
     layout: 'tabletop',
-    fontLink: buildFontLink(['IBM+Plex+Mono:wght@500;700', 'Russo+One']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-shp">' +
         '<span class="mh-shp-dot" aria-hidden="true"></span>' +
-        '<span class="mh-shp-title">◎ МОРСКОЙ БОЙ // SONAR GRID 10×10</span>' +
+        '<span class="mh-shp-title">МОРСКОЙ БОЙ // SONAR GRID 10×10</span>' +
         '<span class="mh-shp-depth">DEPTH -180M</span>' +
       '</div>',
     sceneHtml:
@@ -2507,9 +2610,9 @@ body[data-game="battleship"] {
   --hud-border: rgba(52, 211, 153, 0.5);
   --hud-ink: #a7f3d0;
   --drawer-bg: #021814;
-  --display: 'IBM Plex Mono', 'JetBrains Mono', monospace;
-  --body: 'IBM Plex Mono', 'JetBrains Mono', monospace;
-  --mono: 'IBM Plex Mono', 'JetBrains Mono', monospace;
+  --display: 'JetBrains Mono', 'Unbounded', monospace;
+  --body: 'JetBrains Mono', 'Manrope', monospace;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="battleship"] .pr-bg {
   background: radial-gradient(60% 60% at 50% 50%, rgba(16, 185, 129, 0.14), transparent 70%), #021210;
@@ -2545,8 +2648,8 @@ body[data-game="battleship"] .pr-bg {
 }
 @keyframes shpDot { from { opacity: 0.4; transform: scale(0.85); } to { opacity: 1; transform: scale(1.2); } }
 .mh-shp-title {
-  flex: 1; font-family: 'IBM Plex Mono', monospace;
-  font-size: clamp(13px, 2vw, 19px); font-weight: 700; letter-spacing: 0.08em; color: #a7f3d0;
+  flex: 1; font-family: var(--mono);
+  font-size: clamp(13px, 2vw, 18px); font-weight: 700; letter-spacing: 0.08em; color: #a7f3d0;
   text-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
 }
 .mh-shp-depth {
@@ -2582,15 +2685,15 @@ body[data-game="battleship"] .pr-modal { background: #031c17; border-color: #34d
 
   /* ── 22. DUB: Киностудия Озвучки ON AIR (35mm перфорация + светящийся лайтбокс ON AIR + консоль) ── */
   dub: {
-    label: '🎬 Киностудия Озвучки ON AIR',
+    label: 'Киностудия Озвучки ON AIR',
     themeColor: '#120c10',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Oswald:wght@600;700']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-dub">' +
-        '<span class="mh-dub-onair">● ON AIR</span>' +
-        '<span class="mh-dub-title">🎬 СТУДИЯ ДУБЛЯЖА</span>' +
+        '<span class="mh-dub-onair"><i class="mh-dub-dot" aria-hidden="true"></i>ON AIR</span>' +
+        '<span class="mh-dub-title">СТУДИЯ ДУБЛЯЖА</span>' +
         '<span class="mh-dub-film">35MM · STUDIO A</span>' +
       '</div>',
     sceneHtml:
@@ -2613,7 +2716,9 @@ body[data-game="dub"] {
   --hud-border: rgba(239, 68, 68, 0.45);
   --hud-ink: #faf5f0;
   --drawer-bg: #160e14;
-  --display: 'Oswald', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="dub"] .pr-bg {
   background:
@@ -2639,15 +2744,17 @@ body[data-game="dub"] .pr-bg {
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.62);
 }
 .mh-dub-onair {
+  display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 11px; border-radius: 5px; background: #dc2626; color: #ffffff;
-  font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: 0.14em;
-  box-shadow: 0 0 18px rgba(239, 68, 68, 0.9);
+  font-family: var(--mono); font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.65);
   animation: dubOnAir 1.3s ease-in-out infinite alternate;
 }
-@keyframes dubOnAir { from { opacity: 0.7; box-shadow: 0 0 8px rgba(239, 68, 68, 0.55); } to { opacity: 1; box-shadow: 0 0 22px rgba(239, 68, 68, 0.95); } }
+.mh-dub-dot { width: 6px; height: 6px; border-radius: 50%; background: #ffffff; display: block; }
+@keyframes dubOnAir { from { opacity: 0.72; box-shadow: 0 0 8px rgba(239, 68, 68, 0.45); } to { opacity: 1; box-shadow: 0 0 18px rgba(239, 68, 68, 0.8); } }
 .mh-dub-title {
-  font-family: 'Oswald', sans-serif; font-size: clamp(20px, 2.7vw, 27px); font-weight: 700;
-  letter-spacing: 0.08em; color: #fef3c7;
+  font-family: var(--display); font-size: clamp(15px, 2.1vw, 21px); font-weight: 800;
+  letter-spacing: 0.06em; color: #fef3c7;
 }
 .mh-dub-film {
   padding: 3px 8px; border-radius: 4px; border: 1px dashed rgba(245, 158, 11, 0.55);
@@ -2673,14 +2780,15 @@ body[data-game="dub"] .pr-modal { background: #1c1318; border-color: #ef4444; }
 
   /* ── 23. MEME: Мем-Фабрика TikTok Studio (кислотный лайм #a3e635 + хот-пинк #f43f5e + стикер-тени) ── */
   meme: {
-    label: '😂 Мем-Фабрика TikTok Studio',
+    label: 'Мем-Фабрика Studio',
     themeColor: '#101015',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Rubik:wght@600;700;800;900', 'Unbounded:wght@700;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-mem">' +
-        '<span class="mh-mem-title">😂 МЕМ-БИТВА</span>' +
+        '<span class="mh-mem-kicker">STUDIO</span>' +
+        '<span class="mh-mem-title">МЕМ-БИТВА</span>' +
         '<span class="mh-mem-tag">#TRENDING</span>' +
       '</div>',
     sceneHtml:
@@ -2700,8 +2808,9 @@ body[data-game="meme"] {
   --hud-border: #a3e635;
   --hud-ink: #fafafa;
   --drawer-bg: #14141d;
-  --display: 'Unbounded', 'Rubik', sans-serif;
-  --body: 'Rubik', 'Inter', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="meme"] .pr-bg {
   background:
@@ -2716,17 +2825,21 @@ body[data-game="meme"] .pr-bg {
     linear-gradient(to bottom, rgba(244, 63, 94, 0.35) 1px, transparent 1px);
   background-size: 48px 48px;
 }
-.mem-sticker { position: absolute; padding: 6px 14px; font-family: 'Unbounded', sans-serif; font-size: 14px; font-weight: 800; border-radius: 10px; opacity: 0.18; }
+.mem-sticker { position: absolute; padding: 6px 14px; font-family: var(--display); font-size: 14px; font-weight: 800; border-radius: 10px; opacity: 0.18; }
 .mem-s1 { left: 24px; bottom: 68px; background: #a3e635; color: #101015; transform: rotate(-8deg); box-shadow: 4px 4px 0 #f43f5e; }
 .mem-s2 { right: 24px; bottom: 28px; background: #f43f5e; color: #fff; transform: rotate(7deg); box-shadow: 4px 4px 0 #a3e635; }
 /* Мастхед Мем-Битвы: кислотно-лаймовый штамп креатора с жёсткой розовой тенью 4px 4px 0 */
 .mh-mem {
-  display: inline-flex; align-items: center; gap: 12px;
-  padding: 9px 24px; border-radius: 12px;
+  display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+  padding: 9px 22px; border-radius: 12px;
   background: #a3e635; color: #09090b; border: 3px solid #09090b;
   box-shadow: 4px 4px 0 #f43f5e;
 }
-.mh-mem-title { font-family: 'Unbounded', 'Rubik', sans-serif; font-size: clamp(18px, 2.6vw, 25px); font-weight: 800; color: #09090b; }
+.mh-mem-kicker {
+  padding: 2px 7px; border-radius: 5px; background: #09090b; color: #a3e635;
+  font-family: var(--mono); font-size: 9.5px; font-weight: 800; letter-spacing: 0.12em;
+}
+.mh-mem-title { font-family: var(--display); font-size: clamp(16px, 2.3vw, 22px); font-weight: 800; color: #09090b; }
 .mh-mem-tag {
   padding: 3px 9px; border-radius: 7px; background: #f43f5e; color: #ffffff;
   border: 2px solid #09090b; font-family: var(--mono); font-size: 10.5px; font-weight: 800;
@@ -2753,15 +2866,15 @@ body[data-game="meme"] .pr-modal { background: #181822; border: 2.5px solid #a3e
 
   /* ── 24. IMPOSTER: Комната Допроса (холодная сталь + конус лампы + штамп CLASSIFIED) ── */
   imposter: {
-    label: '🤫 Комната Допроса',
+    label: 'Комната Допроса',
     themeColor: '#0a0f16',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['IBM+Plex+Mono:wght@500;700', 'Oswald:wght@600;700']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-imp">' +
         '<span class="mh-imp-stamp">CLASSIFIED</span>' +
-        '<span class="mh-imp-title">🤫 СЛОВО-САМОЗВАНЕЦ</span>' +
+        '<span class="mh-imp-title">СЛОВО-САМОЗВАНЕЦ</span>' +
         '<span class="mh-imp-case">CASE #404</span>' +
       '</div>',
     sceneHtml:
@@ -2787,8 +2900,9 @@ body[data-game="imposter"] {
   --hud-border: rgba(148, 163, 184, 0.36);
   --hud-ink: #e2e8f0;
   --drawer-bg: #0d131d;
-  --display: 'Oswald', 'IBM Plex Mono', sans-serif;
-  --mono: 'IBM Plex Mono', 'JetBrains Mono', monospace;
+  --display: 'Unbounded', 'JetBrains Mono', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="imposter"] .pr-bg {
   background: radial-gradient(50% 45% at 50% 0%, rgba(226, 232, 240, 0.14), transparent 62%), linear-gradient(180deg, #0d141e 0%, #070b10 100%);
@@ -2813,15 +2927,15 @@ body[data-game="imposter"] .pr-bg {
 }
 .mh-imp-stamp {
   padding: 3px 9px; border-radius: 2px; background: #dc2626; color: #ffffff;
-  font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em;
+  font-family: var(--mono); font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em;
   transform: rotate(-3deg);
 }
 .mh-imp-title {
   flex: 1; text-align: center;
-  font-family: 'Oswald', sans-serif; font-size: clamp(19px, 2.6vw, 26px); font-weight: 700;
-  letter-spacing: 0.08em; color: #f1f5f9;
+  font-family: var(--display); font-size: clamp(15px, 2.1vw, 21px); font-weight: 800;
+  letter-spacing: 0.06em; color: #f1f5f9;
 }
-.mh-imp-case { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 700; color: #94a3b8; }
+.mh-imp-case { font-family: var(--mono); font-size: 11px; font-weight: 700; color: #94a3b8; }
 body[data-game="imposter"] .pr-title-pill {
   background: rgba(18, 25, 37, 0.94); border: 1px solid rgba(148, 163, 184, 0.42);
   border-radius: 4px; text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px;
@@ -2849,15 +2963,16 @@ body[data-game="imposter"] .pr-modal { background: #101722; border-color: #dc262
 
   /* ── 25. TIERLIST: Киберспортивная Студия Споров (6-цветные блоки S-A-B-C-D-F + металл) ── */
   tierlist: {
-    label: '🏆 Киберспортивная Студия Споров',
+    label: 'Киберспортивная Студия Споров',
     themeColor: '#0d0f18',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Orbitron:wght@700;800', 'Russo+One']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-tl">' +
         '<div class="mh-tl-ranks"><i style="background:#ff4d6d">S</i><i style="background:#fb923c">A</i><i style="background:#facc15;color:#111">B</i><i style="background:#4ade80;color:#111">C</i><i style="background:#38bdf8;color:#111">D</i><i style="background:#a855f7">F</i></div>' +
-        '<span class="mh-tl-title">🏆 ТИР-ЛИСТ СПОРОВ</span>' +
+        '<span class="mh-tl-title">ТИР-ЛИСТ СПОРОВ</span>' +
+        '<span class="mh-tl-tag">RANK ARENA</span>' +
       '</div>',
     sceneHtml:
       '<div class="tl-spectrum-rail"></div>' +
@@ -2876,7 +2991,9 @@ body[data-game="tierlist"] {
   --hud-border: rgba(148, 163, 184, 0.38);
   --hud-ink: #f8fafc;
   --drawer-bg: #111522;
-  --display: 'Orbitron', 'Russo One', sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
 }
 body[data-game="tierlist"] .pr-bg {
   background:
@@ -2911,11 +3028,16 @@ body[data-game="tierlist"] .pr-bg {
 .mh-tl-ranks { display: inline-flex; gap: 3px; }
 .mh-tl-ranks i {
   width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center;
-  font-style: normal; font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800; color: #ffffff;
+  font-style: normal; font-family: var(--mono); font-size: 11px; font-weight: 800; color: #ffffff;
 }
 .mh-tl-title {
-  font-family: 'Orbitron', 'Russo One', sans-serif;
-  font-size: clamp(16px, 2.4vw, 23px); font-weight: 800; letter-spacing: 0.06em; color: #ffffff;
+  font-family: var(--display);
+  font-size: clamp(14px, 2vw, 19px); font-weight: 800; letter-spacing: 0.05em; color: #ffffff;
+}
+.mh-tl-tag {
+  padding: 2px 8px; border-radius: 4px; background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.42); color: #fde68a;
+  font-family: var(--mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em;
 }
 body[data-game="tierlist"] .pr-title-pill {
   background: linear-gradient(90deg, rgba(255, 77, 109, 0.28), rgba(250, 204, 21, 0.22), rgba(56, 189, 248, 0.28));
@@ -2939,11 +3061,11 @@ body[data-game="tierlist"] .pr-modal { background: #141827; border-color: #facc1
 
   /* ── 26. KARAOKE: Shibuya Velvet & Smoked Brass VIP KTV Lounge (обсидиан + тёплая латунь + бархатный рубин) ── */
   karaoke: {
-    label: '🎙️ Shibuya Velvet KTV Lounge',
+    label: 'Shibuya Velvet KTV Lounge',
     themeColor: '#9f1239',
     colorScheme: 'dark',
     layout: 'theater',
-    fontLink: buildFontLink(['Manrope:wght@400;500;600;700;800', 'Unbounded:wght@500;600;700;800']),
+    fontLink: LOCAL_FONT_LINK,
     mastheadHtml:
       '<div class="mh-kar">' +
         '<span class="mh-kar-rule" aria-hidden="true"></span>' +
@@ -2975,7 +3097,7 @@ body[data-game="karaoke"] {
   --drawer-bg: #0e0b13;
   --stage-max: min(1260px, 96vw);
   --display: 'Unbounded', 'Manrope', sans-serif;
-  --body: 'Manrope', 'Inter', system-ui, sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
   --mono: 'JetBrains Mono', monospace;
   --red: #f43f5e;
   --gold: #f0c674;
@@ -3259,6 +3381,366 @@ body[data-game="karaoke"] .pr-toast {
   border: 1px solid rgba(240, 198, 116, 0.42);
   color: #faf6ef;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+}
+`,
+  },
+
+  /* ── 27. FRAMED: 35mm IMAX Projection Booth & Filmstrip Theater (обсидиан + Kodak янтарь + премьерный кармин) ── */
+  framed: {
+    label: '35mm IMAX Projection Booth',
+    themeColor: '#b45309',
+    colorScheme: 'dark',
+    layout: 'theater',
+    fontLink: LOCAL_FONT_LINK,
+    mastheadHtml:
+      '<div class="mh-frm">' +
+        '<span class="mh-frm-rule" aria-hidden="true"></span>' +
+        '<div class="mh-frm-plaque">' +
+          '<span class="mh-frm-lamp" aria-hidden="true"></span>' +
+          '<span class="mh-frm-kicker">35MM PROJECTION</span>' +
+          '<span class="mh-frm-sep" aria-hidden="true">&middot;</span>' +
+          '<span class="mh-frm-title">FRAMED BATTLE</span>' +
+          '<span class="mh-frm-spec">2.39:1</span>' +
+        '</div>' +
+        '<span class="mh-frm-rule" aria-hidden="true"></span>' +
+      '</div>',
+    sceneHtml:
+      '<div class="frm-booth-vig"></div>' +
+      '<div class="frm-film-grain"></div>',
+    css: `
+body[data-game="framed"] {
+  --bg: #08070a;
+  --ac: #f59e0b !important;
+  --ac2: #dc2626 !important;
+  --ink: #faf6ee;
+  --muted: #9e98a6;
+  --line: rgba(255, 246, 232, 0.11);
+  --panel: rgba(17, 15, 21, 0.92);
+  --panel-hi: rgba(25, 22, 31, 0.96);
+  --hud-bg: rgba(12, 10, 15, 0.92);
+  --hud-border: rgba(245, 158, 11, 0.24);
+  --hud-ink: #faf6ee;
+  --drawer-bg: #0c0a10;
+  --stage-max: min(1180px, 96vw);
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+  --gold: #fbbf24;
+  --red: #e11d48;
+  --btn-depth: #78350f;
+  color: var(--ink);
+}
+body[data-game="framed"] .pr-bg {
+  background:
+    radial-gradient(56% 42% at 50% -4%, rgba(251, 191, 36, 0.10), transparent 64%),
+    radial-gradient(48% 42% at 88% 92%, rgba(220, 38, 38, 0.08), transparent 68%),
+    radial-gradient(46% 38% at 12% 90%, rgba(245, 158, 11, 0.06), transparent 68%),
+    linear-gradient(180deg, #110f15 0%, #08070a 56%, #050407 100%);
+}
+.frm-booth-vig {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 76% 72% at 50% 42%, transparent 36%, rgba(5, 4, 7, 0.76) 100%);
+}
+.frm-film-grain {
+  position: absolute; inset: 0; opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  background-size: 140px 140px;
+  mix-blend-mode: overlay;
+}
+body[data-game="framed"] .pr-layout,
+body[data-game="framed"] .p-stage {
+  max-width: min(1180px, 96vw);
+}
+body[data-game="framed"] .pr-stage {
+  width: 100%;
+  gap: 12px;
+}
+body[data-game="framed"] .pr-masthead {
+  min-height: 38px;
+}
+.mh-frm {
+  display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%;
+}
+.mh-frm-rule {
+  flex: 1; height: 1px; max-width: 196px;
+  background: linear-gradient(90deg, transparent, rgba(245, 158, 11, 0.36), transparent);
+}
+.mh-frm-plaque {
+  display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  padding: 7px 18px; border-radius: 7px;
+  background: linear-gradient(180deg, rgba(21, 18, 26, 0.94), rgba(11, 9, 14, 0.96));
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 246, 232, 0.08);
+  backdrop-filter: blur(14px);
+}
+.mh-frm-lamp {
+  width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+  background: #dc2626;
+  box-shadow: 0 0 10px rgba(220, 38, 38, 0.80);
+  animation: frmLampPulse 2.6s ease-in-out infinite alternate;
+}
+@keyframes frmLampPulse {
+  from { opacity: 0.52; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1.08); }
+}
+.mh-frm-kicker {
+  font-family: var(--mono); font-size: 10px; font-weight: 700;
+  letter-spacing: 0.18em; text-transform: uppercase; color: #fbbf24;
+}
+.mh-frm-sep {
+  color: rgba(255, 246, 232, 0.28); font-family: var(--mono); font-size: 12px; font-weight: 700;
+}
+.mh-frm-title {
+  font-family: var(--display); font-size: clamp(12px, 1.5vw, 15px); font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; color: #faf6ee;
+}
+.mh-frm-spec {
+  padding: 2px 7px; border-radius: 4px;
+  background: rgba(220, 38, 38, 0.16); border: 1px solid rgba(225, 29, 72, 0.36);
+  font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+  letter-spacing: 0.12em; color: #fda4af;
+}
+body[data-game="framed"] .pr-top,
+body[data-game="framed"] .p-top {
+  background: linear-gradient(180deg, rgba(8, 7, 10, 0.82) 0%, rgba(8, 7, 10, 0) 100%);
+  padding-top: 12px; padding-bottom: 8px;
+}
+body[data-game="framed"] .pr-title-pill {
+  background: linear-gradient(180deg, rgba(22, 19, 28, 0.94), rgba(12, 10, 15, 0.96));
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  border-radius: 8px;
+  color: #faf6ee;
+  font-family: var(--display); font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(251, 191, 36, 0.16);
+}
+body[data-game="framed"] .pr-code-pill {
+  background: rgba(12, 10, 15, 0.94);
+  border: 1px solid rgba(245, 158, 11, 0.30);
+  border-radius: 8px;
+  color: #fbbf24;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.44);
+}
+body[data-game="framed"] .pr-code-pill:hover {
+  background: rgba(22, 19, 28, 0.96);
+  border-color: rgba(251, 191, 36, 0.66);
+  color: #fde68a;
+}
+body[data-game="framed"] .pr-chip {
+  background: rgba(17, 15, 21, 0.90);
+  border: 1px solid rgba(255, 246, 232, 0.11);
+  border-radius: 8px;
+  color: #ede8df;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 246, 232, 0.05);
+}
+body[data-game="framed"] .pr-chip:hover {
+  background: rgba(24, 21, 30, 0.96);
+  border-color: rgba(245, 158, 11, 0.46);
+  color: #faf6ee;
+}
+body[data-game="framed"] .pr-unread-dot {
+  background: #e11d48;
+  box-shadow: 0 0 10px rgba(225, 29, 72, 0.78);
+}
+body[data-game="framed"] .pr-chat-pill.has-unread {
+  border-color: rgba(225, 29, 72, 0.78) !important;
+  box-shadow: 0 0 16px rgba(220, 38, 38, 0.36);
+}
+body[data-game="framed"] .pr-floating-dock {
+  left: 14px; bottom: 14px; gap: 7px;
+}
+body[data-game="framed"] .p-dock,
+body[data-game="framed"] .pr-floating-crew,
+body[data-game="framed"] .pr-quick-react-btn {
+  background: rgba(12, 10, 15, 0.92);
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  color: #faf6ee;
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 246, 232, 0.06);
+}
+body[data-game="framed"] .pr-floating-crew {
+  padding: 5px 10px 5px 7px; font-size: 11px;
+}
+body[data-game="framed"] .pr-quick-react-btn {
+  width: 34px; height: 34px; font-size: 14px; color: #fbbf24;
+}
+body[data-game="framed"] .pr-floating-crew:hover,
+body[data-game="framed"] .pr-quick-react-btn:hover {
+  background: rgba(21, 18, 27, 0.96);
+  border-color: rgba(251, 191, 36, 0.54);
+}
+body[data-game="framed"] .pr-quick-react-pop {
+  background: rgba(12, 10, 15, 0.96);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.70);
+}
+body[data-game="framed"] .p-card {
+  background: linear-gradient(180deg, rgba(20, 18, 25, 0.92) 0%, rgba(12, 10, 16, 0.96) 100%);
+  border: 1px solid rgba(255, 246, 232, 0.11);
+  border-radius: 12px;
+  color: #faf6ee;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 246, 232, 0.06);
+}
+body[data-game="framed"] .p-card-glow {
+  border-color: rgba(245, 158, 11, 0.34);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.66), 0 0 32px rgba(245, 158, 11, 0.09);
+}
+body[data-game="framed"] .p-h1,
+body[data-game="framed"] .p-h2 {
+  color: #faf6ee; letter-spacing: -0.015em;
+}
+body[data-game="framed"] .p-sub { color: #9e98a6; }
+body[data-game="framed"] .p-label { color: #9e98a6; letter-spacing: 0.12em; }
+body[data-game="framed"] .p-btn {
+  border-radius: 9px; font-weight: 700; letter-spacing: 0.01em;
+}
+body[data-game="framed"] .p-btn-primary {
+  background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+  color: #0b0906;
+  border: 1px solid rgba(254, 243, 199, 0.36);
+  box-shadow: 0 3px 0 #78350f, 0 10px 24px rgba(245, 158, 11, 0.28), inset 0 1px 0 rgba(255, 251, 235, 0.44);
+  text-shadow: none;
+}
+body[data-game="framed"] .p-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  border-color: rgba(254, 243, 199, 0.58);
+  box-shadow: 0 4px 0 #78350f, 0 12px 28px rgba(251, 191, 36, 0.36), inset 0 1px 0 rgba(255, 251, 235, 0.54);
+}
+body[data-game="framed"] .p-btn-red {
+  background: linear-gradient(180deg, #e11d48 0%, #b91c1c 100%);
+  color: #faf6ee;
+  border: 1px solid rgba(255, 246, 232, 0.18);
+  box-shadow: 0 3px 0 #7f1d1d, 0 10px 22px rgba(220, 38, 38, 0.30);
+}
+body[data-game="framed"] .p-btn-ghost,
+body[data-game="framed"] .p-btn-sec {
+  background: rgba(255, 246, 232, 0.045);
+  border: 1px solid rgba(255, 246, 232, 0.11);
+  color: #ede8df;
+}
+body[data-game="framed"] .p-btn-ghost:hover:not(:disabled),
+body[data-game="framed"] .p-btn-sec:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.44);
+  color: #faf6ee;
+}
+body[data-game="framed"] .p-badge,
+body[data-game="framed"] .p-pill {
+  background: rgba(255, 246, 232, 0.055);
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  color: #f4eee4;
+}
+body[data-game="framed"] .p-timer {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fde68a;
+}
+body[data-game="framed"] .p-timer.warn {
+  background: rgba(251, 191, 36, 0.18);
+  border-color: #fbbf24;
+  color: #fef3c7;
+}
+body[data-game="framed"] .p-timer.danger {
+  background: rgba(220, 38, 38, 0.22);
+  border-color: #e11d48;
+  color: #fecdd3;
+}
+body[data-game="framed"] .p-input {
+  background: rgba(8, 7, 10, 0.90);
+  border: 1px solid rgba(255, 246, 232, 0.13);
+  border-radius: 9px;
+  color: #faf6ee;
+}
+body[data-game="framed"] .p-input::placeholder { color: #756f7e; }
+body[data-game="framed"] .p-input:focus {
+  border-color: rgba(245, 158, 11, 0.65);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
+}
+body[data-game="framed"] .p-seg button {
+  background: rgba(255, 246, 232, 0.04);
+  border: 1px solid rgba(255, 246, 232, 0.11);
+  border-radius: 8px;
+  color: #cbc4d3;
+}
+body[data-game="framed"] .p-seg button.active {
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  color: #0b0906;
+  border-color: transparent;
+}
+body[data-game="framed"] .p-rules-drawer {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 246, 232, 0.11);
+  background: rgba(14, 12, 18, 0.86);
+}
+body[data-game="framed"] .p-invite-strip {
+  background: rgba(14, 12, 18, 0.92);
+  border: 1px solid rgba(245, 158, 11, 0.24);
+  border-radius: 10px;
+}
+body[data-game="framed"] .p-invite-dot {
+  background: #dc2626;
+  box-shadow: 0 0 9px rgba(220, 38, 38, 0.76);
+}
+body[data-game="framed"] .p-invite-code { color: #fbbf24; }
+body[data-game="framed"] .pr-drawer {
+  background: linear-gradient(180deg, #131018 0%, #09070c 100%);
+  border-left: 1px solid rgba(245, 158, 11, 0.24);
+  box-shadow: -20px 0 54px rgba(0, 0, 0, 0.72);
+}
+body[data-game="framed"] .pr-drawer-head { border-bottom-color: rgba(255, 246, 232, 0.09); }
+body[data-game="framed"] .pr-drawer-live { color: #e11d48; }
+body[data-game="framed"] .pr-roster-item {
+  background: rgba(255, 246, 232, 0.035);
+  border-color: rgba(255, 246, 232, 0.09);
+}
+body[data-game="framed"] .pr-roster-item.me {
+  background: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.38);
+}
+body[data-game="framed"] .pr-chat-log {
+  background: rgba(8, 7, 10, 0.88);
+  border: 1px solid rgba(255, 246, 232, 0.09);
+  border-radius: 10px;
+}
+body[data-game="framed"] .pr-msg { background: rgba(255, 246, 232, 0.04); }
+body[data-game="framed"] .pr-msg.system {
+  background: rgba(245, 158, 11, 0.10);
+  border-left-color: #f59e0b;
+  color: #f7ebd4;
+}
+body[data-game="framed"] .pr-msg.guess_ok {
+  background: rgba(52, 211, 153, 0.14);
+  border-left-color: #34d399;
+  color: #d1fae5;
+}
+body[data-game="framed"] .pr-msg.guess_close {
+  background: rgba(251, 191, 36, 0.15);
+  border-left-color: #fbbf24;
+  color: #fef3c7;
+}
+body[data-game="framed"] .pr-react-btn {
+  background: rgba(255, 246, 232, 0.04);
+  border-color: rgba(255, 246, 232, 0.10);
+}
+body[data-game="framed"] .pr-react-btn:hover {
+  border-color: rgba(245, 158, 11, 0.50);
+  background: rgba(245, 158, 11, 0.11);
+}
+body[data-game="framed"] .pr-modal {
+  background: linear-gradient(180deg, #16131c 0%, #0b090e 100%);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.76);
+}
+body[data-game="framed"] .pr-av-pick.active {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+}
+body[data-game="framed"] .pr-toast {
+  background: rgba(12, 10, 15, 0.96);
+  border: 1px solid rgba(245, 158, 11, 0.44);
+  color: #faf6ee;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.66);
 }
 `,
   },

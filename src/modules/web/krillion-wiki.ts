@@ -1,3 +1,12 @@
+import {
+  collapseRepeatedChars,
+  deLeet,
+  flipKeyboardLayout,
+  isFuzzyTextClose,
+  resolveMusicEntitiesYandex,
+  transliterateLatToRu,
+  transliterateRuToLat,
+} from './games/smart-search.js';
 import { KRILLION_PROMPTS_BY_ID } from './krillion-data.js';
 import { matchesPromptConstraint } from './krillion-procedural.js';
 
@@ -23,9 +32,10 @@ export interface WikiCategoryRule {
   readonly enSearchHint?: string;
 }
 
-const WIKI_TIMEOUT_MS = 1500;
+const WIKI_TIMEOUT_MS = 2000;
 const WIKI_CACHE_TTL_MS = 24 * 60 * 60_000;
 const WIKI_CACHE_MAX_ENTRIES = 2000;
+const MUSIC_WIKI_RULE_IDS = new Set(['rapper-artist', 'rock-band', 'composer']);
 
 interface CacheEntry {
   readonly value: WikiVerificationResult | null;
@@ -770,8 +780,7 @@ function isDisambiguation(title: string, snippet: string): boolean {
   );
 }
 
-/** Проверяет, что заголовок статьи действительно соответствует вводу игрока. */
-function isTitleSimilar(rawInput: string, wikiTitle: string, rule: WikiCategoryRule): boolean {
+function isSingleInputSimilarToTitle(rawInput: string, wikiTitle: string, rule: WikiCategoryRule): boolean {
   const userNorm = normalizeWikiText(rawInput);
   const baseTitle = cleanWikiTitle(wikiTitle);
   const baseNorm = normalizeWikiText(baseTitle);
@@ -780,18 +789,38 @@ function isTitleSimilar(rawInput: string, wikiTitle: string, rule: WikiCategoryR
   if (!userNorm || !baseNorm) return false;
   if (baseNorm === userNorm || fullNorm === userNorm) return true;
 
-  const userCompact = userNorm.replace(/\s+/g, '');
-  const baseCompact = baseNorm.replace(/\s+/g, '');
+  // De-leet & mixed lookalikes (e.g. "madkid" == "Madk1d", "максим" == "МакSим", "toxis" == "Toxi$")
+  const userDeLeet = normalizeWikiText(deLeet(rawInput));
+  const baseDeLeet = normalizeWikiText(deLeet(baseTitle));
+  if (userDeLeet && baseDeLeet && userDeLeet === baseDeLeet) return true;
+
+  const userCompact = userDeLeet.replace(/\s+/g, '');
+  const baseCompact = baseDeLeet.replace(/\s+/g, '');
   if (userCompact.length >= 3 && baseCompact === userCompact) return true;
+
+  // Collapsed repeats + cross-script translit (e.g. "shrek" == "шрек", "naruto" == "наруто", "oxxxymiron" == "оксимирон")
+  if (userCompact.length >= 3) {
+    const userCol = collapseRepeatedChars(userCompact);
+    const baseCol = collapseRepeatedChars(baseCompact);
+    if (userCol === baseCol) return true;
+
+    const userLat = collapseRepeatedChars(transliterateRuToLat(userCol));
+    const baseLat = collapseRepeatedChars(transliterateRuToLat(baseCol));
+    if (userLat.length >= 3 && userLat === baseLat) return true;
+
+    const userRu = collapseRepeatedChars(transliterateLatToRu(userCol).replace(/ё/g, 'е'));
+    const baseRu = collapseRepeatedChars(transliterateLatToRu(baseCol).replace(/ё/g, 'е'));
+    if (userRu.length >= 3 && userRu === baseRu) return true;
+  }
 
   // Short 2-3 char queries (e.g., "Иж" -> "Иж (автомобили)" or "ИжАвто", "ЗИЛ", "Ока")
   if (userNorm.length <= 3) {
-    if (baseNorm === userNorm) return true;
-    const baseTokens = baseNorm.split(' ');
-    if (baseTokens.includes(userNorm)) return true;
+    if (baseNorm === userNorm || baseDeLeet === userDeLeet) return true;
+    const baseTokens = baseDeLeet.split(' ');
+    if (baseTokens.includes(userDeLeet)) return true;
     // Allow prefix compound like "Иж" -> "ИжАвто" if the rest is a domain keyword
-    if (baseNorm.startsWith(userNorm) && baseNorm.length <= userNorm.length + 6) {
-      const rest = baseNorm.slice(userNorm.length);
+    if (baseDeLeet.startsWith(userDeLeet) && baseDeLeet.length <= userDeLeet.length + 6) {
+      const rest = baseDeLeet.slice(userDeLeet.length);
       if (rule.keywords.some((kw) => rest.includes(kw.slice(0, 4)) || kw.includes(rest))) {
         return true;
       }
@@ -799,12 +828,22 @@ function isTitleSimilar(rawInput: string, wikiTitle: string, rule: WikiCategoryR
     return false;
   }
 
+  // Phonetic / cross-script fuzzy match for 4+ char names (e.g. "skriptonit" <-> "Скриптонит", "мэдкид" <-> "Madk1d")
+  if (isFuzzyTextClose(rawInput, baseTitle)) {
+    return true;
+  }
+
   // Word-set match handles Russian Wiki biography format "Пушкин, Александр Сергеевич" vs "Александр Пушкин"
-  const userWords = userNorm.split(' ').filter((w) => w.length >= 2);
-  const titleWords = baseNorm.split(' ').filter((w) => w.length >= 2);
+  const userWords = userDeLeet.split(' ').filter((w) => w.length >= 2);
+  const titleWords = baseDeLeet.split(' ').filter((w) => w.length >= 2);
   if (userWords.length > 0 && titleWords.length > 0) {
     const allUserWordsInTitle = userWords.every((uw) =>
-      titleWords.some((tw) => tw === uw || (uw.length >= 4 && wikiLevenshtein(uw, tw, 1) <= 1)),
+      titleWords.some(
+        (tw) =>
+          tw === uw ||
+          (uw.length >= 4 && wikiLevenshtein(uw, tw, 1) <= 1) ||
+          (uw.length >= 4 && isFuzzyTextClose(uw, tw)),
+      ),
     );
     if (allUserWordsInTitle) {
       // Prevent single generic word matching a massive unrelated title
@@ -813,19 +852,33 @@ function isTitleSimilar(rawInput: string, wikiTitle: string, rule: WikiCategoryR
   }
 
   // Prefix/substring match for longer queries
-  if (userNorm.length >= 4 && (baseNorm.startsWith(userNorm) || baseNorm.endsWith(' ' + userNorm))) {
+  if (userDeLeet.length >= 4 && (baseDeLeet.startsWith(userDeLeet) || baseDeLeet.endsWith(' ' + userDeLeet))) {
     return true;
   }
-  if (userNorm.length >= 5 && baseNorm.includes(userNorm) && userNorm.length >= baseNorm.length * 0.45) {
+  if (userDeLeet.length >= 5 && baseDeLeet.includes(userDeLeet) && userDeLeet.length >= baseDeLeet.length * 0.45) {
     return true;
   }
 
   // Typo tolerance on full title
-  const maxDist = userNorm.length >= 8 ? 2 : 1;
-  if (wikiLevenshtein(userNorm, baseNorm, maxDist) <= maxDist) {
+  const maxDist = userDeLeet.length >= 8 ? 2 : 1;
+  if (wikiLevenshtein(userDeLeet, baseDeLeet, maxDist) <= maxDist) {
     return true;
   }
 
+  return false;
+}
+
+/** Проверяет, что заголовок статьи действительно соответствует вводу игрока (с учётом de-leet, транслита и доп. вариантов). */
+function isTitleSimilar(
+  rawInput: string,
+  wikiTitle: string,
+  rule: WikiCategoryRule,
+  extraAcceptedInputs: readonly string[] = [],
+): boolean {
+  if (isSingleInputSimilarToTitle(rawInput, wikiTitle, rule)) return true;
+  for (const alt of extraAcceptedInputs) {
+    if (alt && isSingleInputSimilarToTitle(alt, wikiTitle, rule)) return true;
+  }
   return false;
 }
 
@@ -879,6 +932,7 @@ function matchHitsAgainstRule(
   rawInput: string,
   hits: readonly WikiSearchHit[],
   rule: WikiCategoryRule,
+  extraAcceptedInputs: readonly string[] = [],
 ): { match: WikiVerificationResult | null; sawDisambiguation: boolean } {
   let sawDisambiguation = false;
 
@@ -888,7 +942,7 @@ function matchHitsAgainstRule(
       continue;
     }
 
-    if (!isTitleSimilar(rawInput, hit.title, rule)) continue;
+    if (!isTitleSimilar(rawInput, hit.title, rule, extraAcceptedInputs)) continue;
 
     const haystack = `${hit.title} ${hit.snippet}`.toLowerCase().replace(/ё/g, 'е');
     const titleLower = hit.title.toLowerCase().replace(/ё/g, 'е');
@@ -954,18 +1008,21 @@ function writeCache(key: string, value: WikiVerificationResult | null): void {
 }
 
 /**
- * Живая умная проверка редкого ответа через Википедию (RU + опционально EN fallback).
- * Строгий таймаут 1500 мс на запрос, никогда не бросает исключений, кеширует результаты на 24ч.
+ * Живая умная проверка редкого ответа через Википедию (RU + EN fallback + фикс раскладки + de-leet/транслит + резолвер артистов).
+ * Строгий таймаут 2000 мс на запрос, никогда не бросает исключений, кеширует результаты на 24ч.
  */
 export async function verifyAnswerWithWikipedia(
   promptId: string,
   rawInput: string,
 ): Promise<WikiVerificationResult | null> {
   const cleaned = rawInput.replace(/\s+/g, ' ').trim();
-  if (isGibberishInput(cleaned)) return null;
+  const flipped = flipKeyboardLayout(cleaned);
+  const effectiveInput = flipped ?? cleaned;
+
+  if (isGibberishInput(effectiveInput)) return null;
 
   const prompt = KRILLION_PROMPTS_BY_ID.get(promptId);
-  if (prompt?.constraint && !matchesPromptConstraint(cleaned, prompt.constraint).ok) {
+  if (prompt?.constraint && !matchesPromptConstraint(effectiveInput, prompt.constraint).ok) {
     return null;
   }
 
@@ -981,45 +1038,109 @@ export async function verifyAnswerWithWikipedia(
   };
 
   const ruleKey = prompt?.baseId ?? promptId;
-  const normKey = `${ruleKey}::${normalizeWikiText(cleaned)}`;
+  const normKey = `${ruleKey}::${normalizeWikiText(effectiveInput)}`;
   const cached = readCache(normKey);
   if (cached !== undefined) return finalize(cached);
 
-  // 1. Первый запрос в RU Википедию по точному вводу игрока
-  const primaryRes = await fetchWikiSearch('ru', cleaned, 3);
+  const extraAlts = flipped && flipped !== cleaned ? [cleaned] : [];
+
+  // 1. Первый запрос в RU Википедию по вводу игрока (или исправленной раскладке)
+  const primaryRes = await fetchWikiSearch('ru', effectiveInput, 3);
   if (!primaryRes.ok) return null; // Оффлайн или таймаут — не кешируем сбой и не блокируем раунд
 
-  const firstCheck = matchHitsAgainstRule(cleaned, primaryRes.hits, rule);
+  const firstCheck = matchHitsAgainstRule(effectiveInput, primaryRes.hits, rule, extraAlts);
   if (firstCheck.match) {
     writeCache(normKey, firstCheck.match);
     return finalize(firstCheck.match);
   }
 
   // 2. Повторный запрос с контекстной подсказкой (решает многозначность вроде «Иж» -> «Иж (автомобили)»)
-  const hintQuery = `${cleaned} ${rule.searchHint}`.trim();
+  const hintQuery = `${effectiveInput} ${rule.searchHint}`.trim();
   if (firstCheck.sawDisambiguation || primaryRes.hits.length > 0 || rule.searchHint) {
     const contextRes = await fetchWikiSearch('ru', hintQuery, 3);
     if (!contextRes.ok) return null;
-    const secondCheck = matchHitsAgainstRule(cleaned, contextRes.hits, rule);
+    const secondCheck = matchHitsAgainstRule(effectiveInput, contextRes.hits, rule, extraAlts);
     if (secondCheck.match) {
       writeCache(normKey, secondCheck.match);
       return finalize(secondCheck.match);
     }
   }
 
-  // 3. Опциональный fallback в EN Википедию (для латиницы / гейминга / IT / брендов)
-  const hasLatin = /[a-z]/i.test(cleaned);
-  if (rule.allowEnFallback && hasLatin) {
-    const enQuery = rule.enSearchHint ? `${cleaned} ${rule.enSearchHint}` : cleaned;
+  // 3. Fallback в EN Википедию (плавно работает для любых латинских вводов + транслита, если allowEnFallback)
+  const hasLatin = /[a-z]/i.test(effectiveInput);
+  const hasCyrillic = /[а-яё]/i.test(effectiveInput);
+  if (hasLatin) {
+    const enQuery = rule.enSearchHint ? `${effectiveInput} ${rule.enSearchHint}` : effectiveInput;
     const enRes = await fetchWikiSearch('en', enQuery, 3);
     if (!enRes.ok) return null;
-    const enCheck = matchHitsAgainstRule(cleaned, enRes.hits, rule);
+    const enCheck = matchHitsAgainstRule(effectiveInput, enRes.hits, rule, extraAlts);
     if (enCheck.match) {
       writeCache(normKey, enCheck.match);
       return finalize(enCheck.match);
+    }
+    // Also try transliterated Cyrillic on RU Wikipedia (e.g. "skriptonit" -> "скриптонит", "shrek" -> "шрек")
+    if (!hasCyrillic) {
+      const ruTranslit = transliterateLatToRu(deLeet(effectiveInput));
+      if (ruTranslit && ruTranslit.length >= 3) {
+        const ruTranslitRes = await fetchWikiSearch('ru', `${ruTranslit} ${rule.searchHint}`.trim(), 3);
+        if (ruTranslitRes.ok) {
+          const translitCheck = matchHitsAgainstRule(effectiveInput, ruTranslitRes.hits, rule, [
+            ...extraAlts,
+            ruTranslit,
+          ]);
+          if (translitCheck.match) {
+            writeCache(normKey, translitCheck.match);
+            return finalize(translitCheck.match);
+          }
+        }
+      }
+    }
+  } else if (hasCyrillic && rule.allowEnFallback && effectiveInput.split(' ').length <= 3) {
+    const latTranslit = transliterateRuToLat(deLeet(effectiveInput));
+    if (latTranslit && latTranslit.length >= 3) {
+      const enQuery = rule.enSearchHint ? `${latTranslit} ${rule.enSearchHint}` : latTranslit;
+      const enRes = await fetchWikiSearch('en', enQuery, 3);
+      if (enRes.ok) {
+        const enCheck = matchHitsAgainstRule(effectiveInput, enRes.hits, rule, [...extraAlts, latTranslit]);
+        if (enCheck.match) {
+          writeCache(normKey, enCheck.match);
+          return finalize(enCheck.match);
+        }
+      }
+    }
+  }
+
+  // 4. Музыкальный фолбэк: резолвит leet-speak и ру-написания артистов (`madkid`/`мэдкид` -> `madk1d`, `toxis` -> `Toxi$`)
+  const isMusicRule = MUSIC_WIKI_RULE_IDS.has(ruleKey) || prompt?.category === 'Музыка';
+  if (isMusicRule) {
+    const ym = await resolveMusicEntitiesYandex(effectiveInput, { timeoutMs: 1800, fetchArtistTracks: false });
+    const canonicalArtist = ym.topArtistName?.trim();
+    if (canonicalArtist && canonicalArtist.toLowerCase() !== effectiveInput.toLowerCase()) {
+      const ymRuRes = await fetchWikiSearch('ru', canonicalArtist, 3);
+      if (ymRuRes.ok) {
+        const ymCheck = matchHitsAgainstRule(effectiveInput, ymRuRes.hits, rule, [...extraAlts, canonicalArtist]);
+        if (ymCheck.match) {
+          writeCache(normKey, ymCheck.match);
+          return finalize(ymCheck.match);
+        }
+      }
+      if (/[a-z]/i.test(canonicalArtist)) {
+        const ymEnQuery = rule.enSearchHint ? `${canonicalArtist} ${rule.enSearchHint}` : canonicalArtist;
+        const ymEnRes = await fetchWikiSearch('en', ymEnQuery, 3);
+        if (ymEnRes.ok) {
+          const ymEnCheck = matchHitsAgainstRule(effectiveInput, ymEnRes.hits, rule, [...extraAlts, canonicalArtist]);
+          if (ymEnCheck.match) {
+            writeCache(normKey, ymEnCheck.match);
+            return finalize(ymEnCheck.match);
+          }
+        }
+      }
     }
   }
 
   writeCache(normKey, null);
   return null;
 }
+
+/** Алиас для обратной и внешней совместимости. */
+export const verifyWithWikipedia = verifyAnswerWithWikipedia;

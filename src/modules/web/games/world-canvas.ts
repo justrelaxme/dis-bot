@@ -1,5 +1,5 @@
 /**
- * Живой 60 FPS иллюстрированный фоновый мир для всех 25 игровых комнат хаба `/games`.
+ * Живой 60 FPS иллюстрированный фоновый мир для всех 27 игровых комнат хаба `/games`.
  * Подключается к `<canvas id="prWorldCanvas"></canvas>` и выбирает сцену по `body[data-game]`.
  * Чистый ES2020 IIFE без зависимостей; поддерживает DPR <= 2, resize, pause при `document.hidden`
  * и статичный рендер при `prefers-reduced-motion: reduce`.
@@ -3523,6 +3523,239 @@ export const WORLD_CANVAS_SCRIPT: string = String.raw`(function () {
     };
   }
 
+  /* ── 27. FRAMED — 35mm IMAX Projection Booth & Filmstrip Theater ── */
+  function createFramedScene() {
+    var rng = createRng(2709);
+
+    // Tiny golden & warm-ivory auditorium dust motes drifting across the theater
+    var motes = [];
+    for (var mi = 0; mi < 68; mi++) {
+      var toneRoll = rng();
+      motes.push({
+        x: rng(),
+        y: rng(),
+        r: 0.55 + rng() * 1.25,
+        vx: (rng() - 0.5) * 0.0055,
+        vy: 0.0032 + rng() * 0.0075,
+        swayAmp: 4 + rng() * 10,
+        swaySpd: 0.32 + rng() * 0.42,
+        phase: rng() * TAU,
+        twinkleSpd: 0.9 + rng() * 1.4,
+        tone: toneRoll < 0.62 ? 0 : toneRoll < 0.88 ? 1 : 2,
+      });
+    }
+
+    var coneScales = [1.0, 0.78, 0.58, 0.40, 0.23];
+    var coneAlphas = [0.015, 0.018, 0.021, 0.023, 0.019];
+
+    function drawSprocketRail(x, railW, H, crawlOffset, isRight) {
+      var holePitch = 26;
+      var holeW = clamp(railW * 0.44, 7, 13);
+      var holeH = 12;
+      var holeX = x + (railW - holeW) * 0.5;
+      var startY = (crawlOffset % holePitch) - holePitch;
+
+      ctx.save();
+      // Ultra-subtle translucent filmstock margin rail
+      ctx.fillStyle = 'rgba(255, 246, 232, 0.016)';
+      ctx.fillRect(x, 0, railW, H);
+
+      // Inner hairline sprocket track edge
+      var edgeX = isRight ? x + 0.5 : x + railW - 0.5;
+      ctx.strokeStyle = 'rgba(255, 246, 232, 0.055)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(edgeX, 0);
+      ctx.lineTo(edgeX, H);
+      ctx.stroke();
+
+      // Slow-crawling 35mm Kodak sprocket perforations (low opacity 0.06)
+      ctx.fillStyle = 'rgba(255, 246, 232, 0.048)';
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.060)';
+      ctx.lineWidth = 1;
+      for (var py = startY; py < H + holePitch; py += holePitch) {
+        roundRectPath(ctx, holeX, py, holeW, holeH, 2.5);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Subtle horizontal 35mm frame-gate cadence ticks every 4 perforations
+      var framePitch = holePitch * 4;
+      var fStart = (crawlOffset % framePitch) - framePitch;
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.055)';
+      ctx.beginPath();
+      for (var fy = fStart; fy < H + framePitch; fy += framePitch) {
+        var tickStart = isRight ? x + 1 : x + railW - 6;
+        var tickEnd = isRight ? x + 6 : x + railW - 1;
+        ctx.moveTo(tickStart, fy);
+        ctx.lineTo(tickEnd, fy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    return {
+      draw: function (W, H, t, dt, isStatic) {
+        // 1. Deep projection-booth obsidian & matte cinema velvet backdrop
+        var baseGrad = ctx.createLinearGradient(0, 0, 0, H);
+        baseGrad.addColorStop(0, '#110f15');
+        baseGrad.addColorStop(0.38, '#0a090d');
+        baseGrad.addColorStop(0.76, '#08070a');
+        baseGrad.addColorStop(1, '#050407');
+        ctx.fillStyle = baseGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle warm silver-screen ambient bounce radiating softly from center-top
+        var screenGlow = ctx.createRadialGradient(
+          W * 0.50,
+          H * 0.14,
+          Math.min(W, H) * 0.03,
+          W * 0.50,
+          H * 0.26,
+          Math.max(W, H) * 0.68,
+        );
+        screenGlow.addColorStop(0, 'rgba(250, 246, 238, 0.062)');
+        screenGlow.addColorStop(0.34, 'rgba(251, 191, 36, 0.036)');
+        screenGlow.addColorStop(0.70, 'rgba(245, 158, 11, 0.012)');
+        screenGlow.addColorStop(1, 'rgba(8, 7, 10, 0)');
+        ctx.fillStyle = screenGlow;
+        ctx.fillRect(0, 0, W, H);
+
+        // Whisper-soft premiere crimson theater velvet glow near far lower edges
+        var velvetL = ctx.createRadialGradient(W * 0.12, H * 0.96, 8, W * 0.12, H * 0.96, Math.max(W, H) * 0.42);
+        velvetL.addColorStop(0, 'rgba(220, 38, 38, 0.042)');
+        velvetL.addColorStop(0.55, 'rgba(225, 29, 72, 0.015)');
+        velvetL.addColorStop(1, 'rgba(8, 7, 10, 0)');
+        ctx.fillStyle = velvetL;
+        ctx.fillRect(0, H * 0.48, W, H * 0.52);
+
+        var velvetR = ctx.createRadialGradient(W * 0.88, H * 0.96, 8, W * 0.88, H * 0.96, Math.max(W, H) * 0.42);
+        velvetR.addColorStop(0, 'rgba(220, 38, 38, 0.045)');
+        velvetR.addColorStop(0.55, 'rgba(245, 158, 11, 0.016)');
+        velvetR.addColorStop(1, 'rgba(8, 7, 10, 0)');
+        ctx.fillStyle = velvetR;
+        ctx.fillRect(0, H * 0.48, W, H * 0.52);
+
+        // 2. Soft volumetric 35mm film projector beam cone angling subtly down from upper-center
+        var originX = W * 0.50;
+        var originY = -H * 0.05;
+        var beamAngle = isStatic ? -0.052 : (-0.052 + Math.sin(t * 0.17) * 0.022);
+        var beamSpread = clamp(0.24 + (W > 1100 ? 0.03 : 0), 0.22, 0.29);
+        var beamLen = Math.hypot(W * 0.55, H * 1.18);
+        var lampBreath = isStatic
+          ? 0.95
+          : (0.91 + 0.055 * Math.sin(t * 0.85) + 0.035 * Math.sin(t * 2.15 + 0.8));
+
+        // Recessed upper-center projector aperture warm tungsten halo
+        var lensR = clamp(Math.min(W, H) * 0.22, 90, 210);
+        var lensHalo = ctx.createRadialGradient(originX, 0, 2, originX, 0, lensR);
+        lensHalo.addColorStop(0, 'rgba(250, 246, 238,' + (0.19 * lampBreath).toFixed(4) + ')');
+        lensHalo.addColorStop(0.28, 'rgba(251, 191, 36,' + (0.095 * lampBreath).toFixed(4) + ')');
+        lensHalo.addColorStop(0.65, 'rgba(245, 158, 11,' + (0.028 * lampBreath).toFixed(4) + ')');
+        lensHalo.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = lensHalo;
+        ctx.fillRect(0, 0, W, lensR * 1.2);
+
+        // Multi-layer feathered volumetric cone (zero sharp edges)
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.translate(originX, originY);
+        ctx.rotate(beamAngle);
+        for (var ci = 0; ci < coneScales.length; ci++) {
+          var sc = coneScales[ci];
+          var halfTop = 10 + 18 * sc;
+          var halfEnd = Math.tan(beamSpread * sc) * beamLen;
+          var rgb = ci >= 3 ? [250, 242, 224] : [245, 174, 54];
+          var aPeak = coneAlphas[ci] * lampBreath;
+          var cg = ctx.createLinearGradient(0, 0, 0, beamLen);
+          cg.addColorStop(0, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (aPeak * 0.96).toFixed(4) + ')');
+          cg.addColorStop(0.26, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (aPeak * 0.72).toFixed(4) + ')');
+          cg.addColorStop(0.62, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (aPeak * 0.25).toFixed(4) + ')');
+          cg.addColorStop(0.88, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (aPeak * 0.045).toFixed(4) + ')');
+          cg.addColorStop(1, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.moveTo(-halfTop, 0);
+          ctx.lineTo(halfTop, 0);
+          ctx.lineTo(halfEnd, beamLen);
+          ctx.lineTo(-halfEnd, beamLen);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 3. Drifting tiny golden dust motes illuminated inside the volumetric projector beam
+        var sinA = Math.sin(beamAngle);
+        var cosA = Math.cos(beamAngle);
+        var tanSpread = Math.tan(beamSpread * 1.04);
+
+        for (var k = 0; k < motes.length; k++) {
+          var dm = motes[k];
+          if (!isStatic) {
+            dm.x = (dm.x + dm.vx * dt + 1) % 1;
+            dm.y += dm.vy * dt;
+            if (dm.y > 1.03) dm.y = -0.03;
+          }
+          var px = dm.x * W + Math.sin(t * dm.swaySpd + dm.phase) * dm.swayAmp;
+          var py = dm.y * H;
+
+          // Compute optical beam illumination factor along rotated beam axis (-sinA, cosA)
+          var rx = px - originX;
+          var ry = py - originY;
+          var along = rx * (-sinA) + ry * cosA;
+          var perp = Math.abs(rx * cosA + ry * sinA);
+          var coneHalfW = 24 + Math.max(0, along) * tanSpread;
+          var radial = along > 0 ? clamp(1 - perp / Math.max(1, coneHalfW), 0, 1) : 0;
+          var smoothRad = radial * radial * (3 - 2 * radial);
+          var depthFade = clamp(1 - along / (H * 1.18), 0.14, 1);
+          var beamLit = smoothRad * depthFade * lampBreath;
+
+          var twinkle = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(t * dm.twinkleSpd + dm.phase));
+          var alpha = clamp((0.035 + beamLit * 0.54) * twinkle, 0.02, 0.62);
+
+          if (beamLit > 0.36 && dm.r > 1.05) {
+            ctx.fillStyle = 'rgba(251, 191, 36,' + (alpha * 0.24).toFixed(3) + ')';
+            ctx.beginPath();
+            ctx.arc(px, py, dm.r * 2.4, 0, TAU);
+            ctx.fill();
+          }
+
+          if (dm.tone === 0) {
+            ctx.fillStyle = 'rgba(251, 191, 36,' + alpha.toFixed(3) + ')';
+          } else if (dm.tone === 1) {
+            ctx.fillStyle = 'rgba(250, 246, 238,' + (alpha * 0.92).toFixed(3) + ')';
+          } else {
+            ctx.fillStyle = 'rgba(245, 158, 11,' + (alpha * 0.85).toFixed(3) + ')';
+          }
+          ctx.beginPath();
+          ctx.arc(px, py, dm.r, 0, TAU);
+          ctx.fill();
+        }
+
+        // 4. Ultra-subtle vertical 35mm film sprocket rail silhouettes along far left & right margins
+        var railW = W >= 640 ? clamp(W * 0.024, 22, 32) : 15;
+        var crawlY = isStatic ? 10 : (t * 13);
+        drawSprocketRail(0, railW, H, crawlY, false);
+        drawSprocketRail(W - railW, railW, H, crawlY + 13, true);
+
+        // 5. Deep projection-booth vignette framing the center stage
+        var vig = ctx.createRadialGradient(
+          W * 0.5,
+          H * 0.46,
+          Math.min(W, H) * 0.28,
+          W * 0.5,
+          H * 0.5,
+          Math.max(W, H) * 0.78,
+        );
+        vig.addColorStop(0, 'rgba(8, 7, 10, 0)');
+        vig.addColorStop(0.72, 'rgba(8, 7, 10, 0.24)');
+        vig.addColorStop(1, 'rgba(4, 3, 6, 0.68)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, W, H);
+      },
+    };
+  }
+
   /* ── Fallback scene for any unknown game id ── */
   function createFallbackScene() {
     var rng = createRng(999);
@@ -3557,6 +3790,7 @@ export const WORLD_CANVAS_SCRIPT: string = String.raw`(function () {
       case 'dub': return createDubScene();
       case 'music': return createMusicScene();
       case 'karaoke': return createKaraokeScene();
+      case 'framed': return createFramedScene();
       case 'sigame': return createSigameScene();
       case 'quiz': return createQuizScene();
       case 'bluff': return createBluffScene();

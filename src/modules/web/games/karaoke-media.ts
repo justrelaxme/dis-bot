@@ -1,13 +1,26 @@
 import { randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import {
+  deLeet,
+  extractRutubeArtistHints,
+  fetchDeezerTracks,
+  flipKeyboardLayout,
+  isFuzzyTextClose,
+  matchesCensoredText,
+  resolveMusicEntitiesYandex,
+  stripCensorStars,
+  transliterateRuToLat,
+  type DeezerTrackItem,
+  type YandexMusicTrack,
+} from './smart-search.js';
 
 /**
  * Медиа-ядро и WebRTC-сигналинг для «🎤 Караоке-Клуб» (`karaoke`, `/games/karaoke`):
- * 1. Параллельный поиск синхронизированных текстов (LRCLIB.net) + 30с аудио-превью и HD-обложек (iTunes Search API, 0 ключей).
+ * 1. Умный параллельный поиск: Yandex Music (канонические артисты/каталоги, leet-speak, кириллица) + LRCLIB.net (LRC) + iTunes + Deezer (30с превью + HD-обложки).
  * 2. Автоматический резолвер полных треков и студийных минусовок (Rutube API + YouTube InnerTube, 0 ключей, LRU-кэш 30 мин).
  * 3. Парсер LRC-формата `[mm:ss.xx]` / `[mm:ss.xxx]` без наложения строк (`endSec <= next.startSec - 0.02`) и с авто-детекцией припевов (`chorus`) и бриджей (`bridge`).
- * 4. Безопасный SSRF-защищённый прокси iTunes-превью (строго `audio-ssl.itunes.apple.com` и `*.mzstatic.com`) для AudioContext без CORS taint.
+ * 4. Безопасный SSRF-защищённый прокси превью (строго `audio-ssl.itunes.apple.com`, `*.mzstatic.com`, `*.dzcdn.net`) для AudioContext без CORS taint.
  * 5. Ограниченное FIFO-хранилище в RAM (макс. 15 МБ/файл, 30 МБ всего) для пользовательских минусовок `.mp3`/`.wav`/`.ogg`.
  * 6. Лёгкий in-memory WebRTC-сигналинг (SSE + POST) для живого P2P-войса комнаты (< 50 мс).
  */
@@ -432,45 +445,39 @@ interface ItunesSongItem {
   trackTimeMillis?: number;
 }
 
+interface AudioPreviewItem {
+  readonly source: 'itunes' | 'deezer';
+  readonly key: string;
+  readonly id: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  readonly durationSec: number;
+  readonly previewUrl: string;
+  readonly artworkUrl: string;
+}
+
 const searchCache = new Map<string, { ts: number; results: KaraokeTrackCandidate[] }>();
 
-const MIXED_LATIN_TO_CYRILLIC: Record<string, string> = {
-  a: 'а',
-  c: 'с',
-  e: 'е',
-  k: 'к',
-  m: 'м',
-  o: 'о',
-  p: 'р',
-  s: 'с',
-  t: 'т',
-  x: 'х',
-  y: 'у',
-};
+const TITLE_NOISE_BRACKETS_RE =
+  /\s*[\[(](?:feat\.?|ft\.?|prod\.?|remaster(?:ed)?|radio edit|official(?:\s+(?:music\s+)?(?:video|audio|lyric(?:s)?))?|lyric(?:\s+video)?|live|acoustic|deluxe|version|bonus|mono|stereo|explicit|clean)[^\]()]*[\])]/gi;
 
 function normalizeMusicKey(raw: string): string {
-  let s = raw
+  return deLeet(raw)
     .toLowerCase()
     .replace(/ё/g, 'е')
-    .replace(/\s*[\[(](?:feat\.?|ft\.?|remaster(?:ed)?|radio edit|official|live|acoustic|deluxe|version|bonus|mono|stereo)[^\]()]*[\])]/gi, ' ')
+    .replace(TITLE_NOISE_BRACKETS_RE, ' ')
     .replace(/\s+-\s+(?:remaster(?:ed)?|radio edit|live|single version|album version).*$/i, '')
     .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
 
-  // Handle stylized mixed-script names like "МакSим" -> "максим"
-  if (/[а-я]/i.test(s) && /[a-z]/i.test(s)) {
-    s = s
-      .split(' ')
-      .map((word) => {
-        if (/[а-я]/i.test(word) && /[a-z]/i.test(word)) {
-          return word.replace(/[acekmopstxy]/g, (ch) => MIXED_LATIN_TO_CYRILLIC[ch] ?? ch);
-        }
-        return word;
-      })
-      .join(' ');
-  }
-  return s;
+function cleanDisplayTitle(raw: string): string {
+  return raw
+    .replace(/\s*[\[(](?:official\s+(?:music\s+)?(?:video|audio)|lyric\s+video)[^\]()]*[\])]/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function tokenJaccard(a: string, b: string): number {
@@ -495,102 +502,183 @@ function upgradeArtworkUrl(raw: string | undefined): string {
 }
 
 function stripLeadingArtistFromTitle(rawTitle: string, rawArtist: string): string {
-  const title = rawTitle.trim();
+  let title = rawTitle.trim();
   const artist = rawArtist.trim();
   if (!title || !artist) return title;
 
+  const artistNorm = normalizeMusicKey(artist);
+  const artistParts = artist
+    .split(/(?:,|&|\bfeat\.?\b|\bft\.?\b|\bx\b|×)/i)
+    .map((p) => normalizeMusicKey(p))
+    .filter((p) => p.length >= 2);
   const escaped = artist.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const directRe = new RegExp(`^${escaped}\\s*[-\\u2013\\u2014]\\s*(.+)$`, 'i');
-  const directMatch = directRe.exec(title);
-  if (directMatch?.[1]) {
-    const stripped = directMatch[1].trim();
-    if (stripped.length >= 2) return stripped;
+
+  // Loop up to 2 times to also clean doubled prefixes like "madk1d - madk1d - Барыга"
+  for (let pass = 0; pass < 2; pass++) {
+    const directMatch = directRe.exec(title);
+    if (directMatch?.[1]) {
+      const stripped = directMatch[1].trim();
+      if (stripped.length >= 2) {
+        title = stripped;
+        continue;
+      }
+    }
+
+    let strippedThisPass = false;
+    if (artistNorm) {
+      for (let i = 0; i < title.length; i++) {
+        const ch = title[i];
+        if (ch !== '-' && ch !== '\u2013' && ch !== '\u2014') continue;
+        const prefixRaw = title.slice(0, i).trim();
+        if (!prefixRaw) continue;
+        const prefixNorm = normalizeMusicKey(prefixRaw);
+        const prefixParts = prefixRaw
+          .split(/(?:,|&|\bfeat\.?\b|\bft\.?\b|\bx\b|×)/i)
+          .map((p) => normalizeMusicKey(p))
+          .filter((p) => p.length >= 2);
+
+        const exactPrefixMatch =
+          prefixNorm === artistNorm ||
+          (artistNorm.length >= 3 && prefixParts.includes(artistNorm)) ||
+          (artistParts.length > 0 && prefixParts.length > 0 && artistParts.some((ap) => prefixParts.includes(ap)));
+
+        if (exactPrefixMatch) {
+          const stripped = title.slice(i + 1).trim();
+          if (stripped.length >= 2) {
+            title = stripped;
+            strippedThisPass = true;
+            break;
+          }
+        }
+      }
+    }
+    if (!strippedThisPass) break;
   }
 
-  const artistNorm = normalizeMusicKey(artist);
-  if (!artistNorm) return title;
-  for (let i = 0; i < title.length; i++) {
-    const ch = title[i];
-    if (ch !== '-' && ch !== '\u2013' && ch !== '\u2014') continue;
-    const prefixNorm = normalizeMusicKey(title.slice(0, i));
-    if (prefixNorm === artistNorm) {
-      const stripped = title.slice(i + 1).trim();
-      if (stripped.length >= 2) return stripped;
-    }
-  }
-  return title;
+  return cleanDisplayTitle(title) || title;
 }
 
-function scoreNormalizedTitleMatch(a: string, b: string): number {
+function scoreNormalizedTitleMatch(a: string, b: string, rawA?: string, rawB?: string): number {
   if (!a || !b) return 0;
   if (a === b) return 60;
+  if (rawA && rawB && (rawA.includes('*') || rawB.includes('*')) && matchesCensoredText(rawA, rawB)) {
+    return 58;
+  }
   if (a.length >= 4 && (b.includes(a) || a.includes(b))) return 44;
   return Math.round(tokenJaccard(a, b) * 48);
 }
 
-function scoreMatchItunesToLrc(
+function scoreMatchAudioToLrc(
+  lrcRawTitle: string,
   lrcNormTitle: string,
   lrcNormArtist: string,
   lrcDurationSec: number,
-  it: ItunesSongItem,
+  audio: AudioPreviewItem,
 ): number {
-  const itTitle = normalizeMusicKey(it.trackName ?? '');
-  const itArtist = normalizeMusicKey(it.artistName ?? '');
-  if (!itTitle || !itArtist) return 0;
+  const audioTitle = normalizeMusicKey(audio.title);
+  const audioArtist = normalizeMusicKey(audio.artist);
+  if (!audioTitle || !audioArtist) return 0;
 
-  let titleScore = scoreNormalizedTitleMatch(lrcNormTitle, itTitle);
+  let titleScore = scoreNormalizedTitleMatch(lrcNormTitle, audioTitle, lrcRawTitle, audio.title);
   if (
     lrcNormArtist.length >= 2 &&
     lrcNormTitle.startsWith(`${lrcNormArtist} `) &&
     lrcNormTitle.length > lrcNormArtist.length + 2
   ) {
     const strippedLrcTitle = lrcNormTitle.slice(lrcNormArtist.length + 1).trim();
-    titleScore = Math.max(titleScore, scoreNormalizedTitleMatch(strippedLrcTitle, itTitle));
+    titleScore = Math.max(titleScore, scoreNormalizedTitleMatch(strippedLrcTitle, audioTitle));
   }
   if (titleScore < 24) return 0;
 
   let artistScore = 0;
-  if (lrcNormArtist === itArtist) {
+  if (lrcNormArtist === audioArtist) {
     artistScore = 50;
-  } else if (lrcNormArtist.length >= 3 && (itArtist.includes(lrcNormArtist) || lrcNormArtist.includes(itArtist))) {
+  } else if (isFuzzyTextClose(lrcNormArtist, audioArtist)) {
+    artistScore = 44;
+  } else if (lrcNormArtist.length >= 3 && (audioArtist.includes(lrcNormArtist) || lrcNormArtist.includes(audioArtist))) {
     artistScore = 36;
   } else {
-    artistScore = Math.round(tokenJaccard(lrcNormArtist, itArtist) * 42);
+    artistScore = Math.round(tokenJaccard(lrcNormArtist, audioArtist) * 42);
   }
 
   // Reject mismatches where artist does not match unless title is a long exact match
-  if (artistScore < 16 && !(titleScore === 60 && lrcNormTitle.length >= 8)) {
+  if (artistScore < 16 && !(titleScore >= 58 && lrcNormTitle.length >= 8)) {
     return 0;
   }
 
   let durationBonus = 0;
-  if (lrcDurationSec > 0 && typeof it.trackTimeMillis === 'number' && it.trackTimeMillis > 0) {
-    const diff = Math.abs(lrcDurationSec - it.trackTimeMillis / 1000);
+  if (lrcDurationSec > 0 && audio.durationSec > 0) {
+    const diff = Math.abs(lrcDurationSec - audio.durationSec);
     if (diff <= 4) durationBonus = 15;
     else if (diff <= 10) durationBonus = 8;
     else if (diff > 45) durationBonus = -10;
   }
 
-  const previewBonus = it.previewUrl ? 12 : 0;
+  const previewBonus = audio.previewUrl ? 12 : 0;
   return titleScore + artistScore + durationBonus + previewBonus;
 }
 
-function scoreQueryRelevance(queryNorm: string, title: string, artist: string): number {
-  if (!queryNorm) return 0;
+function rawArtistMatchesExact(candidateArtist: string, canonicalArtist: string): boolean {
+  const target = canonicalArtist.trim().toLowerCase();
+  if (!target) return false;
+  const candLower = candidateArtist.trim().toLowerCase();
+  if (candLower === target) return true;
+  const segments = candLower
+    .split(/(?:,|&|\bfeat\.?\b|\bft\.?\b|\bx\b|×|\+)/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return segments.includes(target);
+}
+
+function primaryArtistBucketKey(artist: string, topYandexArtist: string | null): string {
+  if (topYandexArtist && rawArtistMatchesExact(artist, topYandexArtist)) {
+    return topYandexArtist.trim().toLowerCase();
+  }
+  const first = artist
+    .split(/(?:,|&|\bfeat\.?\b|\bft\.?\b|\bx\b|×|\+)/i)[0]
+    ?.trim()
+    .toLowerCase();
+  return first || artist.trim().toLowerCase();
+}
+
+function scoreQueryRelevance(
+  expandedNorms: readonly string[],
+  title: string,
+  artist: string,
+  topYandexArtist: string | null,
+  yandexTrackKeys: ReadonlySet<string>,
+): number {
   const normArtist = normalizeMusicKey(artist);
   const normTitle = normalizeMusicKey(title);
   const combined = `${normArtist} ${normTitle}`.trim();
-  const qTokens = queryNorm.split(' ').filter((w) => w.length >= 2);
-  if (qTokens.length === 0) return 0;
-  let hits = 0;
-  for (const tok of qTokens) {
-    if (combined.includes(tok)) hits++;
+
+  let bestScore = 0;
+  for (const queryNorm of expandedNorms) {
+    if (!queryNorm) continue;
+    const qTokens = queryNorm.split(' ').filter((w) => w.length >= 2);
+    if (qTokens.length === 0) continue;
+    let hits = 0;
+    for (const tok of qTokens) {
+      if (combined.includes(tok)) hits++;
+    }
+    let score = Math.round((hits / qTokens.length) * 30);
+    if (normArtist === queryNorm) score += 28;
+    else if (normArtist.includes(queryNorm) && queryNorm.length >= 3) score += 16;
+    if (score > bestScore) bestScore = score;
   }
-  let score = Math.round((hits / qTokens.length) * 30);
-  // Prioritize tracks actually by the searched artist over another artist's song named after them
-  if (normArtist === queryNorm) score += 28;
-  else if (normArtist.includes(queryNorm) && queryNorm.length >= 3) score += 16;
-  return score;
+
+  // Strong RU-audience relevance boost when matching Yandex Music's #1 resolved artist (e.g. "madk1d" for "madkid"/"мэдкид")
+  if (topYandexArtist) {
+    if (rawArtistMatchesExact(artist, topYandexArtist)) {
+      bestScore += 120;
+    } else if (yandexTrackKeys.has(normTitle) && normTitle.length >= 3) {
+      // Collab track in top artist's Yandex catalog (e.g. "villian - ДИНАСТИЯ" featuring madk1d)
+      bestScore += 95;
+    }
+  }
+
+  return bestScore;
 }
 
 async function fetchJsonTimed(url: string, timeoutMs: number): Promise<unknown> {
@@ -629,9 +717,57 @@ async function fetchItunesSongs(query: string, country: 'RU' | 'US'): Promise<It
   return (raw as { results: ItunesSongItem[] }).results;
 }
 
+function buildExpandedArtistQueries(
+  effectiveQuery: string,
+  canonicalArtists: readonly string[],
+  rutubeHints: readonly string[],
+): string[] {
+  const out: string[] = [];
+  const seenLower = new Set<string>([effectiveQuery.toLowerCase()]);
+
+  const push = (q: string): void => {
+    const trimmed = q.replace(/\s+/g, ' ').trim();
+    if (!trimmed) return;
+    const key = trimmed.toLowerCase();
+    if (seenLower.has(key)) return;
+    seenLower.add(key);
+    out.push(trimmed);
+  };
+
+  const tokens = effectiveQuery.split(/\s+/).filter(Boolean);
+
+  for (const artist of [...canonicalArtists, ...rutubeHints]) {
+    if (out.length >= 2) break;
+    const cleanArtist = artist.trim();
+    if (!cleanArtist) continue;
+
+    // Multi-word query like "madkid династия" -> replace matching prefix token with canonical "madk1d династия"
+    if (tokens.length >= 2) {
+      const firstTok = tokens[0]!;
+      const rest = tokens.slice(1).join(' ');
+      if (isFuzzyTextClose(firstTok, cleanArtist) && firstTok.toLowerCase() !== cleanArtist.toLowerCase()) {
+        push(`${cleanArtist} ${rest}`);
+        if (out.length >= 2) break;
+      }
+      const firstTwo = `${tokens[0]} ${tokens[1]}`;
+      const restTwo = tokens.slice(2).join(' ');
+      if (tokens.length >= 3 && isFuzzyTextClose(firstTwo, cleanArtist) && firstTwo.toLowerCase() !== cleanArtist.toLowerCase()) {
+        push(`${cleanArtist} ${restTwo}`);
+        if (out.length >= 2) break;
+      }
+    }
+
+    push(cleanArtist);
+  }
+
+  return out.slice(0, 2);
+}
+
 /**
- * Ищет караоке-треки параллельно в `LRCLIB.net` (синхронизированные LRC-субтитры) и `iTunes` (30с аудио-превью + HD-обложки),
- * склеивая совпадения по fuzzy-матчингу `artist + trackName`. Приоритизирует треки с LRC + previewUrl.
+ * Умный мульти-источниковый поиск караоке-треков:
+ * - авто-исправляет раскладку (`ьфвлшв` -> `madkid`, `rjhjkm b ien` -> `король и шут`);
+ * - динамически резолвит канонических артистов (включая leet-speak и ру-сленг: `madkid`/`мэдкид` -> `madk1d`, `френдли таг` -> `FRIENDLY THUG 52 NGG`) через Yandex Music + Rutube fallback;
+ * - объединяет синхронизированные тексты (`LRCLIB.net`), 30с аудио-превью (`iTunes` + `Deezer`) и каталог `Yandex Music` с балансировкой разнообразия артистов.
  */
 export async function searchKaraokeTracks(query: string): Promise<KaraokeTrackCandidate[]> {
   const cleanQuery = query.replace(/\s+/g, ' ').trim().slice(0, 100);
@@ -643,53 +779,158 @@ export async function searchKaraokeTracks(query: string): Promise<KaraokeTrackCa
     return cached.results;
   }
 
-  const hasCyrillic = /[а-яё]/i.test(cleanQuery);
+  const flippedQuery = flipKeyboardLayout(cleanQuery);
+  const effectiveQuery = flippedQuery ?? cleanQuery;
+  const hasCyrillic = /[а-яё]/i.test(effectiveQuery);
 
-  // Query LRCLIB + iTunes in parallel
-  const [lrcRes, itunesRuRes, itunesUsRes] = await Promise.allSettled([
-    fetchLrcLibTracks(cleanQuery),
-    fetchItunesSongs(cleanQuery, 'RU'),
-    hasCyrillic ? Promise.resolve([] as ItunesSongItem[]) : fetchItunesSongs(cleanQuery, 'US'),
+  // Round 1: Parallel Yandex Music + LRCLIB + iTunes + Deezer
+  const [ymRes, lrcRes, itunesRuRes, deezerRes, itunesUsRes] = await Promise.allSettled([
+    resolveMusicEntitiesYandex(effectiveQuery),
+    fetchLrcLibTracks(effectiveQuery),
+    fetchItunesSongs(effectiveQuery, 'RU'),
+    fetchDeezerTracks(effectiveQuery, 14),
+    hasCyrillic ? Promise.resolve([] as ItunesSongItem[]) : fetchItunesSongs(effectiveQuery, 'US'),
   ]);
 
-  const lrcRawList: LrcLibItem[] = lrcRes.status === 'fulfilled' ? lrcRes.value : [];
+  const ym =
+    ymRes.status === 'fulfilled'
+      ? ymRes.value
+      : { canonicalArtists: [] as readonly string[], topArtistName: null, tracks: [] as readonly YandexMusicTrack[] };
+
+  const lrcRawList: LrcLibItem[] = lrcRes.status === 'fulfilled' ? [...lrcRes.value] : [];
+  const itunesRawList: ItunesSongItem[] = [
+    ...(itunesRuRes.status === 'fulfilled' ? itunesRuRes.value : []),
+    ...(itunesUsRes.status === 'fulfilled' ? itunesUsRes.value : []),
+  ];
+  const deezerRawList: DeezerTrackItem[] = deezerRes.status === 'fulfilled' ? [...deezerRes.value] : [];
+
+  // Round 2: Dynamic canonical expansion (e.g. "madkid" / "мэдкид" -> "madk1d", "френдли таг" -> "FRIENDLY THUG 52 NGG")
+  let rutubeHints: string[] = [];
+  const hasDistinctYandexArtist = ym.canonicalArtists.some(
+    (a) => a.toLowerCase() !== effectiveQuery.toLowerCase(),
+  );
+  if (!hasDistinctYandexArtist && lrcRawList.length + itunesRawList.length + deezerRawList.length < 5) {
+    rutubeHints = await extractRutubeArtistHints(effectiveQuery);
+  }
+
+  const expandedQueries = buildExpandedArtistQueries(effectiveQuery, ym.canonicalArtists, rutubeHints);
+  if (expandedQueries.length === 0) {
+    const deLeeted = deLeet(effectiveQuery);
+    if (deLeeted.toLowerCase() !== effectiveQuery.toLowerCase()) {
+      expandedQueries.push(deLeeted);
+    } else if (hasCyrillic && lrcRawList.length + itunesRawList.length + deezerRawList.length < 4) {
+      const translit = transliterateRuToLat(effectiveQuery);
+      if (translit && translit.toLowerCase() !== effectiveQuery.toLowerCase()) {
+        expandedQueries.push(translit);
+      }
+    }
+  }
+
+  if (expandedQueries.length > 0) {
+    const round2Tasks = expandedQueries.flatMap((eq) => [
+      fetchLrcLibTracks(eq).then((items) => ({ kind: 'lrc' as const, items })),
+      fetchItunesSongs(eq, 'RU').then((items) => ({ kind: 'itunes' as const, items })),
+      fetchDeezerTracks(eq, 14).then((items) => ({ kind: 'deezer' as const, items })),
+    ]);
+    const round2Res = await Promise.allSettled(round2Tasks);
+    for (const r of round2Res) {
+      if (r.status !== 'fulfilled') continue;
+      if (r.value.kind === 'lrc') lrcRawList.push(...r.value.items);
+      else if (r.value.kind === 'itunes') itunesRawList.push(...r.value.items);
+      else deezerRawList.push(...r.value.items);
+    }
+  }
+
+  // Deduplicate LRCLIB items
   const seenLrcIds = new Set<string>();
   const lrcItems: LrcLibItem[] = [];
   for (const item of lrcRawList) {
-    const key = item.id !== undefined ? `id:${item.id}` : `${item.artistName ?? ''}::${item.trackName ?? item.name ?? ''}`;
+    const key =
+      item.id !== undefined ? `id:${item.id}` : `${item.artistName ?? ''}::${item.trackName ?? item.name ?? ''}`;
     if (seenLrcIds.has(key)) continue;
     seenLrcIds.add(key);
     lrcItems.push(item);
   }
-  const itunesMap = new Map<string, ItunesSongItem>();
-  const addItunesList = (list: ItunesSongItem[]): void => {
-    for (const item of list) {
-      if (!item.trackName || !item.artistName) continue;
-      const key = item.trackId
-        ? `id:${item.trackId}`
-        : `${normalizeMusicKey(item.artistName)}::${normalizeMusicKey(item.trackName)}`;
-      const existing = itunesMap.get(key);
-      if (!existing || (!existing.previewUrl && item.previewUrl)) {
-        itunesMap.set(key, item);
-      }
+
+  // Build unified audio preview pool (iTunes + Deezer)
+  const audioMap = new Map<string, AudioPreviewItem>();
+  const addAudioItem = (item: AudioPreviewItem): void => {
+    const existing = audioMap.get(item.key);
+    if (!existing || (!existing.previewUrl && item.previewUrl)) {
+      audioMap.set(item.key, item);
     }
   };
-  if (itunesRuRes.status === 'fulfilled') addItunesList(itunesRuRes.value);
-  if (itunesUsRes.status === 'fulfilled') addItunesList(itunesUsRes.value);
 
-  const itunesPool = [...itunesMap.values()];
-  const queryNorm = normalizeMusicKey(cleanQuery);
+  for (const it of itunesRawList) {
+    if (!it.trackName || !it.artistName) continue;
+    const key = it.trackId
+      ? `it:${it.trackId}`
+      : `it:${normalizeMusicKey(it.artistName)}::${normalizeMusicKey(it.trackName)}`;
+    addAudioItem({
+      source: 'itunes',
+      key,
+      id: `it-${it.trackId ?? randomBytes(4).toString('hex')}`,
+      title: it.trackName.trim().slice(0, 96),
+      artist: it.artistName.trim().slice(0, 80),
+      album: (it.collectionName ?? '').trim().slice(0, 96),
+      durationSec: it.trackTimeMillis ? Math.round(it.trackTimeMillis / 1000) : 180,
+      previewUrl: (it.previewUrl ?? '').trim(),
+      artworkUrl: upgradeArtworkUrl(it.artworkUrl100 ?? it.artworkUrl60),
+    });
+  }
+
+  for (const dz of deezerRawList) {
+    if (!dz.title || !dz.artist) continue;
+    const key = `dz:${dz.id}`;
+    addAudioItem({
+      source: 'deezer',
+      key,
+      id: `dz-${dz.id}`,
+      title: dz.title.trim().slice(0, 96),
+      artist: dz.artist.trim().slice(0, 80),
+      album: dz.album.trim().slice(0, 96),
+      durationSec: dz.durationSec,
+      previewUrl: dz.previewUrl.trim(),
+      artworkUrl: dz.artworkUrl.trim(),
+    });
+  }
+
+  const audioPool = [...audioMap.values()];
+
+  const expandedNorms: string[] = [];
+  const seenExpandedNorms = new Set<string>();
+  for (const q of [effectiveQuery, ym.topArtistName ?? '', ...expandedQueries]) {
+    const norm = normalizeMusicKey(q);
+    if (norm && !seenExpandedNorms.has(norm)) {
+      seenExpandedNorms.add(norm);
+      expandedNorms.push(norm);
+    }
+  }
+
+  const yandexTrackTitleKeys = new Set<string>();
+  const yandexArtworkByTitle = new Map<string, string>();
+  for (const yt of ym.tracks) {
+    const nt = normalizeMusicKey(yt.title);
+    if (nt) {
+      yandexTrackTitleKeys.add(nt);
+      if (yt.artworkUrl && !yandexArtworkByTitle.has(nt)) {
+        yandexArtworkByTitle.set(nt, yt.artworkUrl);
+      }
+    }
+  }
 
   interface RankedCandidate {
     candidate: KaraokeTrackCandidate;
     rankScore: number;
-    dedupeKey: string;
+    normArtist: string;
+    normTitle: string;
+    primaryArtistKey: string;
   }
 
   const ranked: RankedCandidate[] = [];
-  const usedItunesIds = new Set<number>();
+  const usedAudioKeys = new Set<string>();
 
-  // 1) Process LRCLIB candidates and enrich with best matching iTunes audio preview + HD cover
+  // 1) Process LRCLIB candidates and enrich with best matching iTunes/Deezer audio preview + HD cover
   for (const item of lrcItems) {
     const rawTitle = (item.trackName ?? item.name ?? '').trim();
     const artist = (item.artistName ?? '').trim().slice(0, 80);
@@ -704,28 +945,21 @@ export async function searchKaraokeTracks(query: string): Promise<KaraokeTrackCa
     const normTitle = normalizeMusicKey(title);
     const normArtist = normalizeMusicKey(artist);
 
-    let bestItunes: ItunesSongItem | null = null;
+    let bestAudio: AudioPreviewItem | null = null;
     let bestMatchScore = 0;
-    for (const it of itunesPool) {
-      const s = scoreMatchItunesToLrc(normTitle, normArtist, rawDuration, it);
+    for (const audio of audioPool) {
+      const s = scoreMatchAudioToLrc(title, normTitle, normArtist, rawDuration, audio);
       if (s > bestMatchScore) {
         bestMatchScore = s;
-        bestItunes = it;
+        bestAudio = audio;
       }
     }
 
-    if (bestItunes?.trackId) {
-      usedItunesIds.add(bestItunes.trackId);
+    if (bestAudio) {
+      usedAudioKeys.add(bestAudio.key);
     }
 
-    const durationSec = Math.round(
-      rawDuration > 10
-        ? rawDuration
-        : bestItunes?.trackTimeMillis
-          ? bestItunes.trackTimeMillis / 1000
-          : 180,
-    );
-
+    const durationSec = Math.round(rawDuration > 10 ? rawDuration : (bestAudio?.durationSec ?? 180));
     const parsedSynced = syncedLyrics ? parseLrcLyrics(syncedLyrics, durationSec) : [];
     const hasSynced = parsedSynced.length >= 2;
     const lines = hasSynced
@@ -734,9 +968,9 @@ export async function searchKaraokeTracks(query: string): Promise<KaraokeTrackCa
         ? parsePlainLyricsToLines(plainLyrics, durationSec)
         : [];
 
-    const previewUrl = bestItunes?.previewUrl?.trim() ?? '';
-    const artworkUrl = upgradeArtworkUrl(bestItunes?.artworkUrl100 ?? bestItunes?.artworkUrl60);
-    const album = (item.albumName ?? bestItunes?.collectionName ?? '').trim().slice(0, 96);
+    const previewUrl = bestAudio?.previewUrl ?? '';
+    const artworkUrl = bestAudio?.artworkUrl || yandexArtworkByTitle.get(normTitle) || '';
+    const album = (item.albumName ?? bestAudio?.album ?? '').trim().slice(0, 96);
     const id = item.id !== undefined ? `lrc-${item.id}` : `lrc-${randomBytes(4).toString('hex')}`;
 
     const candidate: KaraokeTrackCandidate = {
@@ -757,62 +991,198 @@ export async function searchKaraokeTracks(query: string): Promise<KaraokeTrackCa
       hasSynced && previewUrl
         ? 1_000
         : hasSynced
-          ? 600
+          ? 640
           : previewUrl && lines.length > 0
-            ? 350
+            ? 420
             : lines.length > 0
-              ? 180
-              : 50;
+              ? 210
+              : 60;
 
     const lineQualityBonus = Math.min(40, lines.length);
-    const relevanceBonus = scoreQueryRelevance(queryNorm, title, artist);
-    const rankScore = tierBonus + bestMatchScore + lineQualityBonus + relevanceBonus;
-    const dedupeKey = `${normArtist}::${normTitle}`;
-
-    ranked.push({ candidate, rankScore, dedupeKey });
-  }
-
-  // 2) Include unmatched iTunes preview tracks as fallback (for songs without LRCLIB hits yet)
-  for (const it of itunesPool) {
-    if (it.trackId && usedItunesIds.has(it.trackId)) continue;
-    const title = (it.trackName ?? '').trim().slice(0, 96);
-    const artist = (it.artistName ?? '').trim().slice(0, 80);
-    const previewUrl = (it.previewUrl ?? '').trim();
-    if (!title || !artist || !previewUrl) continue;
-
-    const normTitle = normalizeMusicKey(title);
-    const normArtist = normalizeMusicKey(artist);
-    const dedupeKey = `${normArtist}::${normTitle}`;
-    const durationSec = it.trackTimeMillis ? Math.round(it.trackTimeMillis / 1000) : 180;
-
-    const candidate: KaraokeTrackCandidate = {
-      id: `it-${it.trackId ?? randomBytes(4).toString('hex')}`,
+    const relevanceBonus = scoreQueryRelevance(
+      expandedNorms,
       title,
       artist,
-      album: (it.collectionName ?? '').trim().slice(0, 96),
-      durationSec: Math.max(15, Math.min(900, durationSec)),
-      previewUrl,
-      artworkUrl: upgradeArtworkUrl(it.artworkUrl100 ?? it.artworkUrl60),
+      ym.topArtistName,
+      yandexTrackTitleKeys,
+    );
+    const rankScore = tierBonus + bestMatchScore + lineQualityBonus + relevanceBonus;
+
+    ranked.push({
+      candidate,
+      rankScore,
+      normArtist,
+      normTitle,
+      primaryArtistKey: primaryArtistBucketKey(artist, ym.topArtistName),
+    });
+  }
+
+  // 2) Include unmatched iTunes & Deezer preview tracks
+  for (const audio of audioPool) {
+    if (usedAudioKeys.has(audio.key)) continue;
+    if (!audio.title || !audio.artist || !audio.previewUrl) continue;
+
+    const title = stripLeadingArtistFromTitle(audio.title, audio.artist).slice(0, 96);
+    const normTitle = normalizeMusicKey(title);
+    const normArtist = normalizeMusicKey(audio.artist);
+
+    const candidate: KaraokeTrackCandidate = {
+      id: audio.id,
+      title,
+      artist: audio.artist,
+      album: audio.album,
+      durationSec: Math.max(15, Math.min(900, audio.durationSec)),
+      previewUrl: audio.previewUrl,
+      artworkUrl: audio.artworkUrl || yandexArtworkByTitle.get(normTitle) || '',
       syncedLyrics: '',
       plainLyrics: '',
       lines: [],
       hasSynced: false,
     };
 
-    const relevanceBonus = scoreQueryRelevance(queryNorm, title, artist);
-    ranked.push({ candidate, rankScore: 220 + relevanceBonus, dedupeKey });
+    const relevanceBonus = scoreQueryRelevance(
+      expandedNorms,
+      title,
+      audio.artist,
+      ym.topArtistName,
+      yandexTrackTitleKeys,
+    );
+    const sourceBonus = audio.source === 'deezer' ? 240 : 225;
+    ranked.push({
+      candidate,
+      rankScore: sourceBonus + relevanceBonus,
+      normArtist,
+      normTitle,
+      primaryArtistKey: primaryArtistBucketKey(audio.artist, ym.topArtistName),
+    });
+  }
+
+  // 3) Include unmatched Yandex Music catalog tracks (Karaoke auto-resolves full track + minus via Rutube on click!)
+  for (let i = 0; i < ym.tracks.length; i++) {
+    const yt = ym.tracks[i]!;
+    const title = stripLeadingArtistFromTitle(yt.title, yt.artist).slice(0, 96);
+    const normTitle = normalizeMusicKey(title);
+    const normArtist = normalizeMusicKey(yt.artist);
+    if (!title || !yt.artist) continue;
+
+    // Also try to enrich this Yandex track with an audioPool match (handles censored titles like "так по***" <-> "так похуй")
+    let matchedAudio: AudioPreviewItem | null = null;
+    let bestAudioScore = 0;
+    for (const audio of audioPool) {
+      const s = scoreMatchAudioToLrc(title, normTitle, normArtist, yt.durationSec, audio);
+      if (s > bestAudioScore) {
+        bestAudioScore = s;
+        matchedAudio = audio;
+      }
+    }
+
+    const displayTitle = matchedAudio && title.includes('*') ? matchedAudio.title : title;
+    const candidate: KaraokeTrackCandidate = {
+      id: `ym-${yt.id}`,
+      title: displayTitle.slice(0, 96),
+      artist: yt.artist,
+      album: yt.album,
+      durationSec: yt.durationSec,
+      previewUrl: matchedAudio?.previewUrl ?? '',
+      artworkUrl: yt.artworkUrl || matchedAudio?.artworkUrl || '',
+      syncedLyrics: '',
+      plainLyrics: '',
+      lines: [],
+      hasSynced: false,
+    };
+
+    const relevanceBonus = scoreQueryRelevance(
+      expandedNorms,
+      displayTitle,
+      yt.artist,
+      ym.topArtistName,
+      yandexTrackTitleKeys,
+    );
+    const catalogOrderBonus = Math.max(0, 20 - i);
+    const baseScore = candidate.previewUrl ? 235 : 165;
+    ranked.push({
+      candidate,
+      rankScore: baseScore + catalogOrderBonus + relevanceBonus,
+      normArtist,
+      normTitle: normalizeMusicKey(displayTitle),
+      primaryArtistKey: primaryArtistBucketKey(yt.artist, ym.topArtistName),
+    });
   }
 
   ranked.sort((a, b) => b.rankScore - a.rankScore);
 
-  // Deduplicate keeping highest-ranked variant per normalized artist+title
-  const seenKeys = new Set<string>();
-  const results: KaraokeTrackCandidate[] = [];
+  // Deduplicate keeping highest-ranked variant per artist+title (including censored & collab overlap)
+  const deduped: RankedCandidate[] = [];
   for (const item of ranked) {
-    if (seenKeys.has(item.dedupeKey)) continue;
-    seenKeys.add(item.dedupeKey);
-    results.push(item.candidate);
-    if (results.length >= 15) break;
+    const isDup = deduped.some((existing) => {
+      const sameTitle =
+        existing.normTitle === item.normTitle ||
+        matchesCensoredText(existing.candidate.title, item.candidate.title);
+      if (!sameTitle) return false;
+
+      if (existing.normArtist === item.normArtist) return true;
+      if (
+        existing.normArtist.length >= 3 &&
+        item.normArtist.length >= 3 &&
+        (existing.normArtist.includes(item.normArtist) || item.normArtist.includes(existing.normArtist))
+      ) {
+        return true;
+      }
+      return isFuzzyTextClose(existing.candidate.artist, item.candidate.artist);
+    });
+    if (isDup) continue;
+    deduped.push(item);
+  }
+
+  // Apply artist diversity cap in top 18 when 2+ distinct matching artists exist
+  // (e.g. typing "madkid" surfaces Russian "madk1d" at the very top while still preserving Japanese "MADKID" in top 10!)
+  const distinctArtistKeys = new Set(deduped.slice(0, 30).map((x) => x.primaryArtistKey));
+  const useDiversityCap = distinctArtistKeys.size >= 2;
+  const MAX_RESULTS = 18;
+  const MAX_PER_ARTIST = 8;
+
+  const results: KaraokeTrackCandidate[] = [];
+  if (!useDiversityCap) {
+    for (const item of deduped.slice(0, MAX_RESULTS)) {
+      results.push(item.candidate);
+    }
+  } else {
+    const perArtistCounts = new Map<string, number>();
+    const deferred: RankedCandidate[] = [];
+
+    for (const item of deduped) {
+      const count = perArtistCounts.get(item.primaryArtistKey) ?? 0;
+      if (count >= MAX_PER_ARTIST) {
+        deferred.push(item);
+        continue;
+      }
+      // Guarantee a 2nd distinct artist gets visibility inside top 10 if top 6 are all from 1 artist
+      if (results.length >= 6 && results.length < 10 && perArtistCounts.size === 1 && count >= 6) {
+        deferred.push(item);
+        continue;
+      }
+      perArtistCounts.set(item.primaryArtistKey, count + 1);
+      results.push(item.candidate);
+      if (results.length >= MAX_RESULTS) break;
+    }
+
+    // Backfill up to MAX_RESULTS respecting MAX_PER_ARTIST first, then any remaining
+    for (const item of deferred) {
+      if (results.length >= MAX_RESULTS) break;
+      const count = perArtistCounts.get(item.primaryArtistKey) ?? 0;
+      if (count >= MAX_PER_ARTIST) continue;
+      perArtistCounts.set(item.primaryArtistKey, count + 1);
+      results.push(item.candidate);
+    }
+    if (results.length < MAX_RESULTS) {
+      const pickedIds = new Set(results.map((r) => r.id));
+      for (const item of deferred) {
+        if (results.length >= MAX_RESULTS) break;
+        if (pickedIds.has(item.candidate.id)) continue;
+        pickedIds.add(item.candidate.id);
+        results.push(item.candidate);
+      }
+    }
   }
 
   // Cache bounded FIFO
@@ -835,6 +1205,11 @@ const MAX_PROXY_CACHE_BYTES = 15 * 1024 * 1024;
 const MAX_PROXY_CACHE_ENTRIES = 20;
 
 const ALLOWED_MZSTATIC_RE = /^(?:[a-z0-9-]+\.)+mzstatic\.com$/;
+const ALLOWED_DEEZER_RE = /^(?:[a-z0-9-]+\.)+dzcdn\.net$/;
+
+function isAllowedPreviewHost(host: string): boolean {
+  return host === 'audio-ssl.itunes.apple.com' || ALLOWED_MZSTATIC_RE.test(host) || ALLOWED_DEEZER_RE.test(host);
+}
 
 interface CachedProxyAudio {
   buf: Buffer;
@@ -880,7 +1255,7 @@ export function isAllowedKaraokePreviewUrl(rawUrl: string): boolean {
     if (parsed.username || parsed.password) return false;
     if (parsed.port && parsed.port !== '443') return false;
     const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
-    return host === 'audio-ssl.itunes.apple.com' || ALLOWED_MZSTATIC_RE.test(host);
+    return isAllowedPreviewHost(host);
   } catch {
     return false;
   }
@@ -894,14 +1269,14 @@ async function assertSafeApplePreviewUrl(rawUrl: string): Promise<URL> {
     throw new Error('Некорректный URL аудио-превью.');
   }
   if (parsed.protocol !== 'https:') {
-    throw new Error('Разрешены только HTTPS-ссылки Apple/iTunes аудио.');
+    throw new Error('Разрешены только HTTPS-ссылки аудио-превью.');
   }
   if (parsed.username || parsed.password || (parsed.port && parsed.port !== '443')) {
     throw new Error('Недопустимые параметры адреса аудио-превью.');
   }
   const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
-  if (host !== 'audio-ssl.itunes.apple.com' && !ALLOWED_MZSTATIC_RE.test(host)) {
-    throw new Error('Прокси разрешён только для доменов audio-ssl.itunes.apple.com и *.mzstatic.com.');
+  if (!isAllowedPreviewHost(host)) {
+    throw new Error('Прокси разрешён только для доменов Apple/iTunes и Deezer (*.mzstatic.com, *.dzcdn.net).');
   }
   if (isIP(host) !== 0) {
     throw new Error('Прямые IP-адреса запрещены.');
@@ -915,7 +1290,7 @@ async function assertSafeApplePreviewUrl(rawUrl: string): Promise<URL> {
 }
 
 /**
- * Безопасно скачивает 30-секундное превью строго с `audio-ssl.itunes.apple.com` / `*.mzstatic.com`,
+ * Безопасно скачивает 30-секундное превью строго с `audio-ssl.itunes.apple.com`, `*.mzstatic.com` и `*.dzcdn.net`,
  * чтобы браузерный `AudioContext` + Mid-Side Vocal Remover работали без CORS-ограничений.
  */
 export async function searchKaraokeAudioProxy(previewUrl: string): Promise<{ buf: Buffer; mime: string }> {
@@ -997,8 +1372,9 @@ export async function searchKaraokeAudioProxy(previewUrl: string): Promise<{ buf
       throw new Error('Пустой аудио-ответ от сервера превью.');
     }
 
-    const rawCt = (response.headers.get('content-type') ?? 'audio/mp4').split(';')[0]?.trim().toLowerCase() ?? '';
-    const mime = rawCt.startsWith('audio/') ? rawCt : 'audio/mp4';
+    const fallbackMime = currentUrl.pathname.toLowerCase().endsWith('.mp3') ? 'audio/mpeg' : 'audio/mp4';
+    const rawCt = (response.headers.get('content-type') ?? fallbackMime).split(';')[0]?.trim().toLowerCase() ?? '';
+    const mime = rawCt.startsWith('audio/') ? rawCt : fallbackMime;
     const buf = Buffer.concat(chunks, total);
 
     // FIFO cache so every player in the room gets instant playback without re-fetching Apple
@@ -1248,14 +1624,39 @@ function extractMusicTokens(norm: string): string[] {
   return long.length > 0 ? long : all;
 }
 
-function countTokenHits(tokens: readonly string[], wordSet: ReadonlySet<string>, normText: string): number {
+function countTokenHits(
+  tokens: readonly string[],
+  wordSet: ReadonlySet<string>,
+  normText: string,
+  censoredPrefixes: readonly string[] = [],
+): number {
   let hits = 0;
   for (const tok of tokens) {
     if (wordSet.has(tok) || (tok.length >= 4 && normText.includes(tok))) {
       hits++;
+    } else if (censoredPrefixes.includes(tok) && tok.length >= 2) {
+      // Censored word like "по***" -> match any candidate word starting with "по" (e.g. "похуй")
+      for (const w of wordSet) {
+        if (w.startsWith(tok) && w.length > tok.length) {
+          hits++;
+          break;
+        }
+      }
     }
   }
   return hits;
+}
+
+function extractCensoredPrefixes(rawTitle: string): string[] {
+  if (!rawTitle.includes('*')) return [];
+  const prefixes: string[] = [];
+  const re = /([\p{L}\p{N}]{2,})\*+/gu;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(rawTitle)) !== null) {
+    const norm = normalizeMusicKey(m[1] ?? '');
+    if (norm.length >= 2) prefixes.push(norm);
+  }
+  return prefixes;
 }
 
 function countFilteredMatches(re: RegExp, rawText: string, queryNorm: string): number {
@@ -1277,6 +1678,7 @@ interface MatchContext {
   queryNorm: string;
   artistTokens: readonly string[];
   titleTokens: readonly string[];
+  censoredTitlePrefixes: readonly string[];
   targetDurationSec: number;
   queryHasMinus: boolean;
 }
@@ -1297,7 +1699,12 @@ function scoreFullMediaCandidate(
   const candTitleWords = new Set(candTitleNorm.split(' ').filter(Boolean));
   const candAuthorWords = new Set(candAuthorNorm.split(' ').filter(Boolean));
 
-  const titleHits = countTokenHits(ctx.titleTokens, candTitleWords, candTitleNorm);
+  const titleHits = countTokenHits(
+    ctx.titleTokens,
+    candTitleWords,
+    candTitleNorm,
+    ctx.censoredTitlePrefixes,
+  );
   if (ctx.titleTokens.length > 0) {
     if (titleHits === 0) return Number.NEGATIVE_INFINITY;
     if (ctx.titleTokens.length >= 2 && titleHits / ctx.titleTokens.length < 0.5) {
@@ -1515,8 +1922,9 @@ export async function resolveFullKaraokeMedia(
   };
 
   const cleanArtist = artist.replace(/\s+/g, ' ').trim().slice(0, 80);
-  const cleanTitle = stripLeadingArtistFromTitle(title.replace(/\s+/g, ' ').trim(), cleanArtist).slice(0, 96);
-  if (!cleanArtist && !cleanTitle) return empty;
+  const rawCleanTitle = stripLeadingArtistFromTitle(title.replace(/\s+/g, ' ').trim(), cleanArtist).slice(0, 96);
+  const searchCleanTitle = stripCensorStars(rawCleanTitle);
+  if (!cleanArtist && !rawCleanTitle) return empty;
 
   const safeTargetDur =
     typeof targetDurationSec === 'number' && Number.isFinite(targetDurationSec) && targetDurationSec > 10
@@ -1524,7 +1932,7 @@ export async function resolveFullKaraokeMedia(
       : 0;
 
   const normArtist = normalizeMusicKey(cleanArtist);
-  const normTitle = normalizeMusicKey(cleanTitle);
+  const normTitle = normalizeMusicKey(searchCleanTitle || rawCleanTitle);
   const cacheKey = `${normArtist}::${normTitle}::${Math.round(safeTargetDur / 5)}`;
 
   const now = Date.now();
@@ -1539,7 +1947,7 @@ export async function resolveFullKaraokeMedia(
     fullMediaCache.delete(cacheKey);
   }
 
-  const baseQuery = `${cleanArtist} ${cleanTitle}`.trim();
+  const baseQuery = `${cleanArtist} ${searchCleanTitle || rawCleanTitle}`.trim();
   const hasCyrillic = /[а-яё]/i.test(baseQuery);
   const minusSuffix = hasCyrillic ? 'минус' : 'karaoke instrumental';
   const minusQuery = `${baseQuery} ${minusSuffix}`.trim();
@@ -1563,6 +1971,7 @@ export async function resolveFullKaraokeMedia(
     queryNorm: `${normArtist} ${normTitle}`.trim(),
     artistTokens: extractMusicTokens(normArtist),
     titleTokens: extractMusicTokens(normTitle),
+    censoredTitlePrefixes: extractCensoredPrefixes(rawCleanTitle),
     targetDurationSec: safeTargetDur,
     queryHasMinus: MINUS_KEYWORD_RE.test(baseQuery),
   };

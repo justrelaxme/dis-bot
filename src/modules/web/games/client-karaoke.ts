@@ -34,7 +34,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       '--kar-ink:#faf6ef;--kar-muted:#a89eb0;--kar-dim:#746a7d;' +
       '--kar-hair:rgba(255,244,228,0.10);--kar-hair-hi:rgba(255,244,228,0.18);--kar-sage:#6ee7b7' +
     '}' +
-    '.kar-wrap{display:flex;flex-direction:column;gap:16px;width:100%;padding-bottom:96px;color:var(--kar-ink,#faf6ef)}' +
+    '.kar-wrap{display:flex;flex-direction:column;gap:16px;width:100%;padding-bottom:48px;color:var(--kar-ink,#faf6ef)}' +
     '.kar-svg{display:inline-block;vertical-align:middle;flex-shrink:0}' +
     '.hidden{display:none!important}' +
 
@@ -83,7 +83,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '.kar-kicker{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--kar-brass,#f0c674)}' +
     '.kar-deck-title{margin:0;font-family:var(--display);font-size:18px;font-weight:700;line-height:1.22;color:var(--kar-ink,#faf6ef);' +
       'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
-    '.kar-deck-artist{font-size:13px;font-weight:500;color:var(--kar-muted,#a89eb0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.kar-deck-artist{font-size:13px;font-weight:500;line-height:1.4;color:var(--kar-muted,#a89eb0);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
     '.kar-deck-meta{font-family:var(--mono);font-size:11px;color:var(--kar-dim,#746a7d);margin-top:3px;line-height:1.45}' +
     '.kar-resolve-line{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--kar-brass,#f0c674);min-height:18px;margin-top:2px}' +
     '.kar-resolve-line.dim{color:var(--kar-dim,#746a7d)}' +
@@ -114,7 +114,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '.kar-stage-cta:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px);' +
       'box-shadow:inset 0 1px 0 rgba(255,240,244,0.46),0 5px 0 #7f0d2a,0 14px 34px rgba(225,29,72,0.42),0 0 22px rgba(240,198,116,0.22)}' +
     '.kar-stage-cta:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,240,244,0.24),0 1px 0 #7f0d2a}' +
-    '.kar-stage-cta:disabled{opacity:0.42;cursor:not-allowed;filter:saturate(0.45)}' +
+    '.kar-stage-cta:disabled{opacity:0.72;cursor:not-allowed;background:linear-gradient(180deg,#8c223e 0%,#6f172f 52%,#541124 100%);border:1px solid rgba(240,198,116,0.46);color:#faf6ef;filter:none;box-shadow:inset 0 1px 0 rgba(255,240,244,0.22),0 3px 0 #3a0b18}' +
     '.kar-wait-note{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:9px;' +
       'background:rgba(240,198,116,0.06);border:1px solid rgba(240,198,116,0.24);' +
       'font-family:var(--mono);font-size:11px;font-weight:600;color:var(--kar-brass,#f0c674);text-align:center}' +
@@ -467,10 +467,40 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   var CHEER_EMOJIS = ['🔥', '👏', '🎤', '⭐', '👑'];
   var NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  var RTC_ICE_SERVERS = [
+  var DEFAULT_RTC_ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
   ];
+  var RTC_ICE_SERVERS = DEFAULT_RTC_ICE_SERVERS.slice();
+  var rtcIcePromise = null;
+
+  function normalizeKaraokeIceServers(raw) {
+    var list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.iceServers) ? raw.iceServers : null);
+    if (!list || !list.length) return null;
+    var valid = list.filter(function (s) {
+      return s && (typeof s.urls === 'string' ? s.urls.length > 0 : (Array.isArray(s.urls) && s.urls.length > 0));
+    });
+    return valid.length ? valid : null;
+  }
+
+  function loadKaraokeIceServers() {
+    if (rtcIcePromise) return rtcIcePromise;
+    var req = fetch('/api/webrtc/ice', { headers: { Accept: 'application/json' } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .catch(function () { return null; });
+    var timeout = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1800); });
+    rtcIcePromise = Promise.race([req, timeout])
+      .then(function (data) {
+        var parsed = normalizeKaraokeIceServers(data);
+        if (parsed) RTC_ICE_SERVERS = parsed;
+        return RTC_ICE_SERVERS;
+      })
+      .catch(function () {
+        return RTC_ICE_SERVERS;
+      });
+    return rtcIcePromise;
+  }
 
   // ── 3. Persistent Client State (Survives SSE & Chat Updates!) ──
   var lastSig = '';
@@ -992,6 +1022,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   var rtc = {
     sse: null,
     sseRoomId: '',
+    sseConnectingRoomId: '',
     micEnabled: false,
     micMuted: false,
     reverbOn: false,
@@ -1425,30 +1456,38 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var meId = me.playerId;
     if (!roomId || !meId || typeof window.EventSource !== 'function') return;
     if (rtc.sse && rtc.sseRoomId === roomId) return;
+    if (rtc.sseConnectingRoomId === roomId) return;
 
-    if (rtc.sse) {
-      try { rtc.sse.close(); } catch (e) {}
-    }
-    rtc.sseRoomId = roomId;
-    var url = '/api/games/karaoke/rooms/' + encodeURIComponent(roomId) + '/rtc-events?peerId=' + encodeURIComponent(meId) +
-      '&name=' + encodeURIComponent(me.name || 'Певец') +
-      '&avatar=' + encodeURIComponent(me.avatar || '🎤') +
-      '&color=' + encodeURIComponent(me.color || '#e11d48');
-    var es = new window.EventSource(url);
-    rtc.sse = es;
+    rtc.sseConnectingRoomId = roomId;
+    loadKaraokeIceServers().then(function () {
+      if (rtc.sseConnectingRoomId !== roomId) return;
+      if (rtc.sse && rtc.sseRoomId === roomId) return;
 
-    var onRaw = function (evName) {
-      return function (e) {
-        try {
-          var parsed = JSON.parse(e.data);
-          handleRtcMessage(parsed, evName);
-        } catch (err) {}
+      if (rtc.sse) {
+        try { rtc.sse.close(); } catch (e) {}
+      }
+      rtc.sseRoomId = roomId;
+      var curMe = API.me();
+      var url = '/api/games/karaoke/rooms/' + encodeURIComponent(roomId) + '/rtc-events?peerId=' + encodeURIComponent(curMe.playerId || meId) +
+        '&name=' + encodeURIComponent(curMe.name || me.name || 'Певец') +
+        '&avatar=' + encodeURIComponent(curMe.avatar || me.avatar || '🎤') +
+        '&color=' + encodeURIComponent(curMe.color || me.color || '#e11d48');
+      var es = new window.EventSource(url);
+      rtc.sse = es;
+
+      var onRaw = function (evName) {
+        return function (e) {
+          try {
+            var parsed = JSON.parse(e.data);
+            handleRtcMessage(parsed, evName);
+          } catch (err) {}
+        };
       };
-    };
 
-    es.onmessage = onRaw('');
-    ['voice_peers', 'voice_signal', 'signal', 'peers', 'peer_joined', 'peer_left', 'offer', 'answer', 'ice', 'mic_state'].forEach(function (evName) {
-      es.addEventListener(evName, onRaw(evName));
+      es.onmessage = onRaw('');
+      ['voice_peers', 'voice_signal', 'signal', 'peers', 'peer_joined', 'peer_left', 'offer', 'answer', 'ice', 'mic_state'].forEach(function (evName) {
+        es.addEventListener(evName, onRaw(evName));
+      });
     });
   }
 

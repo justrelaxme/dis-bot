@@ -16,6 +16,7 @@ import {
 import { DURAK_CLIENT_SCRIPT, UNO_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-cards-uno-durak.js';
 import { BUNKER_CLIENT_SCRIPT, CODENAMES_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-codenames-bunker.js';
 import { DUB_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-dub.js';
+import { FRAMED_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-framed.js';
 import { BOMB_CLIENT_SCRIPT, GARTIC_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-gartic-bomb.js';
 import { KARAOKE_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-karaoke.js';
 import { MAFIA_CLIENT_SCRIPT, SPY_CLIENT_SCRIPT } from '../../../src/modules/web/games/client-mafia-spy.js';
@@ -80,10 +81,11 @@ const ALL_PARTY_GAMES: readonly PartyGameId[] = [
   'poker',
   'monopoly',
   'karaoke',
+  'framed',
 ];
 
 describe('Party Games Hub (/games), Retro Arcade (/arcade) & GigaStudio (/studio) — full suite', () => {
-  it('validates syntax of all client JS bundles (games + karaoke + arcade + studio) and 26 bespoke themes', () => {
+  it('validates syntax of all client JS bundles (games + karaoke + framed + arcade + studio) and 27 bespoke themes', () => {
     const scripts = [
       ['hub', GAMES_HUB_CLIENT_SCRIPT],
       ['shell', PARTY_SHELL_SCRIPT],
@@ -113,6 +115,7 @@ describe('Party Games Hub (/games), Retro Arcade (/arcade) & GigaStudio (/studio
       ['poker', POKER_CLIENT_SCRIPT],
       ['monopoly', MONOPOLY_CLIENT_SCRIPT],
       ['karaoke', KARAOKE_CLIENT_SCRIPT],
+      ['framed', FRAMED_CLIENT_SCRIPT],
       ['craft', CRAFT_CLIENT_SCRIPT],
       ['arcade-hall', ARCADE_HALL_CLIENT_SCRIPT],
       ['arcade-play', ARCADE_PLAY_CLIENT_SCRIPT],
@@ -135,12 +138,12 @@ describe('Party Games Hub (/games), Retro Arcade (/arcade) & GigaStudio (/studio
       expect(src.includes('</script'), `${name} has no closing script tag`).toBe(false);
       expect(() => new vm.Script(src), `${name} compiles cleanly`).not.toThrow();
     }
-    expect(PARTY_GAME_CATALOG).toHaveLength(28);
+    expect(PARTY_GAME_CATALOG).toHaveLength(29);
     expect(BUILTIN_SIGAME_PACKS.length).toBeGreaterThanOrEqual(10);
     expect(CRAFT_PRO_APPS).toHaveLength(11);
 
     const uniqueThemeColors = new Set(ALL_PARTY_GAMES.map((gid) => getGameTheme(gid).themeColor));
-    expect(uniqueThemeColors.size).toBe(26);
+    expect(uniqueThemeColors.size).toBe(27);
   });
 
   it('serves /arcade (hall, classic, play) and all /studio/* + 11 /studio/craft/* pages via Fastify', async () => {

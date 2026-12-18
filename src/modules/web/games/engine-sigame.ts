@@ -305,6 +305,7 @@ function normalizeAnswerForCompare(raw: string): string {
 function isAnswerMatch(rawInput: string, validAnswers: readonly string[]): boolean {
   const guess = normalizeAnswerForCompare(rawInput);
   if (!guess) return false;
+  const guessWords = guess.split(' ').filter(Boolean);
 
   for (const ans of validAnswers) {
     const target = normalizeAnswerForCompare(ans);
@@ -323,8 +324,13 @@ function isAnswerMatch(rawInput: string, validAnswers: readonly string[]): boole
       if (editDistance(guess, target, 1) <= 1) return true;
     }
 
-    // Если игрок вписал фразу, содержащую точный ответ целиком как слово/словосочетание.
-    if (target.length >= 4 && guess.length > target.length) {
+    // Если игрок вписал короткую фразу (не более +2 лишних слов), содержащую точный ответ целиком.
+    const targetWords = target.split(' ').filter(Boolean);
+    if (
+      target.length >= 4 &&
+      guess.length > target.length &&
+      guessWords.length <= targetWords.length + 2
+    ) {
       if (` ${guess} `.includes(` ${target} `)) return true;
     }
   }
@@ -589,16 +595,18 @@ function getAppealVoteRequirements(
   targetPlayerId: string,
   players: readonly PartyPlayer[],
 ): { otherActiveIds: string[]; requiredOtherVotes: number; isSolo: boolean } {
+  const totalOthers = players.filter((p) => p.playerId !== targetPlayerId);
+  if (totalOthers.length === 0) {
+    return { otherActiveIds: [], requiredOtherVotes: 0, isSolo: true };
+  }
   const active = getActivePlayers(players);
   const otherActiveIds = active
     .filter((p) => p.playerId !== targetPlayerId)
     .map((p) => p.playerId);
-  if (otherActiveIds.length === 0) {
-    return { otherActiveIds, requiredOtherVotes: 0, isSolo: true };
-  }
+  const voterIds = otherActiveIds.length > 0 ? otherActiveIds : totalOthers.map((p) => p.playerId);
   return {
-    otherActiveIds,
-    requiredOtherVotes: Math.max(1, Math.ceil(otherActiveIds.length / 2)),
+    otherActiveIds: voterIds,
+    requiredOtherVotes: Math.max(1, Math.ceil(voterIds.length / 2)),
     isSolo: false,
   };
 }
@@ -916,24 +924,33 @@ export const sigameEngine: PartyGameEngine<SigameState> = {
         if (playerId !== state.chooserId && !isHost) {
           return { ok: false, error: 'Сделать ставку может только выбирающий игрок (или хост).', status: 403 };
         }
-        const rawAmount = Number(payload['amount']);
-        if (!Number.isFinite(rawAmount) || !Number.isInteger(rawAmount)) {
-          return { ok: false, error: 'Ставка должна быть целым числом.' };
-        }
         const range = computeStakeRange(state);
-        if (rawAmount < range.min || rawAmount > range.max) {
-          return { ok: false, error: `Ставка должна быть от ${range.min} до ${range.max}.` };
-        }
-
         const answererId = state.chooserId && findPlayer(players, state.chooserId)
           ? state.chooserId
           : playerId;
-        state.stakeAmount = rawAmount;
-        state.effectivePrice = rawAmount;
+        const isHostOverrideForOther = isHost && answererId !== playerId;
+
+        let stakeAmount: number;
+        if (isHostOverrideForOther) {
+          const nominal = state.activeCell?.question.price ?? range.min;
+          stakeAmount = Math.min(range.max, Math.max(range.min, nominal));
+        } else {
+          const rawAmount = Number(payload['amount']);
+          if (!Number.isFinite(rawAmount) || !Number.isInteger(rawAmount)) {
+            return { ok: false, error: 'Ставка должна быть целым числом.' };
+          }
+          if (rawAmount < range.min || rawAmount > range.max) {
+            return { ok: false, error: `Ставка должна быть от ${range.min} до ${range.max}.` };
+          }
+          stakeAmount = rawAmount;
+        }
+
+        state.stakeAmount = stakeAmount;
+        state.effectivePrice = stakeAmount;
         ensurePlayerEntry(state, answererId).buzzCount += 1;
         enterAnsweringPhase(state, answererId, nowMs);
         const answerer = findPlayer(players, answererId);
-        pushSystemChat(`💰 ${answerer?.avatar ?? ''} ${answerer?.name ?? 'Игрок'} ставит ${rawAmount} и отвечает на вопрос!`);
+        pushSystemChat(`💰 ${answerer?.avatar ?? ''} ${answerer?.name ?? 'Игрок'} ставит ${stakeAmount} и отвечает на вопрос!`);
         return { ok: true };
       }
 

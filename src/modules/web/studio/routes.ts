@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -119,12 +120,369 @@ function listRoomPeers(room: DropRoom): DropPeerPublicInfo[] {
 }
 
 const STUDIO_COVER_RE = /^cover-[a-z]+\.jpg$/;
+const STUDIO_FONT_FILE_RE = /^[a-z0-9-]+\.woff2$/;
 const STUDIO_MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO_ASSETS_DIRS = [
   path.resolve(process.cwd(), 'assets', 'studio'),
   path.resolve(STUDIO_MODULE_DIR, '../../../../assets/studio'),
   path.resolve(STUDIO_MODULE_DIR, '../../../../../assets/studio'),
 ];
+const STUDIO_FONTS_DIRS = [
+  path.resolve(process.cwd(), 'assets', 'fonts'),
+  path.resolve(STUDIO_MODULE_DIR, '../../../../assets/fonts'),
+  path.resolve(STUDIO_MODULE_DIR, '../../../../../assets/fonts'),
+];
+
+const CYR_UNICODE_RANGE = 'U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116';
+const LAT_UNICODE_RANGE =
+  'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD';
+
+const STUDIO_FONT_SPECS: readonly {
+  family: string;
+  prefix: string;
+  weights: readonly number[];
+}[] = [
+  { family: 'Manrope', prefix: 'manrope', weights: [400, 600, 700, 800] },
+  { family: 'Unbounded', prefix: 'unbounded', weights: [700, 800] },
+  { family: 'JetBrains Mono', prefix: 'jetbrains', weights: [400, 600, 700] },
+];
+
+const STUDIO_FONTS_CSS: string = STUDIO_FONT_SPECS.flatMap(({ family, prefix, weights }) =>
+  weights.flatMap((weight) => [
+    `@font-face {\n  font-family: '${family}';\n  font-style: normal;\n  font-weight: ${weight};\n  font-display: swap;\n  src: url('/assets/fonts/${prefix}-cyr-${weight}.woff2') format('woff2');\n  unicode-range: ${CYR_UNICODE_RANGE};\n}`,
+    `@font-face {\n  font-family: '${family}';\n  font-style: normal;\n  font-weight: ${weight};\n  font-display: swap;\n  src: url('/assets/fonts/${prefix}-lat-${weight}.woff2') format('woff2');\n  unicode-range: ${LAT_UNICODE_RANGE};\n}`,
+  ]),
+).join('\n');
+
+const PWA_MANIFEST_JSON = JSON.stringify(
+  {
+    name: 'GigaHub · Игры, Аркада и GigaStudio',
+    short_name: 'GigaHub',
+    description: 'Локальная медиа-студия, пати-игры, ретро-аркада и турнирные миры в браузере.',
+    start_url: '/games',
+    scope: '/',
+    display: 'standalone',
+    theme_color: '#0b0c0f',
+    background_color: '#0b0c0f',
+    lang: 'ru',
+    icons: [
+      {
+        src: '/assets/pwa-icon.svg',
+        sizes: 'any',
+        type: 'image/svg+xml',
+        purpose: 'any maskable',
+      },
+    ],
+  },
+  null,
+  2,
+);
+
+const PWA_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141720"/>
+      <stop offset="100%" stop-color="#0b0c0f"/>
+    </linearGradient>
+    <linearGradient id="ruby" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f43f5e"/>
+      <stop offset="100%" stop-color="#be123c"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0c46c"/>
+      <stop offset="100%" stop-color="#c89238"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="rgba(240,196,108,0.22)" stroke-width="6"/>
+  <polygon points="256,88 424,256 256,424 88,256" fill="none" stroke="url(#brass)" stroke-width="14" stroke-linejoin="miter"/>
+  <polygon points="256,132 380,256 256,380 132,256" fill="url(#ruby)"/>
+  <polygon points="256,132 380,256 256,256" fill="rgba(255,255,255,0.14)"/>
+  <polygon points="256,196 316,256 256,316 196,256" fill="#0b0c0f"/>
+  <polygon points="256,226 286,256 256,286 226,256" fill="url(#brass)"/>
+</svg>`;
+
+const PWA_SW_JS = `'use strict';
+const CACHE_NAME = 'gigahub-static-v2';
+const COVER_ASSET_RE = /^\\/assets\\/studio\\/cover-[a-z]+\\.jpg$/;
+
+function isImmutableFont(pathname) {
+  return pathname.startsWith('/assets/fonts/') && pathname.endsWith('.woff2');
+}
+
+function isSwrAsset(pathname) {
+  return (
+    pathname === '/assets/fonts/fonts.css' ||
+    pathname === '/assets/pwa-icon.svg' ||
+    COVER_ASSET_RE.test(pathname)
+  );
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(['/assets/fonts/fonts.css', '/assets/pwa-icon.svg']))
+      .catch(() => undefined)
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const accept = req.headers.get('accept') || '';
+  if (accept.includes('text/event-stream')) return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+
+  if (isImmutableFont(url.pathname)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((response) => {
+            if (response && response.ok && response.type === 'basic') {
+              cache.put(req, response.clone()).catch(() => undefined);
+            }
+            return response;
+          });
+        }),
+      ),
+    );
+    return;
+  }
+
+  if (isSwrAsset(url.pathname)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          const networkPromise = fetch(req).then((response) => {
+            if (response && response.ok && response.type === 'basic') {
+              cache.put(req, response.clone()).catch(() => undefined);
+            }
+            return response;
+          });
+          if (cached) {
+            event.waitUntil(networkPromise.catch(() => undefined));
+            return cached;
+          }
+          return networkPromise;
+        }),
+      ),
+    );
+  }
+});
+`;
+
+interface IceServerConfig {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
+}
+
+const DEFAULT_STUN_SERVERS: readonly IceServerConfig[] = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
+const TURN_URL_RE = /^turns?:[^\s,]+$/i;
+
+function buildWebRtcIceConfig(): { hasTurn: boolean; iceServers: IceServerConfig[] } {
+  const iceServers: IceServerConfig[] = DEFAULT_STUN_SERVERS.map((entry) => ({ urls: entry.urls }));
+  const rawTurn = (process.env['STUDIO_TURN_URLS'] ?? process.env['STUDIO_TURN_URL'] ?? '').trim();
+  if (!rawTurn) {
+    return { hasTurn: false, iceServers };
+  }
+  const seen = new Set<string>();
+  const turnUrls: string[] = [];
+  for (const part of rawTurn.split(',')) {
+    const candidate = part.trim();
+    if (candidate && TURN_URL_RE.test(candidate) && !seen.has(candidate)) {
+      seen.add(candidate);
+      turnUrls.push(candidate);
+    }
+  }
+  if (turnUrls.length === 0) {
+    return { hasTurn: false, iceServers };
+  }
+  iceServers.push({
+    urls: turnUrls.length === 1 ? turnUrls[0]! : turnUrls,
+    username: process.env['STUDIO_TURN_USER']?.trim() || '',
+    credential: process.env['STUDIO_TURN_CRED']?.trim() || '',
+  });
+  return { hasTurn: true, iceServers };
+}
+
+const HF_ALLOWED_REPOS: ReadonlySet<string> = new Set([
+  'Xenova/whisper-tiny',
+  'briaai/RMBG-1.4',
+  'Xenova/modnet',
+  'onnx-community/whisper-tiny',
+]);
+const HF_SEGMENT_RE = /^[A-Za-z0-9._-]+$/;
+const HF_UPSTREAM_HOSTS = ['https://huggingface.co', 'https://hf-mirror.com'] as const;
+const HF_CONNECT_TIMEOUT_MS = 20_000;
+const HF_MAX_REDIRECTS = 4;
+
+const TESSDATA_FILE_RE = /^(rus|eng)\.traineddata\.gz$/;
+const TESSDATA_LRU_MAX = 2;
+const TESSDATA_MAX_BYTES = 12 * 1024 * 1024;
+const TESSDATA_TIMEOUT_MS = 20_000;
+
+function sanitizeHfRelPath(raw: string | undefined): string | null {
+  if (!raw || raw.length > 512) return null;
+  if (raw.includes('\\') || raw.includes('..') || raw.includes('?') || raw.includes('#')) {
+    return null;
+  }
+  const trimmed = raw.replace(/^\/+/, '').replace(/\/{2,}/g, '/');
+  if (!trimmed) return null;
+  const segments = trimmed.split('/');
+  if (segments.length < 5 || segments[2] !== 'resolve') return null;
+  for (const seg of segments) {
+    if (!seg || seg === '.' || seg === '..' || seg.length > 160 || !HF_SEGMENT_RE.test(seg)) {
+      return null;
+    }
+  }
+  const repoId = `${segments[0]}/${segments[1]}`;
+  if (!HF_ALLOWED_REPOS.has(repoId)) {
+    return null;
+  }
+  return segments.join('/');
+}
+
+interface HfUpstreamResult {
+  readonly response: Response;
+  readonly controller: AbortController;
+}
+
+async function fetchHfUpstream(
+  relPath: string,
+  method: 'GET' | 'HEAD',
+  clientSignal: AbortSignal,
+): Promise<HfUpstreamResult | { status: number } | null> {
+  let lastStatus: number | null = null;
+  for (const host of HF_UPSTREAM_HOSTS) {
+    if (clientSignal.aborted) return null;
+    const controller = new AbortController();
+    const onClientAbort = (): void => controller.abort();
+    clientSignal.addEventListener('abort', onClientAbort, { once: true });
+    const connectTimer = setTimeout(() => {
+      controller.abort(new Error('HF upstream connect timeout'));
+    }, HF_CONNECT_TIMEOUT_MS);
+    connectTimer.unref?.();
+
+    try {
+      let currentUrl = new URL(`${host}/${relPath}`);
+      let res: Response | null = null;
+      for (let hop = 0; hop <= HF_MAX_REDIRECTS; hop += 1) {
+        const nextRes = await fetch(currentUrl.toString(), {
+          method,
+          redirect: 'manual',
+          signal: controller.signal,
+          headers: {
+            'user-agent': 'GigaStudio/1.0',
+          },
+        });
+        if (nextRes.status >= 300 && nextRes.status < 400) {
+          const loc = nextRes.headers.get('location');
+          await nextRes.body?.cancel().catch(() => {});
+          if (!loc || hop === HF_MAX_REDIRECTS) {
+            lastStatus = 502;
+            res = null;
+            break;
+          }
+          let resolvedTarget: URL;
+          try {
+            resolvedTarget = new URL(loc, currentUrl);
+          } catch {
+            lastStatus = 502;
+            res = null;
+            break;
+          }
+          const safeNext = await isSafePublicHttpsUrl(resolvedTarget.toString());
+          if (!safeNext) {
+            lastStatus = 502;
+            res = null;
+            break;
+          }
+          currentUrl = safeNext;
+          continue;
+        }
+        res = nextRes;
+        break;
+      }
+      clearTimeout(connectTimer);
+      if (!res) {
+        clientSignal.removeEventListener('abort', onClientAbort);
+        continue;
+      }
+      if (res.ok) {
+        return { response: res, controller };
+      }
+      lastStatus = res.status;
+      await res.body?.cancel().catch(() => {});
+      clientSignal.removeEventListener('abort', onClientAbort);
+      // 404 on primary huggingface.co is authoritative (e.g. optional probe files); try mirror on 403/429/5xx
+      if (host === HF_UPSTREAM_HOSTS[0] && res.status === 404) {
+        return { status: 404 };
+      }
+    } catch {
+      clearTimeout(connectTimer);
+      clientSignal.removeEventListener('abort', onClientAbort);
+      // Try mirror host on network failure / timeout
+    }
+  }
+  return lastStatus !== null ? { status: lastStatus } : null;
+}
+
+interface TessdataCacheEntry {
+  readonly buffer: Buffer;
+  readonly contentType: string;
+}
+
+async function fetchTessdataFile(lang: 'rus' | 'eng'): Promise<TessdataCacheEntry | null> {
+  const urls = [
+    `https://cdn.jsdelivr.net/npm/@tesseract.js-data/${lang}@1/4.0.0_best_int/${lang}.traineddata.gz`,
+    `https://unpkg.com/@tesseract.js-data/${lang}@1/4.0.0_best_int/${lang}.traineddata.gz`,
+  ];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: AbortSignal.timeout(TESSDATA_TIMEOUT_MS),
+        headers: {
+          'user-agent': 'GigaStudio/1.0',
+        },
+      });
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {});
+        continue;
+      }
+      const buf = await readResponseBufferCapped(res, TESSDATA_MAX_BYTES);
+      if (!buf || buf.byteLength < 1024) continue;
+      const ct = (res.headers.get('content-type') ?? '').split(';')[0]?.trim() || 'application/gzip';
+      return { buffer: buf, contentType: ct };
+    } catch {
+      // Try next CDN
+    }
+  }
+  return null;
+}
 
 const AI_IMAGE_MAX_PROMPT_CHARS = 280;
 const AI_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
@@ -202,6 +560,22 @@ async function resolveStudioCoverPath(fileName: string): Promise<string | null> 
   return null;
 }
 
+async function resolveStudioFontPath(fileName: string): Promise<string | null> {
+  if (!STUDIO_FONT_FILE_RE.test(fileName)) return null;
+  for (const dir of STUDIO_FONTS_DIRS) {
+    const dirWithSep = dir.endsWith(path.sep) ? dir : dir + path.sep;
+    const candidate = path.resolve(dir, fileName);
+    if (!candidate.startsWith(dirWithSep)) continue;
+    try {
+      const st = await stat(candidate);
+      if (st.isFile()) return candidate;
+    } catch {
+      // Try next candidate root
+    }
+  }
+  return null;
+}
+
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
   if (!raw) return fallback;
   const parsed = Number.parseInt(raw, 10);
@@ -236,17 +610,85 @@ function isPrivateIpv4(ip: string): boolean {
   return false;
 }
 
+function parseIpv6Groups(rawIp: string): number[] | null {
+  const ip = rawIp.toLowerCase().split('%')[0] ?? '';
+  const doubleColon = ip.split('::');
+  if (doubleColon.length > 2) return null;
+
+  const parsePart = (part: string): number[] | null => {
+    if (!part) return [];
+    const tokens = part.split(':');
+    const out: number[] = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      const tok = tokens[i]!;
+      if (tok.includes('.')) {
+        if (i !== tokens.length - 1) return null;
+        const v4 = tok.split('.').map((p) => Number.parseInt(p, 10));
+        if (v4.length !== 4 || v4.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+          return null;
+        }
+        out.push(((v4[0]! << 8) | v4[1]!) >>> 0);
+        out.push(((v4[2]! << 8) | v4[3]!) >>> 0);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+        out.push(Number.parseInt(tok, 16));
+      }
+    }
+    return out;
+  };
+
+  const left = parsePart(doubleColon[0] ?? '');
+  if (!left) return null;
+  if (doubleColon.length === 1) {
+    return left.length === 8 ? left : null;
+  }
+  const right = parsePart(doubleColon[1] ?? '');
+  if (!right) return null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 1) return null;
+  return [...left, ...new Array<number>(missing).fill(0), ...right];
+}
+
 function isPrivateIp(rawIp: string): boolean {
-  const ip = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const ip = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0] ?? '';
   const version = net.isIP(ip);
   if (version === 4) return isPrivateIpv4(ip);
   if (version !== 6) return true;
-  if (ip === '::' || ip === '::1') return true;
-  if (ip.startsWith('fc') || ip.startsWith('fd')) return true; // ULA fc00::/7
-  if (/^fe[89ab]/.test(ip)) return true; // Link-local fe80::/10
-  if (ip.startsWith('ff')) return true; // Multicast
-  const mappedV4 = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mappedV4?.[1]) return isPrivateIpv4(mappedV4[1]);
+
+  const g = parseIpv6Groups(ip);
+  if (!g) return true;
+
+  // Unspecified :: and loopback ::1
+  if (g.every((v) => v === 0)) return true;
+  if (g.slice(0, 7).every((v) => v === 0) && g[7] === 1) return true;
+
+  // IPv4-mapped ::ffff:0:0/96 (covers dotted ::ffff:127.0.0.1 and hex ::ffff:7f00:1 / ::ffff:a9fe:a9fe)
+  if (g.slice(0, 5).every((v) => v === 0) && g[5] === 0xffff) {
+    const v4 = `${g[6]! >> 8}.${g[6]! & 0xff}.${g[7]! >> 8}.${g[7]! & 0xff}`;
+    return isPrivateIpv4(v4);
+  }
+  // IPv4-translated ::ffff:0:0:0/96
+  if (g.slice(0, 4).every((v) => v === 0) && g[4] === 0xffff && g[5] === 0) {
+    const v4 = `${g[6]! >> 8}.${g[6]! & 0xff}.${g[7]! >> 8}.${g[7]! & 0xff}`;
+    return isPrivateIpv4(v4);
+  }
+  // IPv4-compatible ::a.b.c.d
+  if (g.slice(0, 6).every((v) => v === 0) && (g[6]! !== 0 || g[7]! > 1)) {
+    const v4 = `${g[6]! >> 8}.${g[6]! & 0xff}.${g[7]! >> 8}.${g[7]! & 0xff}`;
+    return isPrivateIpv4(v4);
+  }
+  // NAT64 well-known prefix 64:ff9b::/96
+  if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) {
+    const v4 = `${g[6]! >> 8}.${g[6]! & 0xff}.${g[7]! >> 8}.${g[7]! & 0xff}`;
+    return isPrivateIpv4(v4);
+  }
+
+  const g0 = g[0]!;
+  if ((g0 & 0xfe00) === 0xfc00) return true; // ULA fc00::/7
+  if ((g0 & 0xffc0) === 0xfe80) return true; // Link-local fe80::/10
+  if ((g0 & 0xffc0) === 0xfec0) return true; // Site-local fec0::/10
+  if ((g0 & 0xff00) === 0xff00) return true; // Multicast ff00::/8
+  if (g0 === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true; // Discard 100::/64
   return false;
 }
 
@@ -494,6 +936,210 @@ export function registerStudioRoutes(
   const aiTextLimiter = createIpRateLimiter(20);
   const aiImageLimiter = createIpRateLimiter(20);
   const craftPrepareLimiter = createIpRateLimiter(6);
+  const tessdataCache = new Map<string, TessdataCacheEntry>();
+  const tessdataInFlight = new Map<string, Promise<TessdataCacheEntry | null>>();
+
+  // ── Локальные WOFF2-шрифты (0 внешних запросов к Google Fonts) ──────────────
+  server.get('/assets/fonts/fonts.css', async (_request, reply) => {
+    return reply
+      .type('text/css; charset=utf-8')
+      .header('cache-control', 'public, max-age=86400')
+      .header('cross-origin-resource-policy', 'same-origin')
+      .send(STUDIO_FONTS_CSS);
+  });
+
+  server.get<{ Params: { file: string } }>('/assets/fonts/:file', async (request, reply) => {
+    const resolvedPath = await resolveStudioFontPath(request.params.file);
+    if (!resolvedPath) {
+      return reply.code(404).send({ error: 'Font not found' });
+    }
+    return reply
+      .type('font/woff2')
+      .header('cache-control', 'public, max-age=31536000, immutable')
+      .header('cross-origin-resource-policy', 'same-origin')
+      .send(createReadStream(resolvedPath));
+  });
+
+  // ── Installable PWA (Manifest, SVG Icon, Safe Cache-First Service Worker) ───
+  server.get('/manifest.webmanifest', async (_request, reply) => {
+    return reply
+      .type('application/manifest+json; charset=utf-8')
+      .header('cache-control', 'public, max-age=86400')
+      .send(PWA_MANIFEST_JSON);
+  });
+
+  server.get('/assets/pwa-icon.svg', async (_request, reply) => {
+    return reply
+      .type('image/svg+xml; charset=utf-8')
+      .header('cache-control', 'public, max-age=604800')
+      .header('cross-origin-resource-policy', 'same-origin')
+      .send(PWA_ICON_SVG);
+  });
+
+  server.get('/sw.js', async (_request, reply) => {
+    return reply
+      .type('application/javascript; charset=utf-8')
+      .header('cache-control', 'no-cache')
+      .send(PWA_SW_JS);
+  });
+
+  // ── Конфигурируемые WebRTC ICE/TURN серверы ─────────────────────────────────
+  server.get('/api/webrtc/ice', async (_request, reply) => {
+    const config = buildWebRtcIceConfig();
+    return reply
+      .header('cache-control', 'private, max-age=300')
+      .send({ ok: true, hasTurn: config.hasTurn, iceServers: config.iceServers });
+  });
+
+  // ── Same-Origin HuggingFace AI Model Proxy (strict 4-repo allowlist, streaming) ──
+  server.route<{ Params: { '*': string } }>({
+    method: ['GET', 'HEAD'],
+    url: '/api/studio/hf-proxy/*',
+    handler: async (request, reply) => {
+      const relPath = sanitizeHfRelPath(request.params['*']);
+      if (!relPath) {
+        return reply.code(403).send({ error: 'Модель или путь не разрешены прокси.' });
+      }
+
+      const clientAbort = new AbortController();
+      const onClose = (): void => {
+        if (!reply.raw.writableEnded) {
+          clientAbort.abort();
+        }
+      };
+      request.raw.on('close', onClose);
+
+      let streaming = false;
+      try {
+        const method = request.method === 'HEAD' ? 'HEAD' : 'GET';
+        const fetched = await fetchHfUpstream(relPath, method, clientAbort.signal);
+        if (!fetched) {
+          return reply
+            .code(502)
+            .header('cache-control', 'no-store')
+            .send({ error: 'Не удалось загрузить файл AI-модели с HuggingFace и зеркала.' });
+        }
+        if ('status' in fetched) {
+          const code = fetched.status === 404 ? 404 : 502;
+          return reply
+            .code(code)
+            .header('cache-control', 'no-store')
+            .send({ error: code === 404 ? 'Файл модели не найден.' : 'Ошибка прокси AI-модели.' });
+        }
+
+        const { response, controller } = fetched;
+        const contentType = response.headers.get('content-type') ?? 'application/octet-stream';
+        const normalizedMime = contentType.split(';')[0]?.trim().toLowerCase() ?? '';
+        if (
+          normalizedMime === 'text/html' ||
+          normalizedMime === 'application/xhtml+xml' ||
+          normalizedMime === 'image/svg+xml'
+        ) {
+          await response.body?.cancel().catch(() => {});
+          return reply
+            .code(502)
+            .header('cache-control', 'no-store')
+            .header('x-content-type-options', 'nosniff')
+            .send({ error: 'Недопустимый тип контента от upstream AI-модели.' });
+        }
+
+        const contentLength = response.headers.get('content-length');
+        const etag = response.headers.get('etag');
+
+        reply
+          .type(contentType)
+          .header('cache-control', 'public, max-age=86400')
+          .header('cross-origin-resource-policy', 'same-origin')
+          .header('x-content-type-options', 'nosniff');
+        if (etag) {
+          reply.header('etag', etag);
+        }
+
+        if (method === 'HEAD') {
+          if (contentLength) {
+            reply.header('content-length', contentLength);
+          }
+          await response.body?.cancel().catch(() => {});
+          return reply.send('');
+        }
+
+        if (!response.body) {
+          return reply.send('');
+        }
+
+        if (contentLength && !response.headers.get('content-encoding')) {
+          reply.header('content-length', contentLength);
+        }
+
+        const nodeStream = Readable.fromWeb(
+          response.body as Parameters<typeof Readable.fromWeb>[0],
+        );
+        const detach = (): void => {
+          request.raw.off('close', onClose);
+        };
+        nodeStream.once('end', detach);
+        nodeStream.once('close', detach);
+        nodeStream.on('error', () => {
+          detach();
+          controller.abort();
+        });
+        streaming = true;
+        return reply.send(nodeStream);
+      } finally {
+        if (!streaming) {
+          request.raw.off('close', onClose);
+        }
+      }
+    },
+  });
+
+  // ── Same-Origin Tesseract OCR Tessdata Proxy (LRU max 2 files) ──────────────
+  server.get<{ Params: { file: string } }>('/api/studio/tessdata/:file', async (request, reply) => {
+    const file = request.params.file;
+    const match = TESSDATA_FILE_RE.exec(file);
+    if (!match?.[1]) {
+      return reply.code(404).send({ error: 'Языковой пакет OCR не поддерживается.' });
+    }
+    const lang = match[1] as 'rus' | 'eng';
+
+    let entry = tessdataCache.get(file);
+    if (entry) {
+      // Refresh LRU recency
+      tessdataCache.delete(file);
+      tessdataCache.set(file, entry);
+    } else {
+      let pending = tessdataInFlight.get(file);
+      if (!pending) {
+        pending = fetchTessdataFile(lang).finally(() => {
+          tessdataInFlight.delete(file);
+        });
+        tessdataInFlight.set(file, pending);
+      }
+      const fetched = await pending;
+      if (!fetched) {
+        return reply
+          .code(502)
+          .header('cache-control', 'no-store')
+          .send({ error: 'Не удалось загрузить словарь OCR.' });
+      }
+      entry = fetched;
+      tessdataCache.delete(file);
+      tessdataCache.set(file, entry);
+      while (tessdataCache.size > TESSDATA_LRU_MAX) {
+        const oldestKey = tessdataCache.keys().next().value;
+        if (oldestKey === undefined) break;
+        tessdataCache.delete(oldestKey);
+      }
+    }
+
+    return reply
+      .type(entry.contentType)
+      .header('content-length', String(entry.buffer.byteLength))
+      .header('cache-control', 'public, max-age=604800')
+      .header('access-control-allow-origin', '*')
+      .header('cross-origin-resource-policy', 'cross-origin')
+      .send(entry.buffer);
+  });
 
   // ── Обложки GigaStudio (`/assets/studio/cover-*.jpg`) ───────────────────────
   server.get<{ Params: { file: string } }>('/assets/studio/:file', async (request, reply) => {
@@ -728,6 +1374,8 @@ export function registerStudioRoutes(
     aiTextLimiter.clear();
     aiImageLimiter.clear();
     craftPrepareLimiter.clear();
+    tessdataCache.clear();
+    tessdataInFlight.clear();
     for (const cleanup of [...activeCleanups]) {
       cleanup();
     }
@@ -815,10 +1463,11 @@ export function registerStudioRoutes(
     });
 
     let closed = false;
+    let heartbeat: ReturnType<typeof setInterval> | null = null;
     const cleanup = (): void => {
       if (closed) return;
       closed = true;
-      clearInterval(heartbeat);
+      if (heartbeat) clearInterval(heartbeat);
       activeCleanups.delete(cleanup);
 
       const current = room.peers.get(peerId);
@@ -867,10 +1516,12 @@ export function registerStudioRoutes(
       previous.close();
     }
 
-    const heartbeat = setInterval(() => {
-      client.write(': ping\n\n');
-    }, SSE_HEARTBEAT_MS);
-    heartbeat.unref?.();
+    if (!closed) {
+      heartbeat = setInterval(() => {
+        client.write(': ping\n\n');
+      }, SSE_HEARTBEAT_MS);
+      heartbeat.unref?.();
+    }
 
     request.raw.on('close', cleanup);
     raw.on('close', cleanup);

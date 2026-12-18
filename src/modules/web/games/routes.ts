@@ -21,6 +21,7 @@ import { BLUFF_CLIENT_SCRIPT, DRAW_CLIENT_SCRIPT, QUIZ_CLIENT_SCRIPT, WAVELENGTH
 import { DURAK_CLIENT_SCRIPT, UNO_CLIENT_SCRIPT } from './client-cards-uno-durak.js';
 import { BUNKER_CLIENT_SCRIPT, CODENAMES_CLIENT_SCRIPT } from './client-codenames-bunker.js';
 import { DUB_CLIENT_SCRIPT } from './client-dub.js';
+import { FRAMED_CLIENT_SCRIPT } from './client-framed.js';
 import { BOMB_CLIENT_SCRIPT, GARTIC_CLIENT_SCRIPT } from './client-gartic-bomb.js';
 import { KARAOKE_CLIENT_SCRIPT } from './client-karaoke.js';
 import { MAFIA_CLIENT_SCRIPT, SPY_CLIENT_SCRIPT } from './client-mafia-spy.js';
@@ -54,6 +55,7 @@ import { codenamesEngine } from './engine-codenames.js';
 import { drawEngine } from './engine-draw.js';
 import { dubEngine } from './engine-dub.js';
 import { durakEngine } from './engine-durak.js';
+import { framedEngine } from './engine-framed.js';
 import { garticEngine } from './engine-gartic.js';
 import { imposterEngine } from './engine-imposter.js';
 import { karaokeEngine } from './engine-karaoke.js';
@@ -70,6 +72,12 @@ import { unoEngine } from './engine-uno.js';
 import { wavelengthEngine } from './engine-wavelength.js';
 import { whoamiEngine } from './engine-whoami.js';
 import { wordleEngine } from './engine-wordle.js';
+import {
+  fetchFramedImageByToken,
+  prepareFramedRoundPool,
+  searchFramedTitles,
+  type FramedCategoryFilter,
+} from './framed-media.js';
 import {
   formatPartySse,
   PartyHubManager,
@@ -138,7 +146,16 @@ const GAME_CLIENT_SCRIPTS: Record<PartyGameId, string> = {
   poker: POKER_CLIENT_SCRIPT,
   monopoly: MONOPOLY_CLIENT_SCRIPT,
   karaoke: KARAOKE_CLIENT_SCRIPT,
+  framed: FRAMED_CLIENT_SCRIPT,
 };
+
+const FRAMED_PREPARE_BODY = z.object({
+  playerId: z.string().min(1).max(48),
+  category: z.enum(['all', 'anime', 'movies', 'series']).default('all'),
+  mode: z.enum(['race', 'classic']).default('race'),
+  rounds: z.number().int().min(3).max(15).default(6),
+  secPerFrame: z.number().int().min(8).max(30).default(15),
+});
 
 const JOIN_BODY = z.object({
   playerId: z.string().min(1).max(48),
@@ -193,6 +210,79 @@ const DUB_TRANSCRIBE_BODY = z.object({
 const HEARTBEAT_MS = 20_000;
 const MAX_SIQ_UPLOAD_BYTES = 32 * 1024 * 1024;
 
+// ── Arcade 2-Player Co-Op WebRTC Signaling Hub (In-Memory SSE + POST) ──
+const MAX_ARCADE_COOP_ROOMS = 60;
+const MAX_ARCADE_COOP_PEERS = 4;
+const ARCADE_COOP_IDLE_TTL_MS = 20 * 60 * 1000;
+const ARCADE_COOP_GC_INTERVAL_MS = 60 * 1000;
+const MAX_ARCADE_COOP_SIGNAL_BYTES = 64 * 1024;
+
+const ARCADE_COOP_ROOM_RE = /^[A-Z0-9_-]{3,24}$/;
+const ARCADE_COOP_PEER_RE = /^[a-zA-Z0-9_-]{4,48}$/;
+
+const ARCADE_COOP_EVENTS_QUERY = z.object({
+  peerId: z.string().regex(ARCADE_COOP_PEER_RE),
+  role: z.enum(['host', 'guest']).default('guest'),
+  name: z.string().max(48).optional(),
+});
+
+const ARCADE_COOP_SIGNAL_BODY = z.object({
+  fromPeerId: z.string().regex(ARCADE_COOP_PEER_RE),
+  toPeerId: z.string().regex(ARCADE_COOP_PEER_RE),
+  payload: z.record(z.string(), z.unknown()),
+});
+
+type ArcadeCoopRole = 'host' | 'guest';
+
+interface ArcadeCoopPeerClient {
+  readonly peerId: string;
+  readonly role: ArcadeCoopRole;
+  readonly name: string;
+  readonly joinedAt: number;
+  write(chunk: string): void;
+  close(): void;
+}
+
+interface ArcadeCoopPeerPublic {
+  peerId: string;
+  role: ArcadeCoopRole;
+  name: string;
+  joinedAt: number;
+}
+
+interface ArcadeCoopRoom {
+  readonly roomId: string;
+  readonly peers: Map<string, ArcadeCoopPeerClient>;
+  lastActivityAt: number;
+}
+
+function sanitizeArcadeCoopRoomId(raw: string): string | null {
+  const normalized = raw.trim().toUpperCase();
+  return ARCADE_COOP_ROOM_RE.test(normalized) ? normalized : null;
+}
+
+function sanitizeArcadeCoopName(raw: string | undefined, role: ArcadeCoopRole): string {
+  const cleaned = (raw ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, 32);
+  return cleaned || (role === 'host' ? 'Host P1' : 'Player 2');
+}
+
+function listArcadeCoopPeers(room: ArcadeCoopRoom): ArcadeCoopPeerPublic[] {
+  const list: ArcadeCoopPeerPublic[] = [];
+  for (const peer of room.peers.values()) {
+    list.push({
+      peerId: peer.peerId,
+      role: peer.role,
+      name: peer.name,
+      joinedAt: peer.joinedAt,
+    });
+  }
+  list.sort((a, b) => a.joinedAt - b.joinedAt);
+  return list;
+}
+
 function sanitizeMediaMime(raw: string | undefined, kind: 'video' | 'audio'): string {
   const clean = (raw ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
   if (kind === 'video') {
@@ -209,6 +299,42 @@ function sanitizeMediaMime(raw: string | undefined, kind: 'video' | 'audio'): st
     return clean;
   }
   return 'audio/webm';
+}
+
+type ByteRangeResult =
+  | { kind: 'none' }
+  | { kind: 'invalid' }
+  | { kind: 'range'; start: number; end: number };
+
+function parseByteRange(rangeHeader: string | undefined, total: number): ByteRangeResult {
+  if (!rangeHeader || total <= 0) return { kind: 'none' };
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  if (!match) return { kind: 'none' };
+  const startStr = match[1] ?? '';
+  const endStr = match[2] ?? '';
+  if (!startStr && !endStr) return { kind: 'invalid' };
+
+  if (!startStr) {
+    const suffixLen = Number.parseInt(endStr, 10);
+    if (Number.isNaN(suffixLen) || suffixLen <= 0) return { kind: 'invalid' };
+    return { kind: 'range', start: Math.max(0, total - suffixLen), end: total - 1 };
+  }
+
+  const parsedStart = Number.parseInt(startStr, 10);
+  if (Number.isNaN(parsedStart) || parsedStart < 0 || parsedStart >= total) {
+    return { kind: 'invalid' };
+  }
+
+  if (!endStr) {
+    return { kind: 'range', start: parsedStart, end: total - 1 };
+  }
+
+  const parsedEnd = Number.parseInt(endStr, 10);
+  if (Number.isNaN(parsedEnd) || parsedEnd < parsedStart) {
+    return { kind: 'invalid' };
+  }
+
+  return { kind: 'range', start: parsedStart, end: Math.min(total - 1, parsedEnd) };
 }
 
 export function registerGamesHubRoutes(
@@ -242,6 +368,7 @@ export function registerGamesHubRoutes(
     pokerEngine,
     monopolyEngine,
     karaokeEngine,
+    framedEngine,
   ]);
 
   // 24/7 3D Воксельный мир GigaCraft (`/games/craft`)
@@ -260,9 +387,82 @@ export function registerGamesHubRoutes(
   }
 
   const activeCleanups = new Set<() => void>();
+  const arcadeCoopRooms = new Map<string, ArcadeCoopRoom>();
+
+  const runArcadeCoopGc = (): void => {
+    const now = Date.now();
+    for (const [roomId, room] of arcadeCoopRooms) {
+      const idleMs = now - room.lastActivityAt;
+      if (idleMs >= ARCADE_COOP_IDLE_TTL_MS) {
+        for (const peer of [...room.peers.values()]) {
+          peer.close();
+        }
+        arcadeCoopRooms.delete(roomId);
+      } else if (room.peers.size === 0 && idleMs >= 60_000) {
+        arcadeCoopRooms.delete(roomId);
+      }
+    }
+  };
+
+  const arcadeCoopGcTimer = setInterval(runArcadeCoopGc, ARCADE_COOP_GC_INTERVAL_MS);
+  arcadeCoopGcTimer.unref?.();
+
+  const getOrCreateArcadeCoopRoom = (roomId: string): ArcadeCoopRoom | null => {
+    const existing = arcadeCoopRooms.get(roomId);
+    if (existing) {
+      existing.lastActivityAt = Date.now();
+      return existing;
+    }
+    if (arcadeCoopRooms.size >= MAX_ARCADE_COOP_ROOMS) {
+      runArcadeCoopGc();
+    }
+    if (arcadeCoopRooms.size >= MAX_ARCADE_COOP_ROOMS) {
+      let oldestEmptyId: string | null = null;
+      let oldestTs = Number.POSITIVE_INFINITY;
+      for (const [id, r] of arcadeCoopRooms) {
+        if (r.peers.size === 0 && r.lastActivityAt < oldestTs) {
+          oldestTs = r.lastActivityAt;
+          oldestEmptyId = id;
+        }
+      }
+      if (oldestEmptyId) arcadeCoopRooms.delete(oldestEmptyId);
+    }
+    if (arcadeCoopRooms.size >= MAX_ARCADE_COOP_ROOMS) return null;
+
+    const created: ArcadeCoopRoom = {
+      roomId,
+      peers: new Map(),
+      lastActivityAt: Date.now(),
+    };
+    arcadeCoopRooms.set(roomId, created);
+    return created;
+  };
+
+  const broadcastArcadeCoopPeers = (room: ArcadeCoopRoom): void => {
+    const peers = listArcadeCoopPeers(room);
+    const ts = Date.now();
+    for (const peer of [...room.peers.values()]) {
+      peer.write(
+        formatPartySse('coop_peers', {
+          roomId: room.roomId,
+          selfPeerId: peer.peerId,
+          peers,
+          ts,
+        }),
+      );
+    }
+  };
+
   server.addHook('onClose', async () => {
+    clearInterval(arcadeCoopGcTimer);
     for (const fn of [...activeCleanups]) fn();
     activeCleanups.clear();
+    for (const room of arcadeCoopRooms.values()) {
+      for (const peer of [...room.peers.values()]) {
+        peer.close();
+      }
+    }
+    arcadeCoopRooms.clear();
     karaokeVoiceHub.closeAll();
     hub.destroy();
   });
@@ -368,6 +568,175 @@ export function registerGamesHubRoutes(
     }
   });
 
+  // ── Arcade 2-Player Co-Op WebRTC Signaling (Parsec-Style 60 FPS P2P Relay) ──
+  server.get<{
+    Params: { roomId: string };
+    Querystring: { peerId?: string; role?: string; name?: string };
+  }>('/api/arcade/coop/:roomId/events', async (request, reply) => {
+    const roomId = sanitizeArcadeCoopRoomId(request.params.roomId);
+    if (!roomId) {
+      return reply.code(400).send({ error: 'Некорректный код кооп-комнаты.' });
+    }
+
+    const parsedQuery = ARCADE_COOP_EVENTS_QUERY.safeParse(request.query);
+    if (!parsedQuery.success) {
+      return reply.code(400).send({ error: 'Некорректные параметры подключения peerId или role.' });
+    }
+
+    const { peerId, role } = parsedQuery.data;
+    const name = sanitizeArcadeCoopName(parsedQuery.data.name, role);
+
+    const room = getOrCreateArcadeCoopRoom(roomId);
+    if (!room) {
+      return reply.code(503).send({ error: 'Достигнут лимит активных кооп-комнат (60). Попробуйте позже.' });
+    }
+
+    const replacingExisting = room.peers.has(peerId);
+    if (!replacingExisting && room.peers.size >= MAX_ARCADE_COOP_PEERS) {
+      return reply.code(409).send({ error: `В кооп-комнате уже максимум участников (${MAX_ARCADE_COOP_PEERS}).` });
+    }
+
+    reply.hijack();
+    const raw = reply.raw;
+    raw.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache, no-transform',
+      'x-accel-buffering': 'no',
+      connection: 'keep-alive',
+    });
+
+    let closed = false;
+    let heartbeat: ReturnType<typeof setInterval> | null = null;
+    const cleanup = (): void => {
+      if (closed) return;
+      closed = true;
+      if (heartbeat) clearInterval(heartbeat);
+      activeCleanups.delete(cleanup);
+
+      const current = room.peers.get(peerId);
+      if (current === client) {
+        room.peers.delete(peerId);
+        room.lastActivityAt = Date.now();
+        if (room.peers.size > 0) {
+          broadcastArcadeCoopPeers(room);
+        }
+      }
+
+      if (!raw.writableEnded && !raw.destroyed) {
+        try {
+          raw.end();
+        } catch {
+          // socket already closed
+        }
+      }
+    };
+
+    const client: ArcadeCoopPeerClient = {
+      peerId,
+      role,
+      name,
+      joinedAt: Date.now(),
+      write(chunk: string): void {
+        if (closed || raw.writableEnded || raw.destroyed) {
+          cleanup();
+          return;
+        }
+        try {
+          raw.write(chunk);
+        } catch {
+          cleanup();
+        }
+      },
+      close: cleanup,
+    };
+
+    const previous = room.peers.get(peerId);
+    room.peers.set(peerId, client);
+    room.lastActivityAt = Date.now();
+    activeCleanups.add(cleanup);
+
+    if (previous) {
+      previous.close();
+    }
+
+    if (!closed) {
+      heartbeat = setInterval(() => {
+        client.write(': ping\n\n');
+      }, HEARTBEAT_MS);
+      heartbeat.unref?.();
+    }
+
+    request.raw.on('close', cleanup);
+    raw.on('close', cleanup);
+    raw.on('error', cleanup);
+
+    client.write(
+      formatPartySse('ready', {
+        roomId,
+        peerId,
+        role,
+        peers: listArcadeCoopPeers(room),
+      }),
+    );
+    broadcastArcadeCoopPeers(room);
+  });
+
+  server.post<{ Params: { roomId: string } }>(
+    '/api/arcade/coop/:roomId/signal',
+    { bodyLimit: MAX_ARCADE_COOP_SIGNAL_BYTES + 4096 },
+    async (request, reply) => {
+      const roomId = sanitizeArcadeCoopRoomId(request.params.roomId);
+      if (!roomId) {
+        return reply.code(400).send({ error: 'Некорректный код кооп-комнаты.' });
+      }
+
+      const parsed = ARCADE_COOP_SIGNAL_BODY.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'Некорректный WebRTC-сигнал коопа.' });
+      }
+
+      const { fromPeerId, toPeerId, payload } = parsed.data;
+      if (fromPeerId === toPeerId) {
+        return reply.code(400).send({ error: 'Нельзя отправить сигнал самому себе.' });
+      }
+
+      const serializedPayload = JSON.stringify(payload);
+      if (Buffer.byteLength(serializedPayload, 'utf8') > MAX_ARCADE_COOP_SIGNAL_BYTES) {
+        return reply.code(413).send({ error: 'Размер WebRTC-сигнала превышает лимит 64 КБ.' });
+      }
+
+      const room = arcadeCoopRooms.get(roomId);
+      if (!room) {
+        return reply.code(404).send({ error: 'Кооп-комната не найдена.' });
+      }
+
+      const sender = room.peers.get(fromPeerId);
+      if (!sender) {
+        return reply.code(403).send({ error: 'Отправитель не подключён к кооп-комнате.' });
+      }
+
+      const target = room.peers.get(toPeerId);
+      if (!target) {
+        return reply.code(404).send({ error: 'Получатель не в сети.' });
+      }
+
+      room.lastActivityAt = Date.now();
+      target.write(
+        formatPartySse('coop_signal', {
+          roomId,
+          fromPeerId,
+          fromRole: sender.role,
+          fromName: sender.name,
+          toPeerId,
+          payload,
+          ts: Date.now(),
+        }),
+      );
+
+      return reply.header('cache-control', 'no-store').send({ ok: true });
+    },
+  );
+
   // ── Караоке-Клуб (`/games/karaoke`): LRCLIB + iTunes + Rutube/YouTube Full Track + Vocal-Remover Audio Proxy + WebRTC ──
   server.get<{ Querystring: { q?: string } }>('/api/games/karaoke/search', async (request, reply) => {
     const q = String(request.query.q ?? '').trim().slice(0, 100);
@@ -405,10 +774,16 @@ export function registerGamesHubRoutes(
     try {
       const audio = await searchKaraokeAudioProxy(targetUrl);
       const total = audio.buf.length;
-      if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader)) {
-        const [startStr, endStr] = rangeHeader.replace(/^bytes=/i, '').split('-');
-        const start = startStr ? Math.min(total - 1, Math.max(0, Number.parseInt(startStr, 10) || 0)) : 0;
-        const end = endStr ? Math.min(total - 1, Math.max(start, Number.parseInt(endStr, 10) || total - 1)) : total - 1;
+      const parsedRange = parseByteRange(rangeHeader, total);
+      if (parsedRange.kind === 'invalid') {
+        return reply
+          .code(416)
+          .header('content-range', `bytes */${total}`)
+          .header('access-control-allow-origin', '*')
+          .send();
+      }
+      if (parsedRange.kind === 'range') {
+        const { start, end } = parsedRange;
         const chunk = audio.buf.subarray(start, end + 1);
         return reply
           .code(206)
@@ -466,10 +841,15 @@ export function registerGamesHubRoutes(
     const item = getKaraokeAudio(audioId);
     if (!item) return reply.code(404).send({ error: 'Аудио не найдено.' });
     const total = item.buf.length;
-    if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader)) {
-      const [startStr, endStr] = rangeHeader.replace(/^bytes=/i, '').split('-');
-      const start = startStr ? Math.min(total - 1, Math.max(0, Number.parseInt(startStr, 10) || 0)) : 0;
-      const end = endStr ? Math.min(total - 1, Math.max(start, Number.parseInt(endStr, 10) || total - 1)) : total - 1;
+    const parsedRange = parseByteRange(rangeHeader, total);
+    if (parsedRange.kind === 'invalid') {
+      return reply
+        .code(416)
+        .header('content-range', `bytes */${total}`)
+        .send();
+    }
+    if (parsedRange.kind === 'range') {
+      const { start, end } = parsedRange;
       const chunk = item.buf.subarray(start, end + 1);
       return reply
         .code(206)
@@ -517,10 +897,11 @@ export function registerGamesHubRoutes(
     });
 
     let closed = false;
+    let heartbeat: ReturnType<typeof setInterval> | null = null;
     const cleanup = (): void => {
       if (closed) return;
       closed = true;
-      clearInterval(hb);
+      if (heartbeat) clearInterval(heartbeat);
       activeCleanups.delete(cleanup);
       karaokeVoiceHub.detachPeer(roomId, peerId, client);
       if (!raw.writableEnded && !raw.destroyed) {
@@ -555,8 +936,10 @@ export function registerGamesHubRoutes(
 
     karaokeVoiceHub.attachPeer(roomId, client);
     activeCleanups.add(cleanup);
-    const hb = setInterval(() => client.write(': ping\n\n'), HEARTBEAT_MS);
-    hb.unref?.();
+    if (!closed) {
+      heartbeat = setInterval(() => client.write(': ping\n\n'), HEARTBEAT_MS);
+      heartbeat.unref?.();
+    }
     request.raw.on('close', cleanup);
     raw.on('close', cleanup);
     client.write(formatKaraokeVoiceSse('ready', { roomId, peerId }));
@@ -802,11 +1185,15 @@ export function registerGamesHubRoutes(
     const item = getDubMedia(request.params.mediaId);
     if (!item) return reply.code(404).send({ error: 'Медиа не найдено.' });
     const total = item.buf.length;
-    const rangeHeader = request.headers.range;
-    if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader)) {
-      const [startStr, endStr] = rangeHeader.replace(/^bytes=/i, '').split('-');
-      const start = startStr ? Math.min(total - 1, Math.max(0, Number.parseInt(startStr, 10) || 0)) : 0;
-      const end = endStr ? Math.min(total - 1, Math.max(start, Number.parseInt(endStr, 10) || total - 1)) : total - 1;
+    const parsedRange = parseByteRange(request.headers.range, total);
+    if (parsedRange.kind === 'invalid') {
+      return reply
+        .code(416)
+        .header('content-range', `bytes */${total}`)
+        .send();
+    }
+    if (parsedRange.kind === 'range') {
+      const { start, end } = parsedRange;
       const chunk = item.buf.subarray(start, end + 1);
       return reply
         .code(206)
@@ -845,6 +1232,75 @@ export function registerGamesHubRoutes(
     },
   );
 
+  // ── Кино / Аниме-Баттл (Framed): автоподбор живых 6-кадровых раундов, автокомплит и античит-прокси кадров ──
+  server.post<{ Params: { roomId: string } }>(
+    '/api/games/framed/rooms/:roomId/prepare',
+    async (request, reply) => {
+      const parsed = FRAMED_PREPARE_BODY.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'Некорректные параметры сеанса Framed.' });
+      }
+      const { playerId, category, mode, rounds, secPerFrame } = parsed.data;
+      const roomId = request.params.roomId;
+
+      const cfgRes = hub.dispatchAction('framed', roomId, playerId, 'config', {
+        category,
+        mode,
+        rounds,
+        secPerFrame,
+      });
+      if (!cfgRes.ok) {
+        return reply.code(cfgRes.status).send({ error: cfgRes.error });
+      }
+
+      const preparedRounds = await prepareFramedRoundPool({
+        category,
+        count: rounds,
+      });
+      if (preparedRounds.length === 0) {
+        return reply.code(502).send({ error: 'Не удалось подобрать кадры для сеанса. Попробуйте снова.' });
+      }
+
+      const loadRes = hub.dispatchAction('framed', roomId, playerId, 'load_pool', {
+        rounds: preparedRounds,
+      });
+      if (!loadRes.ok) {
+        return reply.code(loadRes.status).send({ error: loadRes.error });
+      }
+      return reply.header('cache-control', 'no-store').send({
+        ok: true,
+        rounds: preparedRounds.length,
+        snapshot: loadRes.snapshot,
+      });
+    },
+  );
+
+  server.get<{ Querystring: { q?: string; cat?: string } }>(
+    '/api/games/framed/suggest',
+    async (request, reply) => {
+      const q = String(request.query.q ?? '').trim().slice(0, 80);
+      const rawCat = String(request.query.cat ?? 'all').trim().toLowerCase();
+      const cat: FramedCategoryFilter =
+        rawCat === 'anime' || rawCat === 'movies' || rawCat === 'series' ? rawCat : 'all';
+      const items = searchFramedTitles(q, cat);
+      return reply.header('cache-control', 'public, max-age=120').send({ ok: true, items });
+    },
+  );
+
+  server.get<{ Params: { token: string } }>(
+    '/api/games/framed/img/:token',
+    async (request, reply) => {
+      const token = String(request.params.token ?? '').trim();
+      const media = await fetchFramedImageByToken(token);
+      if (!media) return reply.code(404).send({ error: 'Кадр не найден.' });
+      return reply
+        .type(media.contentType)
+        .header('cache-control', 'public, max-age=1800')
+        .header('cross-origin-resource-policy', 'same-origin')
+        .send(media.buf);
+    },
+  );
+
   // ── Авто-подбор живых 30-сек треков для «Угадай мелодию» (iTunes API -> мгновенный старт!) ──
   server.post<{ Params: { roomId: string } }>(
     '/api/games/music/rooms/:roomId/prepare',
@@ -858,7 +1314,10 @@ export function registerGamesHubRoutes(
       const cfgPatch: Record<string, unknown> = { presetId, customQuery, rounds };
       if (answerMode) cfgPatch.answerMode = answerMode;
       if (listenSeconds) cfgPatch.listenSeconds = listenSeconds;
-      hub.dispatchAction('music', roomId, playerId, 'config', cfgPatch);
+      const cfgRes = hub.dispatchAction('music', roomId, playerId, 'config', cfgPatch);
+      if (!cfgRes.ok) {
+        return reply.code(cfgRes.status).send({ error: cfgRes.error });
+      }
 
       const tracks = await fetchAutoMusicPool({
         presetId,
@@ -969,10 +1428,11 @@ export function registerGamesHubRoutes(
       });
 
       let closed = false;
+      let heartbeat: ReturnType<typeof setInterval> | null = null;
       const cleanup = (): void => {
         if (closed) return;
         closed = true;
-        clearInterval(heartbeat);
+        if (heartbeat) clearInterval(heartbeat);
         activeCleanups.delete(cleanup);
         hub.detachClient(gameId, roomId, client);
         if (!raw.writableEnded && !raw.destroyed) {
@@ -1003,10 +1463,12 @@ export function registerGamesHubRoutes(
       const initSnap = hub.attachClient(gameId, roomId, client);
       activeCleanups.add(cleanup);
 
-      const heartbeat = setInterval(() => {
-        client.write(': ping\n\n');
-      }, HEARTBEAT_MS);
-      heartbeat.unref?.();
+      if (!closed) {
+        heartbeat = setInterval(() => {
+          client.write(': ping\n\n');
+        }, HEARTBEAT_MS);
+        heartbeat.unref?.();
+      }
 
       request.raw.on('close', cleanup);
       raw.on('close', cleanup);

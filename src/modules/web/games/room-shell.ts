@@ -28,8 +28,8 @@ export const PARTY_ROOM_CSS = `
   --hud-ink: #f1f6ff;
   --drawer-bg: rgba(10, 16, 32, 0.96);
   --stage-max: 1120px;
-  --display: 'Unbounded', 'Inter', sans-serif;
-  --body: 'Inter', system-ui, sans-serif;
+  --display: 'Unbounded', 'Manrope', sans-serif;
+  --body: 'Manrope', system-ui, sans-serif;
   --mono: 'JetBrains Mono', monospace;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -109,6 +109,9 @@ body.mafia-day .pr-bg {
   display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
   pointer-events: auto;
 }
+.pr-svg {
+  display: inline-block; vertical-align: middle; flex-shrink: 0;
+}
 .pr-title-pill {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 6px 12px; border-radius: 999px;
@@ -119,8 +122,13 @@ body.mafia-day .pr-bg {
   font-family: var(--display); font-size: 11.5px; font-weight: 700; color: var(--hud-ink);
   letter-spacing: 0.01em;
 }
+.pr-title-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+  background: var(--ac);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ac) 72%, transparent);
+}
 .pr-code-pill {
-  display: inline-flex; align-items: center; gap: 5px;
+  display: inline-flex; align-items: center; gap: 6px;
   padding: 6px 11px; border-radius: 999px; cursor: pointer;
   background: var(--hud-bg); border: 1.5px solid var(--hud-border);
   backdrop-filter: blur(12px);
@@ -129,6 +137,8 @@ body.mafia-day .pr-bg {
   transition: transform 0.12s, border-color 0.15s, background 0.15s;
 }
 .pr-code-pill:hover { transform: translateY(-1px); border-color: var(--ac); }
+.pr-code-pill .pr-svg { opacity: 0.78; transition: opacity 0.15s; }
+.pr-code-pill:hover .pr-svg { opacity: 1; }
 .pr-chip {
   position: relative;
   display: inline-flex; align-items: center; gap: 6px;
@@ -141,7 +151,17 @@ body.mafia-day .pr-bg {
 }
 .pr-chip:hover { border-color: var(--ac); transform: translateY(-1px); }
 .pr-chip:active { transform: translateY(0); }
-.pr-sound-pill { padding: 6px 10px; min-width: 36px; justify-content: center; }
+.pr-crew-sep { opacity: 0.55; }
+.pr-crew-num { font-family: var(--mono); font-size: 11.5px; font-weight: 800; }
+.pr-pill-div {
+  width: 1px; height: 13px; flex-shrink: 0; margin: 0 2px;
+  background: currentColor; opacity: 0.22;
+}
+.pr-prof-dot {
+  width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+}
+.pr-sound-pill { padding: 6px 9px; min-width: 34px; height: 34px; justify-content: center; }
 
 .pr-unread-dot {
   display: none; align-items: center; justify-content: center;
@@ -168,8 +188,11 @@ body.mafia-day .pr-bg {
   max-width: var(--stage-max, 1120px);
   margin: 0 auto;
   padding: 6px clamp(12px, 2.5vw, 28px);
-  padding-bottom: 84px;
+  padding-bottom: 48px;
   display: block;
+}
+body.pr-drawer-open .pr-layout {
+  z-index: 65;
 }
 body[data-layout="theater"] .pr-layout {
   max-width: var(--stage-max, 1080px);
@@ -214,9 +237,11 @@ body.pr-drawer-open .pr-drawer-backdrop {
 }
 .pr-drawer {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
-  width: min(358px, 92vw);
+  width: min(360px, 100vw);
+  max-width: 100vw;
+  box-sizing: border-box;
   display: flex; flex-direction: column; gap: 12px;
-  padding: 14px;
+  padding: 16px;
   background: var(--drawer-bg);
   border-left: 1.5px solid var(--line);
   box-shadow: -18px 0 48px rgba(0, 0, 0, 0.48);
@@ -224,7 +249,8 @@ body.pr-drawer-open .pr-drawer-backdrop {
   transform: translateX(112%);
   visibility: hidden;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 body.pr-drawer-open .pr-drawer {
   transform: translateX(0);
@@ -232,14 +258,22 @@ body.pr-drawer-open .pr-drawer {
 }
 .pr-drawer-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; min-width: 0;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
 }
 .pr-drawer-title {
   display: inline-flex; align-items: center; gap: 7px;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-family: var(--display); font-size: 12.5px; font-weight: 800;
   letter-spacing: 0.02em;
+}
+.pr-drawer-head-r {
+  display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+}
+.pr-drawer-close {
+  flex-shrink: 0; min-width: 30px; height: 30px; padding: 0 8px;
 }
 .pr-drawer-live {
   display: inline-flex; align-items: center; gap: 4px;
@@ -252,11 +286,15 @@ body.pr-drawer-open .pr-drawer {
 }
 .pr-drawer-roster-sec {
   display: flex; flex-direction: column; gap: 7px;
-  flex-shrink: 0;
+  flex-shrink: 0; width: 100%; min-width: 0;
 }
 .pr-drawer-chat-sec {
   display: flex; flex-direction: column; gap: 8px;
-  flex: 1; min-height: 0;
+  flex: 1; min-height: 0; width: 100%; min-width: 0;
+}
+.pr-drawer-lbl {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 0;
 }
 
 /* Особый режим studio_chat (Крокодил): на десктопе шторка становится физическим блокнотом справа 280px */
@@ -281,61 +319,31 @@ body.pr-drawer-open .pr-drawer {
   body[data-layout="studio_chat"] .pr-drawer-close {
     display: none !important;
   }
-  body[data-layout="studio_chat"] .pr-floating-dock {
-    display: none !important;
-  }
 }
 
-/* ── Парящая мини-панель экипажа и быстрых реакций внизу слева ── */
-.pr-floating-dock {
-  position: fixed; left: 14px; bottom: 14px; z-index: 28;
-  display: flex; align-items: center; gap: 8px;
-  pointer-events: none;
-}
-.pr-floating-crew,
+/* ── Быстрые реакции в верхней панели справа ── */
 .pr-quick-react-wrap {
-  pointer-events: auto;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
 }
-.pr-floating-crew {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 11px 5px 7px; border-radius: 999px; cursor: pointer;
-  background: var(--hud-bg); border: 1.5px solid var(--hud-border);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-  color: var(--hud-ink); font-size: 11.5px; font-weight: 700;
-  transition: transform 0.14s, border-color 0.15s;
-}
-.pr-floating-crew:hover { transform: translateY(-2px); border-color: var(--ac); }
-.pr-fc-stack { display: inline-flex; align-items: center; }
-.pr-fc-av {
-  width: 24px; height: 24px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 12px;
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
-  margin-left: -7px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-}
-.pr-fc-av:first-child { margin-left: 0; }
-.pr-fc-av.off { opacity: 0.45; filter: grayscale(0.6); }
-.pr-fc-more {
-  margin-left: 4px; font-family: var(--mono); font-size: 10.5px; font-weight: 800; opacity: 0.85;
-}
-.pr-quick-react-wrap { position: relative; }
 .pr-quick-react-btn {
-  width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
-  display: grid; place-items: center; font-size: 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 34px; height: 34px; padding: 6px 9px;
+  border-radius: 999px; cursor: pointer;
   background: var(--hud-bg); border: 1.5px solid var(--hud-border);
   backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
   color: var(--hud-ink);
-  transition: transform 0.14s, border-color 0.15s;
+  transition: transform 0.14s, border-color 0.15s, background 0.15s;
 }
-.pr-quick-react-btn:hover { transform: scale(1.08); border-color: var(--ac); }
+.pr-quick-react-btn:hover { transform: translateY(-1px); border-color: var(--ac); }
 .pr-quick-react-pop {
-  position: absolute; left: 0; bottom: 44px;
+  position: absolute; top: calc(100% + 8px); right: 0; left: auto; bottom: auto; z-index: 65;
   display: none; align-items: center; gap: 4px;
   padding: 6px; border-radius: 999px;
   background: var(--drawer-bg); border: 1.5px solid var(--line);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
   backdrop-filter: blur(14px);
 }
 .pr-quick-react-pop.open { display: flex; }
@@ -400,7 +408,7 @@ body.pr-drawer-open .pr-drawer {
   user-select: none;
 }
 .p-rules-drawer > summary::-webkit-details-marker { display: none; }
-.p-rules-drawer > summary::after { content: '⚙ Настроить ▾'; color: var(--ac); font-weight: 800; }
+.p-rules-drawer > summary::after { content: 'Настроить ▾'; color: var(--ac); font-weight: 800; }
 .p-rules-drawer[open] > summary::after { content: 'Свернуть ▴'; }
 .p-rules-drawer-body {
   padding: 12px 14px 14px; border-top: 1px dashed var(--line);
@@ -516,8 +524,16 @@ body.pr-drawer-open .pr-drawer {
 .pr-msg.system { background: rgba(56, 189, 248, 0.13); border-left: 3px solid #38bdf8; color: #d8f1ff; }
 .pr-msg.guess_ok { background: rgba(52, 211, 153, 0.18); border-left: 3px solid #34d399; color: #bbf7d0; font-weight: 700; }
 .pr-msg.guess_close { background: rgba(250, 204, 21, 0.16); border-left: 3px solid #facc15; color: #fef08a; font-weight: 700; }
-.pr-chat-form { display: flex; gap: 6px; flex-shrink: 0; }
-.pr-chat-form input { padding: 8px 10px; font-size: 12px; }
+.pr-roster-host {
+  font-family: var(--mono); font-size: 9px; font-weight: 800; letter-spacing: 0.06em;
+  padding: 1px 5px; border-radius: 4px; margin-right: 5px;
+  background: color-mix(in srgb, var(--ac) 18%, transparent);
+  color: var(--ac);
+}
+.pr-chat-form { display: flex; align-items: center; gap: 6px; flex-shrink: 0; width: 100%; min-width: 0; }
+.pr-chat-form .p-input,
+.pr-chat-form input { flex: 1 1 0%; width: auto; min-width: 0; padding: 8px 10px; font-size: 12px; }
+.pr-chat-form button { flex-shrink: 0; padding: 8px 12px; }
 
 .pr-react-strip {
   display: grid;
@@ -638,9 +654,9 @@ body.pr-drawer-open .pr-drawer {
 }
 @media (max-width: 720px) {
   .pr-chip-lbl { display: none; }
+  .pr-crew-sep { display: none; }
   .pr-title-pill { display: none; }
   .p-invite-strip { border-radius: 14px; }
-  .pr-floating-dock { left: 10px; bottom: 10px; }
 }
 `;
 
@@ -784,6 +800,8 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
   function openDrawer(focusChat) {
     unreadCount = 0;
     syncUnreadBadge();
+    var pop = document.getElementById('prQuickReactPop');
+    if (pop) pop.classList.remove('open');
     if (!isDockedChat()) {
       document.body.classList.add('pr-drawer-open');
     }
@@ -878,17 +896,7 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
   }
 
   function inviteBarHtml() {
-    return '<div class="p-invite-strip">' +
-      '<div class="p-invite-meta">' +
-        '<span class="p-invite-dot" aria-hidden="true"></span>' +
-        '<span class="p-invite-lbl">Код комнаты</span>' +
-        '<strong class="p-invite-code">' + esc(BOOT.roomId) + '</strong>' +
-      '</div>' +
-      '<div class="p-invite-actions">' +
-        '<button type="button" class="p-btn p-btn-primary p-btn-sm" data-copy-invite="link"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Ссылка</button>' +
-        '<button type="button" class="p-btn p-btn-ghost p-btn-sm" data-copy-invite="discord">💬 В Discord</button>' +
-      '</div>' +
-    '</div>';
+    return '';
   }
   function bindInviteButtons(root) {
     if (!root) return;
@@ -937,43 +945,34 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     },
   };
 
+  var SVG_VOL_ON = '<svg class="pr-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  var SVG_VOL_OFF = '<svg class="pr-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  var SVG_USER = '<svg class="pr-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+
   function updateHeaderProfile() {
     var pBtn = document.getElementById('prProfileBtn');
-    if (pBtn) pBtn.innerHTML = '<span>' + esc(playerAvatar) + '</span> <span class="pr-chip-lbl">' + esc(playerName) + '</span>';
+    if (pBtn) {
+      pBtn.innerHTML =
+        '<span class="pr-prof-dot" style="background:' + esc(playerColor) + '" aria-hidden="true"></span>' +
+        SVG_USER +
+        '<span class="pr-chip-lbl">' + esc(playerName) + '</span>';
+    }
     var sBtn = document.getElementById('prSoundBtn');
     if (sBtn) {
-      sBtn.textContent = soundOn ? '🔊' : '🔇';
+      sBtn.innerHTML = soundOn ? SVG_VOL_ON : SVG_VOL_OFF;
       sBtn.title = soundOn ? 'Звук включён' : 'Звук выключен';
+      sBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
     }
   }
   updateHeaderProfile();
 
-  function renderFloatingCrew(players) {
-    var fcEl = document.getElementById('prFloatingCrew');
-    if (!fcEl) return;
-    if (!players || !players.length) {
-      fcEl.innerHTML = '<span style="font-size:12px">👥 0</span>';
-      return;
-    }
-    var shown = players.slice(0, 5);
-    var extra = players.length - shown.length;
-    fcEl.innerHTML =
-      '<span class="pr-fc-stack">' +
-        shown.map(function (p) {
-          return '<span class="pr-fc-av' + (p.connected ? '' : ' off') + '" style="background:' + esc(p.color) + '" title="' + esc(p.name) + '">' + esc(p.avatar) + '</span>';
-        }).join('') +
-      '</span>' +
-      '<span class="pr-fc-more">' + (extra > 0 ? ('+' + extra) : String(players.length)) + '</span>';
-  }
-
-  // Render drawer roster + chat + floating crew sync
+  // Render drawer roster + chat sync
   function renderSidebar(snap) {
     var totalPlayers = snap.players ? snap.players.length : 0;
     var countEl = document.getElementById('prRosterCount');
     if (countEl) countEl.textContent = String(totalPlayers);
     var hudCountEl = document.getElementById('prPlayerCount');
     if (hudCountEl) hudCountEl.textContent = String(totalPlayers);
-    renderFloatingCrew(snap.players || []);
 
     var rEl = document.getElementById('prRoster');
     if (rEl && snap.players) {
@@ -981,7 +980,7 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
         var isMe = p.playerId === playerId;
         return '<div class="pr-roster-item' + (isMe ? ' me' : '') + (p.connected ? '' : ' off') + '">' +
           '<span class="pr-av" style="background:' + esc(p.color) + '">' + esc(p.avatar) + '</span>' +
-          '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (p.isHost ? '👑 ' : '') + esc(p.name) + (isMe ? ' (ты)' : '') + '</span>' +
+          '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (p.isHost ? '<span class="pr-roster-host">ХОСТ</span>' : '') + esc(p.name) + (isMe ? ' (ты)' : '') + '</span>' +
           '<span style="font-size:10px;color:' + (p.connected ? '#34d399' : '#64748b') + '">' + (p.connected ? '●' : '○') + '</span>' +
         '</div>';
       }).join('');
@@ -1047,15 +1046,9 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
   // Header & Drawer controls
   var codeBtn = document.getElementById('prCodeBtn');
   if (codeBtn) codeBtn.addEventListener('click', function () { SFX.click(); copyInvite(); });
-  var copyBtn = document.getElementById('prCopyBtn');
-  if (copyBtn) copyBtn.addEventListener('click', function () { SFX.click(); copyInvite(); });
 
-  var crewBtn = document.getElementById('prCrewBtn');
-  if (crewBtn) crewBtn.addEventListener('click', function () { SFX.click(); toggleDrawer(false); });
   var chatBtn = document.getElementById('prChatBtn');
-  if (chatBtn) chatBtn.addEventListener('click', function () { SFX.click(); toggleDrawer(true); });
-  var floatingCrewBtn = document.getElementById('prFloatingCrew');
-  if (floatingCrewBtn) floatingCrewBtn.addEventListener('click', function () { SFX.click(); toggleDrawer(false); });
+  if (chatBtn) chatBtn.addEventListener('click', function () { SFX.click(); toggleDrawer(isDockedChat()); });
   var drawerClose = document.getElementById('prDrawerClose');
   if (drawerClose) drawerClose.addEventListener('click', function () { SFX.click(); closeDrawer(); });
   var drawerBackdrop = document.getElementById('prDrawerBackdrop');
@@ -1069,7 +1062,7 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     if (soundOn) SFX.click();
   });
 
-  // Floating quick reactions popover
+  // Topbar quick reactions popover
   var qReactBtn = document.getElementById('prQuickReactBtn');
   var qReactPop = document.getElementById('prQuickReactPop');
   if (qReactBtn && qReactPop) {
@@ -1080,7 +1073,7 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     });
     document.addEventListener('click', function (e) {
       if (!qReactPop.classList.contains('open')) return;
-      if (!qReactPop.contains(e.target) && e.target !== qReactBtn) {
+      if (!qReactPop.contains(e.target) && !qReactBtn.contains(e.target)) {
         qReactPop.classList.remove('open');
       }
     });
@@ -1195,6 +1188,12 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
   }
 
   joinRoom().then(connectSse);
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js').catch(function () {});
+    });
+  }
 })();
 `;
 
@@ -1232,7 +1231,19 @@ export function renderPartyRoomPage(options: {
   const reactBtns = PARTY_REACTIONS.map(
     (em) => `<button type="button" class="pr-react-btn" data-pr-react="${em}">${em}</button>`,
   ).join('');
-  const drawerHeading = options.gameId === 'draw' ? '📝 Блокнот угадывания' : '👥 Экипаж и Чат';
+  const shellSvg = (paths: string, size = 15): string =>
+    `<svg class="pr-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  const icoArrowLeft = shellSvg('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>', 14);
+  const icoLink = shellSvg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>', 13);
+  const icoUsers = shellSvg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a3.5 3.5 0 0 1 0 6.75"/>', 14);
+  const icoChat = shellSvg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', 14);
+  const icoSparkles = shellSvg('<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/>', 15);
+  const icoVolume = shellSvg('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>', 15);
+  const icoUser = shellSvg('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>', 14);
+  const icoNote = shellSvg('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 14);
+
+  const drawerHeading =
+    options.gameId === 'draw' ? `${icoNote}<span>Блокнот угадывания</span>` : `${icoUsers}<span>Игроки и чат</span>`;
   const chatPlaceholder = options.gameId === 'draw' ? 'Пиши догадку...' : 'Написать в чат...';
 
   return `<!doctype html>
@@ -1247,7 +1258,8 @@ export function renderPartyRoomPage(options: {
 <meta property="og:description" content="${escape(desc)}">
 ${ogUrl ? `<meta property="og:url" content="${escape(ogUrl)}">` : ''}
 <meta name="theme-color" content="${theme.themeColor}">
-${theme.fontLink}
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
 <style id="prBaseStyle">${PARTY_ROOM_CSS}</style>
 <style id="prThemeStyle">${theme.css}</style>
 </head>
@@ -1259,16 +1271,18 @@ ${theme.fontLink}
 
 <header class="pr-top">
   <div class="pr-top-l">
-    <a class="pr-chip pr-back-pill" href="/games">← <span class="pr-chip-lbl">Игры</span></a>
-    <span class="pr-title-pill">${meta.emoji} ${escape(meta.title)}</span>
-    <button type="button" class="pr-code-pill" id="prCodeBtn" title="Нажми чтобы скопировать ссылку комнаты">#${escape(options.roomId)}</button>
+    <a class="pr-chip pr-back-pill" href="/games">${icoArrowLeft}<span class="pr-chip-lbl">Игры</span></a>
+    <span class="pr-title-pill"><span class="pr-title-dot" aria-hidden="true"></span><span>${escape(meta.title)}</span></span>
+    <button type="button" class="pr-code-pill" id="prCodeBtn" title="Нажми, чтобы скопировать ссылку-приглашение"><span>#${escape(options.roomId)}</span>${icoLink}</button>
   </div>
   <div class="pr-top-r">
-    <button type="button" class="pr-chip pr-crew-pill" id="prCrewBtn" title="Открыть экипаж и чат">👥 <span id="prPlayerCount">0</span></button>
-    <button type="button" class="pr-chip pr-chat-pill" id="prChatBtn" title="Открыть чат комнаты">💬 <span class="pr-chip-lbl">Чат</span><span class="pr-unread-dot" id="prUnreadDot" aria-hidden="true"></span></button>
-    <button type="button" class="pr-chip pr-invite-pill" id="prCopyBtn" title="Скопировать ссылку-приглашение"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> <span class="pr-chip-lbl">Позвать</span></button>
-    <button type="button" class="pr-chip pr-profile-pill" id="prProfileBtn" title="Профиль игрока">Игрок</button>
-    <button type="button" class="pr-chip pr-sound-pill" id="prSoundBtn" title="Звук" aria-label="Звук">🔊</button>
+    <button type="button" class="pr-chip pr-chat-pill pr-crew-pill" id="prChatBtn" title="Открыть игроков и чат комнаты">${icoUsers}<span class="pr-chip-lbl">Игроки</span><span class="pr-crew-sep" aria-hidden="true">·</span><span class="pr-crew-num" id="prPlayerCount">0</span><span class="pr-pill-div" aria-hidden="true"></span>${icoChat}<span class="pr-chip-lbl">Чат</span><span class="pr-unread-dot" id="prUnreadDot" aria-hidden="true"></span></button>
+    <div class="pr-quick-react-wrap">
+      <button type="button" class="pr-chip pr-quick-react-btn" id="prQuickReactBtn" title="Отправить быструю реакцию" aria-label="Реакции">${icoSparkles}</button>
+      <div class="pr-quick-react-pop" id="prQuickReactPop">${reactBtns}</div>
+    </div>
+    <button type="button" class="pr-chip pr-profile-pill" id="prProfileBtn" title="Профиль игрока">${icoUser}<span class="pr-chip-lbl">Игрок</span></button>
+    <button type="button" class="pr-chip pr-sound-pill" id="prSoundBtn" title="Звук" aria-label="Звук">${icoVolume}</button>
   </div>
 </header>
 
@@ -1284,35 +1298,27 @@ ${theme.fontLink}
   <aside class="pr-drawer" id="prDrawer" aria-label="Экипаж и чат комнаты">
     <div class="pr-drawer-head">
       <span class="pr-drawer-title">${drawerHeading}</span>
-      <div class="p-row" style="gap:8px">
+      <div class="pr-drawer-head-r">
         <span class="pr-drawer-live">LIVE</span>
         <button type="button" class="p-btn p-btn-ghost p-btn-sm pr-drawer-close" id="prDrawerClose" aria-label="Закрыть панель">✕</button>
       </div>
     </div>
 
     <section class="pr-drawer-roster-sec">
-      <span class="p-label" style="margin:0">👥 Экипаж (<span id="prRosterCount">0</span>)</span>
+      <span class="p-label pr-drawer-lbl">${icoUsers}<span>Игроки (<span id="prRosterCount">0</span>)</span></span>
       <div class="pr-roster-list" id="prRoster"></div>
     </section>
 
     <section class="pr-drawer-chat-sec">
-      <span class="p-label" style="margin:0">💬 Чат комнаты</span>
+      <span class="p-label pr-drawer-lbl">${icoChat}<span>Чат комнаты</span></span>
       <div class="pr-chat-log" id="prChatLog"></div>
       <form class="pr-chat-form" id="prChatForm">
         <input class="p-input" id="prChatInput" placeholder="${chatPlaceholder}" maxlength="180" autocomplete="off">
-        <button type="submit" class="p-btn p-btn-primary p-btn-sm">→</button>
+        <button type="submit" class="p-btn p-btn-primary p-btn-sm" aria-label="Отправить">→</button>
       </form>
       <div class="pr-react-strip" id="prReacts">${reactBtns}</div>
     </section>
   </aside>
-</div>
-
-<div class="pr-floating-dock" aria-label="Игроки и быстрые реакции">
-  <button type="button" class="pr-floating-crew" id="prFloatingCrew" title="Показать игроков и чат">👥 0</button>
-  <div class="pr-quick-react-wrap">
-    <div class="pr-quick-react-pop" id="prQuickReactPop">${reactBtns}</div>
-    <button type="button" class="pr-quick-react-btn" id="prQuickReactBtn" title="Отправить реакцию" aria-label="Реакции">✨</button>
-  </div>
 </div>
 
 <div class="pr-modal-bg" id="prProfileModal" role="dialog" aria-modal="true">

@@ -2,11 +2,25 @@ import { randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { inflateRawSync } from 'node:zlib';
+import {
+  boundedEditDistance,
+  deLeet,
+  extractRutubeArtistHints,
+  fetchDeezerTracks,
+  flipKeyboardLayout,
+  isFuzzyTextClose,
+  resolveMusicEntitiesYandex,
+  translateQueryGtx,
+  transliterateLatToRu,
+  transliterateRuToLat,
+  type DeezerTrackItem,
+} from './smart-search.js';
 
 /**
  * Сервисы медиа и паков без доп. зависимостей и ключей:
  * 1. Чистый Node.js ZIP + XML парсер настоящих SIGame-паков (`.siq`) с извлечением Images / Audio / Video!
- * 2. Авто-загрузчик реальных 30-секундных аудио-превью с обложками через бесплатный iTunes Search API (+ fallback).
+ * 2. Умный поиск комьюнити-паков FirePacks (фикс раскладки, перевод RU<->EN, канонические артисты, фолбэк по ключевым словам).
+ * 3. Авто-загрузчик реальных 30-секундных аудио-превью с обложками через Yandex Music + iTunes + Deezer (0 ключей, без VPN).
  */
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -649,32 +663,65 @@ export interface CommunitySiqSearchResult {
   error?: string;
 }
 
-/**
- * Живой поиск по 10 900+ реальным пользовательским `.siq`-пакам SIGame (FirePacks public JSON API).
- * Возвращает паки до 32 МБ с прямыми ссылками для мгновенной загрузки в комнату в 1 клик.
- */
-export async function searchCommunitySiqPacks(
-  query: string,
-  sort: 'popular' | 'newest' | 'small' = 'popular',
-): Promise<CommunitySiqSearchResult> {
-  const cleanQ = query.trim().slice(0, 80);
-  const sortParams =
-    sort === 'small'
-      ? { sort: 'size', dir: 'asc' }
-      : sort === 'newest'
-        ? { sort: 'added', dir: 'desc' }
-        : { sort: 'downloads', dir: 'desc' };
+const SIGAME_POPULAR_RU_TOPICS: readonly string[] = [
+  'аниме',
+  'музыка',
+  'кино',
+  'фильмы',
+  'сериалы',
+  'игры',
+  'мемы',
+  'наруто',
+  'геншин',
+  'майнкрафт',
+  'мультфильмы',
+  'мультики',
+  'история',
+  'география',
+  'наука',
+  'футбол',
+  'спорт',
+  'дота',
+  'ведьмак',
+  'поттер',
+  'марвел',
+];
 
+function snapWrongLayoutTopic(flipped: string): string {
+  const lower = flipped.toLowerCase().trim();
+  if (!lower || lower.includes(' ') || lower.length < 4 || lower.length > 14) return flipped;
+  if (SIGAME_POPULAR_RU_TOPICS.includes(lower)) return flipped;
+  for (const topic of SIGAME_POPULAR_RU_TOPICS) {
+    if (Math.abs(topic.length - lower.length) <= 1 && boundedEditDistance(lower, topic, 1) === 1) {
+      return topic;
+    }
+  }
+  return flipped;
+}
+
+interface FirepacksFetchOutcome {
+  readonly ok: boolean;
+  readonly status?: number;
+  readonly aborted?: boolean;
+  readonly total: number;
+  readonly items: CommunitySiqPackItem[];
+}
+
+async function fetchFirepacksPage(
+  searchTerm: string,
+  sortParams: { sort: string; dir: string },
+  timeoutMs = 6_500,
+): Promise<FirepacksFetchOutcome> {
   const params = new URLSearchParams({
     ...sortParams,
     page: '1',
     pageSize: '28',
     unrated: '1',
   });
-  if (cleanQ) params.set('search', cleanQ);
+  if (searchTerm) params.set('search', searchTerm);
 
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 6_500);
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
     const res = await fetch(`https://firepacks.net/api/packages?${params.toString()}`, {
       signal: ac.signal,
@@ -684,12 +731,7 @@ export async function searchCommunitySiqPacks(
       },
     });
     if (!res.ok) {
-      return {
-        total: 0,
-        items: [],
-        unavailable: true,
-        error: `Каталог FirePacks временно недоступен (HTTP ${res.status}). Попробуйте повторить поиск или загрузите .siq файл вручную.`,
-      };
+      return { ok: false, status: res.status, total: 0, items: [] };
     }
     const data = (await res.json()) as FirepacksRawResponse;
     const rawList = Array.isArray(data.packages) ? data.packages : [];
@@ -724,26 +766,154 @@ export async function searchCommunitySiqPacks(
         packDate: typeof p.packDate === 'string' ? p.packDate.slice(0, 16) : '',
         downloadUrl: dlUrl,
       });
-      if (items.length >= 16) break;
+      if (items.length >= 20) break;
     }
 
     return {
+      ok: true,
       total: Number.isFinite(Number(data.total)) ? Number(data.total) : items.length,
       items,
     };
   } catch (err) {
-    const isAbort = err instanceof Error && err.name === 'AbortError';
+    const aborted = err instanceof Error && err.name === 'AbortError';
+    return { ok: false, aborted, total: 0, items: [] };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Живой умный поиск по 10 900+ реальным пользовательским `.siq`-пакам SIGame (FirePacks public JSON API):
+ * - авто-исправляет ошибочную раскладку (`fybvt`/`fybt` -> `аниме`, `ьфвлшв` -> `madkid`);
+ * - при слабой выдаче (< 6 паков) динамически расширяет запрос через RU<->EN перевод, транслит, Yandex Music (канонические артисты) и ключевые слова.
+ */
+export async function searchCommunitySiqPacks(
+  query: string,
+  sort: 'popular' | 'newest' | 'small' = 'popular',
+): Promise<CommunitySiqSearchResult> {
+  const cleanQ = query.replace(/\s+/g, ' ').trim().slice(0, 80);
+  const sortParams =
+    sort === 'small'
+      ? { sort: 'size', dir: 'asc' }
+      : sort === 'newest'
+        ? { sort: 'added', dir: 'desc' }
+        : { sort: 'downloads', dir: 'desc' };
+
+  if (!cleanQ) {
+    const browse = await fetchFirepacksPage('', sortParams, 6_500);
+    if (!browse.ok) {
+      return {
+        total: 0,
+        items: [],
+        unavailable: true,
+        error: browse.aborted
+          ? 'Каталог FirePacks не ответил за 6.5 сек. Повторите поиск или загрузите .siq файл вручную.'
+          : browse.status
+            ? `Каталог FirePacks временно недоступен (HTTP ${browse.status}). Попробуйте повторить поиск или загрузите .siq файл вручную.`
+            : 'Не удалось подключиться к каталогу FirePacks. Проверьте соединение или загрузите .siq файл вручную.',
+      };
+    }
+    return { total: browse.total, items: browse.items.slice(0, 20) };
+  }
+
+  const flippedRaw = flipKeyboardLayout(cleanQ);
+  const effectiveQ = flippedRaw ? snapWrongLayoutTopic(flippedRaw) : cleanQ;
+
+  const primary = await fetchFirepacksPage(effectiveQ, sortParams, 6_500);
+  if (!primary.ok) {
     return {
       total: 0,
       items: [],
       unavailable: true,
-      error: isAbort
+      error: primary.aborted
         ? 'Каталог FirePacks не ответил за 6.5 сек. Повторите поиск или загрузите .siq файл вручную.'
-        : 'Не удалось подключиться к каталогу FirePacks. Проверьте соединение или загрузите .siq файл вручную.',
+        : primary.status
+          ? `Каталог FirePacks временно недоступен (HTTP ${primary.status}). Попробуйте повторить поиск или загрузите .siq файл вручную.`
+          : 'Не удалось подключиться к каталогу FirePacks. Проверьте соединение или загрузите .siq файл вручную.',
     };
-  } finally {
-    clearTimeout(timer);
   }
+
+  const merged: CommunitySiqPackItem[] = [];
+  const seenIds = new Set<string>();
+  const addItems = (list: readonly CommunitySiqPackItem[]): void => {
+    for (const item of list) {
+      if (seenIds.has(item.id)) continue;
+      seenIds.add(item.id);
+      merged.push(item);
+      if (merged.length >= 20) break;
+    }
+  };
+  addItems(primary.items);
+
+  let bestTotal = primary.total;
+
+  // Dynamic multi-strategy expansion when primary hits < 6 packs
+  if (merged.length < 6) {
+    const hasCyr = /[а-яё]/i.test(effectiveQ);
+    const hasLat = /[a-z]/i.test(effectiveQ);
+
+    const [translatedRes, ymRes] = await Promise.allSettled([
+      translateQueryGtx(effectiveQ, hasCyr ? 'en' : 'ru'),
+      resolveMusicEntitiesYandex(effectiveQ, { timeoutMs: 2_500, fetchArtistTracks: false }),
+    ]);
+
+    const extraQueries: string[] = [];
+    const seenTerms = new Set<string>([effectiveQ.toLowerCase()]);
+    const pushTerm = (t: string | null | undefined): void => {
+      const s = (t ?? '').replace(/\s+/g, ' ').trim();
+      if (!s || s.length < 2) return;
+      const key = s.toLowerCase();
+      if (seenTerms.has(key)) return;
+      seenTerms.add(key);
+      extraQueries.push(s);
+    };
+
+    if (ymRes.status === 'fulfilled' && ymRes.value.topArtistName) {
+      pushTerm(ymRes.value.topArtistName);
+    }
+    if (translatedRes.status === 'fulfilled' && translatedRes.value) {
+      pushTerm(translatedRes.value);
+    }
+    if (hasCyr && !hasLat) {
+      pushTerm(transliterateRuToLat(effectiveQ));
+    } else if (hasLat && !hasCyr) {
+      pushTerm(transliterateLatToRu(effectiveQ));
+    }
+    if (flippedRaw && flippedRaw.toLowerCase() !== effectiveQ.toLowerCase()) {
+      pushTerm(flippedRaw);
+    }
+
+    // Multi-word fallback: extract longest core keyword(s) so long queries never return empty
+    const words = effectiveQ
+      .split(/\s+/)
+      .map((w) => w.replace(/[^\p{L}\p{N}]+/gu, ''))
+      .filter((w) => w.length >= 3);
+    if (words.length >= 2) {
+      const byLen = [...words].sort((a, b) => b.length - a.length);
+      pushTerm(byLen[0]);
+      if (byLen[1] && byLen[1].length >= 4) {
+        pushTerm(`${byLen[0]} ${byLen[1]}`);
+      }
+    }
+
+    const targets = extraQueries.slice(0, 3);
+    if (targets.length > 0) {
+      const expandedResults = await Promise.allSettled(
+        targets.map((term) => fetchFirepacksPage(term, sortParams, 4_500)),
+      );
+      for (const r of expandedResults) {
+        if (r.status !== 'fulfilled' || !r.value.ok) continue;
+        addItems(r.value.items);
+        if (r.value.total > bestTotal) bestTotal = r.value.total;
+        if (merged.length >= 20) break;
+      }
+    }
+  }
+
+  return {
+    total: Math.max(bestTotal, merged.length),
+    items: merged.slice(0, 20),
+  };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -809,6 +979,56 @@ export const MUSIC_PLAYLIST_PRESETS: readonly MusicPlaylistPreset[] = [
 
 const musicQueryCache = new Map<string, { ts: number; tracks: AutoMusicTrack[] }>();
 const MUSIC_CACHE_TTL_MS = 60 * 60_000;
+const MAX_MUSIC_CACHE_ENTRIES = 160;
+
+function writeMusicQueryCache(key: string, tracks: AutoMusicTrack[]): void {
+  if (musicQueryCache.size >= MAX_MUSIC_CACHE_ENTRIES && !musicQueryCache.has(key)) {
+    const oldest = musicQueryCache.keys().next().value;
+    if (oldest !== undefined) musicQueryCache.delete(oldest);
+  }
+  musicQueryCache.set(key, { ts: Date.now(), tracks });
+}
+
+function normalizeAutoMusicKey(artist: string, title: string): string {
+  const norm = (s: string): string =>
+    deLeet(s)
+      .toLowerCase()
+      .replace(/ё/g, 'е')
+      .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  return `${norm(artist)}::${norm(title)}`;
+}
+
+function deezerToAutoMusicTrack(dz: DeezerTrackItem): AutoMusicTrack | null {
+  if (!dz.previewUrl || !dz.title || !dz.artist) return null;
+  const cleanTitle = dz.title
+    .replace(/\s*\((?:feat\.|ft\.|Remastered|Radio Edit|Official)[^)]*\)/gi, '')
+    .trim();
+  if (!cleanTitle) return null;
+  return {
+    id: `dz-${dz.id}`,
+    title: cleanTitle.slice(0, 64),
+    artist: dz.artist.slice(0, 48),
+    displayLabel: `${dz.artist} — ${cleanTitle}`.slice(0, 88),
+    previewUrl: dz.previewUrl,
+    artworkUrl: dz.artworkUrl,
+    genre: 'Музыка',
+    year: '',
+  };
+}
+
+function artistMatchesExactName(trackArtist: string, targetArtist: string): boolean {
+  const target = targetArtist.trim().toLowerCase();
+  if (!target) return false;
+  const lower = trackArtist.trim().toLowerCase();
+  if (lower === target) return true;
+  const parts = lower
+    .split(/(?:,|&|\bfeat\.?\b|\bft\.?\b|\bx\b|×|\+)/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.includes(target);
+}
 
 async function queryItunesStore(term: string, limit: number, country: 'RU' | 'US'): Promise<AutoMusicTrack[]> {
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&country=${country}&limit=${limit}`;
@@ -833,7 +1053,7 @@ async function queryItunesStore(term: string, limit: number, country: 'RU' | 'US
     for (const r of data.results ?? []) {
       if (!r.previewUrl || !r.trackName || !r.artistName) continue;
       const cleanTitle = r.trackName.replace(/\s*\((?:feat\.|ft\.|Remastered|Radio Edit|Official)[^)]*\)/gi, '').trim();
-      const dedupe = `${r.artistName.toLowerCase()}::${cleanTitle.toLowerCase()}`;
+      const dedupe = normalizeAutoMusicKey(r.artistName, cleanTitle);
       if (seen.has(dedupe)) continue;
       seen.add(dedupe);
       tracks.push({
@@ -860,15 +1080,179 @@ async function fetchItunesTerm(term: string, limit = 8): Promise<AutoMusicTrack[
   const cached = musicQueryCache.get(key);
   if (cached && Date.now() - cached.ts < MUSIC_CACHE_TTL_MS) return cached.tracks;
 
-  // Prefer RU storefront so Cyrillic / Russian artists match reliably; fall back to US if empty.
+  // Prefer RU storefront so Cyrillic / Russian artists match reliably; fall back to US and Deezer if empty.
   let tracks = await queryItunesStore(term, limit, 'RU');
   if (tracks.length === 0) {
     tracks = await queryItunesStore(term, limit, 'US');
   }
+  if (tracks.length === 0) {
+    const dz = await fetchDeezerTracks(term, limit);
+    tracks = dz.map(deezerToAutoMusicTrack).filter((x): x is AutoMusicTrack => x !== null);
+  }
   if (tracks.length > 0) {
-    musicQueryCache.set(key, { ts: Date.now(), tracks });
+    writeMusicQueryCache(key, tracks);
   }
   return tracks;
+}
+
+/**
+ * Умный поиск пользовательского музыкального запроса для Муз-квиза и Авто-муз SIGame:
+ * - авто-исправляет раскладку (`ьфвлшв` -> `madkid`);
+ * - параллельно опрашивает Yandex Music (резолвит leet-speak/сленг: `madkid`/`мэдкид` -> `madk1d`, `френдли таг` -> `FRIENDLY THUG 52 NGG`), iTunes RU и Deezer (30с MP3 превью без VPN);
+ * - при резолве канонического артиста делает 2-й раунд по нему и ранжирует целевого артиста наверх.
+ */
+async function fetchSmartCustomMusicTracks(rawQuery: string, limit: number): Promise<AutoMusicTrack[]> {
+  const clean = rawQuery.replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (!clean) return [];
+
+  const cacheKey = `smart::${clean.toLowerCase()}::${limit}`;
+  const cached = musicQueryCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < MUSIC_CACHE_TTL_MS) return cached.tracks;
+
+  const effectiveQ = flipKeyboardLayout(clean) ?? clean;
+  const dzLimit = Math.min(25, Math.max(12, limit));
+
+  // Round 1: Yandex Music + iTunes RU + Deezer in parallel
+  const [ymRes, itRuRes, dzRes] = await Promise.allSettled([
+    resolveMusicEntitiesYandex(effectiveQ, { fetchArtistTracks: false }),
+    queryItunesStore(effectiveQ, limit, 'RU'),
+    fetchDeezerTracks(effectiveQ, dzLimit),
+  ]);
+
+  const ym = ymRes.status === 'fulfilled' ? ymRes.value : { canonicalArtists: [] as readonly string[], topArtistName: null, tracks: [] };
+  const collected: AutoMusicTrack[] = [];
+  if (itRuRes.status === 'fulfilled') collected.push(...itRuRes.value);
+  if (dzRes.status === 'fulfilled') {
+    for (const dz of dzRes.value) {
+      const tr = deezerToAutoMusicTrack(dz);
+      if (tr) collected.push(tr);
+    }
+  }
+
+  // Round 2: Canonical artist expansion (e.g. "madkid" / "мэдкид" -> "madk1d")
+  const expandedQueries: string[] = [];
+  const seenQ = new Set<string>([effectiveQ.toLowerCase()]);
+  const addExpanded = (q: string | null | undefined): void => {
+    const s = (q ?? '').replace(/\s+/g, ' ').trim();
+    if (!s) return;
+    const k = s.toLowerCase();
+    if (seenQ.has(k)) return;
+    seenQ.add(k);
+    expandedQueries.push(s);
+  };
+
+  for (const artist of ym.canonicalArtists) {
+    if (expandedQueries.length >= 2) break;
+    addExpanded(artist);
+  }
+
+  if (expandedQueries.length === 0 && collected.length < 6) {
+    const rtHints = await extractRutubeArtistHints(effectiveQ);
+    for (const h of rtHints) {
+      if (expandedQueries.length >= 2) break;
+      addExpanded(h);
+    }
+  }
+
+  if (expandedQueries.length > 0) {
+    const round2Tasks = expandedQueries.flatMap((eq) => [
+      queryItunesStore(eq, limit, 'RU'),
+      fetchDeezerTracks(eq, dzLimit).then((list) =>
+        list.map(deezerToAutoMusicTrack).filter((x): x is AutoMusicTrack => x !== null),
+      ),
+    ]);
+    const round2Res = await Promise.allSettled(round2Tasks);
+    for (const r of round2Res) {
+      if (r.status === 'fulfilled') collected.push(...r.value);
+    }
+  }
+
+  // Round 3: If still < 6 tracks with previews, try iTunes US + translit/translation fallback
+  if (collected.length < 6) {
+    const hasCyr = /[а-яё]/i.test(effectiveQ);
+    const fallbackTasks: Promise<AutoMusicTrack[]>[] = [queryItunesStore(effectiveQ, limit, 'US')];
+    if (hasCyr) {
+      const translit = transliterateRuToLat(effectiveQ);
+      if (translit && !seenQ.has(translit.toLowerCase())) {
+        fallbackTasks.push(queryItunesStore(translit, limit, 'RU'));
+        fallbackTasks.push(
+          fetchDeezerTracks(translit, dzLimit).then((list) =>
+            list.map(deezerToAutoMusicTrack).filter((x): x is AutoMusicTrack => x !== null),
+          ),
+        );
+      }
+      const translated = await translateQueryGtx(effectiveQ, 'en');
+      if (translated && !seenQ.has(translated.toLowerCase()) && translated.toLowerCase() !== translit.toLowerCase()) {
+        fallbackTasks.push(queryItunesStore(translated, limit, 'US'));
+        fallbackTasks.push(
+          fetchDeezerTracks(translated, dzLimit).then((list) =>
+            list.map(deezerToAutoMusicTrack).filter((x): x is AutoMusicTrack => x !== null),
+          ),
+        );
+      }
+    }
+    const round3Res = await Promise.allSettled(fallbackTasks);
+    for (const r of round3Res) {
+      if (r.status === 'fulfilled') collected.push(...r.value);
+    }
+  }
+
+  // Deduplicate & rank prioritizing Yandex #1 resolved artist (e.g. madk1d) and strong query matches
+  const ymTitleKeys = new Set(
+    ym.tracks.map((t) =>
+      deLeet(t.title)
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    ),
+  );
+
+  const scoreTrack = (tr: AutoMusicTrack): number => {
+    let score = 0;
+    if (ym.topArtistName && artistMatchesExactName(tr.artist, ym.topArtistName)) {
+      score += 120;
+    } else if (ym.canonicalArtists.some((a) => artistMatchesExactName(tr.artist, a))) {
+      score += 65;
+    }
+
+    const normTitle = deLeet(tr.title)
+      .toLowerCase()
+      .replace(/ё/g, 'е')
+      .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (normTitle.length >= 3 && ymTitleKeys.has(normTitle)) {
+      score += 80;
+    }
+
+    if (isFuzzyTextClose(tr.artist, effectiveQ)) score += 45;
+    if (tr.artist.toLowerCase().includes(effectiveQ.toLowerCase())) score += 25;
+    if (tr.title.toLowerCase().includes(effectiveQ.toLowerCase())) score += 15;
+    return score;
+  };
+
+  const byKey = new Map<string, { track: AutoMusicTrack; score: number }>();
+  for (const tr of collected) {
+    if (!tr.previewUrl) continue;
+    const key = normalizeAutoMusicKey(tr.artist, tr.title);
+    const score = scoreTrack(tr);
+    const existing = byKey.get(key);
+    if (!existing || score > existing.score) {
+      byKey.set(key, { track: tr, score });
+    }
+  }
+
+  const ranked = [...byKey.values()]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((x) => x.track);
+
+  if (ranked.length > 0) {
+    writeMusicQueryCache(cacheKey, ranked);
+  }
+  return ranked;
 }
 
 /**
@@ -882,7 +1266,7 @@ export async function fetchAutoMusicPool(options: {
   const needed = Math.max(12, options.needed ?? 28);
   const custom = options.customQuery?.trim();
   if (custom) {
-    return fetchItunesTerm(custom, Math.min(40, needed + 10));
+    return fetchSmartCustomMusicTracks(custom, Math.min(40, needed + 10));
   }
   const preset = MUSIC_PLAYLIST_PRESETS.find((p) => p.id === options.presetId) ?? MUSIC_PLAYLIST_PRESETS[0]!;
   const batches = await Promise.all(preset.queries.map((q) => fetchItunesTerm(q, 5)));
@@ -890,7 +1274,7 @@ export async function fetchAutoMusicPool(options: {
   const seen = new Set<string>();
   for (const list of batches) {
     for (const tr of list) {
-      const k = `${tr.artist.toLowerCase()}::${tr.title.toLowerCase()}`;
+      const k = normalizeAutoMusicKey(tr.artist, tr.title);
       if (seen.has(k)) continue;
       seen.add(k);
       pool.push(tr);

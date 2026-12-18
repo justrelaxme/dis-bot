@@ -53,17 +53,20 @@ export const STUDIO_PHOTO_CSS = `
 }
 
 .ph-toolbar {
-  height: 42px;
-  padding: 0 10px;
+  min-height: 40px;
+  height: auto;
+  padding: 4px 8px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+  gap: 4px;
+  flex-wrap: wrap;
+  overflow: visible;
 }
-.ph-toolbar::-webkit-scrollbar {
-  display: none;
+.ph-toolbar .st-btn-sm {
+  height: 26px;
+  padding: 0 7px;
+  font-size: 11px;
+  gap: 4px;
 }
 
 .ph-mode-tabs {
@@ -78,17 +81,17 @@ export const STUDIO_PHOTO_CSS = `
 }
 
 .ph-mode-tab {
-  height: 26px;
-  padding: 0 9px;
+  height: 25px;
+  padding: 0 7px;
   border-radius: 4px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--st-muted, #8b93a6);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
@@ -110,9 +113,10 @@ export const STUDIO_PHOTO_CSS = `
 .ph-tb-actions {
   display: none;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   flex: 1 1 auto;
   min-width: 0;
+  flex-wrap: wrap;
 }
 .ph-tb-actions.is-active {
   display: flex;
@@ -122,18 +126,18 @@ export const STUDIO_PHOTO_CSS = `
   width: 1px;
   height: 18px;
   background: var(--st-line);
-  margin: 0 2px;
+  margin: 0 1px;
   flex-shrink: 0;
 }
 
 .ph-spacer {
-  flex: 1 1 auto;
-  min-width: 6px;
+  flex: 1 1 0;
+  min-width: 2px;
 }
 
 .ph-ic-btn {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border-radius: 5px;
   border: 1px solid transparent;
@@ -168,14 +172,14 @@ export const STUDIO_PHOTO_CSS = `
 }
 .ph-zoom-btn {
   height: 24px;
-  min-width: 24px;
-  padding: 0 6px;
+  min-width: 22px;
+  padding: 0 4px;
   border: 0;
   border-radius: 4px;
   background: transparent;
   color: var(--st-muted, #8b93a6);
   font-family: var(--st-mono, ui-monospace, monospace);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -193,10 +197,10 @@ export const STUDIO_PHOTO_CSS = `
   align-items: center;
   gap: 4px;
   height: 24px;
-  padding: 0 7px;
+  padding: 0 6px;
   border-radius: 5px;
   font-family: var(--st-mono, ui-monospace, 'JetBrains Mono', monospace);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--st-muted, #8b93a6);
@@ -204,6 +208,12 @@ export const STUDIO_PHOTO_CSS = `
   border: 1px solid var(--st-line);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+@media (max-width: 1360px) {
+  .ph-toolbar .ph-sep {
+    display: none;
+  }
 }
 
 .ph-swatch-pill {
@@ -335,7 +345,8 @@ export const STUDIO_PHOTO_CSS = `
 /* ── Resize Popover ── */
 .ph-popover {
   position: absolute;
-  top: 44px;
+  top: 100%;
+  margin-top: 2px;
   left: 340px;
   z-index: 45;
   display: none;
@@ -628,7 +639,7 @@ export const STUDIO_PHOTO_CSS = `
 }
 
 .ph-hist-box {
-  padding: 8px 12px 6px;
+  padding: 6px 10px 5px;
   border-bottom: 1px solid var(--st-line);
   background: #0f1116;
   flex-shrink: 0;
@@ -639,7 +650,7 @@ export const STUDIO_PHOTO_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -655,7 +666,7 @@ export const STUDIO_PHOTO_CSS = `
 #phHistCanvas {
   display: block;
   width: 100%;
-  height: 52px;
+  height: 42px;
   border-radius: 6px;
   background: #07080c;
   border: 1px solid var(--st-line);
@@ -665,30 +676,31 @@ export const STUDIO_PHOTO_CSS = `
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 12px 14px;
+  padding: 7px 10px 28px;
+  scroll-padding-bottom: 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ph-section {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
 .ph-sub-divider {
   height: 1px;
   background: var(--st-line);
-  margin: 2px 0;
+  margin: 1px 0;
 }
 
 /* Compact Sliders (Lightroom Density) */
 .ph-slider-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .ph-slider-item {
@@ -717,7 +729,7 @@ export const STUDIO_PHOTO_CSS = `
 .ph-ctxbar .st-range,
 .ph-batch-controls .st-range {
   width: 100%;
-  height: 13px;
+  height: 12px;
   accent-color: var(--st-accent, #38bdf8);
   cursor: pointer;
 }
@@ -834,13 +846,19 @@ export const STUDIO_PHOTO_CSS = `
 
 /* Pinned Export & Handoff Dock */
 .ph-export {
-  padding: 8px 12px 10px;
-  border-top: 1px solid var(--st-line);
+  padding: 7px 10px 8px;
+  border-top: 1px solid var(--st-line-hi);
   background: #0f1116;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   flex-shrink: 0;
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.45);
+}
+.ph-export .st-btn-sm {
+  height: 26px;
 }
 
 .ph-fmt-pills {
@@ -850,7 +868,7 @@ export const STUDIO_PHOTO_CSS = `
 }
 
 .ph-fmt-pill {
-  height: 25px;
+  height: 24px;
   padding: 0;
   border-radius: 5px;
   border: 1px solid var(--st-line);
@@ -880,7 +898,7 @@ export const STUDIO_PHOTO_CSS = `
 }
 
 .ph-handoff-btn {
-  height: 27px;
+  height: 25px;
   padding: 0 7px;
   border-radius: 5px;
   border: 1px solid var(--st-line);
@@ -902,6 +920,34 @@ export const STUDIO_PHOTO_CSS = `
   color: #f0f9ff;
 }
 .ph-handoff-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.ph-sticker-export-btn {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  background: rgba(56, 189, 248, 0.1);
+  color: #e0f2fe;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.ph-sticker-export-btn:hover {
+  border-color: rgba(56, 189, 248, 0.68);
+  background: rgba(56, 189, 248, 0.18);
+  color: #ffffff;
+}
+.ph-sticker-export-btn:disabled {
   opacity: 0.45;
   pointer-events: none;
 }
@@ -2494,6 +2540,150 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     }, mime, q);
   }
 
+  // ── 1-Click Telegram / Discord 512x512 WebP Sticker Export (< 512 KB) ────────
+  var stickerExportBusy = false;
+  function exportTelegramDiscordSticker512() {
+    if (!state.hasImage) {
+      showToast('Нет изображения для экспорта стикера');
+      return;
+    }
+    if (stickerExportBusy) return;
+    stickerExportBusy = true;
+    var btn = $('phBtnSticker512');
+    if (btn) btn.disabled = true;
+
+    var finished = false;
+    function finishSticker() {
+      if (finished) return;
+      finished = true;
+      stickerExportBusy = false;
+      if (btn) btn.disabled = false;
+    }
+
+    try {
+      var comp = makeCanvas(state.imgW, state.imgH);
+      var cctx = comp.getContext('2d', { willReadFrequently: true });
+      renderCompositeTo(cctx, false, false);
+
+      var cw = comp.width;
+      var ch = comp.height;
+      var pixels = cctx.getImageData(0, 0, cw, ch).data;
+      var minX = cw;
+      var minY = ch;
+      var maxX = -1;
+      var maxY = -1;
+      var transparentPx = 0;
+      var totalPx = cw * ch;
+
+      for (var y = 0; y < ch; y++) {
+        var rowOff = y * cw;
+        for (var x = 0; x < cw; x++) {
+          var a = pixels[(rowOff + x) * 4 + 3];
+          if (a > 10) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          } else {
+            transparentPx++;
+          }
+        }
+      }
+
+      if (maxX < minX || maxY < minY) {
+        finishSticker();
+        showToast('Холст полностью прозрачен — нечего экспортировать в стикер');
+        return;
+      }
+
+      var cropX = minX;
+      var cropY = minY;
+      var cropW = maxX - minX + 1;
+      var cropH = maxY - minY + 1;
+      var hasAlphaSubject = transparentPx > totalPx * 0.015;
+
+      var SIZE = 512;
+      var MARGIN = 16;
+      var avail = SIZE - MARGIN * 2;
+      var scale = Math.min(avail / cropW, avail / cropH);
+      var drawW = Math.max(1, Math.round(cropW * scale));
+      var drawH = Math.max(1, Math.round(cropH * scale));
+      var dx = Math.round((SIZE - drawW) / 2);
+      var dy = Math.round((SIZE - drawH) / 2);
+
+      var subjCanvas = makeCanvas(SIZE, SIZE);
+      var subjCtx = subjCanvas.getContext('2d');
+      subjCtx.imageSmoothingEnabled = true;
+      subjCtx.imageSmoothingQuality = 'high';
+      subjCtx.drawImage(comp, cropX, cropY, cropW, cropH, dx, dy, drawW, drawH);
+
+      var outCanvas = makeCanvas(SIZE, SIZE);
+      var octx = outCanvas.getContext('2d');
+      octx.clearRect(0, 0, SIZE, SIZE);
+
+      if (hasAlphaSubject) {
+        var sil = makeCanvas(SIZE, SIZE);
+        var sctx = sil.getContext('2d');
+        sctx.drawImage(subjCanvas, 0, 0);
+        sctx.globalCompositeOperation = 'source-in';
+        sctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+        sctx.fillRect(0, 0, SIZE, SIZE);
+
+        octx.save();
+        octx.shadowColor = 'rgba(0, 0, 0, 0.34)';
+        octx.shadowBlur = 5;
+        octx.shadowOffsetY = 2;
+        var edgeR = 4.5;
+        var steps = 16;
+        for (var s = 0; s < steps; s++) {
+          var ang = (s / steps) * Math.PI * 2;
+          octx.drawImage(sil, Math.cos(ang) * edgeR, Math.sin(ang) * edgeR);
+        }
+        octx.restore();
+      }
+      octx.drawImage(subjCanvas, 0, 0);
+
+      var MAX_STICKER_BYTES = 512 * 1024;
+      var qualities = [0.90, 0.86, 0.82, 0.78, 0.75, 0.72, 0.64, 0.56];
+
+      function encodeAt(qIdx) {
+        try {
+          var q = qualities[qIdx];
+          outCanvas.toBlob(function (blob) {
+            try {
+              if (!blob) {
+                finishSticker();
+                showToast('Не удалось закодировать стикер');
+                return;
+              }
+              var isWebp = blob.type === 'image/webp';
+              if (!isWebp || blob.size <= MAX_STICKER_BYTES || qIdx >= qualities.length - 1) {
+                var fileName = isWebp ? 'sticker-512.webp' : 'sticker-512.png';
+                finishSticker();
+                triggerDownload(blob, fileName);
+                var kb = Math.max(1, Math.round(blob.size / 1024));
+                showToast('Стикер ' + fileName + ' скачан (' + kb + ' КБ, 512×512)');
+                return;
+              }
+              encodeAt(qIdx + 1);
+            } catch (cbErr) {
+              finishSticker();
+              showToast('Ошибка сохранения стикера: ' + (cbErr && cbErr.message ? cbErr.message : 'unknown'));
+            }
+          }, 'image/webp', q);
+        } catch (encErr) {
+          finishSticker();
+          showToast('Ошибка кодирования стикера: ' + (encErr && encErr.message ? encErr.message : 'unknown'));
+        }
+      }
+
+      encodeAt(0);
+    } catch (err) {
+      finishSticker();
+      showToast('Ошибка экспорта стикера: ' + (err && err.message ? err.message : 'unknown'));
+    }
+  }
+
   // ── Coalesced Frame Render ────────────────────────────────────────────────────
   var rafRender = 0;
   var needEstimate = false;
@@ -2883,7 +3073,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     applyMaskCutout(selMask, state.wandFeather, 'Волшебная палочка: фон удалён');
   }
 
-  function runAutoBackgroundCutout() {
+  function runAutoBackgroundCutout(customToastMsg, emptyEdgeMsg) {
     if (!state.hasImage) {
       showToast('Сначала откройте фото или нажмите «Тестовое фото»');
       return;
@@ -2944,7 +3134,7 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     }
 
     if (clusters.length === 0) {
-      showToast('Края уже прозрачны');
+      showToast(typeof emptyEdgeMsg === 'string' && emptyEdgeMsg ? emptyEdgeMsg : 'Края уже прозрачны');
       return;
     }
 
@@ -3043,7 +3233,162 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       }
     }
 
-    applyMaskCutout(selMask, 2, 'Авто-вырезка фона (умный контур) выполнена');
+    var msg = typeof customToastMsg === 'string' && customToastMsg
+      ? customToastMsg
+      : 'Авто-вырезка фона (умный контур) выполнена';
+    applyMaskCutout(selMask, 2, msg);
+  }
+
+  function parseAiRmbgProgress(info) {
+    var pct = null;
+    var sub = null;
+    if (typeof info === 'number' && isFinite(info)) {
+      pct = info > 0 && info <= 1 ? info * 100 : info;
+    } else if (info && typeof info === 'object') {
+      if (typeof info.pct === 'number' && isFinite(info.pct)) pct = info.pct;
+      else if (typeof info.percent === 'number' && isFinite(info.percent)) pct = info.percent;
+      else if (typeof info.progress === 'number' && isFinite(info.progress)) {
+        pct = info.progress > 0 && info.progress <= 1 ? info.progress * 100 : info.progress;
+      }
+      if (typeof info.message === 'string' && info.message) {
+        sub = info.message;
+      } else if (typeof info.label === 'string' && info.label) {
+        sub = info.label;
+      } else if (typeof info.stage === 'string' && info.stage) {
+        var st = info.stage.toLowerCase();
+        if (st.indexOf('load') !== -1 || st.indexOf('download') !== -1 || st.indexOf('model') !== -1) {
+          sub = 'Загрузка модели RMBG / MODNet (кэшируется в браузере)...';
+        } else if (st.indexOf('infer') !== -1 || st.indexOf('run') !== -1 || st.indexOf('segment') !== -1 || st.indexOf('process') !== -1) {
+          sub = 'Нейросеть выделяет объект и альфа-маску...';
+        } else if (st.indexOf('matte') !== -1 || st.indexOf('alpha') !== -1 || st.indexOf('compose') !== -1) {
+          sub = 'Сборка прозрачного слоя...';
+        } else if (st.indexOf('done') !== -1) {
+          sub = 'Готово';
+        } else {
+          sub = info.stage;
+        }
+      }
+    }
+    return { pct: pct, sub: sub };
+  }
+
+  function resolveAiRmbgCanvas(res, targetW, targetH) {
+    return new Promise(function (resolve, reject) {
+      if (res && res.canvas && res.canvas.width > 0 && res.canvas.height > 0) {
+        if (res.canvas.width === targetW && res.canvas.height === targetH) {
+          resolve(res.canvas);
+          return;
+        }
+        var out = makeCanvas(targetW, targetH);
+        var octx = out.getContext('2d');
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = 'high';
+        octx.clearRect(0, 0, targetW, targetH);
+        octx.drawImage(res.canvas, 0, 0, targetW, targetH);
+        resolve(out);
+        return;
+      }
+      if (res && res.blob) {
+        var objUrl = URL.createObjectURL(res.blob);
+        var img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(objUrl);
+          var out2 = makeCanvas(targetW, targetH);
+          var octx2 = out2.getContext('2d');
+          octx2.imageSmoothingEnabled = true;
+          octx2.imageSmoothingQuality = 'high';
+          octx2.clearRect(0, 0, targetW, targetH);
+          octx2.drawImage(img, 0, 0, targetW, targetH);
+          resolve(out2);
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(objUrl);
+          reject(new Error('Не удалось декодировать альфа-маску нейросети'));
+        };
+        img.src = objUrl;
+        return;
+      }
+      reject(new Error('Нейросеть вернула пустой результат'));
+    });
+  }
+
+  var neuralBgBusy = false;
+  function setNeuralBgButtonsDisabled(disabled) {
+    var b1 = $('phBtnNeuralBg');
+    var b2 = $('phBtnWandNeural');
+    if (b1) b1.disabled = disabled;
+    if (b2) b2.disabled = disabled;
+  }
+
+  function runNeuralBackgroundCutout() {
+    if (!state.hasImage || !state.baseCanvas) {
+      showToast('Сначала откройте фото или нажмите «Тестовое фото»');
+      return;
+    }
+    if (neuralBgBusy) return;
+
+    if (!window.STUDIO_AI || typeof window.STUDIO_AI.removeBackground !== 'function') {
+      runAutoBackgroundCutout(
+        'Нейромодуль AI недоступен — применена быстрая вырезка по контуру',
+        'Нейромодуль AI недоступен; края уже прозрачны'
+      );
+      return;
+    }
+
+    neuralBgBusy = true;
+    setNeuralBgButtonsDisabled(true);
+
+    var targetW = state.imgW;
+    var targetH = state.imgH;
+    var startBaseRef = state.baseCanvas;
+    var sourceCanvas = cloneCanvas(state.baseCanvas);
+    var prog = window.STUDIO_API && window.STUDIO_API.progress;
+    if (prog && typeof prog.show === 'function') {
+      prog.show('Нейро-вырезка фона (AI)', 'Инициализация модели RMBG / MODNet в браузере...', 4);
+    }
+
+    Promise.resolve()
+      .then(function () {
+        return window.STUDIO_AI.removeBackground(sourceCanvas, {
+          skipBlob: true,
+          onProgress: function (info) {
+            var parsed = parseAiRmbgProgress(info);
+            if (prog && typeof prog.update === 'function') {
+              prog.update(parsed.pct, parsed.sub);
+            }
+          }
+        });
+      })
+      .then(function (res) {
+        return resolveAiRmbgCanvas(res, targetW, targetH);
+      })
+      .then(function (nextBase) {
+        if (prog && typeof prog.hide === 'function') prog.hide();
+        neuralBgBusy = false;
+        setNeuralBgButtonsDisabled(false);
+
+        if (!state.hasImage || state.baseCanvas !== startBaseRef) {
+          return;
+        }
+        state.baseCanvas = nextBase;
+        invalidateBaseCache();
+        pushHistory();
+        scheduleRender(true, false);
+        showToast('Фон удалён нейросетью (AI)');
+      })
+      .catch(function () {
+        if (prog && typeof prog.hide === 'function') prog.hide();
+        neuralBgBusy = false;
+        setNeuralBgButtonsDisabled(false);
+
+        if (!state.hasImage || state.baseCanvas !== startBaseRef) {
+          return;
+        }
+        runAutoBackgroundCutout(
+          'Нейросеть недоступна — применена быстрая вырезка по контуру',
+          'Нейросеть не смогла обработать фото; края уже прозрачны'
+        );
+      });
   }
 
   function restoreOriginalBackground() {
@@ -4404,6 +4749,123 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     });
   }
 
+  // ── Pure-JS Store-Mode PKZIP Builder (CRC32 + UTF-8 0x0800, Zero CDN) ───────
+  var ZIP_CRC_TABLE = (function () {
+    var tbl = new Uint32Array(256);
+    for (var i = 0; i < 256; i++) {
+      var c = i;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      tbl[i] = c >>> 0;
+    }
+    return tbl;
+  })();
+
+  function zipCrc32(bytes) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) {
+      c = ZIP_CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    }
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function encodeZipUtf8(str) {
+    if (typeof TextEncoder === 'function') {
+      return new TextEncoder().encode(str);
+    }
+    var arr = [];
+    for (var i = 0; i < str.length; i++) {
+      var code = str.charCodeAt(i);
+      if (code < 0x80) arr.push(code);
+      else if (code < 0x800) arr.push(0xC0 | (code >> 6), 0x80 | (code & 0x3F));
+      else arr.push(0xE0 | (code >> 12), 0x80 | ((code >> 6) & 0x3F), 0x80 | (code & 0x3F));
+    }
+    return new Uint8Array(arr);
+  }
+
+  function buildZipStoreBlob(entries) {
+    var localParts = [];
+    var centralParts = [];
+    var offset = 0;
+    var cdSize = 0;
+    var used = Object.create(null);
+    var now = new Date();
+    var dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31);
+    var dosDate = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+
+    for (var i = 0; i < entries.length; i++) {
+      var rawName = String(entries[i].name || ('file-' + (i + 1))).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
+      var name = rawName;
+      if (used[name.toLowerCase()]) {
+        var dot = rawName.lastIndexOf('.');
+        var stem = dot > 0 ? rawName.slice(0, dot) : rawName;
+        var ext = dot > 0 ? rawName.slice(dot) : '';
+        var seq = 2;
+        while (used[(stem + '-' + seq + ext).toLowerCase()]) seq++;
+        name = stem + '-' + seq + ext;
+      }
+      used[name.toLowerCase()] = true;
+
+      var nameBytes = encodeZipUtf8(name);
+      var data = entries[i].data instanceof Uint8Array ? entries[i].data : new Uint8Array(entries[i].data);
+      var size = data.length;
+      var crc = zipCrc32(data);
+
+      var lfh = new Uint8Array(30 + nameBytes.length);
+      var lv = new DataView(lfh.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint16(10, dosTime, true);
+      lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, size, true);
+      lv.setUint32(22, size, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      lfh.set(nameBytes, 30);
+
+      var cdh = new Uint8Array(46 + nameBytes.length);
+      var cv = new DataView(cdh.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      cdh.set(nameBytes, 46);
+
+      localParts.push(lfh, data);
+      centralParts.push(cdh);
+      offset += lfh.length + size;
+      cdSize += cdh.length;
+    }
+
+    var eocd = new Uint8Array(22);
+    var ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+
+    return new Blob(localParts.concat(centralParts, [eocd]), { type: 'application/zip' });
+  }
+
   // ── Wire All UI Controls & Hotkeys ────────────────────────────────────────────
   function bindEvents() {
     // Top 3 tabs
@@ -4451,8 +4913,10 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     $('phBtnRotR').addEventListener('click', function () { rotateBase(1); });
     $('phBtnFlipH').addEventListener('click', function () { flipBase('h'); });
     $('phBtnFlipV').addEventListener('click', function () { flipBase('v'); });
-    $('phBtnAutoBg').addEventListener('click', runAutoBackgroundCutout);
-    $('phBtnWandAuto').addEventListener('click', runAutoBackgroundCutout);
+    $('phBtnAutoBg').addEventListener('click', function () { runAutoBackgroundCutout(); });
+    $('phBtnNeuralBg').addEventListener('click', runNeuralBackgroundCutout);
+    $('phBtnWandAuto').addEventListener('click', function () { runAutoBackgroundCutout(); });
+    $('phBtnWandNeural').addEventListener('click', runNeuralBackgroundCutout);
     $('phBtnWandRestore').addEventListener('click', restoreOriginalBackground);
 
     $('phBtnSplit').addEventListener('click', function () {
@@ -4753,6 +5217,11 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
       });
     });
 
+    var btnSticker512 = $('phBtnSticker512');
+    if (btnSticker512) {
+      btnSticker512.addEventListener('click', exportTelegramDiscordSticker512);
+    }
+
     function runPhotoHandoff(kind, targetUrl, mime, qualityPct, btnEl) {
       if (!state.hasImage) {
         showToast('Нет изображения для передачи');
@@ -4992,18 +5461,35 @@ export const STUDIO_PHOTO_CLIENT_SCRIPT: string = String.raw`
     $('phBatchMaxW').addEventListener('change', processAllBatch);
     $('phBtnBatchRun').addEventListener('click', processAllBatch);
 
+    var batchZipBusy = false;
     $('phBtnBatchDlAll').addEventListener('click', function () {
+      if (batchZipBusy) return;
       var ready = batchItems.filter(function (x) { return !!x.outBlob; });
       if (ready.length === 0) {
         showToast('Нет готовых файлов для скачивания');
         return;
       }
-      ready.forEach(function (item, idx) {
-        setTimeout(function () {
-          triggerDownload(item.outBlob, item.outName);
-        }, idx * 200);
+      batchZipBusy = true;
+      var dlAllBtn = $('phBtnBatchDlAll');
+      if (dlAllBtn) dlAllBtn.disabled = true;
+
+      Promise.all(ready.map(function (item) {
+        return item.outBlob.arrayBuffer().then(function (buf) {
+          return {
+            name: item.outName || (item.baseName + '.webp'),
+            data: new Uint8Array(buf)
+          };
+        });
+      })).then(function (entries) {
+        var zipBlob = buildZipStoreBlob(entries);
+        triggerDownload(zipBlob, 'gigastudio-batch.zip');
+        showToast('Архив gigastudio-batch.zip скачан (' + entries.length + ' шт., ' + fmtBytes(zipBlob.size) + ')');
+      }).catch(function () {
+        showToast('Не удалось собрать ZIP-архив');
+      }).then(function () {
+        batchZipBusy = false;
+        if (dlAllBtn) dlAllBtn.disabled = false;
       });
-      showToast('Запущено скачивание ' + ready.length + ' файлов');
     });
 
     $('phBtnBatchClear').addEventListener('click', function () {
@@ -5109,7 +5595,8 @@ function renderPhotoBodyHtml(): string {
 
         <span class="ph-sep"></span>
 
-        <button type="button" class="st-btn st-btn-sm" id="phBtnAutoBg" title="Мгновенная 1-клик вырезка фона по контуру">${studioIcon('wand', 13)}<span>Авто-фон</span></button>
+        <button type="button" class="st-btn st-btn-sm" id="phBtnAutoBg" title="Быстрая 1-клик вырезка фона по контуру">${studioIcon('wand', 13)}<span>Авто-фон</span></button>
+        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnNeuralBg" title="Нейросетевое удаление фона в браузере (RMBG / MODNet ONNX)">${studioIcon('sparkles', 13)}<span>Нейро-вырезка (AI)</span></button>
 
         <span class="ph-spacer"></span>
 
@@ -5210,7 +5697,8 @@ function renderPhotoBodyHtml(): string {
         <label class="ph-ctx-label">Край <input type="range" class="st-range" style="width:70px;" id="phWandFeather" min="0" max="12" value="2"><span class="ph-slider-val" id="phWandFeatherVal">2px</span></label>
         <label class="ph-ctx-label"><input type="checkbox" id="phWandContig" checked> Смежные</label>
         <span class="ph-spacer"></span>
-        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnWandAuto">${studioIcon('sparkles', 13)}<span>Авто-вырезка</span></button>
+        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnWandNeural" title="Нейросетевое удаление фона в браузере (RMBG / MODNet ONNX)">${studioIcon('sparkles', 13)}<span>Нейро-вырезка (AI)</span></button>
+        <button type="button" class="st-btn st-btn-sm" id="phBtnWandAuto" title="Быстрая эвристическая вырезка по контуру">${studioIcon('wand', 13)}<span>Авто-вырезка</span></button>
         <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnWandRestore">${studioIcon('undo', 13)}<span>Восстановить</span></button>
       </div>
 
@@ -5392,6 +5880,7 @@ function renderPhotoBodyHtml(): string {
             <button type="button" class="st-btn st-btn-sm" id="phBtnCopy">${studioIcon('copy', 13)}<span>Копировать</span></button>
             <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnDownload" title="Скачать без EXIF метаданных">${studioIcon('download', 13)}<span>Скачать</span></button>
           </div>
+          <button type="button" class="ph-sticker-export-btn" id="phBtnSticker512" title="Обрезать прозрачные края, вписать в 512×512 WebP (< 512 КБ) для Telegram и Discord">${phSvg(PH_ICO.sticker, 13)}<span>Стикер 512×512</span></button>
           <div class="ph-handoff-btns">
             <button type="button" class="ph-handoff-btn" id="phBtnToThumb" title="Передать фото в Конструктор Превью">${studioIcon('image', 13)}<span>В Превью</span></button>
             <button type="button" class="ph-handoff-btn" id="phBtnToDrop" title="Передать фото через P2P Drop">${studioIcon('send', 13)}<span>В P2P Drop</span></button>
@@ -5444,7 +5933,7 @@ function renderPhotoBodyHtml(): string {
         <span class="ph-spacer"></span>
 
         <button type="button" class="st-btn st-btn-sm" id="phBtnBatchRun">${studioIcon('zap', 13)}<span>Пересчитать</span></button>
-        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnBatchDlAll">${studioIcon('download', 13)}<span>Скачать все</span></button>
+        <button type="button" class="st-btn st-btn-accent st-btn-sm" id="phBtnBatchDlAll" title="Упаковать все готовые файлы в один ZIP-архив">${studioIcon('fileArchive', 13)}<span>Скачать всё (ZIP)</span></button>
         <button type="button" class="st-btn st-btn-ghost st-btn-sm" id="phBtnBatchClear">${studioIcon('trash', 13)}<span>Очистить</span></button>
       </div>
 

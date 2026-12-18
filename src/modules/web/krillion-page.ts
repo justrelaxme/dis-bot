@@ -14,16 +14,16 @@ export interface RenderKrillionPageOptions {
   publicBaseUrl?: string | null;
 }
 
-const KRILLION_FONT_LINKS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">`;
+const KRILLION_FONT_LINKS = `<link rel="stylesheet" href="/assets/fonts/fonts.css">`;
 
-/** Точный пиксельный логотип «KRILLION» в стиле референса: белый контур с розовой и бирюзовой 3D-экструзией. */
+/** Пиксельный логотип «KRILLION» в стиле референса: белый контур с розовой и бирюзовой 3D-экструзией. */
 const KRILLION_LOGO_SVG = `<svg class="kr-logo-svg" viewBox="0 0 460 76" role="img" aria-label="KRILLION" shape-rendering="crispEdges">
   <defs>
     <filter id="krPop" x="-4%" y="-4%" width="108%" height="114%">
       <feDropShadow dx="0" dy="3" stdDeviation="0" flood-color="rgba(14,42,68,0.16)"/>
     </filter>
   </defs>
-  <g filter="url(#krPop)" font-family="'Press Start 2P', monospace" font-size="46" font-weight="700" letter-spacing="4" text-anchor="middle">
+  <g filter="url(#krPop)" font-family="'Unbounded', 'JetBrains Mono', monospace" font-size="46" font-weight="800" letter-spacing="4" text-anchor="middle">
     <text x="227" y="56" fill="#f24d86">KRILLION</text>
     <text x="234" y="52" fill="#38d9f0">KRILLION</text>
     <text x="230" y="53" fill="#ffffff" stroke="#186f8f" stroke-width="1.8" paint-order="stroke">KRILLION</text>
@@ -51,7 +51,7 @@ export const KRILLION_STYLE = `
   --card-bg: rgba(9, 22, 42, 0.86);
   --card-bg-light: rgba(255, 255, 255, 0.9);
   --card-border: rgba(56, 217, 240, 0.34);
-  --pixel: 'Press Start 2P', 'JetBrains Mono', monospace;
+  --pixel: 'Unbounded', 'JetBrains Mono', ui-monospace, monospace;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -172,42 +172,54 @@ body.mode-deep .depth-rail { opacity: 1; transform: none; }
   position: fixed;
   top: 0; left: 0; right: 0;
   z-index: 30;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px clamp(12px, 2.5vw, 24px);
-  background: linear-gradient(180deg, rgba(11, 30, 52, 0.68) 0%, rgba(11, 30, 52, 0) 100%);
-  transition: background 0.3s;
+  padding: 8px clamp(10px, 2.5vw, 24px);
+  background: rgba(7, 22, 42, 0.88);
+  border-bottom: 1px solid rgba(56, 217, 240, 0.22);
+  backdrop-filter: blur(8px);
+  transition: background 0.3s, border-color 0.3s;
 }
 body.surface-ui .kr-topbar {
-  background: linear-gradient(180deg, rgba(164, 217, 236, 0.78) 0%, rgba(164, 217, 236, 0) 100%);
+  background: rgba(184, 227, 242, 0.9);
+  border-bottom-color: rgba(15, 45, 74, 0.16);
 }
 .kr-top-group {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
+.kr-top-actions {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.kr-top-actions::-webkit-scrollbar { display: none; }
 .kr-chip {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   gap: 6px;
   padding: 6px 11px;
-  border-radius: 6px;
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  background: rgba(8, 22, 42, 0.76);
+  border-radius: 3px;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  background: rgba(8, 22, 42, 0.82);
   color: #eef9ff;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.12s, border-color 0.15s, background 0.15s;
-  backdrop-filter: blur(8px);
+  transition: transform 0.1s, border-color 0.15s, background 0.15s;
 }
 body.surface-ui .kr-chip {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(15, 45, 74, 0.25);
-  color: #102a43;
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(15, 45, 74, 0.32);
+  color: #0e2438;
 }
 .kr-chip:hover { transform: translateY(-1px); border-color: var(--pink); }
 .kr-chip.active { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(56, 217, 240, 0.28); }
@@ -225,7 +237,7 @@ body.surface-ui .kr-chip {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 68px 14px 44px;
+  padding: 72px 14px 44px;
 }
 
 .kr-stage {
@@ -289,50 +301,58 @@ body.mode-deep .kr-tagline { color: #a7d4ee; }
   border-color: rgba(56, 217, 240, 0.48);
 }
 
-/* ── Кнопки ── */
+/* ── Кнопки (чёткий пиксельный bevel без глянца) ── */
 .kr-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   padding: 12px 18px;
-  border-radius: 7px;
-  border: 2px solid transparent;
+  border-radius: 3px;
+  border: 2px solid #091829;
   font-weight: 800;
   font-size: 13px;
   letter-spacing: 0.04em;
   cursor: pointer;
-  transition: transform 0.1s, filter 0.15s, box-shadow 0.15s;
+  transition: transform 0.08s steps(2), background-color 0.12s, box-shadow 0.08s;
   text-transform: uppercase;
 }
-.kr-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); }
-.kr-btn:active:not(:disabled) { transform: translateY(1px); }
+.kr-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.kr-btn:active:not(:disabled) { transform: translateY(2px); }
 .kr-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .kr-btn-pink {
-  background: linear-gradient(180deg, #ff639b 0%, #e03976 100%);
-  border-color: #ff9ec0;
-  color: #fff;
-  box-shadow: 0 4px 0 #8f1c49, 0 8px 20px rgba(242, 77, 134, 0.35);
+  background: #e13b75;
+  border-color: #0b1829;
+  color: #ffffff;
+  box-shadow: inset 0 2px 0 #ff85b0, inset 0 -2px 0 #9e1e4c, 0 3px 0 #0b1829;
 }
+.kr-btn-pink:hover:not(:disabled) { background: #ec4882; }
+.kr-btn-pink:active:not(:disabled) { box-shadow: inset 0 2px 0 #9e1e4c, 0 1px 0 #0b1829; }
 .kr-btn-cyan {
-  background: linear-gradient(180deg, #47e3f7 0%, #15a8c4 100%);
-  border-color: #a4f5ff;
-  color: #062133;
-  box-shadow: 0 4px 0 #0c5d72, 0 8px 20px rgba(56, 217, 240, 0.3);
+  background: #23b8d4;
+  border-color: #0b1829;
+  color: #041926;
+  box-shadow: inset 0 2px 0 #8ef1ff, inset 0 -2px 0 #0f768c, 0 3px 0 #0b1829;
 }
+.kr-btn-cyan:hover:not(:disabled) { background: #33c8e4; }
+.kr-btn-cyan:active:not(:disabled) { box-shadow: inset 0 2px 0 #0f768c, 0 1px 0 #0b1829; }
 .kr-btn-gold {
-  background: linear-gradient(180deg, #ffd166 0%, #f09b28 100%);
-  border-color: #ffe9a8;
-  color: #1f1202;
-  box-shadow: 0 4px 0 #945608;
+  background: #efb034;
+  border-color: #0b1829;
+  color: #1c1102;
+  box-shadow: inset 0 2px 0 #ffe399, inset 0 -2px 0 #a86c08, 0 3px 0 #0b1829;
 }
+.kr-btn-gold:hover:not(:disabled) { background: #f8be49; }
+.kr-btn-gold:active:not(:disabled) { box-shadow: inset 0 2px 0 #a86c08, 0 1px 0 #0b1829; }
 .kr-btn-ghost {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(162, 224, 255, 0.28);
-  color: #dff4ff;
+  background: #102642;
+  border-color: rgba(127, 214, 245, 0.44);
+  color: #e2f5ff;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 2px 0 #071324;
 }
+.kr-btn-ghost:hover:not(:disabled) { background: #163357; border-color: var(--cyan); }
 .kr-btn-sm { padding: 7px 12px; font-size: 11px; }
-.kr-btn-pixel { font-family: var(--pixel); font-size: 11px; line-height: 1.45; }
+.kr-btn-pixel { font-family: var(--pixel); font-size: 12px; line-height: 1.35; }
 
 .kr-cta-grid {
   display: grid;
@@ -942,20 +962,27 @@ body.mode-deep .kr-tagline { color: #a7d4ee; }
 
 .kr-foot {
   margin-top: 10px;
-  padding: 5px 12px;
-  border-radius: 6px;
-  font-size: 10px;
-  color: rgba(186, 224, 245, 0.72);
+  padding: 7px 14px;
+  border-radius: 4px;
+  background: rgba(6, 18, 34, 0.88);
+  border: 1px solid rgba(114, 206, 240, 0.34);
+  font-size: 11px;
+  font-weight: 600;
+  color: #dcf2ff;
   text-align: center;
 }
 body.surface-ui .kr-foot {
-  background: rgba(255, 255, 255, 0.62);
-  color: #163a58;
+  background: rgba(8, 22, 40, 0.92);
+  border-color: rgba(56, 217, 240, 0.42);
+  color: #eaf7ff;
 }
 
 .hidden { display: none !important; }
 
 @media (max-width: 680px) {
+  .kr-topbar { height: 48px; padding: 6px 10px; gap: 6px; }
+  .kr-chip { padding: 5px 8px; font-size: 11px; }
+  .kr-shell { padding: 64px 12px 36px; }
   .kr-cta-grid { grid-template-columns: 1fr; }
   .kr-spotlight-grid { grid-template-columns: 1fr; }
   .kr-mp-row { grid-template-columns: 1fr auto; }
@@ -1567,9 +1594,9 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       nickBtn.innerHTML = '<span class="kr-chip-dot" style="background:' + esc(playerColor) + '"></span>' + esc(playerName);
     }
     var sndBtn = document.getElementById('soundBtn');
-    if (sndBtn) sndBtn.textContent = soundOn ? '🔊 Звук' : '🔇 Без звука';
+    if (sndBtn) sndBtn.textContent = soundOn ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ';
     var crtBtn = document.getElementById('crtBtn');
-    if (crtBtn) crtBtn.textContent = crtOn ? '📺 CRT: ВКЛ' : '📺 CRT: ВЫКЛ';
+    if (crtBtn) crtBtn.textContent = crtOn ? 'CRT: ВКЛ' : 'CRT: ВЫКЛ';
   }
   updateTopbar();
 
@@ -1745,7 +1772,7 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       : '';
 
     var packsHtml = BOOT.packs.map(function (p) {
-      return '<button type="button" class="kr-pill" data-solo-pack="' + esc(p.id) + '">' + p.icon + ' ' + esc(p.short) + '</button>';
+      return '<button type="button" class="kr-pill" data-solo-pack="' + esc(p.id) + '">' + esc(p.short) + '</button>';
     }).join('');
 
     stageEl.innerHTML =
@@ -1758,11 +1785,11 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       '<div class="kr-card surface-card">' +
         '<div class="kr-cta-grid">' +
           '<button type="button" class="kr-btn kr-btn-pink kr-cta-big" id="startDailyBtn">' +
-            '<span class="kr-btn-pixel">🌊 Ежедневный #' + diveNum + '</span>' +
+            '<span class="kr-btn-pixel">Ежедневный #' + diveNum + '</span>' +
             '<small>Общие 7 тем дня · рейтинг сервера' + (playersToday ? ' (' + playersToday + ' игр.)' : '') + '</small>' +
           '</button>' +
           '<button type="button" class="kr-btn kr-btn-cyan kr-cta-big" id="createRoomBtn">' +
-            '<span class="kr-btn-pixel">⚔ Дуэль с другом</span>' +
+            '<span class="kr-btn-pixel">Дуэль с другом</span>' +
             '<small>Создать комнату и скинуть ссылку в Discord</small>' +
           '</button>' +
         '</div>' +
@@ -1772,15 +1799,15 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         '<div style="margin-top:14px">' +
           '<div style="font-size:11px;color:#8cc4e3;font-weight:700;margin-bottom:7px;text-align:center">ИЛИ СВОБОДНОЕ ПОГРУЖЕНИЕ ПО ТЕМАТИЧЕСКОМУ ПАКУ:</div>' +
-          '<div class="kr-pack-strip">' + packsHtml + '<button type="button" class="kr-pill" id="hardcoreBtn">⚡ Хардкор 15с</button></div>' +
+          '<div class="kr-pack-strip">' + packsHtml + '<button type="button" class="kr-pill" id="hardcoreBtn">Хардкор 15с</button></div>' +
         '</div>' +
         '<div class="kr-stats-bar">' +
-          '<span>🔥 Серия: <b>' + streak + ' дн.</b></span>' +
-          '<span>🌊 Личный рекорд: <b>' + fmtDepth(bestDepth) + '</b></span>' +
-          (nextIn ? '<span>⏳ До нового дня: <b id="dailyCountdown">' + formatHms(nextIn) + '</b></span>' : '') +
+          '<span>Серия: <b>' + streak + ' дн.</b></span>' +
+          '<span>Личный рекорд: <b>' + fmtDepth(bestDepth) + '</b></span>' +
+          (nextIn ? '<span>До нового дня: <b id="dailyCountdown">' + formatHms(nextIn) + '</b></span>' : '') +
         '</div>' +
       '</div>' +
-      '<div class="kr-foot">' + esc(BOOT.credit) + ' · ' + formatTopicCounter(BOOT.promptCount) + ' · 🧠 Вики-проверка · ' + Math.floor((BOOT.answerCount || 4000) / 100) * 100 + '+ ответов · live-дуэли</div>';
+      '<div class="kr-foot">' + esc(BOOT.credit) + ' · ' + formatTopicCounter(BOOT.promptCount) + ' · Вики-проверка · ' + Math.floor((BOOT.answerCount || 4000) / 100) * 100 + '+ ответов · live-дуэли</div>';
 
     document.getElementById('startDailyBtn').addEventListener('click', function () {
       SFX.splash();
@@ -2141,9 +2168,9 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
         '</div>' +
         '<div class="kr-breakdown">' + rowsHtml + '</div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px">' +
-          '<button type="button" class="kr-btn kr-btn-pink" id="shareSoloBtn">📋 Отчёт в Discord</button>' +
-          '<button type="button" class="kr-btn kr-btn-gold" id="challengeLinkBtn">⚔ Ссылка-вызов другу</button>' +
-          '<button type="button" class="kr-btn kr-btn-cyan" id="soloToRoomBtn">🚀 Живая дуэль</button>' +
+          '<button type="button" class="kr-btn kr-btn-pink" id="shareSoloBtn">Отчёт в Discord</button>' +
+          '<button type="button" class="kr-btn kr-btn-gold" id="challengeLinkBtn">Ссылка-вызов другу</button>' +
+          '<button type="button" class="kr-btn kr-btn-cyan" id="soloToRoomBtn">Живая дуэль</button>' +
           '<button type="button" class="kr-btn kr-btn-ghost" id="soloHomeBtn">На главную</button>' +
         '</div>' +
       '</div>';
@@ -2354,7 +2381,7 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
     }).join('');
 
     var packBtns = BOOT.packs.map(function (pk) {
-      return '<button type="button" class="' + (room.config.pack === pk.id ? 'active' : '') + '" data-cfg-pack="' + pk.id + '"' + (isHost ? '' : ' disabled') + '>' + pk.icon + ' ' + esc(pk.short) + '</button>';
+      return '<button type="button" class="' + (room.config.pack === pk.id ? 'active' : '') + '" data-cfg-pack="' + pk.id + '"' + (isHost ? '' : ' disabled') + '>' + esc(pk.short) + '</button>';
     }).join('');
     var roundsBtns = [5, 7, 10].map(function (n) {
       return '<button type="button" class="' + (room.config.rounds === n ? 'active' : '') + '" data-cfg-rounds="' + n + '"' + (isHost ? '' : ' disabled') + '>' + n + '</button>';
@@ -2365,8 +2392,8 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
 
     var hostObj = room.players.find(function (p) { return p.isHost; });
     var startBlock = isHost
-      ? '<button type="button" class="kr-btn kr-btn-pink kr-btn-pixel" id="mpStartBtn" style="width:100%;padding:15px">🚀 Ныряем вместе! (' + room.players.length + ' игр.)</button>'
-      : '<div style="text-align:center;padding:12px;border-radius:7px;background:rgba(56,217,240,0.12);border:1px solid rgba(56,217,240,0.35);font-size:12px;font-weight:700">⏳ Ждём, пока хост <b>' + esc(hostObj ? hostObj.name : '') + '</b> нажмёт «Ныряем вместе!»</div>';
+      ? '<button type="button" class="kr-btn kr-btn-pink kr-btn-pixel" id="mpStartBtn" style="width:100%;padding:15px">Ныряем вместе (' + room.players.length + ' игр.)</button>'
+      : '<div style="text-align:center;padding:12px;border-radius:7px;background:rgba(56,217,240,0.12);border:1px solid rgba(56,217,240,0.35);font-size:12px;font-weight:700">Ждём, пока хост <b>' + esc(hostObj ? hostObj.name : '') + '</b> запустит погружение</div>';
 
     stageEl.innerHTML =
       '<div class="kr-hero">' +
@@ -2375,11 +2402,11 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
       '</div>' +
       '<div class="kr-card surface-card">' +
         '<div class="kr-invite-box">' +
-          '<div style="font-size:11px;font-weight:800;color:#7fe7ff;text-transform:uppercase">🔗 Отправь ссылку другу — он сразу попадёт на эту лодку:</div>' +
+          '<div style="font-size:11px;font-weight:800;color:#7fe7ff;text-transform:uppercase">Отправь ссылку другу — он сразу попадёт на эту лодку:</div>' +
           '<div class="kr-invite-url">' +
             '<code>' + esc(inviteUrl) + '</code>' +
-            '<button type="button" class="kr-btn kr-btn-cyan kr-btn-sm" id="copyInviteBtn">📋 Ссылка</button>' +
-            '<button type="button" class="kr-btn kr-btn-gold kr-btn-sm" id="copyDiscordInviteBtn">💬 Для Discord</button>' +
+            '<button type="button" class="kr-btn kr-btn-cyan kr-btn-sm" id="copyInviteBtn">Ссылка</button>' +
+            '<button type="button" class="kr-btn kr-btn-gold kr-btn-sm" id="copyDiscordInviteBtn">Для Discord</button>' +
           '</div>' +
         '</div>' +
         '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px">' +
@@ -2392,7 +2419,7 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
           '<div class="kr-cfg-box"><label>Раундов</label><div class="kr-seg">' + roundsBtns + '</div></div>' +
           '<div class="kr-cfg-box"><label>Таймер</label><div class="kr-seg">' + secBtns + '</div></div>' +
           '<div class="kr-cfg-box"><label>Одинаковый ответ</label><div class="kr-seg">' +
-            '<button type="button" class="' + (room.config.collisionPenalty ? 'active' : '') + '" data-cfg-col="1"' + (isHost ? '' : ' disabled') + '>⚡ Штраф ×0.5</button>' +
+            '<button type="button" class="' + (room.config.collisionPenalty ? 'active' : '') + '" data-cfg-col="1"' + (isHost ? '' : ' disabled') + '>Штраф ×0.5</button>' +
             '<button type="button" class="' + (!room.config.collisionPenalty ? 'active' : '') + '" data-cfg-col="0"' + (isHost ? '' : ' disabled') + '>Без штрафа</button>' +
           '</div></div>' +
         '</div>' +
@@ -2730,9 +2757,9 @@ export const KRILLION_CLIENT_SCRIPT = String.raw`(function () {
         renderReactionStripHtml() +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px">' +
           (isHost
-            ? '<button type="button" class="kr-btn kr-btn-pink" id="mpRematchBtn">🔄 Реванш (новые вопросы)</button>'
+            ? '<button type="button" class="kr-btn kr-btn-pink" id="mpRematchBtn">Реванш (новые вопросы)</button>'
             : '<span style="font-size:12px;color:#9fcbe6;align-self:center">Ждём реванш от хоста...</span>') +
-          '<button type="button" class="kr-btn kr-btn-gold" id="mpShareBtn">📋 Итоги в Discord</button>' +
+          '<button type="button" class="kr-btn kr-btn-gold" id="mpShareBtn">Итоги в Discord</button>' +
           '<button type="button" class="kr-btn kr-btn-ghost" id="mpBackHomeBtn">На главную</button>' +
         '</div>' +
       '</div>';
@@ -2937,15 +2964,14 @@ ${KRILLION_FONT_LINKS}
 
 <header class="kr-topbar">
   <div class="kr-top-group">
-    <a class="kr-chip" href="/worlds">← На сайт</a>
-    <a class="kr-chip" href="/krillion">🦐 Krillion</a>
+    <a class="kr-chip" href="/games">← Игры</a>
   </div>
-  <div class="kr-top-group">
+  <div class="kr-top-group kr-top-actions">
     <button type="button" class="kr-chip" id="nickBtn" title="Сменить ник">Ныряльщик</button>
-    <button type="button" class="kr-chip" id="lbBtn">🏆 Топ</button>
-    <button type="button" class="kr-chip" id="rulesBtn">📖 Правила</button>
-    <button type="button" class="kr-chip" id="soundBtn">🔊 Звук</button>
-    <button type="button" class="kr-chip" id="crtBtn">📺 CRT: ВКЛ</button>
+    <button type="button" class="kr-chip" id="lbBtn">Топ</button>
+    <button type="button" class="kr-chip" id="rulesBtn">Правила</button>
+    <button type="button" class="kr-chip" id="soundBtn">Звук: ВКЛ</button>
+    <button type="button" class="kr-chip" id="crtBtn">CRT: ВКЛ</button>
   </div>
 </header>
 

@@ -34,7 +34,7 @@ export const ARCADE_CONSOLES: readonly ArcadeConsoleMeta[] = [
     exts: ['.nes'],
     accent: '#ef4444',
     shellClass: 'cart-nes',
-    icon: '🕹️',
+    icon: 'nes',
   },
   {
     id: 'md',
@@ -45,7 +45,7 @@ export const ARCADE_CONSOLES: readonly ArcadeConsoleMeta[] = [
     exts: ['.bin', '.md', '.gen'],
     accent: '#38bdf8',
     shellClass: 'cart-sega',
-    icon: '🎮',
+    icon: 'md',
   },
   {
     id: 'gba',
@@ -56,7 +56,7 @@ export const ARCADE_CONSOLES: readonly ArcadeConsoleMeta[] = [
     exts: ['.gba'],
     accent: '#a855f7',
     shellClass: 'cart-gba',
-    icon: '👾',
+    icon: 'gba',
   },
   {
     id: 'snes',
@@ -67,7 +67,7 @@ export const ARCADE_CONSOLES: readonly ArcadeConsoleMeta[] = [
     exts: ['.sfc', '.smc'],
     accent: '#818cf8',
     shellClass: 'cart-snes',
-    icon: '📺',
+    icon: 'snes',
   },
   {
     id: 'gbc',
@@ -78,7 +78,7 @@ export const ARCADE_CONSOLES: readonly ArcadeConsoleMeta[] = [
     exts: ['.gb', '.gbc'],
     accent: '#c084fc',
     shellClass: 'cart-gbc',
-    icon: '📱',
+    icon: 'gbc',
   },
   {
     id: 'sms',
@@ -89,7 +89,7 @@ export const ARCADE_CONSOLES: readonly ArcadeConsoleMeta[] = [
     exts: ['.sms'],
     accent: '#facc15',
     shellClass: 'cart-sms',
-    icon: '📼',
+    icon: 'sms',
   },
 ];
 
@@ -128,7 +128,7 @@ export const FEATURED_ARCADE_CLASSICS: readonly FeaturedArcadeClassic[] = [
     genre: '3D Песочница',
     year: '2009',
     accent: '#4ade80',
-    icon: '⛏️',
+    icon: 'cube',
     controls: 'WASD — движение · ЛКМ/ПКМ — блоки · B — инвентарь',
   },
   {
@@ -140,7 +140,7 @@ export const FEATURED_ARCADE_CLASSICS: readonly FeaturedArcadeClassic[] = [
     genre: 'RPG / Dungeon',
     year: '1996',
     accent: '#ef4444',
-    icon: '🔥',
+    icon: 'flame',
     controls: 'Мышь — перемещение и атака · I — инвентарь · 1–8 — зелья',
   },
   {
@@ -152,7 +152,7 @@ export const FEATURED_ARCADE_CLASSICS: readonly FeaturedArcadeClassic[] = [
     genre: '3D Шутер',
     year: '1993',
     accent: '#f97316',
-    icon: '👹',
+    icon: 'crosshair',
     controls: 'Стрелки/WASD — ход · Ctrl/Space — огонь и двери · 1–7 — оружие',
   },
   {
@@ -164,7 +164,7 @@ export const FEATURED_ARCADE_CLASSICS: readonly FeaturedArcadeClassic[] = [
     genre: '3D Шутер',
     year: '1993',
     accent: '#dc2626',
-    icon: '💀',
+    icon: 'skull',
     controls: 'Стрелки — ход · Ctrl — огонь · Space — открыть · Shift — бег',
   },
   {
@@ -176,7 +176,7 @@ export const FEATURED_ARCADE_CLASSICS: readonly FeaturedArcadeClassic[] = [
     genre: '3D Шутер',
     year: '1992',
     accent: '#38bdf8',
-    icon: '🏰',
+    icon: 'castle',
     controls: 'Стрелки — ход · Ctrl — выстрел · Space — двери · 1–4 — оружие',
   },
   {
@@ -187,8 +187,8 @@ export const FEATURED_ARCADE_CLASSICS: readonly FeaturedArcadeClassic[] = [
     badge: 'АРКАДА · 1983',
     genre: 'Аркада',
     year: '1983',
-    accent: '#facc15',
-    icon: '💎',
+    accent: '#f59e0b',
+    icon: 'gem',
     controls: 'Стрелки — рыть тоннели · F1 / Space — огненный шар',
   },
 ];

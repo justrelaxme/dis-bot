@@ -398,6 +398,35 @@ const STUDIO_RECORD_CSS = `
   background: linear-gradient(90deg, #22c55e 0%, #eab308 74%, #f43f5e 100%);
   transition: width 0.05s linear;
 }
+.gr-mic-denoise-row {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  color: var(--st-ink);
+}
+.gr-mic-denoise-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gr-gate-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background 0.08s, box-shadow 0.08s;
+}
+.gr-gate-dot.is-open {
+  background: #22c55e;
+  border-color: #86efac;
+  box-shadow: 0 0 7px rgba(34, 197, 94, 0.75);
+}
+.gr-gate-dot.is-gated {
+  background: rgba(245, 158, 11, 0.55);
+  border-color: rgba(251, 191, 36, 0.55);
+}
 
 /* ── Session Takes List ── */
 .gr-takes-list {
@@ -516,7 +545,7 @@ const STUDIO_RECORD_CSS = `
   justify-content: space-between;
   gap: 8px;
   pointer-events: none;
-  z-index: 6;
+  z-index: 10;
 }
 .gr-hud-chip {
   display: inline-flex;
@@ -548,10 +577,11 @@ const STUDIO_RECORD_CSS = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
-  padding: 20px;
-  gap: 14px;
+  padding: 48px 20px 18px;
+  gap: 11px;
+  overflow-y: auto;
   background: radial-gradient(circle at 50% 42%, rgba(244, 63, 94, 0.07), rgba(9, 10, 14, 0.95) 68%);
   transition: opacity 0.18s ease;
 }
@@ -561,8 +591,10 @@ const STUDIO_RECORD_CSS = `
   display: none;
 }
 .gr-standby-icon {
-  width: 52px;
-  height: 52px;
+  margin-top: auto;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
   border-radius: 12px;
   background: #171a22;
   border: 1px solid rgba(244, 63, 94, 0.42);
@@ -586,6 +618,7 @@ const STUDIO_RECORD_CSS = `
   line-height: 1.5;
 }
 .gr-standby-btns {
+  margin-bottom: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -825,7 +858,44 @@ const STUDIO_RECORD_CSS = `
   background: #ef4444;
 }
 
-/* ── Right Inspector Controls ── */
+/* ── Right Inspector Controls (Compact Vertical Rhythm) ── */
+.gr-right .st-sidebar-head {
+  padding: 8px 11px;
+}
+.gr-right .st-sec-head {
+  padding: 7px 11px;
+}
+.gr-right .st-sec-body {
+  padding: 6px 11px 10px;
+  gap: 7px;
+}
+.gr-right .st-label {
+  margin-bottom: 3px;
+}
+.gr-right .gr-pos-grid {
+  gap: 5px;
+}
+.gr-right .gr-pos-btn {
+  height: 30px;
+}
+.gr-right .gr-swatch {
+  width: 22px;
+  height: 22px;
+}
+.gr-right .gr-color-pick {
+  width: 24px;
+  height: 24px;
+}
+.gr-right .gr-pen-grid .st-tab {
+  height: 26px;
+}
+.gr-right .gr-annot-note {
+  padding: 4px 8px;
+}
+.gr-right .gr-hint {
+  line-height: 1.35;
+}
+
 .gr-pos-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1191,6 +1261,13 @@ function buildRecordBodyHtml(): string {
               </div>
               <input type="range" class="st-range" id="grMicGain" min="0" max="200" step="1" value="100" data-default="100" aria-label="Громкость микрофона">
             </div>
+            <label class="gr-check-row gr-mic-denoise-row" title="85 Hz HPF + 3.2 kHz присутствие + 8.5 kHz LPF + компрессор + RMS Noise Gate">
+              <span class="gr-check-lbl">${studioIcon('sparkles', 13)}<span>Шумодав микрофона</span></span>
+              <span class="gr-mic-denoise-r">
+                <span class="gr-gate-dot" id="grMicGateDot" title="Индикатор Noise Gate" aria-hidden="true"></span>
+                <input type="checkbox" id="grMicDenoiseCheck" checked>
+              </span>
+            </label>
           </div>
 
           <div class="gr-hint">Микширование через <code>AudioContext</code> без локального эха.</div>
@@ -1600,6 +1677,8 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
   var sysGainVal = $('grSysGainVal');
   var micGainRange = $('grMicGain');
   var micGainVal = $('grMicGainVal');
+  var micDenoiseCheck = $('grMicDenoiseCheck');
+  var micGateDot = $('grMicGateDot');
 
   var takesListEl = $('grTakesList');
   var transportBar = $('grTransportBar');
@@ -1679,6 +1758,7 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
     sysMuted: false,
     micGain: 1.0,
     micMuted: false,
+    micDenoise: true,
 
     bubblePos: 'bottom-right',
     bubbleSize: 'M',
@@ -1733,16 +1813,36 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
     sysGainNode: null,
     sysAnalyser: null,
     micSource: null,
+    micInputNode: null,
+    micHpf: null,
+    micPresenceEq: null,
+    micLpf: null,
+    micCompressor: null,
+    micGateAnalyser: null,
+    micGateGain: null,
+    micCleanOut: null,
+    micBypassOut: null,
     micGainNode: null,
     micAnalyser: null,
     bufL: null,
     bufR: null,
     bufSys: null,
     bufMic: null,
+    bufMicGate: null,
+    bufMicGateByte: null,
+    micGateOpen: false,
+    micGateHoldUntil: 0,
     peakHoldL: 0,
     peakHoldR: 0,
     peakDb: -Infinity
   };
+
+  var MIC_GATE_FLOOR = 0.06;
+  var MIC_GATE_OPEN_RMS = 0.014;
+  var MIC_GATE_CLOSE_RMS = 0.009;
+  var MIC_GATE_HOLD_MS = 140;
+  var MIC_GATE_ATTACK_SEC = 0.015;
+  var MIC_GATE_RELEASE_SEC = 0.180;
 
   function ensureAudioMixer() {
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1790,10 +1890,61 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
       audio.micGainNode.connect(audio.masterGain);
       audio.micGainNode.connect(audio.micAnalyser);
 
+      /* Live Broadcast Voice Chain: 85 Hz HPF -> 3.2 kHz +2.5 dB -> 8.5 kHz LPF -> Compressor -> RMS Noise Gate */
+      audio.micInputNode = audio.ctx.createGain();
+      audio.micInputNode.gain.value = 1.0;
+
+      audio.micHpf = audio.ctx.createBiquadFilter();
+      audio.micHpf.type = 'highpass';
+      audio.micHpf.frequency.value = 85;
+      audio.micHpf.Q.value = 0.707;
+
+      audio.micPresenceEq = audio.ctx.createBiquadFilter();
+      audio.micPresenceEq.type = 'peaking';
+      audio.micPresenceEq.frequency.value = 3200;
+      audio.micPresenceEq.Q.value = 1.0;
+      audio.micPresenceEq.gain.value = 2.5;
+
+      audio.micLpf = audio.ctx.createBiquadFilter();
+      audio.micLpf.type = 'lowpass';
+      audio.micLpf.frequency.value = 8500;
+      audio.micLpf.Q.value = 0.707;
+
+      audio.micCompressor = audio.ctx.createDynamicsCompressor();
+      audio.micCompressor.threshold.value = -22;
+      audio.micCompressor.knee.value = 18;
+      audio.micCompressor.ratio.value = 3.2;
+      audio.micCompressor.attack.value = 0.008;
+      audio.micCompressor.release.value = 0.16;
+
+      audio.micGateAnalyser = audio.ctx.createAnalyser();
+      audio.micGateAnalyser.fftSize = 256;
+      audio.micGateAnalyser.smoothingTimeConstant = 0.35;
+
+      audio.micGateGain = audio.ctx.createGain();
+      audio.micGateGain.gain.value = MIC_GATE_FLOOR;
+
+      audio.micCleanOut = audio.ctx.createGain();
+      audio.micBypassOut = audio.ctx.createGain();
+
+      audio.micInputNode.connect(audio.micHpf);
+      audio.micHpf.connect(audio.micPresenceEq);
+      audio.micPresenceEq.connect(audio.micLpf);
+      audio.micLpf.connect(audio.micCompressor);
+      audio.micCompressor.connect(audio.micGateAnalyser);
+      audio.micCompressor.connect(audio.micGateGain);
+      audio.micGateGain.connect(audio.micCleanOut);
+      audio.micCleanOut.connect(audio.micGainNode);
+
+      audio.micInputNode.connect(audio.micBypassOut);
+      audio.micBypassOut.connect(audio.micGainNode);
+
       audio.bufL = new Uint8Array(audio.analyserL.frequencyBinCount);
       audio.bufR = new Uint8Array(audio.analyserR.frequencyBinCount);
       audio.bufSys = new Uint8Array(audio.sysAnalyser.frequencyBinCount);
       audio.bufMic = new Uint8Array(audio.micAnalyser.frequencyBinCount);
+      audio.bufMicGate = typeof Float32Array !== 'undefined' ? new Float32Array(audio.micGateAnalyser.fftSize) : null;
+      audio.bufMicGateByte = new Uint8Array(audio.micGateAnalyser.fftSize);
 
       applyAudioGains();
     }
@@ -1813,6 +1964,84 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
     if (audio.micGainNode) {
       var mg = state.micMuted ? 0 : state.micGain;
       audio.micGainNode.gain.setTargetAtTime(mg, now, 0.015);
+    }
+    if (audio.micCleanOut && audio.micBypassOut) {
+      audio.micCleanOut.gain.cancelScheduledValues(now);
+      audio.micBypassOut.gain.cancelScheduledValues(now);
+      audio.micCleanOut.gain.setTargetAtTime(state.micDenoise ? 1.0 : 0.0, now, 0.015);
+      audio.micBypassOut.gain.setTargetAtTime(state.micDenoise ? 0.0 : 1.0, now, 0.015);
+    }
+  }
+
+  function updateMicNoiseGate() {
+    var active = !!(
+      audio.ctx &&
+      audio.ctx.state === 'running' &&
+      audio.micGateGain &&
+      audio.micGateAnalyser &&
+      state.micStream &&
+      !state.micMuted &&
+      state.micDenoise
+    );
+    if (!active) {
+      if (audio.ctx && audio.micGateGain) {
+        var targetOff = state.micDenoise ? MIC_GATE_FLOOR : 1.0;
+        if (audio.micGateOpen || Math.abs(audio.micGateGain.gain.value - targetOff) > 0.01) {
+          audio.micGateOpen = false;
+          var nowCtx = audio.ctx.currentTime;
+          audio.micGateGain.gain.cancelScheduledValues(nowCtx);
+          audio.micGateGain.gain.setTargetAtTime(targetOff, nowCtx, 0.02);
+        }
+      }
+      if (micGateDot) {
+        micGateDot.classList.remove('is-open', 'is-gated');
+      }
+      return;
+    }
+
+    var sumSq = 0;
+    var len = 0;
+    if (typeof audio.micGateAnalyser.getFloatTimeDomainData === 'function' && audio.bufMicGate) {
+      audio.micGateAnalyser.getFloatTimeDomainData(audio.bufMicGate);
+      len = audio.bufMicGate.length;
+      for (var i = 0; i < len; i += 1) {
+        var s = audio.bufMicGate[i];
+        sumSq += s * s;
+      }
+    } else if (audio.bufMicGateByte) {
+      audio.micGateAnalyser.getByteTimeDomainData(audio.bufMicGateByte);
+      len = audio.bufMicGateByte.length;
+      for (var j = 0; j < len; j += 1) {
+        var v = (audio.bufMicGateByte[j] - 128) / 128;
+        sumSq += v * v;
+      }
+    }
+    var rms = len > 0 ? Math.sqrt(sumSq / len) : 0;
+    var nowMs = performance.now();
+    var nowCtx = audio.ctx.currentTime;
+
+    if (rms >= MIC_GATE_OPEN_RMS) {
+      audio.micGateHoldUntil = nowMs + MIC_GATE_HOLD_MS;
+      if (!audio.micGateOpen) {
+        audio.micGateOpen = true;
+        var curOpen = audio.micGateGain.gain.value;
+        audio.micGateGain.gain.cancelScheduledValues(nowCtx);
+        audio.micGateGain.gain.setValueAtTime(curOpen, nowCtx);
+        audio.micGateGain.gain.linearRampToValueAtTime(1.0, nowCtx + MIC_GATE_ATTACK_SEC);
+      }
+    } else if (rms >= MIC_GATE_CLOSE_RMS && audio.micGateOpen) {
+      audio.micGateHoldUntil = nowMs + 90;
+    } else if (audio.micGateOpen && nowMs >= audio.micGateHoldUntil) {
+      audio.micGateOpen = false;
+      var curClose = audio.micGateGain.gain.value;
+      audio.micGateGain.gain.cancelScheduledValues(nowCtx);
+      audio.micGateGain.gain.setValueAtTime(curClose, nowCtx);
+      audio.micGateGain.gain.linearRampToValueAtTime(MIC_GATE_FLOOR, nowCtx + MIC_GATE_RELEASE_SEC);
+    }
+
+    if (micGateDot) {
+      micGateDot.classList.toggle('is-open', audio.micGateOpen);
+      micGateDot.classList.toggle('is-gated', !audio.micGateOpen);
     }
   }
 
@@ -1851,10 +2080,11 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
     disconnectMicAudio();
     if (!stream || !stream.getAudioTracks().length) return;
     var actx = ensureAudioMixer();
-    if (!actx || !audio.micGainNode) return;
+    if (!actx || !audio.micInputNode) return;
     try {
       audio.micSource = actx.createMediaStreamSource(stream);
-      audio.micSource.connect(audio.micGainNode);
+      audio.micSource.connect(audio.micInputNode);
+      applyAudioGains();
     } catch (e) {
       toast('Не удалось подключить микрофон к микшеру', 'warn');
     }
@@ -1879,6 +2109,200 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
     } catch (e) {
       /* ignore audio cue errors */
     }
+  }
+
+  /* ── Pure-JS WebM Duration EBML Patcher (fixes Chromium unseekable MediaRecorder blobs) ── */
+  function readEbmlId(bytes, pos) {
+    if (pos >= bytes.length) return null;
+    var first = bytes[pos];
+    if (first === 0) return null;
+    var len = 1;
+    var mask = 0x80;
+    while (len <= 4 && (first & mask) === 0) {
+      mask >>= 1;
+      len += 1;
+    }
+    if (len > 4 || pos + len > bytes.length) return null;
+    var id = 0;
+    for (var i = 0; i < len; i += 1) {
+      id = id * 256 + bytes[pos + i];
+    }
+    return { id: id, len: len };
+  }
+
+  function readEbmlSize(bytes, pos) {
+    if (pos >= bytes.length) return null;
+    var first = bytes[pos];
+    if (first === 0) return null;
+    var len = 1;
+    var mask = 0x80;
+    while (len <= 8 && (first & mask) === 0) {
+      mask >>= 1;
+      len += 1;
+    }
+    if (len > 8 || pos + len > bytes.length) return null;
+    var firstData = first & (mask - 1);
+    var isUnknown = firstData === (mask - 1);
+    var val = firstData;
+    for (var i = 1; i < len; i += 1) {
+      var b = bytes[pos + i];
+      if (b !== 0xff) isUnknown = false;
+      val = val * 256 + b;
+    }
+    return { value: val, len: len, unknown: isUnknown };
+  }
+
+  function encodeEbmlSize(value, preferredLen) {
+    var len = Math.max(1, Math.min(8, preferredLen || 1));
+    while (len < 8) {
+      if (value <= Math.pow(2, 7 * len) - 2) break;
+      len += 1;
+    }
+    var out = new Uint8Array(len);
+    var rem = Math.floor(value);
+    for (var i = len - 1; i >= 0; i -= 1) {
+      out[i] = rem % 256;
+      rem = Math.floor(rem / 256);
+    }
+    out[0] |= (0x80 >> (len - 1));
+    return out;
+  }
+
+  function patchWebmDuration(blob, durationMs) {
+    if (!blob || !(blob instanceof Blob) || blob.size < 32 || !isFinite(durationMs) || durationMs <= 0) {
+      return Promise.resolve(blob);
+    }
+    var headLen = Math.min(blob.size, 65536);
+    return blob.slice(0, headLen).arrayBuffer().then(function (ab) {
+      var bytes = new Uint8Array(ab);
+      var view = new DataView(ab);
+      var ebmlId = readEbmlId(bytes, 0);
+      if (!ebmlId || ebmlId.id !== 0x1a45dfa3) return blob;
+      var ebmlSz = readEbmlSize(bytes, ebmlId.len);
+      if (!ebmlSz || ebmlSz.unknown) return blob;
+
+      var pos = ebmlId.len + ebmlSz.len + ebmlSz.value;
+      var seg = null;
+      while (pos < bytes.length) {
+        var topId = readEbmlId(bytes, pos);
+        if (!topId) return blob;
+        var topSz = readEbmlSize(bytes, pos + topId.len);
+        if (!topSz) return blob;
+        var dataStart = pos + topId.len + topSz.len;
+        if (topId.id === 0x18538067) {
+          seg = {
+            sizePos: pos + topId.len,
+            sizeLen: topSz.len,
+            sizeVal: topSz.value,
+            unknown: topSz.unknown,
+            dataStart: dataStart
+          };
+          break;
+        }
+        if (topSz.unknown) return blob;
+        pos = dataStart + topSz.value;
+      }
+      if (!seg) return blob;
+
+      var segLimit = seg.unknown ? bytes.length : Math.min(bytes.length, seg.dataStart + seg.sizeVal);
+      var childPos = seg.dataStart;
+      var info = null;
+      var hasSeekHeadBeforeInfo = false;
+      while (childPos < segLimit) {
+        var cid = readEbmlId(bytes, childPos);
+        if (!cid) break;
+        var csz = readEbmlSize(bytes, childPos + cid.len);
+        if (!csz) break;
+        var cStart = childPos + cid.len + csz.len;
+        if (cid.id === 0x114d9b74) {
+          hasSeekHeadBeforeInfo = true;
+        }
+        if (cid.id === 0x1549a966) {
+          info = {
+            sizePos: childPos + cid.len,
+            sizeLen: csz.len,
+            sizeVal: csz.value,
+            unknown: csz.unknown,
+            dataStart: cStart
+          };
+          break;
+        }
+        if (cid.id === 0x1f43b675 || csz.unknown) break;
+        childPos = cStart + csz.value;
+      }
+      if (!info || info.unknown || info.dataStart + info.sizeVal > bytes.length) return blob;
+
+      var infoEnd = info.dataStart + info.sizeVal;
+      var timecodeScale = 1000000;
+      var durElem = null;
+      var ip = info.dataStart;
+      while (ip < infoEnd) {
+        var iid = readEbmlId(bytes, ip);
+        if (!iid) break;
+        var isz = readEbmlSize(bytes, ip + iid.len);
+        if (!isz || isz.unknown) break;
+        var iData = ip + iid.len + isz.len;
+        if (iData + isz.value > infoEnd) break;
+        if (iid.id === 0x2ad7b1 && isz.value > 0 && isz.value <= 8) {
+          var ts = 0;
+          for (var ti = 0; ti < isz.value; ti += 1) ts = ts * 256 + bytes[iData + ti];
+          if (ts > 0) timecodeScale = ts;
+        } else if (iid.id === 0x4489 && (isz.value === 4 || isz.value === 8)) {
+          durElem = { dataStart: iData, size: isz.value };
+        }
+        ip = iData + isz.value;
+      }
+
+      var durTicks = (durationMs * 1000000) / timecodeScale;
+      var mimeType = blob.type || 'video/webm';
+
+      if (durElem) {
+        if (durElem.size === 8) view.setFloat64(durElem.dataStart, durTicks, false);
+        else view.setFloat32(durElem.dataStart, durTicks, false);
+        return new Blob([bytes, blob.slice(headLen)], { type: mimeType });
+      }
+
+      /* SeekHead precedes Info: inserting Duration would shift byte offsets and invalidate SeekHead */
+      if (hasSeekHeadBeforeInfo) {
+        return blob;
+      }
+
+      var durBox = new Uint8Array(11);
+      durBox[0] = 0x44;
+      durBox[1] = 0x89;
+      durBox[2] = 0x88;
+      new DataView(durBox.buffer).setFloat64(3, durTicks, false);
+
+      var newInfoSizeBytes = encodeEbmlSize(info.sizeVal + 11, info.sizeLen);
+      var sizeDelta = newInfoSizeBytes.length - info.sizeLen;
+      var totalDelta = 11 + sizeDelta;
+      var patchedHead = new Uint8Array(bytes.length + totalDelta);
+
+      patchedHead.set(bytes.subarray(0, info.sizePos), 0);
+      patchedHead.set(newInfoSizeBytes, info.sizePos);
+      patchedHead.set(bytes.subarray(info.dataStart, infoEnd), info.sizePos + newInfoSizeBytes.length);
+      patchedHead.set(durBox, infoEnd + sizeDelta);
+      patchedHead.set(bytes.subarray(infoEnd), infoEnd + totalDelta);
+
+      if (!seg.unknown) {
+        var newSegVal = seg.sizeVal + totalDelta;
+        var newSegSizeBytes = encodeEbmlSize(newSegVal, seg.sizeLen);
+        if (newSegSizeBytes.length === seg.sizeLen) {
+          patchedHead.set(newSegSizeBytes, seg.sizePos);
+        } else {
+          var segDelta = newSegSizeBytes.length - seg.sizeLen;
+          var expanded = new Uint8Array(patchedHead.length + segDelta);
+          expanded.set(patchedHead.subarray(0, seg.sizePos), 0);
+          expanded.set(newSegSizeBytes, seg.sizePos);
+          expanded.set(patchedHead.subarray(seg.sizePos + seg.sizeLen), seg.sizePos + newSegSizeBytes.length);
+          patchedHead = expanded;
+        }
+      }
+
+      return new Blob([patchedHead, blob.slice(headLen)], { type: mimeType });
+    }).catch(function () {
+      return blob;
+    });
   }
 
   /* ── Bitrate & Codec Helpers ── */
@@ -2593,14 +3017,20 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
       bgWorker = new Worker(url);
       URL.revokeObjectURL(url);
       bgWorker.onmessage = function () {
-        if (state.mode === 'recording' && performance.now() - lastDrawTs >= intervalMs * 0.85) {
-          drawCompositeFrame();
+        if (state.mode === 'recording') {
+          updateMicNoiseGate();
+          if (performance.now() - lastDrawTs >= intervalMs * 0.85) {
+            drawCompositeFrame();
+          }
         }
       };
     } catch (e) {
       bgFallbackTimer = setInterval(function () {
-        if (state.mode === 'recording' && performance.now() - lastDrawTs >= intervalMs * 0.85) {
-          drawCompositeFrame();
+        if (state.mode === 'recording') {
+          updateMicNoiseGate();
+          if (performance.now() - lastDrawTs >= intervalMs * 0.85) {
+            drawCompositeFrame();
+          }
         }
       }, intervalMs);
     }
@@ -2624,6 +3054,7 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
     if (state.mode !== 'review') {
       drawCompositeFrame();
     }
+    updateMicNoiseGate();
     drawStereoVuMeter();
     if (state.mode === 'recording' || state.mode === 'paused') {
       updateLiveTelemetry();
@@ -2904,44 +3335,55 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
 
     recorder.onstop = function () {
       stopBackgroundPumper();
-      var durationSec = Math.max(0.2, state.accumulatedMs / 1000);
+      if (state.segmentStartMs > 0) {
+        state.accumulatedMs += performance.now() - state.segmentStartMs;
+        state.segmentStartMs = 0;
+      }
+      var elapsedMs = Math.max(200, Math.round(state.accumulatedMs));
+      var durationSec = elapsedMs / 1000;
       var finalType = (recorder && recorder.mimeType) || mimeInfo.mimeType || 'video/webm';
-      var blob = new Blob(state.chunks, { type: finalType });
+      var rawBlob = new Blob(state.chunks, { type: finalType });
       state.chunks = [];
       state.recorder = null;
       state.recordStream = null;
       state.stopping = false;
 
-      if (blob.size < 128) {
+      if (rawBlob.size < 128) {
         state.mode = 'idle';
         syncUi();
         toast('Запись оказалась пустой — попробуйте ещё раз', 'warn');
         return;
       }
 
-      state.takeCounter += 1;
-      var take = {
-        id: 'take-' + state.takeCounter + '-' + Date.now(),
-        index: state.takeCounter,
-        name: buildTakeFilename(),
-        blob: blob,
-        url: URL.createObjectURL(blob),
-        size: blob.size,
-        durationSec: durationSec,
-        width: state.width,
-        height: state.height,
-        fps: state.fps,
-        discordFit: blob.size <= DISCORD_LIMIT_BYTES
-      };
+      var takeWidth = state.width;
+      var takeHeight = state.height;
+      var takeFps = state.fps;
 
-      state.takes.unshift(take);
-      if (state.takes.length > 6) {
-        var dropped = state.takes.pop();
-        if (dropped && dropped.url) URL.revokeObjectURL(dropped.url);
-      }
+      patchWebmDuration(rawBlob, elapsedMs).then(function (fixedBlob) {
+        state.takeCounter += 1;
+        var take = {
+          id: 'take-' + state.takeCounter + '-' + Date.now(),
+          index: state.takeCounter,
+          name: buildTakeFilename(),
+          blob: fixedBlob,
+          url: URL.createObjectURL(fixedBlob),
+          size: fixedBlob.size,
+          durationSec: durationSec,
+          width: takeWidth,
+          height: takeHeight,
+          fps: takeFps,
+          discordFit: fixedBlob.size <= DISCORD_LIMIT_BYTES
+        };
 
-      openTakeReview(take);
-      toast('Запись сохранена (' + formatMb(take.size) + ')', 'ok');
+        state.takes.unshift(take);
+        if (state.takes.length > 6) {
+          var dropped = state.takes.pop();
+          if (dropped && dropped.url) URL.revokeObjectURL(dropped.url);
+        }
+
+        openTakeReview(take);
+        toast('Запись сохранена (' + formatMb(take.size) + ')', 'ok');
+      });
     };
 
     startBackgroundPumper();
@@ -3183,8 +3625,9 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
     cardMic.classList.toggle('is-on', hasMic);
     micPill.textContent = hasMic ? (state.micMuted ? 'MUTE' : 'АКТИВЕН') : 'ВЫКЛ';
     micMeta.textContent = hasMic
-      ? (state.micMuted ? 'Микрофон приглушён (M)' : 'Подключён к стерео-микшеру')
+      ? (state.micMuted ? 'Микрофон приглушён (M)' : (state.micDenoise ? 'Шумодав + стерео-микшер' : 'Подключён к стерео-микшеру'))
       : 'Микшируется с системным звуком';
+    if (micDenoiseCheck) micDenoiseCheck.checked = state.micDenoise;
     btnMic.innerHTML = hasMic ? (grIco('stop', 12) + '<span>Выключить мик</span>') : (grIco('mic', 13) + '<span>Включить мик</span>');
     btnMic.classList.toggle('st-btn-danger', hasMic);
 
@@ -3337,6 +3780,20 @@ export const STUDIO_RECORD_CLIENT_SCRIPT = `(function () {
     applyAudioGains();
     syncUi();
   });
+  if (micDenoiseCheck) {
+    micDenoiseCheck.addEventListener('change', function () {
+      state.micDenoise = !!micDenoiseCheck.checked;
+      applyAudioGains();
+      updateMicNoiseGate();
+      syncUi();
+      toast(
+        state.micDenoise
+          ? 'Шумодав микрофона включён (85 Hz HPF · EQ · Gate)'
+          : 'Шумодав микрофона выключен (чистый вход)',
+        'ok'
+      );
+    });
+  }
 
   /* Transport Controls */
   btnRec.addEventListener('click', requestStartRecording);
