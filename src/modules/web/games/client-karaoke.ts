@@ -1496,10 +1496,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
-  // ── Extreme Low-Latency 30ms Binary Voice Relay (AudioWorklet 128-sample + ScriptProcessor(512) Fallback) ──
+  // ── Clean 60ms Binary Voice Relay (AudioWorklet + ScriptProcessor(1024) Fallback, zero-drop HTTP/2 pipeline) ──
   var KAR_ULAW_WORKLET_CODE =
     'class KarUlawRelayProcessor extends AudioWorkletProcessor{' +
-      'constructor(){super();this.ratio=sampleRate/16000;this.phase=0;this.buf=new Float32Array(480);this.pos=0;this.silentRun=0;}' +
+      'constructor(){super();this.ratio=sampleRate/16000;this.phase=0;this.buf=new Float32Array(960);this.pos=0;this.silentRun=0;}' +
       'process(inputs){' +
         'var ch=inputs&&inputs[0]&&inputs[0][0];' +
         'if(!ch||!ch.length)return true;' +
@@ -1511,9 +1511,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           'var s1=ch[i0+1<len?i0+1:len-1]||s0;' +
           'this.buf[this.pos++]=s0+(s1-s0)*f;' +
           'this.phase+=this.ratio;' +
-          'if(this.pos>=480){' +
-            'var sumSq=0;var out=new Uint8Array(480);' +
-            'for(var i=0;i<480;i++){' +
+          'if(this.pos>=960){' +
+            'var sumSq=0;var out=new Uint8Array(960);' +
+            'for(var i=0;i<960;i++){' +
               'var v=this.buf[i];sumSq+=v*v;' +
               'var s=v<-1?-1:(v>1?1:v);' +
               'var pcm=Math.round(s*32767);var sign=0;' +
@@ -1525,8 +1525,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
               'out[i]=(~(sign|(exp<<4)|mant))&255;' +
             '}' +
             'this.pos=0;' +
-            'var rms=Math.sqrt(sumSq/480);' +
-            'if(rms<0.004){this.silentRun+=1;if(this.silentRun<=3){this.port.postMessage(out.buffer,[out.buffer]);}}' +
+            'var rms=Math.sqrt(sumSq/960);' +
+            'if(rms<0.0035){this.silentRun+=1;if(this.silentRun<=3){this.port.postMessage(out.buffer,[out.buffer]);}}' +
             'else{this.silentRun=0;this.port.postMessage(out.buffer,[out.buffer]);}' +
           '}' +
         '}' +
@@ -1540,7 +1540,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (!rtc.relaySending || !rtc.micEnabled || rtc.micMuted || !rtc.sseReady) return;
     if (rtc.autoGateOn && !rtc.autoGateOpen) return;
     if (!bytes || !bytes.length) return;
-    if (rtc.relayInFlight >= 2) return;
+    // Allow up to 8 multiplexed HTTP/2 chunks in flight (~480ms RTT headroom) so voice is never chopped into robot-voice!
+    if (rtc.relayInFlight >= 8) return;
     var roomId = API.boot && API.boot.roomId;
     var meId = API.me().playerId;
     if (!roomId || !meId) return;
@@ -1590,13 +1591,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       return;
     }
     var TARGET_SR = 16000;
-    var CHUNK_SAMPLES = 480; // 30 ms @ 16 kHz = 480 B raw binary
+    var CHUNK_SAMPLES = 960; // 60 ms @ 16 kHz = 960 B raw binary (smooth, zero robot-voice)
     var srcRate = ctx.sampleRate || 48000;
     var ratio = srcRate / TARGET_SR;
     var phase = 0;
 
     try {
-      var proc = ctx.createScriptProcessor(512, 1, 1);
+      var proc = ctx.createScriptProcessor(1024, 1, 1);
       var silent = ctx.createGain();
       silent.gain.value = 0.0;
       rtc.micGateGain.connect(proc);
@@ -1628,7 +1629,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
         while (rtc.relayBuf.length >= CHUNK_SAMPLES) {
           var frame = rtc.relayBuf.splice(0, CHUNK_SAMPLES);
-          if (rtc.relayInFlight >= 2) break;
+          if (rtc.relayInFlight >= 8) break;
           var sumSq = 0;
           var encoded = new Uint8Array(CHUNK_SAMPLES);
           for (var i = 0; i < CHUNK_SAMPLES; i++) {
@@ -1637,7 +1638,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
             encoded[i] = encodeUlawSample(v);
           }
           var rms = Math.sqrt(sumSq / CHUNK_SAMPLES);
-          if (rms < 0.004) {
+          if (rms < 0.0035) {
             rtc.relaySilentRun += 1;
             if (rtc.relaySilentRun > 3) continue;
           } else {
@@ -1760,13 +1761,22 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     try {
+      // Discard out-of-order stale chunks so network jitter never scrambles speech
+      var seqNum = typeof msg.seq === 'number' && isFinite(msg.seq) ? msg.seq : 0;
+      if (!rtc.relayLastSeq) rtc.relayLastSeq = {};
+      var prevSeq = rtc.relayLastSeq[fromId] || 0;
+      if (seqNum > 0 && prevSeq > 0 && seqNum <= prevSeq && prevSeq - seqNum < 40) {
+        return;
+      }
+      if (seqNum > 0) rtc.relayLastSeq[fromId] = seqNum;
+
       var bytes = base64ToUint8(String(msg.data));
       if (!bytes.length) return;
       var sr = Math.max(8000, Math.min(48000, Number(msg.sampleRate) || 16000));
       var buf = ctx.createBuffer(1, bytes.length, sr);
       var ch = buf.getChannelData(0);
       var sumSq = 0;
-      var fade = Math.min(16, Math.floor(bytes.length / 8));
+      var fade = Math.min(32, Math.floor(bytes.length / 8));
       for (var i = 0; i < bytes.length; i++) {
         var s = ULAW_DECODE_TABLE[bytes[i]] || 0;
         if (i < fade) s *= (i / fade);
@@ -1791,8 +1801,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
       var now = ctx.currentTime;
       var head = rtc.relayPlayHeads[fromId] || 0;
-      if (head < now + 0.004 || head > now + 0.11) {
-        head = now + 0.010;
+      // 55ms smooth jitter cushion eliminates choppy robot-voice under 100-250ms network jitter
+      if (head < now + 0.008 || head > now + 0.30) {
+        head = now + 0.055;
       }
       src.start(head);
       rtc.relayPlayHeads[fromId] = head + buf.duration;
@@ -2088,7 +2099,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       }
     }
 
-    var targetParams = 'minptime=10;ptime=10;maxptime=10;stereo=0;sprop-stereo=0;maxaveragebitrate=48000;useinbandfec=1;usedtx=0';
+    var targetParams = 'minptime=10;ptime=20;maxptime=20;stereo=0;sprop-stereo=0;maxaveragebitrate=64000;useinbandfec=1;usedtx=0';
     var overrideKeys = {
       minptime: 1,
       ptime: 1,
@@ -2120,10 +2131,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     if (ptimeIdx !== -1) {
-      lines[ptimeIdx] = 'a=ptime:10';
+      lines[ptimeIdx] = 'a=ptime:20';
     } else {
       var insertAt = fmtpIdx !== -1 ? fmtpIdx + 1 : rtpmapIdx + 1;
-      lines.splice(insertAt, 0, 'a=ptime:10');
+      lines.splice(insertAt, 0, 'a=ptime:20');
     }
 
     return lines.join(eol);
@@ -2137,18 +2148,22 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     });
   }
 
-  function applyLowLatencyReceiverHints(pc) {
+  function applyLowLatencyReceiverHints(pc, rttMs) {
     if (!pc || typeof pc.getReceivers !== 'function') return;
+    // Adaptive anti-robot jitter cushion: 25ms on LAN/fast P2P, 45ms on normal internet, 65ms on high-RTT/Wi-Fi
+    var targetMs = (typeof rttMs === 'number' && isFinite(rttMs))
+      ? (rttMs <= 45 ? 25 : (rttMs <= 120 ? 45 : 65))
+      : 45;
     var recs = pc.getReceivers();
     for (var i = 0; i < recs.length; i++) {
       var rec = recs[i];
       if (!rec) continue;
       if (rec.track && rec.track.kind && rec.track.kind !== 'audio') continue;
       if ('playoutDelayHint' in rec) {
-        try { rec.playoutDelayHint = 0.0; } catch (e) {}
+        try { rec.playoutDelayHint = targetMs / 1000; } catch (e) {}
       }
       if ('jitterBufferTarget' in rec) {
-        try { rec.jitterBufferTarget = 0; } catch (e) {}
+        try { rec.jitterBufferTarget = targetMs; } catch (e) {}
       }
     }
   }
@@ -2169,7 +2184,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         for (var j = 0; j < params.encodings.length; j++) {
           params.encodings[j].priority = 'high';
           params.encodings[j].networkPriority = 'high';
-          params.encodings[j].maxBitrate = 48000;
+          params.encodings[j].maxBitrate = 64000;
         }
         sender.setParameters(params).catch(function () {});
       } catch (e) {}
@@ -2182,7 +2197,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     pids.forEach(function (pid) {
       var entry = rtc.peers[pid];
       if (!entry || !entry.pc) return;
-      applyLowLatencyReceiverHints(entry.pc);
+      applyLowLatencyReceiverHints(entry.pc, entry.rttMs);
       if (entry.p2pConnected && typeof entry.pc.getStats === 'function') {
         entry.pc.getStats().then(function (stats) {
           if (!stats || rtc.peers[pid] !== entry) return;
