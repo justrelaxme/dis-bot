@@ -1552,9 +1552,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         if (pSec > 0.2) sendRutubeCmd('player:setCurrentTime', { time: pSec });
         sendRutubeCmd('player:pause', {});
       } else {
-        if (stageState.rtPendingSeekSec > 0.5) {
-          var seekSec = stageState.rtPendingSeekSec;
-          stageState.rtPendingSeekSec = 0;
+        var liveTarget = getLocalExpectedTrackSec();
+        var seekSec = Math.max(stageState.rtPendingSeekSec || 0, liveTarget);
+        stageState.rtPendingSeekSec = 0;
+        if (seekSec > 0.25 && seekSec < Math.max(1, stageState.durationSec - 1)) {
+          stageState.rtLastTime = seekSec;
+          stageState.rtLastPerf = performance.now();
           sendRutubeCmd('player:setCurrentTime', { time: seekSec });
         }
         if (stageState.audioStarted) {
@@ -1772,6 +1775,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     serverProfile: readStorage('kar_voice_srv', 'auto'),
     jitterProfile: readStorage('kar_voice_jit', 'auto'),
     autoSyncComp: readStorage('kar_auto_sync', '1') !== '0',
+    beatLeadMs: Math.max(-600, Math.min(600, parseInt(readStorage('kar_beat_lead', '0'), 10) || 0)),
     voiceDrawerOpen: false,
     iceProfiles: [],
     activeRouteLabel: '',
@@ -3266,11 +3270,33 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function computeNetEqCushionMs(jitterMs) {
-    if (rtc.jitterProfile === 'ultra') return 50;
-    if (rtc.jitterProfile === 'balanced') return 90;
-    if (rtc.jitterProfile === 'stable') return 155;
-    var rttExtra = (rtc.wsRttMs !== null && rtc.wsRttMs > 120) ? 28 : 0;
-    return Math.round(Math.max(60, Math.min(185, 62 + (jitterMs || 0) * 2.2 + rttExtra)));
+    if (rtc.jitterProfile === 'ultra') return 40;
+    if (rtc.jitterProfile === 'balanced') return 75;
+    if (rtc.jitterProfile === 'stable') return 140;
+    var rttExtra = (rtc.wsRttMs !== null && rtc.wsRttMs > 120) ? 20 : 0;
+    return Math.round(Math.max(45, Math.min(140, 46 + (jitterMs || 0) * 1.8 + rttExtra)));
+  }
+
+  function computeLocalTrackLeadMs() {
+    var autoMs = 0;
+    if (rtc.autoSyncComp && rtc.micEnabled && !rtc.micMuted) {
+      var info = computeActiveRouteInfo();
+      var rtt = typeof info.rttMs === 'number' && isFinite(info.rttMs) ? info.rttMs : 0;
+      var bufHalf = (info.route === 'WSS' || info.route === 'HTTP') ? Math.round(computeNetEqCushionMs(10) * 0.55) : 18;
+      // Singer hears backing track slightly ahead so their voice arrives right on friends' drum beat!
+      if (rtt > 20 || bufHalf > 20) {
+        autoMs = Math.max(0, Math.min(240, Math.round(rtt * 0.5 + bufHalf)));
+      }
+    }
+    return Math.max(-600, Math.min(600, autoMs + (rtc.beatLeadMs || 0)));
+  }
+
+  function getLocalExpectedTrackSec() {
+    if (!stageState.startedAtMs) return 0;
+    var serverNow = Date.now() + serverClockOffsetMs;
+    var baseSec = (serverNow - stageState.startedAtMs) / 1000;
+    var leadSec = computeLocalTrackLeadMs() / 1000;
+    return Math.max(0, baseSec + leadSec);
   }
 
   function clearRelayPeerBuffer(peerId) {
@@ -4757,12 +4783,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     document.querySelectorAll('[data-kar-jit-opt]').forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-kar-jit-opt') === rtc.jitterProfile);
     });
-    var pingCompMs = (rtc.autoSyncComp && info.rttMs) ? Math.min(180, Math.round(info.rttMs / 2)) : 0;
+    var leadMsNow = computeLocalTrackLeadMs();
     document.querySelectorAll('[data-kar-autosync-btn]').forEach(function (btn) {
       btn.classList.toggle('active', rtc.autoSyncComp);
       btn.textContent = rtc.autoSyncComp
-        ? (pingCompMs > 0 ? ('Поправка ритма: +' + pingCompMs + ' мс') : 'Поправка ритма: ВКЛ')
-        : 'Поправка ритма: ВЫКЛ';
+        ? (leadMsNow !== 0 ? ('Упреждение певца: ' + (leadMsNow > 0 ? '+' : '') + leadMsNow + ' мс') : 'Упреждение певца: АВТО')
+        : 'Упреждение певца: ВЫКЛ';
+    });
+    document.querySelectorAll('[data-kar-lead-val]').forEach(function (el) {
+      var m = rtc.beatLeadMs || 0;
+      el.textContent = (m > 0 ? '+' : '') + m + ' мс';
     });
     document.querySelectorAll('[data-kar-srv-readout]').forEach(function (el) {
       var rttStr = info.rttMs !== null ? (info.rttMs + ' мс') : '—';
@@ -6509,15 +6539,19 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function buildVoiceServerControlsHtml() {
     var info = computeActiveRouteInfo();
     var rttStr = info.rttMs !== null ? (info.rttMs + ' мс') : '—';
-    var pingCompMs = (rtc.autoSyncComp && info.rttMs) ? Math.min(180, Math.round(info.rttMs / 2)) : 0;
+    var leadMsNow = computeLocalTrackLeadMs();
     var autoSyncTxt = rtc.autoSyncComp
-      ? (pingCompMs > 0 ? ('Поправка ритма: +' + pingCompMs + ' мс') : 'Поправка ритма: ВКЛ')
-      : 'Поправка ритма: ВЫКЛ';
+      ? (leadMsNow !== 0 ? ('Упреждение певца: ' + (leadMsNow > 0 ? '+' : '') + leadMsNow + ' мс') : 'Упреждение певца: АВТО')
+      : 'Упреждение певца: ВЫКЛ';
+    var manLead = rtc.beatLeadMs || 0;
 
     return '<div style="display:flex;flex-direction:column;gap:11px">' +
       '<div class="gm-card-h">' +
         '<span style="font-family:var(--mono);font-size:11.5px;color:#ffdb4d" data-kar-srv-readout="1">Маршрут: ' + API.esc(info.route || '—') + ' · Пинг: ' + API.esc(rttStr) + '</span>' +
-        '<button type="button" class="gm-pill-btn" data-kar-srv-reconnect="1" style="padding:5px 10px;font-size:11.5px">' + ICONS.refresh + '<span>Переподключить</span></button>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button type="button" class="gm-pill-btn" data-kar-resync-all="1" style="padding:5px 10px;font-size:11.5px">Синхрон всех</button>' +
+          '<button type="button" class="gm-pill-btn" data-kar-srv-reconnect="1" style="padding:5px 10px;font-size:11.5px">' + ICONS.refresh + '<span>Переподключить</span></button>' +
+        '</div>' +
       '</div>' +
       '<div style="display:flex;flex-direction:column;gap:6px">' +
         '<span style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#6c6c78">Сервер голоса</span>' +
@@ -6537,7 +6571,14 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       '</div>' +
       '<div class="gm-card-h">' +
         '<button type="button" class="gm-pill-btn' + (rtc.autoSyncComp ? ' active' : '') + '" data-kar-autosync-btn="1">' + autoSyncTxt + '</button>' +
-        '<span style="font-family:var(--mono);font-size:10.5px;color:#6c6c78">Binary WSS + NetEQ + Soft PLC</span>' +
+        '<div class="gm-nudge-group" title="Сдвиг твоего трека под голос (+ петь раньше, - ждать певца)">' +
+          '<span style="font-family:var(--mono);font-size:10px;color:#8a8a96;padding:0 5px">ТРЕК</span>' +
+          '<button type="button" class="gm-nudge-btn" data-kar-lead="-100">-100</button>' +
+          '<button type="button" class="gm-nudge-btn" data-kar-lead="-50">-50</button>' +
+          '<span class="gm-nudge-val" data-kar-lead-val="1" title="Сбросить в 0 мс">' + (manLead > 0 ? '+' : '') + manLead + ' мс</span>' +
+          '<button type="button" class="gm-nudge-btn" data-kar-lead="50">+50</button>' +
+          '<button type="button" class="gm-nudge-btn" data-kar-lead="100">+100</button>' +
+        '</div>' +
       '</div>' +
     '</div>';
   }
@@ -6665,6 +6706,46 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       btn.addEventListener('click', function () {
         API.sfx.click();
         toggleAutoSyncComp();
+      });
+    });
+    root.querySelectorAll('[data-kar-lead]').forEach(function (btn) {
+      if (btn.getAttribute('data-vbound')) return;
+      btn.setAttribute('data-vbound', '1');
+      btn.addEventListener('click', function () {
+        API.sfx.click();
+        var delta = parseInt(btn.getAttribute('data-kar-lead') || '0', 10) || 0;
+        rtc.beatLeadMs = Math.max(-600, Math.min(600, (rtc.beatLeadMs || 0) + delta));
+        writeStorage('kar_beat_lead', rtc.beatLeadMs);
+        stageState.lastIframeResyncMs = 0;
+        refreshVoiceUiBadges();
+      });
+    });
+    root.querySelectorAll('[data-kar-lead-val]').forEach(function (el) {
+      if (el.getAttribute('data-vbound')) return;
+      el.setAttribute('data-vbound', '1');
+      el.addEventListener('click', function () {
+        API.sfx.click();
+        rtc.beatLeadMs = 0;
+        writeStorage('kar_beat_lead', 0);
+        stageState.lastIframeResyncMs = 0;
+        refreshVoiceUiBadges();
+      });
+    });
+    root.querySelectorAll('[data-kar-resync-all]').forEach(function (btn) {
+      if (btn.getAttribute('data-vbound')) return;
+      btn.setAttribute('data-vbound', '1');
+      btn.addEventListener('click', function () {
+        API.sfx.click();
+        var cur = API.getSnap();
+        if (cur && cur.game && cur.game.phase === 'singing') {
+          var pos = Number(Math.max(0, currentPlaybackSec() - (computeLocalTrackLeadMs() / 1000)).toFixed(2));
+          API.act('seek_track', { positionSec: pos });
+          API.toast('Синхронизация трека для всей комнаты…');
+        } else {
+          calibrateServerClock();
+          sendVoiceWsPing();
+          API.toast('Часы комнаты перекалиброваны');
+        }
       });
     });
   }
@@ -8080,7 +8161,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     var serverNow = Date.now() + serverClockOffsetMs;
-    var targetSec = stageState.startedAtMs ? Math.max(0, (serverNow - stageState.startedAtMs) / 1000) : 0;
+    var targetSec = stageState.startedAtMs ? getLocalExpectedTrackSec() : 0;
     if (targetSec > stageState.durationSec - 0.5) targetSec = Math.max(0, stageState.durationSec - 0.5);
     stageState.currentT = targetSec;
     stageState.playStartPerfMs = performance.now() - targetSec * 1000;
@@ -8292,7 +8373,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
                   if (stageState.pausedAtSec > 0.2) ev.target.seekTo(stageState.pausedAtSec, true);
                   ev.target.pauseVideo();
                 } else {
-                  if (seekPos > 0.5) ev.target.seekTo(seekPos, true);
+                  var liveYt = getLocalExpectedTrackSec();
+                  if (liveYt > 0.25) ev.target.seekTo(liveYt, true);
                   ev.target.playVideo();
                 }
               } catch (e) {}
@@ -8718,20 +8800,20 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       launchActualMediaPlayback(ng, Math.max(0, (serverNow - (stageState.startedAtMs || serverNow)) / 1000), false);
     }
 
-    // 2) Master Playback Clock + Drift Sync
+    // 2) Master Playback Clock + Tight Beat-Locked Drift Sync (with Singer Beat-Lead!)
     var rawT = 0;
     if (stageState.globalPaused) {
       rawT = stageState.pausedAtSec;
     } else {
-      var expectedSec = stageState.startedAtMs ? Math.max(0, (serverNow - stageState.startedAtMs) / 1000) : 0;
+      var expectedSec = stageState.startedAtMs ? getLocalExpectedTrackSec() : 0;
       if (tr && tr.audioSource === 'rutube') {
         if (stageState.rtAdPlaying) {
           rawT = stageState.rtLastTime || 0;
         } else if (stageState.rtPlaying && stageState.rtLastPerf > 0) {
           rawT = stageState.rtLastTime + Math.min(0.45, (performance.now() - stageState.rtLastPerf) / 1000);
           if (
-            stageState.rtReady && rawT > 0.2 && Math.abs(expectedSec - rawT) > 1.8 &&
-            (Date.now() - stageState.lastIframeResyncMs) >= 4000 && expectedSec < stageState.durationSec - 1
+            stageState.rtReady && rawT > 0.15 && Math.abs(expectedSec - rawT) > 0.42 &&
+            (Date.now() - stageState.lastIframeResyncMs) >= 2600 && expectedSec < stageState.durationSec - 1
           ) {
             stageState.lastIframeResyncMs = Date.now();
             stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
@@ -8753,8 +8835,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var ytDur = stageState.ytPlayer.getDuration ? stageState.ytPlayer.getDuration() : 0;
           if (isFinite(ytDur) && ytDur > 3) stageState.durationSec = ytDur;
           if (
-            rawT > 0.2 && Math.abs(expectedSec - rawT) > 1.8 &&
-            (Date.now() - stageState.lastIframeResyncMs) >= 4000 && expectedSec < stageState.durationSec - 1
+            rawT > 0.15 && Math.abs(expectedSec - rawT) > 0.38 &&
+            (Date.now() - stageState.lastIframeResyncMs) >= 2500 && expectedSec < stageState.durationSec - 1
           ) {
             stageState.lastIframeResyncMs = Date.now();
             stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
@@ -8771,13 +8853,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         }
         if (stageState.audioStarted && !dsp.audioEl.paused && !dsp.audioEl.ended) {
           var audioDrift = expectedSec - rawT;
-          if (Math.abs(audioDrift) > 0.9 && isFinite(dsp.audioEl.duration) && expectedSec < dsp.audioEl.duration - 0.5) {
+          if (Math.abs(audioDrift) > 0.65 && isFinite(dsp.audioEl.duration) && expectedSec < dsp.audioEl.duration - 0.5) {
             stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
             try { dsp.audioEl.currentTime = expectedSec; dsp.audioEl.playbackRate = 1.0; rawT = expectedSec; } catch (e) {}
-          } else if (Math.abs(audioDrift) > 0.16) {
-            var targetRate = audioDrift > 0 ? 1.04 : 0.96;
-            if (Math.abs(dsp.audioEl.playbackRate - targetRate) > 0.005) dsp.audioEl.playbackRate = targetRate;
-          } else if (Math.abs(dsp.audioEl.playbackRate - 1.0) > 0.005) {
+          } else if (Math.abs(audioDrift) > 0.045) {
+            var targetRate = Math.max(0.96, Math.min(1.04, 1.0 + audioDrift * 0.28));
+            if (Math.abs(dsp.audioEl.playbackRate - targetRate) > 0.004) dsp.audioEl.playbackRate = targetRate;
+          } else if (Math.abs(dsp.audioEl.playbackRate - 1.0) > 0.004) {
             dsp.audioEl.playbackRate = 1.0;
           }
         }
@@ -8787,11 +8869,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     stageState.currentT = rawT;
-    var measuredRtt = getEffectiveRttMs();
-    var pingCompSec = (rtc.autoSyncComp && typeof measuredRtt === 'number' && measuredRtt > 0)
-      ? Math.max(0, Math.min(0.18, measuredRtt / 2000))
-      : 0;
-    var lyricT = rawT + stageState.syncOffsetSec + pingCompSec;
+    // Lyrics stay 100% locked to local backing music (which already carries singer beat-lead!)
+    var lyricT = rawT + stageState.syncOffsetSec;
 
     // 3) Razor-Thin Progress Bar + Timecodes + Mini-Player Bar
     var pct = Math.max(0, Math.min(100, (rawT / Math.max(1, stageState.durationSec)) * 100));
