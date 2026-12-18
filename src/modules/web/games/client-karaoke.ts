@@ -1368,9 +1368,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var fromId = String(msg.fromPeerId);
     if (!fromId || fromId === meId) return;
 
-    // If direct WebRTC P2P is already connected and carrying remote audio for this peer, skip relay to prevent echo
+    // If direct WebRTC P2P is already connected, actively playing, and unmuted for this peer, skip relay to prevent echo
     var peerEntry = rtc.peers[fromId];
-    if (peerEntry && peerEntry.p2pConnected && peerEntry.hasRemoteTrack && !rtc.autoplayBlocked) {
+    if (
+      peerEntry &&
+      peerEntry.p2pConnected &&
+      peerEntry.hasRemoteTrack &&
+      peerEntry.audioEl &&
+      !peerEntry.audioEl.paused &&
+      !rtc.autoplayBlocked
+    ) {
       return;
     }
 
@@ -1692,7 +1699,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function bindRemoteAudioStream(entry, remoteStream, track) {
     if (!entry || !remoteStream) return;
     entry.remoteStream = remoteStream;
-    entry.hasRemoteTrack = true;
+    var primaryTrack = track || (remoteStream.getAudioTracks && remoteStream.getAudioTracks()[0]) || null;
+    entry.hasRemoteTrack = Boolean(primaryTrack && primaryTrack.readyState === 'live' && !primaryTrack.muted);
 
     if (!entry.audioEl) {
       var a = document.createElement('audio');
@@ -1726,11 +1734,18 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       }
     };
     tryPlayRemote();
-    if (track && !track.__karUnmuteBound) {
-      track.__karUnmuteBound = true;
-      track.onunmute = function () {
+    if (primaryTrack && !primaryTrack.__karUnmuteBound) {
+      primaryTrack.__karUnmuteBound = true;
+      primaryTrack.onunmute = function () {
         entry.hasRemoteTrack = true;
         tryPlayRemote();
+        evaluateVoiceRelayNeed();
+      };
+      primaryTrack.onmute = function () {
+        entry.hasRemoteTrack = false;
+      };
+      primaryTrack.onended = function () {
+        entry.hasRemoteTrack = false;
       };
     }
 
@@ -2138,6 +2153,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       API.toast('Браузер не поддерживает микрофон (нужен HTTPS или localhost).');
       return;
     }
+
+    // Unlock/create AudioContext synchronously inside user gesture BEFORE permission prompt expires it
+    var preCtx = getAudioCtx();
+    if (preCtx && preCtx.state === 'suspended') preCtx.resume().catch(function () {});
 
     ensureRtcSignalingConnected();
     navigator.mediaDevices.getUserMedia({

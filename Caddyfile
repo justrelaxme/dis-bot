@@ -1,13 +1,24 @@
 # /metrics закрыт от внешнего мира: раскрывает внутренние счётчики и не должен
 # быть публичным — скрейпинг идёт изнутри сети контейнеров.
 {$BOT_DOMAIN} {
-	# Живой поток витрины не сжимаем: gzip копит байты до заполнения блока, и события
-	# приходили бы пачками с опозданием, а не сразу.
-	@compressible not path /api/live/* /models/*.glb /models/heroes/*.glb
+	# Все SSE-потоки (витрина, игровые комнаты, WebRTC-сигналинг и голосовой релей
+	# Караоке, 2P-кооп Аркады, P2P AirDrop, Криллион) НЕ сжимаем и сбрасываем мгновенно:
+	# gzip копит байты до заполнения блока, из-за чего WebRTC offer/answer/ICE и звук
+	# застревали бы в буфере вместо мгновенной доставки.
+	@sse path /api/live/* */events */rtc-events */voice/events
+	@compressible not path /api/live/* */events */rtc-events */voice/events /models/*.glb /models/heroes/*.glb
 	encode @compressible gzip
 
 	@metrics path /metrics
 	respond @metrics 404
 
-	reverse_proxy bot:3000
+	handle @sse {
+		reverse_proxy bot:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy bot:3000
+	}
 }
