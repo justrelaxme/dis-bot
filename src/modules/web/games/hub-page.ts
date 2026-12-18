@@ -35,6 +35,7 @@ const HUB_SVG = {
   maximize: hubSvg('<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>', 13),
   search: hubSvg('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 13),
   close: hubSvg('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', 12),
+  switch: hubSvg('<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>', 14),
 };
 
 const HUB_STYLE = `
@@ -151,6 +152,24 @@ button, input { font: inherit; color: inherit; }
   line-height: 1.42;
   color: var(--muted);
 }
+.hub-hero-side {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.hub-lobby-cta {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 14px; border-radius: 12px; cursor: pointer;
+  background: rgba(240, 198, 116, 0.12);
+  border: 1px solid rgba(240, 198, 116, 0.44);
+  color: #faf6ef; font-size: 12.5px; font-weight: 700;
+  transition: transform 0.12s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.hub-lobby-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: rgba(240, 198, 116, 0.2);
+  border-color: #f0c674;
+  box-shadow: 0 8px 22px rgba(240, 198, 116, 0.16);
+}
+.hub-lobby-cta:disabled { opacity: 0.6; cursor: wait; }
 .hub-stats-pill {
   display: inline-flex; align-items: center; gap: 9px;
   padding: 8px 14px; border-radius: 12px;
@@ -190,7 +209,8 @@ button, input { font: inherit; color: inherit; }
   white-space: nowrap; flex-shrink: 0;
   transition: transform 0.12s, background 0.14s;
 }
-.hub-join button:hover { background: #f0c674; transform: translateY(-1px); }
+.hub-join button:hover:not(:disabled) { background: #f0c674; transform: translateY(-1px); }
+.hub-join button:disabled { opacity: 0.6; cursor: wait; }
 
 .hub-search {
   position: relative; display: flex; align-items: center;
@@ -1314,54 +1334,67 @@ export const GAMES_HUB_CLIENT_SCRIPT = String.raw`(function () {
     applyHubFilters();
   });
 
-  // Universal join by room code or pasted invite link
-  var PREFIX_MAP = {
-    CDN: '/games/codenames/room/',
-    BNK: '/games/bunker/room/',
-    MAF: '/games/mafia/room/',
-    SPY: '/games/spy/room/',
-    DRW: '/games/draw/room/',
-    BLF: '/games/bluff/room/',
-    WAV: '/games/wavelength/room/',
-    QIZ: '/games/quiz/room/',
-    SIG: '/games/sigame/room/',
-    MUS: '/games/music/room/',
-    GAR: '/games/gartic/room/',
-    BMB: '/games/bomb/room/',
-    UNO: '/games/uno/room/',
-    DRK: '/games/durak/room/',
-    AVL: '/games/avalon/room/',
-    WHO: '/games/whoami/room/',
-    ALS: '/games/alias/room/',
-    WRD: '/games/wordle/room/',
-    SHP: '/games/battleship/room/',
-    DUB: '/games/dub/room/',
-    MEM: '/games/meme/room/',
-    IMP: '/games/imposter/room/',
-    TIR: '/games/tierlist/room/',
-    PKR: '/games/poker/room/',
-    MON: '/games/monopoly/room/',
-    KAR: '/games/karaoke/room/',
-    FRM: '/games/framed/room/',
-    KRL: '/krillion/room/',
-  };
+  // Universal join by short room code (47PH), full code (KAR-47PH / KAR47PH) or pasted invite link
   var codeInp = document.getElementById('hubCodeInput');
+  var goBtn = document.getElementById('hubCodeBtn');
+  var codeBusy = false;
   function goCode() {
+    if (codeBusy) return;
     var raw = (codeInp && codeInp.value || '').trim();
-    if (!raw) { toast('Вставь код комнаты (например BNK-7X4M или ссылку)'); return; }
+    if (!raw) { toast('Введи 4-значный код (например 47PH), код комнаты (KAR-47PH) или ссылку'); return; }
     var urlMatch = raw.match(/(\/(?:games\/[a-z]+\/room|krillion\/room)\/[A-Za-z0-9-]+)/i);
     if (urlMatch) { window.location.href = urlMatch[1]; return; }
-    var code = raw.toUpperCase().replace(/[^A-Z0-9-]/g, '');
-    var pref = code.slice(0, 3);
-    if (PREFIX_MAP[pref]) {
-      window.location.href = PREFIX_MAP[pref] + encodeURIComponent(code);
-      return;
-    }
-    toast('Неизвестный префикс кода. Используй полную ссылку или код вида CDN-XXXX / BNK-XXXX / MAF-XXXX.');
+    codeBusy = true;
+    if (goBtn) goBtn.disabled = true;
+    fetch('/api/games/resolve-code/' + encodeURIComponent(raw))
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          return { ok: r.ok, data: data };
+        });
+      })
+      .then(function (res) {
+        if (res.ok && res.data && res.data.url) {
+          window.location.href = res.data.url;
+          return;
+        }
+        codeBusy = false;
+        if (goBtn) goBtn.disabled = false;
+        toast((res.data && res.data.error) || 'Комната с таким кодом не найдена. Проверь код у хоста или вставь ссылку.');
+      })
+      .catch(function () {
+        codeBusy = false;
+        if (goBtn) goBtn.disabled = false;
+        toast('Ошибка сети при поиске комнаты по коду');
+      });
   }
-  var goBtn = document.getElementById('hubCodeBtn');
   if (goBtn) goBtn.addEventListener('click', goCode);
   if (codeInp) codeInp.addEventListener('keydown', function (e) { if (e.key === 'Enter') goCode(); });
+
+  // 1-click Universal Company Lobby CTA
+  var quickLobbyBtn = document.getElementById('hubQuickLobbyBtn');
+  if (quickLobbyBtn) {
+    quickLobbyBtn.addEventListener('click', function () {
+      quickLobbyBtn.disabled = true;
+      fetch('/api/games/codenames/rooms', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.invitePath) {
+            window.location.href = d.invitePath + '?lobby=1';
+          } else {
+            quickLobbyBtn.disabled = false;
+            toast('Не удалось создать общее лобби');
+          }
+        })
+        .catch(function () {
+          quickLobbyBtn.disabled = false;
+          toast('Ошибка сети при создании лобби');
+        });
+    });
+  }
 
   // Instant room creation from card CTA
   document.querySelectorAll('[data-create-game]').forEach(function (btn) {
@@ -2452,20 +2485,25 @@ ${FONT_LINKS}
     <div class="hub-hero-main">
       <span class="hub-eyebrow">${HUB_SVG.layers}<span>${totalGames} ИГР + ${EMBEDDED_ARENA_GAMES.length} АРЕНА = ${totalAll} ${cartridgeLabel} · БЕЗ РЕГИСТРАЦИИ</span></span>
       <h1>Выбирай картридж — <span>играй в один клик</span></h1>
-      <p>Создай комнату, кинь ссылку в Discord — и запускайте с ПК или телефона прямо сейчас.</p>
+      <p>Создай комнату или введи 4-значный код друга — внутри хост может переключать любые 27 игр без новой ссылки.</p>
     </div>
-    <div class="hub-stats-pill">
-      <span><b>${totalGames}</b> игр</span>
-      <span class="hub-stats-op" aria-hidden="true">+</span>
-      <span><b>${EMBEDDED_ARENA_GAMES.length}</b> арена</span>
-      <span class="hub-stats-op" aria-hidden="true">=</span>
-      <span><b>${totalAll}</b> всего</span>
+    <div class="hub-hero-side">
+      <button type="button" class="hub-lobby-cta" id="hubQuickLobbyBtn" title="Создать общее лобби компании — внутри хост сможет переключать любую из 27 игр">
+        ${HUB_SVG.switch}<span>Создать общее лобби</span>
+      </button>
+      <div class="hub-stats-pill">
+        <span><b>${totalGames}</b> игр</span>
+        <span class="hub-stats-op" aria-hidden="true">+</span>
+        <span><b>${EMBEDDED_ARENA_GAMES.length}</b> арена</span>
+        <span class="hub-stats-op" aria-hidden="true">=</span>
+        <span><b>${totalAll}</b> всего</span>
+      </div>
     </div>
   </section>
 
   <section class="hub-toolbar">
     <div class="hub-join">
-      <input id="hubCodeInput" placeholder="Код комнаты или ссылка…" autocomplete="off">
+      <input id="hubCodeInput" placeholder="Код (47PH / KAR-47PH) или ссылка…" autocomplete="off">
       <button type="button" id="hubCodeBtn"><span>Войти</span>${HUB_SVG.arrowRight}</button>
     </div>
     <div class="hub-search">

@@ -80,6 +80,7 @@ import {
 } from './framed-media.js';
 import {
   formatPartySse,
+  isPartyGameId,
   PartyHubManager,
   sanitizePartyRoomId,
   type PartyGameId,
@@ -178,6 +179,11 @@ const CHAT_BODY = z.object({
 const REACT_BODY = z.object({
   playerId: z.string().min(1).max(48),
   emoji: z.string().min(1).max(8),
+});
+
+const SWITCH_GAME_BODY = z.object({
+  playerId: z.string().min(1).max(48),
+  targetGameId: z.string().min(1).max(32),
 });
 
 const MUSIC_PREPARE_BODY = z.object({
@@ -1412,6 +1418,35 @@ export function registerGamesHubRoutes(
     return reply.header('cache-control', 'no-store').send({ ok: true, stats: hub.getActiveStats() });
   });
 
+  // ── Резолв короткого или полного кода комнаты (`47PH`, `KAR-47PH`, `KAR47PH`, `KRL-XXXX`) ──
+  server.get<{ Params: { code: string } }>('/api/games/resolve-code/:code', async (request, reply) => {
+    const raw = String(request.params.code ?? '');
+    const hit = hub.findRoomByCode(raw);
+    if (hit) {
+      return reply.header('cache-control', 'no-store').send({ ok: true, ...hit });
+    }
+    const cleaned = raw.trim().toUpperCase().replace(/^#+/, '').replace(/[^A-Z0-9-]/g, '');
+    const compact = cleaned.replace(/-/g, '');
+    if (compact.startsWith('KRL') && compact.length >= 6 && compact.length <= 12) {
+      const rest = compact.slice(3);
+      if (/^[A-Z0-9]{3,9}$/.test(rest)) {
+        const roomId = `KRL-${rest}`;
+        return reply.header('cache-control', 'no-store').send({
+          ok: true,
+          foundActive: false,
+          gameId: 'krillion',
+          roomId,
+          url: `/krillion/room/${roomId}`,
+          title: 'Krillion',
+        });
+      }
+    }
+    return reply.code(404).header('cache-control', 'no-store').send({
+      ok: false,
+      error: 'Комната с таким кодом не найдена. Проверь код у хоста или вставь ссылку.',
+    });
+  });
+
   // ── Создание комнаты ──
   server.post<{ Params: { gameId: string } }>('/api/games/:gameId/rooms', async (request, reply) => {
     const { gameId } = request.params;
@@ -1563,6 +1598,28 @@ export function registerGamesHubRoutes(
       const res = hub.sendReaction(gameId, roomId, parsed.data.playerId, parsed.data.emoji);
       if (!res.ok) return reply.code(res.status).send({ error: res.error });
       return reply.header('cache-control', 'no-store').send({ ok: true });
+    },
+  );
+
+  // ── Универсальное лобби: хост переключает всю комнату на другую игру ──
+  server.post<{ Params: { gameId: string; roomId: string } }>(
+    '/api/games/:gameId/rooms/:roomId/switch-game',
+    async (request, reply) => {
+      const { gameId, roomId } = request.params;
+      if (!isPartyGameId(gameId) || !hub.hasGame(gameId)) {
+        return reply.code(404).send({ ok: false, error: 'Игра не найдена.' });
+      }
+      const parsed = SWITCH_GAME_BODY.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ ok: false, error: 'Некорректные параметры смены игры.' });
+      }
+      const { playerId, targetGameId } = parsed.data;
+      if (!isPartyGameId(targetGameId) || !hub.hasGame(targetGameId)) {
+        return reply.code(404).send({ ok: false, error: 'Целевая игра не найдена.' });
+      }
+      const res = hub.switchRoomGame(gameId, roomId, playerId, targetGameId);
+      if (!res.ok) return reply.code(res.status).send({ ok: false, error: res.error });
+      return reply.header('cache-control', 'no-store').send({ ok: true, ...res.target });
     },
   );
 

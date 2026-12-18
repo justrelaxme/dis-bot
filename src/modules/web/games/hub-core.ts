@@ -520,6 +520,10 @@ export const PARTY_GAMES_BY_ID: ReadonlyMap<PartyGameId, PartyGameCatalogMeta> =
   ).map((g) => [g.id, g]),
 );
 
+export function isPartyGameId(raw: string): raw is PartyGameId {
+  return PARTY_GAMES_BY_ID.has(raw as PartyGameId);
+}
+
 export const PARTY_AVATARS = ['🦊', '🐱', '🐼', '🐸', '🐙', '🦄', '👾', '🤖', '🐲', '🦉', '🦝', '🦈', '🐧', '🦁', '🐝', '🦐'] as const;
 export const PARTY_COLORS = [
   '#ff4d6d',
@@ -614,6 +618,31 @@ export interface PartyGameEngine<TState = unknown> {
   sanitizeForPlayer(state: TState, playerId: string | null, players: readonly PartyPlayer[]): unknown;
 }
 
+export interface SwitchedRoomTarget {
+  readonly gameId: PartyGameId;
+  readonly roomId: string;
+  readonly url: string;
+  readonly title: string;
+  readonly switchedAtMs: number;
+}
+
+export type ResolvedRoomCode =
+  | {
+      readonly foundActive: true;
+      readonly gameId: PartyGameId;
+      readonly roomId: string;
+      readonly url: string;
+      readonly title: string;
+      readonly players: number;
+    }
+  | {
+      readonly foundActive: false;
+      readonly gameId: PartyGameId;
+      readonly roomId: string;
+      readonly url: string;
+      readonly title: string;
+    };
+
 export interface PartyRoomSnapshot {
   gameId: PartyGameId;
   roomId: string;
@@ -623,6 +652,7 @@ export interface PartyRoomSnapshot {
   players: PartyPlayerPublic[];
   chat: PartyChatMsg[];
   game: unknown;
+  switchedTo?: SwitchedRoomTarget | null;
 }
 
 interface InternalPartyRoom {
@@ -630,11 +660,13 @@ interface InternalPartyRoom {
   roomId: string;
   version: number;
   hostId: string | null;
+  hostGraceUntilMs?: number;
   players: Map<string, PartyPlayer>;
   chat: PartyChatMsg[];
   state: unknown;
   clients: Set<PartySseClient>;
   lastAccessMs: number;
+  switchedTo?: SwitchedRoomTarget;
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -672,6 +704,10 @@ const GAME_PREFIX: Record<PartyGameId, string> = {
   karaoke: 'KAR',
   framed: 'FRM',
 };
+
+const PREFIX_TO_GAME_ID: ReadonlyMap<string, PartyGameId> = new Map(
+  (Object.entries(GAME_PREFIX) as [PartyGameId, string][]).map(([id, prefix]) => [prefix, id]),
+);
 
 export function sanitizePartyRoomId(raw: string): string | null {
   const s = raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
@@ -779,6 +815,7 @@ export class PartyHubManager {
     }
     const now = Date.now();
     for (const room of this.rooms.values()) {
+      if (room.switchedTo) continue;
       if (now - room.lastAccessMs > 30 * 60_000 && room.clients.size === 0) continue;
       const online = [...room.players.values()].filter((p) => p.connectedCount > 0).length;
       if (online > 0 || room.players.size > 0) {
@@ -898,6 +935,9 @@ export class PartyHubManager {
     if (!pid) return { ok: false, error: 'Отсутствует playerId.', status: 400 };
 
     const existing = room.players.get(pid);
+    if (room.switchedTo) {
+      return { ok: true, snapshot: this.snapshotFor(room, pid) };
+    }
     if (existing) {
       existing.name = cleanNick(input.name);
       if (input.avatar && (PARTY_AVATARS as readonly string[]).includes(input.avatar)) existing.avatar = input.avatar;
@@ -1016,6 +1056,183 @@ export class PartyHubManager {
     return { ok: true };
   }
 
+  switchRoomGame(
+    fromGameId: PartyGameId,
+    rawRoomId: string,
+    playerId: string,
+    targetGameId: PartyGameId,
+  ): { ok: true; target: SwitchedRoomTarget } | { ok: false; error: string; status: number } {
+    const room = this.getRoom(fromGameId, rawRoomId);
+    if (!room) return { ok: false, error: 'Комната не найдена.', status: 404 };
+    if (!room.players.has(playerId)) return { ok: false, error: 'Сначала войди в комнату.', status: 403 };
+    if (room.hostId !== playerId) {
+      return { ok: false, error: 'Только хост комнаты может сменить игру.', status: 403 };
+    }
+    if (targetGameId === fromGameId) {
+      return { ok: false, error: 'Комната уже находится в этой игре.', status: 400 };
+    }
+    const targetEngine = this.engines.get(targetGameId);
+    const targetMeta = PARTY_GAMES_BY_ID.get(targetGameId);
+    if (!targetEngine || !targetMeta) {
+      return { ok: false, error: 'Целевая игра не найдена.', status: 404 };
+    }
+
+    this.evictStale();
+    const dashIdx = room.roomId.indexOf('-');
+    const suffix = dashIdx >= 0 ? room.roomId.slice(dashIdx + 1) : '';
+    const targetPrefix = GAME_PREFIX[targetGameId];
+    const candidate = suffix ? sanitizePartyRoomId(`${targetPrefix}-${suffix}`) : null;
+
+    let targetRoomId = candidate ?? '';
+    if (!targetRoomId || this.rooms.has(this.roomKey(targetGameId, targetRoomId))) {
+      targetRoomId = generatePartyRoomId(targetGameId);
+      while (this.rooms.has(this.roomKey(targetGameId, targetRoomId))) {
+        targetRoomId = generatePartyRoomId(targetGameId);
+      }
+    }
+
+    const targetRoom = this.initRoom(targetGameId, targetRoomId);
+    targetRoom.hostId = room.hostId;
+    targetRoom.hostGraceUntilMs = Date.now() + 15_000;
+    for (const p of room.players.values()) {
+      targetRoom.players.set(p.playerId, {
+        playerId: p.playerId,
+        name: p.name,
+        avatar: p.avatar,
+        color: p.color,
+        connectedCount: 0,
+        joinedAtMs: p.joinedAtMs,
+      });
+    }
+    this.rooms.set(this.roomKey(targetGameId, targetRoomId), targetRoom);
+
+    targetEngine.onPlayersChanged?.(targetRoom.state, [...targetRoom.players.values()], targetRoom.hostId);
+    const fromTitle = PARTY_GAMES_BY_ID.get(fromGameId)?.title ?? fromGameId;
+    this.pushChat(
+      targetRoom,
+      'system',
+      'Ведущий',
+      '✨',
+      '#38bdf8',
+      `Хост переключил компанию из «${fromTitle}» в «${targetMeta.title}» (код ${targetRoomId}).`,
+      'system',
+    );
+
+    const target: SwitchedRoomTarget = {
+      gameId: targetGameId,
+      roomId: targetRoomId,
+      url: `/games/${targetGameId}/room/${targetRoomId}`,
+      title: targetMeta.title,
+      switchedAtMs: Date.now(),
+    };
+    room.switchedTo = target;
+    this.broadcastEvent(room, 'room_switched', target);
+    this.broadcastState(room);
+    return { ok: true, target };
+  }
+
+  private resolveLiveRoom(start: InternalPartyRoom): InternalPartyRoom {
+    let cur = start;
+    const seen = new Set<string>([this.roomKey(cur.gameId, cur.roomId)]);
+    for (let hops = 0; hops < 6 && cur.switchedTo; hops++) {
+      const nextKey = this.roomKey(cur.switchedTo.gameId, cur.switchedTo.roomId);
+      if (seen.has(nextKey)) break;
+      const next = this.rooms.get(nextKey);
+      if (!next) break;
+      seen.add(nextKey);
+      cur = next;
+    }
+    return cur;
+  }
+
+  findRoomByCode(rawCode: string): ResolvedRoomCode | null {
+    const cleaned = rawCode
+      .trim()
+      .toUpperCase()
+      .replace(/^#+/, '')
+      .replace(/[^A-Z0-9-]/g, '');
+    const cleanedCompact = cleaned.replace(/-/g, '');
+    if (!cleanedCompact) return null;
+
+    this.evictStale();
+    const now = Date.now();
+    const exactMatches: InternalPartyRoom[] = [];
+    const suffixMatches: InternalPartyRoom[] = [];
+
+    for (const room of this.rooms.values()) {
+      if (room.clients.size === 0 && now - room.lastAccessMs > IDLE_TTL_MS) continue;
+      const roomCompact = room.roomId.replace(/-/g, '');
+      if (room.roomId === cleaned || roomCompact === cleanedCompact) {
+        exactMatches.push(room);
+        continue;
+      }
+      if (cleanedCompact.length >= 3 && cleanedCompact.length <= 6) {
+        const dashIdx = room.roomId.indexOf('-');
+        const suffix = dashIdx >= 0 ? room.roomId.slice(dashIdx + 1).replace(/-/g, '') : '';
+        if (suffix && suffix === cleanedCompact) {
+          suffixMatches.push(room);
+        }
+      }
+    }
+
+    const pickBestLive = (candidates: readonly InternalPartyRoom[]): InternalPartyRoom | null => {
+      if (candidates.length === 0) return null;
+      const liveRooms: InternalPartyRoom[] = [];
+      const seen = new Set<string>();
+      for (const c of candidates) {
+        const live = this.resolveLiveRoom(c);
+        if (live.clients.size === 0 && now - live.lastAccessMs > IDLE_TTL_MS) continue;
+        const k = this.roomKey(live.gameId, live.roomId);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        liveRooms.push(live);
+      }
+      if (liveRooms.length === 0) return null;
+      liveRooms.sort((a, b) => {
+        const aOnline = a.clients.size > 0 ? 1 : 0;
+        const bOnline = b.clients.size > 0 ? 1 : 0;
+        if (aOnline !== bOnline) return bOnline - aOnline;
+        const aPlayers = a.players.size > 0 ? 1 : 0;
+        const bPlayers = b.players.size > 0 ? 1 : 0;
+        if (aPlayers !== bPlayers) return bPlayers - aPlayers;
+        return b.lastAccessMs - a.lastAccessMs;
+      });
+      return liveRooms[0] ?? null;
+    };
+
+    const matched = pickBestLive(exactMatches) ?? pickBestLive(suffixMatches);
+    if (matched) {
+      const meta = PARTY_GAMES_BY_ID.get(matched.gameId);
+      return {
+        foundActive: true,
+        gameId: matched.gameId,
+        roomId: matched.roomId,
+        url: `/games/${matched.gameId}/room/${matched.roomId}`,
+        title: meta?.title ?? matched.gameId,
+        players: matched.players.size,
+      };
+    }
+
+    if (cleanedCompact.length >= 6 && cleanedCompact.length <= 10) {
+      const prefix = cleanedCompact.slice(0, 3);
+      const rest = cleanedCompact.slice(3);
+      const knownGameId = PREFIX_TO_GAME_ID.get(prefix);
+      if (knownGameId && /^[A-Z0-9]{3,7}$/.test(rest)) {
+        const normalizedRoomId = `${prefix}-${rest}`;
+        const meta = PARTY_GAMES_BY_ID.get(knownGameId);
+        return {
+          foundActive: false,
+          gameId: knownGameId,
+          roomId: normalizedRoomId,
+          url: `/games/${knownGameId}/room/${normalizedRoomId}`,
+          title: meta?.title ?? knownGameId,
+        };
+      }
+    }
+
+    return null;
+  }
+
   private pushChat(
     room: InternalPartyRoom,
     playerId: string,
@@ -1042,7 +1259,12 @@ export class PartyHubManager {
 
   private ensureHost(room: InternalPartyRoom): void {
     const cur = room.hostId ? room.players.get(room.hostId) : undefined;
-    if (cur && (cur.connectedCount > 0 || [...room.players.values()].every((p) => p.connectedCount === 0))) {
+    if (
+      cur &&
+      (cur.connectedCount > 0 ||
+        (room.hostGraceUntilMs !== undefined && Date.now() < room.hostGraceUntilMs) ||
+        [...room.players.values()].every((p) => p.connectedCount === 0))
+    ) {
       return;
     }
     const online = [...room.players.values()]
@@ -1076,6 +1298,7 @@ export class PartyHubManager {
       players,
       chat: [...room.chat],
       game: engine.sanitizeForPlayer(room.state, viewerId, rawPlayers),
+      ...(room.switchedTo ? { switchedTo: room.switchedTo } : {}),
     };
   }
 
@@ -1100,6 +1323,7 @@ export class PartyHubManager {
   private tickAllRooms(): void {
     const nowMs = Date.now();
     for (const room of this.rooms.values()) {
+      if (room.switchedTo) continue;
       const engine = this.engines.get(room.gameId);
       if (!engine?.onTick) continue;
       if (room.players.size === 0) continue;

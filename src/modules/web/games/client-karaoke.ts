@@ -248,15 +248,15 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '.kar-roles-chev{color:var(--kar-dim,#746a7d);transition:transform 0.18s}' +
     '.kar-roles-drawer[open] .kar-roles-chev{transform:rotate(180deg)}' +
     '.kar-roles-body{padding:0 18px 14px;display:flex;flex-direction:column;gap:3px;max-height:240px;overflow-y:auto}' +
-    '.kar-line-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:6px;font-size:12px;' +
+    '.kar-roles-body .kar-line-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:6px;font-size:12px;' +
       'border-bottom:1px solid rgba(255,244,228,0.04)}' +
-    '.kar-line-row.chorus{background:rgba(240,198,116,0.07);border-bottom-color:rgba(240,198,116,0.14)}' +
+    '.kar-roles-body .kar-line-row.chorus{background:rgba(240,198,116,0.07);border-bottom-color:rgba(240,198,116,0.14)}' +
     '.kar-line-tc{font-family:var(--mono);font-size:10.5px;color:var(--kar-dim,#746a7d);min-width:34px}' +
     '.kar-singer-dot-lbl{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--kar-ink,#faf6ef);' +
       'min-width:96px;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}' +
     '.kar-singer-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}' +
     '.kar-line-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--kar-muted,#a89eb0)}' +
-    '.kar-line-row.chorus .kar-line-txt{color:var(--kar-ink,#faf6ef)}' +
+    '.kar-roles-body .kar-line-row.chorus .kar-line-txt{color:var(--kar-ink,#faf6ef)}' +
     '.kar-chal-tag{font-family:var(--mono);font-size:10px;color:var(--kar-brass,#f0c674);flex-shrink:0}' +
 
     /* ── CINEMA LIVE SINGING STAGE (SHIBUYA VELVET THEATER) ── */
@@ -305,27 +305,62 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'background:rgba(240,198,116,0.14);border:1px solid rgba(240,198,116,0.42);color:var(--kar-brass,#f0c674);' +
       'font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:0.03em}' +
 
-    /* 3-Line Apple Music Sing Teleprompter */
-    '.kar-prompter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;' +
-      'text-align:center;padding:12px 8px;min-height:208px}' +
-    '.kar-lyric-prev{font-family:var(--display);font-size:clamp(14px,1.75vw,19px);font-weight:600;' +
-      'color:rgba(250,246,239,0.26);min-height:24px;max-width:88%;line-height:1.35;transition:opacity 0.25s}' +
-    '.kar-lyric-active{font-family:var(--display);font-size:clamp(26px,4vw,46px);font-weight:800;' +
-      'line-height:1.24;max-width:94%;letter-spacing:-0.015em;' +
-      'filter:drop-shadow(0 6px 22px rgba(0,0,0,0.78))}' +
-    '.kar-word{display:inline-block;margin:0 0.13em;padding:2px 0;color:rgba(250,246,239,0.36);' +
+    /* Smooth Multi-Line Apple Music Sing Teleprompter (5-6 lines visible simultaneously) */
+    '.kar-prompter{position:relative;width:100%;height:clamp(240px,37vh,340px);overflow:hidden;padding:0 10px;' +
+      '-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 14%,#000 84%,transparent 100%);' +
+      'mask-image:linear-gradient(to bottom,transparent 0%,#000 14%,#000 84%,transparent 100%)}' +
+    '.kar-intro-bar{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(240px,56%);height:2.5px;' +
+      'border-radius:999px;background:rgba(255,244,228,0.12);overflow:hidden;z-index:5;pointer-events:none}' +
+    '.kar-intro-bar-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#e11d48 0%,#f0c674 100%);' +
+      'transition:width 0.08s linear}' +
+    '.kar-prompter-rail{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;' +
+      'width:100%;padding:32px 0 220px;transform:translate3d(0,0,0);' +
+      'transition:transform 0.38s cubic-bezier(0.22,1,0.36,1);will-change:transform}' +
+    '.kar-prompter-rail.no-anim{transition:none}' +
+    '.kar-prompter-rail .kar-line-row{display:flex;flex-direction:column;align-items:center;gap:4px;' +
+      'width:100%;max-width:min(860px,94%);text-align:center;padding:3px 10px;' +
+      'opacity:0.14;transform:scale(0.95);transform-origin:center center;color:rgba(250,246,239,0.82);' +
+      'transition:opacity 0.32s ease,transform 0.32s ease,color 0.25s ease}' +
+    '.kar-prompter-rail .kar-line-text{font-family:var(--display);font-weight:600;line-height:1.28;letter-spacing:-0.012em}' +
+    '.kar-prompter-rail .kar-line-row.is-past{opacity:0.22;transform:scale(0.96);color:rgba(250,246,239,0.72)}' +
+    '.kar-prompter-rail .kar-line-row.is-past .kar-line-text{font-size:clamp(16px,2vw,22px);font-weight:600}' +
+    '.kar-prompter-rail .kar-line-row.is-active{opacity:1;transform:scale(1);color:var(--kar-ink,#faf6ef);padding:6px 10px}' +
+    '.kar-prompter-rail .kar-line-row.is-active .kar-line-text{font-size:clamp(23px,3.1vw,36px);font-weight:800;' +
+      'line-height:1.22;letter-spacing:-0.015em;filter:drop-shadow(0 6px 22px rgba(0,0,0,0.82))}' +
+    '.kar-prompter-rail .kar-line-row.is-next-1{opacity:0.78;transform:scale(0.985);color:rgba(250,246,239,0.88)}' +
+    '.kar-prompter-rail .kar-line-row.is-next-1 .kar-line-text{font-size:clamp(18px,2.3vw,25px);font-weight:700}' +
+    '.kar-prompter-rail .kar-line-row.is-next-1.is-soon{opacity:0.95;color:#f0c674;transform:scale(0.995)}' +
+    '.kar-prompter-rail .kar-line-row.is-next-1.is-soon .kar-line-text{text-shadow:0 0 18px rgba(240,198,116,0.28)}' +
+    '.kar-prompter-rail .kar-line-row.is-next-2{opacity:0.48;transform:scale(0.97);color:rgba(250,246,239,0.82)}' +
+    '.kar-prompter-rail .kar-line-row.is-next-2 .kar-line-text{font-size:clamp(17px,2.1vw,22px);font-weight:600}' +
+    '.kar-prompter-rail .kar-line-row.is-next-3{opacity:0.28;transform:scale(0.96);color:rgba(250,246,239,0.78)}' +
+    '.kar-prompter-rail .kar-line-row.is-next-3 .kar-line-text{font-size:clamp(16px,1.9vw,20px);font-weight:600}' +
+    '.kar-prompter-rail .kar-line-row.is-far{opacity:0.14;transform:scale(0.95);color:rgba(250,246,239,0.72)}' +
+    '.kar-prompter-rail .kar-line-row.is-far .kar-line-text{font-size:clamp(15px,1.8vw,19px);font-weight:600}' +
+    '.kar-line-tag{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;' +
+      'font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;' +
+      'background:rgba(13,10,17,0.62);border:1px solid rgba(255,244,228,0.14);color:rgba(250,246,239,0.78);' +
+      'transition:border-color 0.2s,background 0.2s,color 0.2s}' +
+    '.kar-line-tag.chorus{background:rgba(240,198,116,0.12);border-color:rgba(240,198,116,0.36);color:var(--kar-brass,#f0c674)}' +
+    '.kar-line-tag.mine{background:rgba(225,29,72,0.18);border-color:rgba(244,63,94,0.52);color:#ffe4e6}' +
+    '.kar-prompter-rail .kar-line-row.is-next-1.is-soon .kar-line-tag{border-color:rgba(240,198,116,0.56);color:#f0c674}' +
+    '.kar-prompter-rail .kar-line-row.is-next-1.is-soon .kar-line-tag.mine{background:rgba(225,29,72,0.30);border-color:rgba(244,63,94,0.78);color:#ffe4e6}' +
+    '.kar-line-chal{color:var(--kar-brass,#f0c674);opacity:0.92}' +
+    '.kar-word{display:inline-block;margin:0 0.13em;padding:2px 0;color:inherit;' +
       'transition:transform 0.12s cubic-bezier(0.22,1,0.36,1),color 0.12s ease}' +
-    '.kar-word.sweeping{' +
+    '.kar-prompter-rail .kar-line-row.is-active .kar-word{color:rgba(250,246,239,0.36)}' +
+    '.kar-prompter-rail .kar-line-row.is-active .kar-word.sweeping{' +
       'background-image:linear-gradient(90deg,#faf6ef 0%,#f0c674 max(0%,calc(var(--wfill,0%) - 6%)),#faf6ef var(--wfill,0%),rgba(250,246,239,0.36) calc(var(--wfill,0%) + 1.5%));' +
       '-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;' +
       'filter:drop-shadow(0 0 18px rgba(240,198,116,0.42));transform:translateY(-1.5px)}' +
-    '.kar-word.done{color:#faf6ef;text-shadow:0 0 22px rgba(240,198,116,0.55),0 2px 10px rgba(0,0,0,0.72)}' +
-    '.kar-next-wrap{display:flex;flex-direction:column;align-items:center;gap:5px;max-width:88%;min-height:52px}' +
-    '.kar-next-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:4px;' +
-      'background:rgba(240,198,116,0.10);border:1px solid rgba(240,198,116,0.28);color:var(--kar-brass,#f0c674);' +
-      'font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:0.04em;transition:all 0.2s}' +
-    '.kar-next-pill.soon{background:rgba(225,29,72,0.24);border-color:rgba(244,63,94,0.68);color:#ffe4e6}' +
-    '.kar-lyric-next{font-family:var(--display);font-size:clamp(15px,1.9vw,21px);font-weight:600;color:rgba(250,246,239,0.52);line-height:1.32}' +
+    '.kar-prompter-rail .kar-line-row.is-active .kar-word.done{color:#faf6ef;text-shadow:0 0 22px rgba(240,198,116,0.55),0 2px 10px rgba(0,0,0,0.72)}' +
+    '.kar-prompter-rail .kar-line-row.is-past .kar-word.done{color:rgba(250,246,239,0.88);text-shadow:none}' +
+    '.kar-prompter-empty{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;' +
+      'font-family:var(--display);font-size:clamp(18px,2.4vw,26px);font-weight:700;color:rgba(240,198,116,0.84)}' +
+    '.kar-prompter-finale{margin-top:10px;font-family:var(--display);font-size:clamp(19px,2.5vw,28px);font-weight:700;' +
+      'letter-spacing:0.02em;color:var(--kar-brass,#f0c674);opacity:0.16;transition:opacity 0.35s ease,transform 0.35s ease;' +
+      'transform:scale(0.95)}' +
+    '.kar-prompter-finale.is-active{opacity:1;transform:scale(1);text-shadow:0 0 24px rgba(240,198,116,0.42)}' +
 
     /* Autoplay Unlock Overlay (only for HTML5 <audio>, never blocks Rutube/YouTube iframe) */
     '.kar-unlock-ov{position:absolute;inset:0;z-index:16;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;' +
@@ -410,7 +445,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     /* Responsive adjustments */
     '@media(max-width:940px){.kar-lobby-grid{grid-template-columns:1fr}.kar-deck-panel{position:static}}' +
     '@media(max-width:680px){' +
-      '.kar-stage-theater,.kar-stage-content{min-height:360px}' +
+      '.kar-stage-theater,.kar-stage-content{min-height:380px}' +
+      '.kar-prompter{height:clamp(220px,34vh,280px);padding:0 6px}' +
+      '.kar-prompter-rail{gap:8px}' +
       '.kar-pip-frame{width:142px;top:56px;right:10px}' +
       '.kar-stage-main{padding:14px 14px 16px}' +
       '.kar-book-head{padding:0 12px}.kar-tabs{gap:14px}' +
@@ -553,6 +590,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     durationSec: 30,
     activeLineIdx: -1,
     activeLineRenderKey: '',
+    prompterRailSig: '',
+    prompterRows: [],
+    prompterFocusIdx: -1,
+    prompterFocalRatio: 0.30,
+    lastIntroSec: -1,
     rafId: 0,
     playStartPerfMs: 0,
     startedAtMs: 0,
@@ -601,7 +643,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function getAudioCtx() {
     if (!dsp.ctx) {
       var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (Ctx) dsp.ctx = new Ctx();
+      if (Ctx) {
+        try {
+          dsp.ctx = new Ctx({ latencyHint: 'interactive' });
+        } catch (e) {
+          dsp.ctx = new Ctx();
+        }
+      }
     }
     if (dsp.ctx && dsp.ctx.state === 'suspended') {
       dsp.ctx.resume().catch(function () {});
@@ -1051,6 +1099,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     relaySilentGain: null,
     relayBuf: [],
     relaySeq: 0,
+    relayInFlight: 0,
     relaySilentRun: 0,
     relayEvalTimer: null,
     relayMasterGain: null,
@@ -1272,6 +1321,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function stopVoiceRelaySender() {
     rtc.relaySending = false;
     rtc.relayBuf = [];
+    rtc.relayInFlight = 0;
     rtc.relaySilentRun = 0;
     if (rtc.relayProc) {
       try { rtc.relayProc.onaudioprocess = null; rtc.relayProc.disconnect(); } catch (e) {}
@@ -1290,13 +1340,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (ctx.state === 'suspended') ctx.resume().catch(function () {});
 
     var TARGET_SR = 16000;
-    var CHUNK_SAMPLES = 2560; // 160 ms @ 16 kHz = 2.56 KB raw (~3.4 KB base64)
+    var CHUNK_SAMPLES = 960; // 60 ms @ 16 kHz = 960 B raw (~1.28 KB base64)
     var srcRate = ctx.sampleRate || 48000;
     var ratio = srcRate / TARGET_SR;
     var phase = 0;
 
     try {
-      var proc = ctx.createScriptProcessor(2048, 1, 1);
+      var proc = ctx.createScriptProcessor(1024, 1, 1);
       var silent = ctx.createGain();
       silent.gain.value = 0.0;
       rtc.micGateGain.connect(proc);
@@ -1306,6 +1356,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       rtc.relaySilentGain = silent;
       rtc.relaySending = true;
       rtc.relayBuf = [];
+      rtc.relayInFlight = 0;
       rtc.relaySilentRun = 0;
 
       proc.onaudioprocess = function (ev) {
@@ -1323,8 +1374,15 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         }
         phase -= inLen;
 
+        if (rtc.relayBuf.length > CHUNK_SAMPLES * 2) {
+          rtc.relayBuf.splice(0, rtc.relayBuf.length - CHUNK_SAMPLES);
+        }
+
         if (rtc.relayBuf.length >= CHUNK_SAMPLES) {
           var frame = rtc.relayBuf.splice(0, CHUNK_SAMPLES);
+          if (rtc.relayInFlight >= 2) {
+            return;
+          }
           var sumSq = 0;
           var encoded = new Uint8Array(CHUNK_SAMPLES);
           for (var i = 0; i < CHUNK_SAMPLES; i++) {
@@ -1335,7 +1393,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var rms = Math.sqrt(sumSq / CHUNK_SAMPLES);
           if (rms < 0.004) {
             rtc.relaySilentRun += 1;
-            if (rtc.relaySilentRun > 2) return;
+            if (rtc.relaySilentRun > 4) return;
           } else {
             rtc.relaySilentRun = 0;
           }
@@ -1343,6 +1401,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var meId = API.me().playerId;
           if (!roomId || !meId) return;
           rtc.relaySeq += 1;
+          rtc.relayInFlight += 1;
+          var releaseSlot = function () {
+            rtc.relayInFlight = Math.max(0, rtc.relayInFlight - 1);
+          };
           fetch('/api/games/karaoke/rooms/' + encodeURIComponent(roomId) + '/rtc-audio', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
@@ -1353,7 +1415,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
               encoding: 'ulaw8',
               data: uint8ToBase64(encoded),
             }),
-          }).catch(function () {});
+          }).then(releaseSlot, releaseSlot);
         }
       };
       refreshVoiceUiBadges();
@@ -1402,7 +1464,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var buf = ctx.createBuffer(1, bytes.length, sr);
       var ch = buf.getChannelData(0);
       var sumSq = 0;
-      var fade = Math.min(64, Math.floor(bytes.length / 6));
+      var fade = Math.min(24, Math.floor(bytes.length / 8));
       for (var i = 0; i < bytes.length; i++) {
         var s = ULAW_DECODE_TABLE[bytes[i]] || 0;
         if (i < fade) s *= (i / fade);
@@ -1427,8 +1489,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
       var now = ctx.currentTime;
       var head = rtc.relayPlayHeads[fromId] || 0;
-      if (head < now + 0.015 || head > now + 0.45) {
-        head = now + 0.04;
+      if (head < now + 0.006 || head > now + 0.16) {
+        head = now + 0.015;
       }
       src.start(head);
       rtc.relayPlayHeads[fromId] = head + buf.duration;
@@ -1469,11 +1531,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     var elapsed = Date.now() - (rtc.micEnabledAtMs || 0);
-    if (anyFailed || elapsed >= 2600) {
+    if (anyFailed || elapsed >= 1800) {
       startVoiceRelaySender();
       refreshVoiceUiBadges();
     } else {
-      rtc.relayEvalTimer = setTimeout(evaluateVoiceRelayNeed, Math.max(400, 2700 - elapsed));
+      rtc.relayEvalTimer = setTimeout(evaluateVoiceRelayNeed, Math.max(300, 1900 - elapsed));
     }
   }
 
@@ -1671,6 +1733,107 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     return false;
   }
 
+  function tuneOpusSdpLowLatency(sdp) {
+    if (!sdp || typeof sdp !== 'string') return sdp;
+    var eol = sdp.indexOf('\r\n') !== -1 ? '\r\n' : '\n';
+    var lines = sdp.split(/\r?\n/);
+    var inAudio = false;
+    var opusPt = '';
+    var rtpmapIdx = -1;
+    var fmtpIdx = -1;
+    var ptimeIdx = -1;
+
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      if (ln.indexOf('m=') === 0) {
+        inAudio = ln.indexOf('m=audio ') === 0;
+        continue;
+      }
+      if (!inAudio) continue;
+      if (!opusPt) {
+        var rm = /^a=rtpmap:(\d+)\s+opus\/48000/i.exec(ln);
+        if (rm) {
+          opusPt = rm[1];
+          rtpmapIdx = i;
+        }
+      }
+      if (/^a=ptime:/i.test(ln)) {
+        ptimeIdx = i;
+      }
+    }
+
+    if (!opusPt) return sdp;
+
+    inAudio = false;
+    var fmtpPrefix = 'a=fmtp:' + opusPt + ' ';
+    for (var j = 0; j < lines.length; j++) {
+      var l2 = lines[j];
+      if (l2.indexOf('m=') === 0) {
+        inAudio = l2.indexOf('m=audio ') === 0;
+        continue;
+      }
+      if (inAudio && l2.indexOf(fmtpPrefix) === 0) {
+        fmtpIdx = j;
+        break;
+      }
+    }
+
+    var targetParams = 'minptime=10;ptime=10;maxptime=20;useinbandfec=1;usedtx=0';
+    var overrideKeys = { minptime: 1, ptime: 1, maxptime: 1, useinbandfec: 1, usedtx: 1 };
+
+    if (fmtpIdx !== -1) {
+      var rawParams = lines[fmtpIdx].slice(fmtpPrefix.length);
+      var parts = rawParams.split(';');
+      var kept = [];
+      for (var k = 0; k < parts.length; k++) {
+        var part = parts[k].trim();
+        if (!part) continue;
+        var eq = part.indexOf('=');
+        var key = (eq !== -1 ? part.slice(0, eq) : part).trim().toLowerCase();
+        if (!overrideKeys[key]) kept.push(part);
+      }
+      kept.push(targetParams);
+      lines[fmtpIdx] = fmtpPrefix + kept.join(';');
+    } else if (rtpmapIdx !== -1) {
+      lines.splice(rtpmapIdx + 1, 0, fmtpPrefix + targetParams);
+      fmtpIdx = rtpmapIdx + 1;
+      if (ptimeIdx > rtpmapIdx) ptimeIdx += 1;
+    }
+
+    if (ptimeIdx !== -1) {
+      lines[ptimeIdx] = 'a=ptime:10';
+    } else {
+      var insertAt = fmtpIdx !== -1 ? fmtpIdx + 1 : rtpmapIdx + 1;
+      lines.splice(insertAt, 0, 'a=ptime:10');
+    }
+
+    return lines.join(eol);
+  }
+
+  function setLocalDescriptionLowLatency(pc, desc) {
+    if (!desc || !desc.sdp) return pc.setLocalDescription(desc);
+    var tuned = { type: desc.type, sdp: tuneOpusSdpLowLatency(desc.sdp) };
+    return pc.setLocalDescription(tuned).catch(function () {
+      return pc.setLocalDescription(desc);
+    });
+  }
+
+  function applyLowLatencyReceiverHints(pc) {
+    if (!pc || typeof pc.getReceivers !== 'function') return;
+    var recs = pc.getReceivers();
+    for (var i = 0; i < recs.length; i++) {
+      var rec = recs[i];
+      if (!rec) continue;
+      if (rec.track && rec.track.kind && rec.track.kind !== 'audio') continue;
+      if ('playoutDelayHint' in rec) {
+        try { rec.playoutDelayHint = 0.0; } catch (e) {}
+      }
+      if ('jitterBufferTarget' in rec) {
+        try { rec.jitterBufferTarget = 0; } catch (e) {}
+      }
+    }
+  }
+
   function scheduleNegotiatePeer(peerId, iceRestart) {
     var entry = rtc.peers[peerId];
     if (!entry || !entry.pc) return;
@@ -1687,7 +1850,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       e.makingOffer = true;
       var offerOpts = useRestart ? { iceRestart: true } : undefined;
       pc.createOffer(offerOpts)
-        .then(function (offer) { return pc.setLocalDescription(offer); })
+        .then(function (offer) { return setLocalDescriptionLowLatency(pc, offer); })
         .then(function () {
           sendRtcSignal(peerId, 'offer', { sdp: pc.localDescription });
         })
@@ -1698,6 +1861,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function bindRemoteAudioStream(entry, remoteStream, track) {
     if (!entry || !remoteStream) return;
+    if (entry.pc) applyLowLatencyReceiverHints(entry.pc);
     entry.remoteStream = remoteStream;
     var primaryTrack = track || (remoteStream.getAudioTracks && remoteStream.getAudioTracks()[0]) || null;
     entry.hasRemoteTrack = Boolean(primaryTrack && primaryTrack.readyState === 'live' && !primaryTrack.muted);
@@ -1766,6 +1930,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function syncRemoteAudioReceivers(entry) {
     if (!entry || !entry.pc || typeof entry.pc.getReceivers !== 'function') return;
+    applyLowLatencyReceiverHints(entry.pc);
     var recs = entry.pc.getReceivers();
     for (var i = 0; i < recs.length; i++) {
       var tr = recs[i] && recs[i].track;
@@ -1789,7 +1954,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (rtc.peers[peerId]) return rtc.peers[peerId];
     if (typeof window.RTCPeerConnection !== 'function') return null;
 
-    var pc = new window.RTCPeerConnection({ iceServers: RTC_ICE_SERVERS });
+    var pc;
+    try {
+      pc = new window.RTCPeerConnection({
+        iceServers: RTC_ICE_SERVERS,
+        iceCandidatePoolSize: 4,
+        bundlePolicy: 'max-bundle',
+      });
+    } catch (e) {
+      pc = new window.RTCPeerConnection({ iceServers: RTC_ICE_SERVERS });
+    }
     var entry = {
       pc: pc,
       audioEl: null,
@@ -1852,6 +2026,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         entry.p2pFailed = false;
         entry.iceRetryCount = 0;
         if (entry.discTimer) { clearTimeout(entry.discTimer); entry.discTimer = null; }
+        applyLowLatencyReceiverHints(pc);
         evaluateVoiceRelayNeed();
         refreshVoiceUiBadges();
         return;
@@ -2018,7 +2193,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           }
           return pc.createAnswer();
         })
-        .then(function (ans) { return pc.setLocalDescription(ans); })
+        .then(function (ans) { return setLocalDescriptionLowLatency(pc, ans); })
         .then(function () {
           sendRtcSignal(from, 'answer', { sdp: pc.localDescription });
           flushPendingIce(entry);
@@ -2159,13 +2334,26 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (preCtx && preCtx.state === 'suspended') preCtx.resume().catch(function () {});
 
     ensureRtcSignalingConnected();
-    navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    }).then(function (stream) {
+    var audioConstraints = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+      latency: 0,
+    };
+    var fallbackConstraints = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    };
+    navigator.mediaDevices.getUserMedia({ audio: audioConstraints })
+      .catch(function (err) {
+        var name = err && err.name ? String(err.name) : '';
+        if (name !== 'NotAllowedError' && name !== 'PermissionDeniedError' && name !== 'NotFoundError' && name !== 'AbortError') {
+          return navigator.mediaDevices.getUserMedia({ audio: fallbackConstraints });
+        }
+        throw err;
+      })
+      .then(function (stream) {
       rtc.rawStream = stream;
       rtc.micEnabled = true;
       rtc.micMuted = false;
@@ -4055,6 +4243,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.localPaused = false;
     stageState.audioStarted = false;
     stageState.lastCountdownNum = -1;
+    stageState.activeLineRenderKey = '';
+    stageState.activeLineIdx = -1;
+    stageState.lastIntroSec = -1;
+    stageState.prompterFocusIdx = -1;
+    cachedWordRanges = [];
+    cachedActiveWordSpans = null;
     stageState.energySamples = 0;
     stageState.energySum = 0;
     stageState.energyScore = 0;
@@ -4065,6 +4259,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.rtPlaying = false;
     stageState.rtAdPlaying = false;
     stageState.rtPendingSeekSec = 0;
+
+    var snapForRail = API.getSnap();
+    if (snapForRail) {
+      ensurePrompterRailBuilt(snapForRail, ng, false);
+    }
+    var initLines = (tr && tr.lines) || [];
+    syncPrompterRailState(-1, initLines.length ? 0 : -1, initLines, true);
 
     var unlockOv = document.getElementById('karUnlockOv');
     if (unlockOv) unlockOv.classList.add('hidden');
@@ -4111,6 +4312,234 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   var cachedWordRanges = [];
+  var cachedActiveWordSpans = null;
+
+  function computePrompterRailSig(snap, ng) {
+    var tr = ng && ng.track;
+    var lines = (tr && tr.lines) || [];
+    var meId = API.me().playerId || '';
+    var plSig = ((snap && snap.players) || []).map(function (p) {
+      return p.playerId + ':' + p.name + ':' + p.color;
+    }).join('|');
+    return (tr ? tr.id : '') + '::' + lines.length + '::' + (ng ? ng.assignmentSeed : 0) + '::' + meId + '::' + plSig;
+  }
+
+  function buildPrompterRailHtml(snap, ng, meId) {
+    var tr = ng && ng.track;
+    var lines = (tr && tr.lines) || [];
+    if (!lines.length) {
+      return '<div class="kar-prompter-empty">Субтитры для трека не найдены — пойте свободно</div>';
+    }
+    var out = [];
+    var prevSingerKey = '';
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      var isCh = Boolean(ln.isChorus || ln.singerId === 'ALL');
+      var singerKey = isCh ? 'ALL' : String(ln.singerId || '');
+      var isMine = Boolean(!isCh && ln.singerId === meId);
+      var showTag = (i === 0 || singerKey !== prevSingerKey || Boolean(ln.challenge));
+      prevSingerKey = singerKey;
+
+      var tagHtml = '';
+      if (showTag) {
+        var pl = !isCh ? findPlayer(snap, ln.singerId) : null;
+        var dotCol = isCh ? '#f0c674' : (pl && pl.color ? pl.color : '#a89eb0');
+        var tagCls = 'kar-line-tag' + (isCh ? ' chorus' : (isMine ? ' mine' : ''));
+        var tagLbl = isCh ? 'Хор' : (isMine ? 'Ваш выход' : (pl ? pl.name : 'Вокал'));
+        var chalHtml = ln.challenge ? ('<span class="kar-line-chal">· ' + API.esc(ln.challenge) + '</span>') : '';
+        tagHtml = '<div class="' + tagCls + '">' +
+          '<span class="kar-singer-dot" style="background:' + API.esc(dotCol) + '"></span>' +
+          '<span>' + API.esc(tagLbl) + '</span>' +
+          chalHtml +
+        '</div>';
+      }
+
+      out.push(
+        '<div class="kar-line-row is-far" data-line-idx="' + i + '">' +
+          tagHtml +
+          '<div class="kar-line-text">' + buildWordSpansHtml(ln.text) + '</div>' +
+        '</div>'
+      );
+    }
+    out.push('<div class="kar-prompter-finale" id="karPrompterFinale">Финал композиции</div>');
+    return out.join('');
+  }
+
+  function indexPrompterRows() {
+    var rail = document.getElementById('karPrompterRail');
+    if (!rail) {
+      stageState.prompterRows = [];
+      return;
+    }
+    var nodeList = rail.querySelectorAll('.kar-line-row');
+    var arr = [];
+    for (var i = 0; i < nodeList.length; i++) {
+      nodeList[i]._karWordState = 'clean';
+      arr.push(nodeList[i]);
+    }
+    stageState.prompterRows = arr;
+  }
+
+  function ensurePrompterRailBuilt(snap, ng, forceRebuild) {
+    var rail = document.getElementById('karPrompterRail');
+    if (!rail) return false;
+    var sig = computePrompterRailSig(snap, ng);
+    var lineLen = (ng && ng.track && ng.track.lines && ng.track.lines.length) || 0;
+    if (
+      !forceRebuild &&
+      stageState.prompterRailSig === sig &&
+      stageState.prompterRows &&
+      (stageState.prompterRows.length === lineLen)
+    ) {
+      return false;
+    }
+    stageState.prompterRailSig = sig;
+    stageState.activeLineRenderKey = '';
+    cachedWordRanges = [];
+    cachedActiveWordSpans = null;
+    rail.innerHTML = buildPrompterRailHtml(snap, ng, API.me().playerId);
+    indexPrompterRows();
+    return true;
+  }
+
+  function applyRowWordState(rowEl, mode) {
+    if (!rowEl) return;
+    if (mode === 'clean' && rowEl._karWordState === 'clean') return;
+    if (mode === 'done' && rowEl._karWordState === 'done') return;
+    var spans = rowEl.querySelectorAll('.kar-word');
+    if (mode === 'done') {
+      for (var i = 0; i < spans.length; i++) {
+        spans[i].className = 'kar-word done';
+        spans[i].style.setProperty('--wfill', '100%');
+      }
+      rowEl._karWordState = 'done';
+    } else {
+      for (var j = 0; j < spans.length; j++) {
+        spans[j].className = 'kar-word';
+        spans[j].style.setProperty('--wfill', '0%');
+      }
+      rowEl._karWordState = mode;
+    }
+  }
+
+  function repositionPrompterRail(instant) {
+    var prompter = document.getElementById('karPrompter');
+    var rail = document.getElementById('karPrompterRail');
+    if (!prompter || !rail) return;
+    var containerH = prompter.clientHeight || 280;
+    var rows = stageState.prompterRows || [];
+    var targetEl = null;
+    if (stageState.prompterFocusIdx >= 0 && stageState.prompterFocusIdx < rows.length) {
+      targetEl = rows[stageState.prompterFocusIdx];
+    } else if (stageState.prompterFocusIdx === -2) {
+      targetEl = document.getElementById('karPrompterFinale');
+    }
+    if (!targetEl) {
+      rail.style.transform = 'translate3d(0,0,0)';
+      return;
+    }
+    var focalRatio = stageState.prompterFocalRatio || 0.32;
+    var offsetY = Math.round(containerH * focalRatio - targetEl.offsetTop);
+    if (instant) {
+      rail.classList.add('no-anim');
+      rail.style.transform = 'translate3d(0,' + offsetY + 'px,0)';
+      void rail.offsetHeight;
+      rail.classList.remove('no-anim');
+    } else {
+      rail.style.transform = 'translate3d(0,' + offsetY + 'px,0)';
+    }
+  }
+
+  function syncPrompterRailState(activeIdx, nextIdx, lines, instant) {
+    var rows = stageState.prompterRows || [];
+    var finaleEl = document.getElementById('karPrompterFinale');
+    if (!rows.length) {
+      cachedWordRanges = [];
+      cachedActiveWordSpans = null;
+      stageState.prompterFocusIdx = -1;
+      repositionPrompterRail(true);
+      return;
+    }
+
+    var isFinale = (activeIdx === -1 && nextIdx === -1);
+    if (finaleEl) finaleEl.classList.toggle('is-active', isFinale);
+
+    if (activeIdx >= 0) {
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        var diff = i - activeIdx;
+        if (diff < 0) {
+          row.className = 'kar-line-row is-past';
+          applyRowWordState(row, 'done');
+        } else if (diff === 0) {
+          row.className = 'kar-line-row is-active';
+          applyRowWordState(row, 'active');
+        } else if (diff === 1) {
+          row.className = 'kar-line-row is-next-1';
+          applyRowWordState(row, 'clean');
+        } else if (diff === 2) {
+          row.className = 'kar-line-row is-next-2';
+          applyRowWordState(row, 'clean');
+        } else if (diff === 3) {
+          row.className = 'kar-line-row is-next-3';
+          applyRowWordState(row, 'clean');
+        } else {
+          row.className = 'kar-line-row is-far';
+          applyRowWordState(row, 'clean');
+        }
+      }
+      var activeRowEl = rows[activeIdx] || null;
+      cachedWordRanges = lines[activeIdx] ? computeWordRanges(lines[activeIdx].text) : [];
+      cachedActiveWordSpans = activeRowEl ? activeRowEl.querySelectorAll('.kar-word') : null;
+      stageState.prompterFocusIdx = activeIdx;
+      stageState.prompterFocalRatio = 0.32;
+    } else if (nextIdx >= 0) {
+      for (var j = 0; j < rows.length; j++) {
+        var rj = rows[j];
+        var dj = j - nextIdx;
+        if (dj < 0) {
+          rj.className = 'kar-line-row is-past';
+          applyRowWordState(rj, 'done');
+        } else if (dj === 0) {
+          rj.className = 'kar-line-row is-next-1';
+          applyRowWordState(rj, 'clean');
+        } else if (dj === 1) {
+          rj.className = 'kar-line-row is-next-2';
+          applyRowWordState(rj, 'clean');
+        } else if (dj === 2) {
+          rj.className = 'kar-line-row is-next-3';
+          applyRowWordState(rj, 'clean');
+        } else {
+          rj.className = 'kar-line-row is-far';
+          applyRowWordState(rj, 'clean');
+        }
+      }
+      cachedWordRanges = [];
+      cachedActiveWordSpans = null;
+      stageState.prompterFocusIdx = nextIdx;
+      stageState.prompterFocalRatio = 0.30;
+    } else {
+      for (var k = 0; k < rows.length; k++) {
+        rows[k].className = 'kar-line-row is-past';
+        applyRowWordState(rows[k], 'done');
+      }
+      cachedWordRanges = [];
+      cachedActiveWordSpans = null;
+      stageState.prompterFocusIdx = -2;
+      stageState.prompterFocalRatio = 0.38;
+    }
+
+    repositionPrompterRail(Boolean(instant));
+  }
+
+  if (!window.__karPrompterResizeBound) {
+    window.__karPrompterResizeBound = true;
+    window.addEventListener('resize', function () {
+      if (document.getElementById('karPrompterRail')) {
+        repositionPrompterRail(true);
+      }
+    });
+  }
 
   function singingStageFrame(nowMs) {
     stageState.rafId = 0;
@@ -4119,8 +4548,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var ng = normGame(snap.game);
     var tr = ng.track;
     var meId = API.me().playerId;
+    var lines = (tr && tr.lines) || [];
 
-    // 1) Synchronized 3-2-1 Lead-In Countdown before startedAtMs
+    var railRebuilt = ensurePrompterRailBuilt(snap, ng, false);
+
+    // 1) Synchronized 3-2-1 Lead-In Countdown before startedAtMs (upcoming lyrics stay visible!)
     var serverNow = Date.now() + serverClockOffsetMs;
     var leadMs = stageState.startedAtMs ? (stageState.startedAtMs - serverNow) : 0;
     if (leadMs > 60 && !stageState.audioStarted) {
@@ -4129,14 +4561,19 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         stageState.lastCountdownNum = cdNum;
         API.sfx.tick();
       }
+      if (lines.length && (railRebuilt || stageState.prompterFocusIdx === -1)) {
+        syncPrompterRailState(-1, 0, lines, true);
+      }
       var spotCd = document.getElementById('karSpotlightPill');
       if (spotCd) {
         spotCd.className = 'kar-singer-cue chorus';
-        spotCd.innerHTML = 'Приготовьтесь к выходу на сцену';
+        spotCd.innerHTML = 'Приготовьтесь · Старт через ' + cdNum + '…';
       }
-      var actCd = document.getElementById('karActiveLine');
-      if (actCd) {
-        actCd.innerHTML = '<span style="font-size:clamp(46px,7vw,76px);color:#f0c674;text-shadow:0 0 32px rgba(240,198,116,0.45)">' + cdNum + '</span>';
+      var cdBar = document.getElementById('karIntroBar');
+      var cdFill = document.getElementById('karIntroBarFill');
+      if (cdBar && cdFill) {
+        cdBar.classList.remove('hidden');
+        cdFill.style.width = Math.max(0, Math.min(100, (1 - leadMs / 3200) * 100)).toFixed(1) + '%';
       }
       sampleVoiceLevels();
       drawStageVisualizer(document.getElementById('karStageCanvas'), nowMs, '#f0c674', true);
@@ -4192,8 +4629,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       barFill.style.width = pct.toFixed(2) + '%';
     }
 
-    // 4) Strict Non-Overlapping Active, Previous & Next Line Selection (ZERO +0.15 bleed!)
-    var lines = (tr && tr.lines) || [];
+    // 4) Strict Non-Overlapping Active & Next Line Selection (ZERO +0.15 bleed!)
     var activeIdx = -1;
     var nextIdx = -1;
     for (var i = 0; i < lines.length; i++) {
@@ -4214,11 +4650,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       }
     }
     if (activeIdx >= 0) nextIdx = activeIdx + 1 < lines.length ? activeIdx + 1 : -1;
-    var prevLine = activeIdx > 0 ? lines[activeIdx - 1] : (nextIdx > 0 ? lines[nextIdx - 1] : null);
     var activeLine = activeIdx >= 0 ? lines[activeIdx] : null;
     var nextLine = nextIdx >= 0 ? lines[nextIdx] : null;
 
-    // 5) Spotlight Singer + Auto-Gate + Chaos Challenge Badge
+    // 5) Spotlight Singer + Auto-Gate + Chaos Challenge Badge + Smooth Multi-Line Reel
     var isChorus = Boolean(activeLine && (activeLine.isChorus || activeLine.singerId === 'ALL'));
     var activeSinger = activeLine && !isChorus ? findPlayer(snap, activeLine.singerId) : null;
     var isMyTurn = Boolean(activeLine && (isChorus || activeLine.singerId === meId));
@@ -4234,6 +4669,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (stageState.activeLineRenderKey !== renderKey) {
       stageState.activeLineRenderKey = renderKey;
       stageState.activeLineIdx = activeIdx;
+      stageState.lastIntroSec = -1;
 
       var spotEl = document.getElementById('karSpotlightPill');
       if (spotEl) {
@@ -4243,11 +4679,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         if (stageState.rtAdPlaying) {
           spotEl.classList.add('chorus');
           spotEl.innerHTML = 'Реклама Rutube · старт сразу после';
+        } else if (!lines.length) {
+          spotEl.innerHTML = 'Свободное исполнение';
         } else if (!activeLine && nextLine) {
           var firstWait = Math.max(0, Math.ceil(nextLine.startSec - lyricT));
-          var nextPl = (!nextLine.isChorus && nextLine.singerId !== 'ALL') ? findPlayer(snap, nextLine.singerId) : null;
-          spotEl.innerHTML = 'Вступление' + (firstWait > 0 ? (' · ' + firstWait + 'с') : '') +
-            (nextPl ? (' · Первый: ' + API.esc(nextPl.name)) : '');
+          var nChInit = Boolean(nextLine.isChorus || nextLine.singerId === 'ALL');
+          var nextPl = !nChInit ? findPlayer(snap, nextLine.singerId) : null;
+          stageState.lastIntroSec = firstWait;
+          spotEl.innerHTML = (nextIdx === 0 ? 'Вступление' : 'Проигрыш') +
+            (firstWait > 0 ? (' · ' + firstWait + '…') : '') +
+            (nChInit ? ' · Хор' : (nextPl ? (' · ' + (nextIdx === 0 ? 'Первый: ' : 'Далее: ') + API.esc(nextPl.name)) : ''));
         } else if (isChorus) {
           spotEl.innerHTML = 'Поём хором';
         } else if (activeSinger) {
@@ -4255,7 +4696,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
             '<span>Сейчас поёт · ' + API.esc(activeSinger.name) + '</span>' +
             (activeSinger.playerId === meId ? '<span class="kar-cue-tag">Ваш выход</span>' : '');
         } else {
-          spotEl.innerHTML = 'Инструментальная пауза';
+          spotEl.classList.add('chorus');
+          spotEl.innerHTML = 'Финал композиции';
         }
       }
 
@@ -4269,41 +4711,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         }
       }
 
-      var prevEl = document.getElementById('karPrevLine');
-      if (prevEl) prevEl.textContent = prevLine ? prevLine.text : '';
-
-      var actEl = document.getElementById('karActiveLine');
-      if (actEl) {
-        if (activeLine) {
-          // Initialize every .kar-word strictly at --wfill: 0% with ZERO .done class!
-          actEl.innerHTML = buildWordSpansHtml(activeLine.text);
-          cachedWordRanges = computeWordRanges(activeLine.text);
-        } else if (nextLine) {
-          var secToFirst = Math.max(1, Math.ceil(nextLine.startSec - lyricT));
-          actEl.innerHTML = '<span style="color:rgba(240,198,116,0.85);font-size:clamp(20px,3vw,32px)">Вступление · ' + secToFirst + '</span>';
-          cachedWordRanges = [];
-        } else {
-          actEl.innerHTML = '<span style="color:#f0c674;font-size:clamp(22px,3vw,34px)">Финал композиции</span>';
-          cachedWordRanges = [];
-        }
-      }
-
-      var nextPillEl = document.getElementById('karNextPill');
-      var nextLineEl = document.getElementById('karNextLine');
-      if (nextPillEl && nextLineEl) {
-        if (nextLine) {
-          var nChorus = nextLine.isChorus || nextLine.singerId === 'ALL';
-          var nPl = !nChorus ? findPlayer(snap, nextLine.singerId) : null;
-          nextPillEl.classList.remove('hidden');
-          nextPillEl.textContent = nChorus
-            ? 'Готовься: Все хором'
-            : (nPl ? ('Готовься: ' + nPl.name + (nPl.playerId === meId ? ' (вы)' : '')) : 'Далее');
-          nextLineEl.textContent = nextLine.text;
-        } else {
-          nextPillEl.classList.add('hidden');
-          nextLineEl.textContent = '';
-        }
-      }
+      syncPrompterRailState(activeIdx, nextIdx, lines, railRebuilt);
 
       document.querySelectorAll('[data-kar-singer]').forEach(function (chip) {
         var pid = chip.getAttribute('data-kar-singer');
@@ -4313,45 +4721,66 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     // 6) Exact 60 FPS Progressive Word Sweep Starting Strictly at 0.0% of Word #1!
-    if (activeLine && cachedWordRanges.length) {
+    var introBar = document.getElementById('karIntroBar');
+    var introFill = document.getElementById('karIntroBarFill');
+    if (activeLine && cachedWordRanges.length && cachedActiveWordSpans && cachedActiveWordSpans.length) {
+      if (introBar) introBar.classList.add('hidden');
       var effEnd = Math.min(activeLine.endSec, nextLine ? (nextLine.startSec - 0.04) : activeLine.endSec);
       var lineDur = Math.max(0.45, effEnd - activeLine.startSec);
       var attackMargin = Math.min(0.06, lineDur * 0.06);
       var sweepSpan = Math.max(0.35, lineDur - attackMargin);
       var clamped = Math.max(0, Math.min(1, (lyricT - activeLine.startSec - attackMargin) / sweepSpan));
 
-      var actBox = document.getElementById('karActiveLine');
-      if (actBox) {
-        var spans = actBox.querySelectorAll('.kar-word');
-        for (var wi = 0; wi < spans.length; wi++) {
-          var rng = cachedWordRanges[wi];
-          var spEl = spans[wi];
-          if (!rng) continue;
-          if (clamped >= rng.e) {
-            spEl.className = 'kar-word done';
-            spEl.style.setProperty('--wfill', '100%');
-          } else if (clamped > rng.s) {
-            var wPct = Math.max(0, Math.min(100, ((clamped - rng.s) / Math.max(0.005, rng.e - rng.s)) * 100));
-            spEl.className = 'kar-word sweeping';
-            spEl.style.setProperty('--wfill', wPct.toFixed(2) + '%');
-          } else {
-            spEl.className = 'kar-word';
-            spEl.style.setProperty('--wfill', '0%');
-          }
+      for (var wi = 0; wi < cachedActiveWordSpans.length; wi++) {
+        var rng = cachedWordRanges[wi];
+        var spEl = cachedActiveWordSpans[wi];
+        if (!rng) continue;
+        if (clamped >= rng.e) {
+          if (spEl.className !== 'kar-word done') spEl.className = 'kar-word done';
+          spEl.style.setProperty('--wfill', '100%');
+        } else if (clamped > rng.s) {
+          var wPct = Math.max(0, Math.min(100, ((clamped - rng.s) / Math.max(0.005, rng.e - rng.s)) * 100));
+          if (spEl.className !== 'kar-word sweeping') spEl.className = 'kar-word sweeping';
+          spEl.style.setProperty('--wfill', wPct.toFixed(2) + '%');
+        } else {
+          if (spEl.className !== 'kar-word') spEl.className = 'kar-word';
+          spEl.style.setProperty('--wfill', '0%');
         }
       }
-    } else if (!activeLine && nextLine) {
-      var secLeft = Math.max(1, Math.ceil(nextLine.startSec - lyricT));
-      var actIdle = document.getElementById('karActiveLine');
-      if (actIdle && secLeft <= 5) {
-        actIdle.innerHTML = '<span style="color:#f0c674;font-size:clamp(32px,5vw,52px)">' + secLeft + '</span>';
+    } else if (!activeLine && nextLine && !stageState.rtAdPlaying) {
+      var dtWait = nextLine.startSec - lyricT;
+      var secLeft = Math.max(0, Math.ceil(dtWait));
+      if (secLeft !== stageState.lastIntroSec) {
+        stageState.lastIntroSec = secLeft;
+        var spotWait = document.getElementById('karSpotlightPill');
+        if (spotWait) {
+          var nChW = Boolean(nextLine.isChorus || nextLine.singerId === 'ALL');
+          var nPlW = !nChW ? findPlayer(snap, nextLine.singerId) : null;
+          spotWait.className = 'kar-singer-cue';
+          if (dtWait <= 2.2) {
+            if (nChW) spotWait.classList.add('chorus');
+            else if (nPlW && nPlW.playerId === meId) spotWait.classList.add('my-turn');
+          }
+          spotWait.innerHTML = (nextIdx === 0 ? 'Вступление' : 'Проигрыш') +
+            (secLeft > 0 ? (' · ' + secLeft + '…') : '') +
+            (nChW ? ' · Хор' : (nPlW ? (' · ' + (nextIdx === 0 ? 'Первый: ' : 'Далее: ') + API.esc(nPlW.name)) : ''));
+        }
       }
+      if (introBar && introFill) {
+        if (dtWait > 0 && dtWait <= 6.5) {
+          introBar.classList.remove('hidden');
+          introFill.style.width = Math.max(0, Math.min(100, (1 - dtWait / 6.5) * 100)).toFixed(1) + '%';
+        } else {
+          introBar.classList.add('hidden');
+        }
+      }
+    } else if (introBar) {
+      introBar.classList.add('hidden');
     }
 
-    var nextPillLive = document.getElementById('karNextPill');
-    if (nextPillLive && nextLine) {
+    if (nextLine && stageState.prompterRows && stageState.prompterRows[nextIdx]) {
       var dtNext = nextLine.startSec - lyricT;
-      nextPillLive.classList.toggle('soon', dtNext > 0 && dtNext <= 2.2);
+      stageState.prompterRows[nextIdx].classList.toggle('is-soon', dtNext > 0 && dtNext <= 2.2);
     }
 
     // 7) Voice Levels, Pitch/Drive Meter & Velvet Canvas Visualizer
@@ -4470,11 +4899,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
               '</div>' +
 
               '<div class="kar-prompter" id="karPrompter">' +
-                '<div class="kar-lyric-prev" id="karPrevLine"></div>' +
-                '<div class="kar-lyric-active" id="karActiveLine"><span style="color:rgba(250,246,239,0.5)">Приготовьте микрофон…</span></div>' +
-                '<div class="kar-next-wrap">' +
-                  '<div class="kar-next-pill hidden" id="karNextPill"></div>' +
-                  '<div class="kar-lyric-next" id="karNextLine"></div>' +
+                '<div class="kar-intro-bar hidden" id="karIntroBar"><div class="kar-intro-bar-fill" id="karIntroBarFill"></div></div>' +
+                '<div class="kar-prompter-rail" id="karPrompterRail">' +
+                  buildPrompterRailHtml(snap, ng, API.me().playerId) +
                 '</div>' +
               '</div>' +
 
@@ -4645,6 +5072,19 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           body: JSON.stringify({ playerId: API.me().playerId, emoji: em }),
         }).catch(function () {});
       });
+    });
+
+    stageState.prompterRailSig = computePrompterRailSig(snap, ng);
+    stageState.prompterFocusIdx = -1;
+    stageState.lastIntroSec = -1;
+    indexPrompterRows();
+    requestAnimationFrame(function () {
+      var mountLines = (tr && tr.lines) || [];
+      if (stageState.activeLineIdx >= 0) {
+        repositionPrompterRail(true);
+      } else {
+        syncPrompterRailState(-1, mountLines.length ? 0 : -1, mountLines, true);
+      }
     });
 
     stageState.seq = ng.playbackSeq;
@@ -4871,6 +5311,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       e.preventDefault();
       rtc.micMuted = !rtc.micMuted;
       updateMicRoutingGains();
+      evaluateVoiceRelayNeed();
       API.sfx.click();
       refreshVoiceUiBadges();
     }

@@ -122,10 +122,49 @@ body.mafia-day .pr-bg {
   font-family: var(--display); font-size: 11.5px; font-weight: 700; color: var(--hud-ink);
   letter-spacing: 0.01em;
 }
+.pr-switch-btn {
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.pr-switch-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--ac);
+}
+.pr-switch-btn.is-host {
+  border-color: color-mix(in srgb, var(--ac) 74%, var(--hud-border));
+}
+.pr-switch-btn.is-host:hover {
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--ac) 26%, rgba(0, 0, 0, 0.3));
+}
+.pr-switch-btn.pulse {
+  animation: prSwitchPulse 1.4s ease-out 2;
+}
+@keyframes prSwitchPulse {
+  0%, 100% { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ac) 34%, transparent), 0 8px 24px rgba(0, 0, 0, 0.34); }
+}
+.pr-title-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pr-switch-chev {
+  display: inline-flex; align-items: center; flex-shrink: 0;
+  opacity: 0.58; transition: transform 0.16s ease, opacity 0.15s;
+}
+.pr-switch-btn.is-host .pr-switch-chev {
+  opacity: 1; color: var(--ac);
+}
+.pr-switch-btn[aria-expanded="true"] .pr-switch-chev {
+  transform: rotate(180deg);
+}
 .pr-title-dot {
   width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
   background: var(--ac);
   box-shadow: 0 0 8px color-mix(in srgb, var(--ac) 72%, transparent);
+}
+.pr-invite-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
 }
 .pr-code-pill {
   display: inline-flex; align-items: center; gap: 6px;
@@ -139,6 +178,67 @@ body.mafia-day .pr-bg {
 .pr-code-pill:hover { transform: translateY(-1px); border-color: var(--ac); }
 .pr-code-pill .pr-svg { opacity: 0.78; transition: opacity 0.15s; }
 .pr-code-pill:hover .pr-svg { opacity: 1; }
+.pr-invite-pop {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 65;
+  width: min(300px, calc(100vw - 24px));
+  display: none; flex-direction: column; gap: 10px;
+  padding: 13px; border-radius: 14px;
+  background: var(--drawer-bg); border: 1.5px solid var(--line);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(16px);
+  color: var(--ink);
+}
+.pr-invite-pop.open { display: flex; }
+.pr-inv-code-box {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  padding: 11px 10px; border-radius: 11px;
+  background: rgba(255, 255, 255, 0.045); border: 1px solid var(--line);
+}
+.pr-inv-lbl {
+  font-family: var(--mono); font-size: 9.5px; font-weight: 800;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+}
+.pr-inv-short {
+  font-family: var(--mono); font-size: 28px; font-weight: 800;
+  letter-spacing: 0.16em; line-height: 1.15; color: var(--ac);
+  user-select: all;
+}
+.pr-inv-full {
+  font-size: 11px; color: var(--muted); font-weight: 600;
+}
+.pr-inv-full code,
+.pr-inv-hint code {
+  font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+  padding: 1px 5px; border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08); color: var(--ink);
+}
+.pr-inv-hint {
+  margin: 4px 0 0; font-size: 11px; line-height: 1.38; color: var(--muted);
+}
+.pr-inv-btns {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+}
+.pr-inv-btn {
+  width: 100%; padding: 8px 9px; font-size: 11.5px; white-space: nowrap;
+}
+body[data-scheme="light"] .pr-invite-pop {
+  background: #ffffff;
+  border-color: rgba(24, 24, 27, 0.22);
+  box-shadow: 0 14px 36px rgba(24, 24, 27, 0.18);
+  color: var(--ink);
+}
+body[data-scheme="light"] .pr-inv-code-box {
+  background: rgba(24, 24, 27, 0.04);
+  border-color: rgba(24, 24, 27, 0.14);
+}
+body[data-scheme="light"] .pr-inv-short {
+  color: color-mix(in srgb, var(--ac) 68%, #0f172a);
+}
+body[data-scheme="light"] .pr-inv-full code,
+body[data-scheme="light"] .pr-inv-hint code {
+  background: rgba(24, 24, 27, 0.08);
+  color: #0f172a;
+}
 .pr-chip {
   position: relative;
   display: inline-flex; align-items: center; gap: 6px;
@@ -637,6 +737,146 @@ body.pr-drawer-open .pr-drawer {
 }
 .pr-av-pick.active { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 22%, transparent); }
 
+/* ── Модалка смены игры для всей комнаты (Универсальное лобби) ── */
+.pr-switch-modal {
+  width: min(760px, 100%);
+  max-height: min(84vh, 720px);
+  overflow: hidden;
+}
+.pr-switch-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  flex-shrink: 0;
+}
+.pr-switch-head-l {
+  display: flex; align-items: flex-start; gap: 10px; min-width: 0;
+}
+.pr-switch-ico {
+  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--ac) 18%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ac) 48%, var(--line));
+  color: var(--ac);
+}
+.pr-switch-sub {
+  margin: 3px 0 0; font-size: 12px; line-height: 1.4; color: var(--muted);
+}
+.pr-switch-role-note {
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  padding: 8px 11px; border-radius: 10px;
+  font-size: 12px; font-weight: 600; line-height: 1.35;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line);
+  color: var(--muted);
+}
+.pr-switch-role-note.is-host {
+  background: color-mix(in srgb, var(--ac) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ac) 40%, var(--line));
+  color: var(--ink);
+}
+.pr-switch-search-wrap {
+  position: relative; display: flex; align-items: center; flex-shrink: 0;
+}
+.pr-switch-search-ico {
+  position: absolute; left: 12px; pointer-events: none;
+  display: inline-flex; color: var(--muted);
+}
+.pr-switch-search {
+  padding-left: 36px; font-size: 13px;
+}
+.pr-switch-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px;
+  overflow-y: auto; padding: 2px 3px 4px 0;
+  min-height: 140px;
+}
+.pr-sw-card {
+  position: relative;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 7px;
+  padding: 11px 12px; border-radius: 12px; text-align: left; cursor: pointer;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  color: var(--ink);
+  transition: transform 0.12s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.pr-sw-card:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--g-ac, var(--ac));
+  background: color-mix(in srgb, var(--g-ac, var(--ac)) 12%, rgba(255, 255, 255, 0.05));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+.pr-sw-card:disabled { cursor: default; }
+.pr-sw-card.is-current {
+  border-color: var(--ac);
+  background: color-mix(in srgb, var(--ac) 16%, rgba(255, 255, 255, 0.05));
+}
+.pr-switch-grid.is-readonly .pr-sw-card:not(.is-current) {
+  opacity: 0.72;
+}
+.pr-switch-grid.is-readonly .pr-sw-card:not(.is-current):hover {
+  transform: none;
+  box-shadow: none;
+}
+.pr-sw-top {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;
+}
+.pr-sw-title-wrap {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+}
+.pr-sw-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  background: var(--g-ac, var(--ac));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--g-ac, var(--ac)) 65%, transparent);
+}
+.pr-sw-title {
+  font-family: var(--display); font-size: 12px; font-weight: 700; line-height: 1.25;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pr-sw-tag {
+  flex-shrink: 0; padding: 2px 6px; border-radius: 999px;
+  font-family: var(--mono); font-size: 9px; font-weight: 800; letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--muted);
+}
+.pr-sw-card.is-current .pr-sw-tag {
+  background: var(--ac); border-color: transparent; color: #061020;
+}
+.pr-sw-sub {
+  font-size: 11px; color: var(--muted); line-height: 1.3;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pr-sw-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--muted);
+  opacity: 0.88;
+}
+.pr-switch-empty {
+  grid-column: 1 / -1; padding: 26px 14px; text-align: center;
+  border-radius: 12px; border: 1px dashed var(--line);
+  font-size: 12.5px; color: var(--muted);
+}
+body[data-scheme="light"] .pr-switch-role-note {
+  background: rgba(24, 24, 27, 0.045);
+  border-color: rgba(24, 24, 27, 0.16);
+}
+body[data-scheme="light"] .pr-sw-card {
+  background: rgba(24, 24, 27, 0.035);
+  border-color: rgba(24, 24, 27, 0.16);
+  color: var(--ink);
+}
+body[data-scheme="light"] .pr-sw-card:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--g-ac, var(--ac)) 12%, #ffffff);
+  box-shadow: 0 8px 20px rgba(24, 24, 27, 0.1);
+}
+body[data-scheme="light"] .pr-sw-card.is-current {
+  background: color-mix(in srgb, var(--ac) 14%, #ffffff);
+}
+body[data-scheme="light"] .pr-sw-card.is-current .pr-sw-tag {
+  color: #ffffff;
+}
+body[data-scheme="light"] .pr-sw-tag {
+  background: rgba(24, 24, 27, 0.06);
+  border-color: rgba(24, 24, 27, 0.14);
+}
+
 .pr-toast {
   position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 16px); z-index: 95;
   padding: 10px 18px; border-radius: 12px;
@@ -655,8 +895,15 @@ body.pr-drawer-open .pr-drawer {
 @media (max-width: 720px) {
   .pr-chip-lbl { display: none; }
   .pr-crew-sep { display: none; }
-  .pr-title-pill { display: none; }
+  .pr-title-pill { max-width: 158px; padding: 5px 9px; font-size: 10.5px; }
   .p-invite-strip { border-radius: 14px; }
+  .pr-switch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .pr-invite-pop { position: fixed; top: 56px; left: 12px; right: 12px; width: auto; }
+}
+@media (max-width: 460px) {
+  .pr-switch-grid { grid-template-columns: 1fr; }
 }
 `;
 
@@ -774,12 +1021,15 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
 
   var apiBase = '/api/games/' + encodeURIComponent(BOOT.gameId) + '/rooms/' + encodeURIComponent(BOOT.roomId);
   var inviteUrl = window.location.origin + '/games/' + BOOT.gameId + '/room/' + BOOT.roomId;
+  var shortCode = BOOT.shortCode || (BOOT.roomId && BOOT.roomId.indexOf('-') !== -1 ? BOOT.roomId.split('-').slice(1).join('-') : BOOT.roomId);
   var clockOffsetMs = 0;
   var lastSnap = null;
   var renderers = {};
   var customListeners = {};
   var lastChatCount = -1;
   var unreadCount = 0;
+  var migrating = false;
+  var switchingGame = false;
 
   // ── Выдвижная шторка Экипажа и Чата ──
   function isDockedChat() {
@@ -933,6 +1183,7 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     openDrawer: openDrawer,
     closeDrawer: closeDrawer,
     toggleDrawer: toggleDrawer,
+    openSwitchModal: function () { openSwitchModal(); },
     me: function () { return { playerId: playerId, name: playerName, avatar: playerAvatar, color: playerColor }; },
     getSnap: function () { return lastSnap; },
     registerRenderer: function (gameId, impl) {
@@ -1020,10 +1271,15 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
 
   function applySnapshot(snap) {
     if (!snap) return;
+    if (snap.switchedTo && snap.switchedTo.url) {
+      migrateToRoom(snap.switchedTo);
+      return;
+    }
     if (snap.serverNowMs) clockOffsetMs = snap.serverNowMs - Date.now();
     var g = snap.game || {};
     document.body.dataset.phase = String(g.phase || g.street || 'lobby');
     lastSnap = snap;
+    syncHostAffordance(snap);
     renderSidebar(snap);
     renderMain(snap);
   }
@@ -1045,7 +1301,230 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
 
   // Header & Drawer controls
   var codeBtn = document.getElementById('prCodeBtn');
-  if (codeBtn) codeBtn.addEventListener('click', function () { SFX.click(); copyInvite(); });
+  var invitePop = document.getElementById('prInvitePop');
+  var invCopyLink = document.getElementById('prInvCopyLink');
+  var invCopyCode = document.getElementById('prInvCopyCode');
+  function closeInvitePop() {
+    if (invitePop) invitePop.classList.remove('open');
+    if (codeBtn) codeBtn.setAttribute('aria-expanded', 'false');
+  }
+  if (codeBtn && invitePop) {
+    codeBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      SFX.click();
+      if (qReactPop) qReactPop.classList.remove('open');
+      var willOpen = !invitePop.classList.contains('open');
+      invitePop.classList.toggle('open', willOpen);
+      codeBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', function (e) {
+      if (!invitePop.classList.contains('open')) return;
+      if (!invitePop.contains(e.target) && !codeBtn.contains(e.target)) {
+        closeInvitePop();
+      }
+    });
+  } else if (codeBtn) {
+    codeBtn.addEventListener('click', function () { SFX.click(); copyInvite(); });
+  }
+  if (invCopyLink) invCopyLink.addEventListener('click', function () {
+    SFX.click();
+    copyText(window.location.href, 'Ссылка-приглашение скопирована');
+    closeInvitePop();
+  });
+  if (invCopyCode) invCopyCode.addEventListener('click', function () {
+    SFX.click();
+    copyText(shortCode, 'Код ' + shortCode + ' скопирован — друг может ввести его на /games');
+    closeInvitePop();
+  });
+
+  // Universal Party Lobby: Host Game Switcher modal + smart RU/EN search
+  var swBtn = document.getElementById('prSwitchGameBtn');
+  var swModal = document.getElementById('prSwitchModal');
+  var swClose = document.getElementById('prSwitchClose');
+  var swSearch = document.getElementById('prSwitchSearch');
+  var swGrid = document.getElementById('prSwitchGrid');
+  var swRoleNote = document.getElementById('prSwitchRoleNote');
+  var SW_EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
+  var SW_RU = "йцукенгшщзхъфывапролджэячсмитьбю";
+  var SW_TR = { 'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'h','ц':'c','ч':'ch','ш':'sh','щ':'sh','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya' };
+  function swFlip(s) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      var ei = SW_EN.indexOf(ch);
+      if (ei >= 0) { out += SW_RU.charAt(ei); continue; }
+      var ri = SW_RU.indexOf(ch);
+      if (ri >= 0) { out += SW_EN.charAt(ri); continue; }
+      out += ch;
+    }
+    return out;
+  }
+  function swLat(s) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i);
+      out += (SW_TR[c] !== undefined ? SW_TR[c] : c);
+    }
+    return out;
+  }
+  function swNorm(s) {
+    return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  var switchList = (BOOT.switchGames || []).map(function (g) {
+    var hay = swNorm(g.id + ' ' + g.title + ' ' + g.subtitle + ' ' + g.badge + ' ' + g.players);
+    return {
+      id: g.id,
+      title: g.title,
+      subtitle: g.subtitle,
+      badge: g.badge,
+      accent: g.accent,
+      players: g.players,
+      duration: g.duration,
+      _norm: hay,
+      _lat: swLat(hay),
+    };
+  });
+  function swMatches(item, rawQ) {
+    if (!rawQ) return true;
+    var variants = [swNorm(rawQ)];
+    var fl = swNorm(swFlip(rawQ.toLowerCase()));
+    if (fl && variants.indexOf(fl) === -1) variants.push(fl);
+    for (var v = 0; v < variants.length; v++) {
+      var qv = variants[v];
+      if (!qv) continue;
+      var qLat = swLat(qv);
+      if (item._norm.indexOf(qv) !== -1 || (qLat.length >= 2 && item._lat.indexOf(qLat) !== -1)) return true;
+      var toks = qv.split(' ').filter(Boolean);
+      if (!toks.length) continue;
+      var ok = true;
+      for (var t = 0; t < toks.length; t++) {
+        var tk = toks[t];
+        var tkLat = swLat(tk);
+        if (item._norm.indexOf(tk) === -1 && !(tkLat.length >= 2 && item._lat.indexOf(tkLat) !== -1)) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+  function isMeHost() {
+    return !!(lastSnap && lastSnap.hostId === playerId);
+  }
+  function getHostName() {
+    if (!lastSnap || !lastSnap.players) return '';
+    for (var i = 0; i < lastSnap.players.length; i++) {
+      if (lastSnap.players[i].playerId === lastSnap.hostId) return lastSnap.players[i].name || '';
+    }
+    return '';
+  }
+  function syncHostAffordance(snap) {
+    var hostNow = !!(snap && snap.hostId === playerId);
+    if (swBtn) swBtn.classList.toggle('is-host', hostNow);
+    if (swModal && swModal.classList.contains('open')) renderSwitchGrid();
+  }
+  function closeSwitchModal() {
+    if (swModal) swModal.classList.remove('open');
+    if (swBtn) swBtn.setAttribute('aria-expanded', 'false');
+  }
+  function renderSwitchGrid() {
+    if (!swGrid) return;
+    var hostNow = isMeHost();
+    if (swRoleNote) {
+      swRoleNote.classList.toggle('is-host', hostNow);
+      if (hostNow) {
+        swRoleNote.textContent = 'Ты хост — нажми на любую игру, чтобы мгновенно перенести всю комнату.';
+      } else {
+        var hName = getHostName();
+        swRoleNote.textContent = 'Сменить игру для всей комнаты может хост' + (hName ? (' (сейчас хост: ' + hName + ')') : '') + '.';
+      }
+    }
+    swGrid.classList.toggle('is-readonly', !hostNow);
+    var q = swSearch ? swSearch.value.trim() : '';
+    var items = switchList.filter(function (g) { return swMatches(g, q); });
+    if (!items.length) {
+      swGrid.innerHTML = '<div class="pr-switch-empty">По запросу «' + esc(q) + '» игр не найдено.</div>';
+      return;
+    }
+    swGrid.innerHTML = items.map(function (g) {
+      var isCur = g.id === BOOT.gameId;
+      return '<button type="button" class="pr-sw-card' + (isCur ? ' is-current' : '') + '" data-switch-game="' + esc(g.id) + '" style="--g-ac:' + esc(g.accent) + '"' + (isCur || switchingGame ? ' disabled' : '') + '>' +
+        '<div>' +
+          '<div class="pr-sw-top">' +
+            '<span class="pr-sw-title-wrap"><span class="pr-sw-dot" aria-hidden="true"></span><span class="pr-sw-title">' + esc(g.title) + '</span></span>' +
+            '<span class="pr-sw-tag">' + (isCur ? 'Текущая' : esc(g.badge)) + '</span>' +
+          '</div>' +
+          '<div class="pr-sw-sub">' + esc(g.subtitle) + '</div>' +
+        '</div>' +
+        '<div class="pr-sw-meta"><span>' + esc(g.players) + '</span><span>' + esc(g.duration) + '</span></div>' +
+      '</button>';
+    }).join('');
+  }
+  function openSwitchModal() {
+    if (!swModal) return;
+    closeInvitePop();
+    if (qReactPop) qReactPop.classList.remove('open');
+    swModal.classList.add('open');
+    if (swBtn) swBtn.setAttribute('aria-expanded', 'true');
+    if (swSearch) swSearch.value = '';
+    renderSwitchGrid();
+    if (swSearch && window.innerWidth > 720) {
+      setTimeout(function () { swSearch.focus(); }, 60);
+    }
+  }
+  function migrateToRoom(target) {
+    if (migrating || !target || !target.url) return;
+    migrating = true;
+    closeSwitchModal();
+    closeInvitePop();
+    SFX.pop();
+    toast('Хост сменил игру → ' + (target.title || target.gameId));
+    setTimeout(function () {
+      window.location.href = target.url;
+    }, 220);
+  }
+  if (swBtn) swBtn.addEventListener('click', function () { SFX.click(); openSwitchModal(); });
+  if (swClose) swClose.addEventListener('click', function () { SFX.click(); closeSwitchModal(); });
+  if (swModal) swModal.addEventListener('click', function (e) { if (e.target === swModal) closeSwitchModal(); });
+  if (swSearch) swSearch.addEventListener('input', renderSwitchGrid);
+  if (swGrid) swGrid.addEventListener('click', function (e) {
+    var card = e.target && e.target.closest ? e.target.closest('[data-switch-game]') : null;
+    if (!card || card.disabled) return;
+    var targetId = card.getAttribute('data-switch-game');
+    if (!targetId || targetId === BOOT.gameId) return;
+    if (!isMeHost()) {
+      SFX.buzz();
+      toast('Сменить игру для всей комнаты может только хост');
+      return;
+    }
+    if (switchingGame || migrating) return;
+    switchingGame = true;
+    SFX.click();
+    var tag = card.querySelector('.pr-sw-tag');
+    if (tag) tag.textContent = 'Переключаем…';
+    swGrid.querySelectorAll('[data-switch-game]').forEach(function (el) { el.disabled = true; });
+    req(apiBase + '/switch-game', { playerId: playerId, targetGameId: targetId })
+      .then(function (res) {
+        if (res && res.url) migrateToRoom(res);
+      })
+      .catch(function (err) {
+        switchingGame = false;
+        SFX.buzz();
+        toast(err && err.message ? err.message : 'Не удалось переключить игру');
+        renderSwitchGrid();
+      });
+  });
+
+  if (window.location.search && window.location.search.indexOf('lobby=1') !== -1) {
+    if (window.history && history.replaceState) {
+      try { history.replaceState(null, '', window.location.pathname); } catch (e) {}
+    }
+    if (swBtn) swBtn.classList.add('pulse');
+    setTimeout(function () {
+      toast('Общее лобби готово — делись кодом ' + shortCode + ' или выбери игру сверху');
+    }, 320);
+  }
 
   var chatBtn = document.getElementById('prChatBtn');
   if (chatBtn) chatBtn.addEventListener('click', function () { SFX.click(); toggleDrawer(isDockedChat()); });
@@ -1131,6 +1610,14 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
   // Escape closes overlays cleanly
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (swModal && swModal.classList.contains('open')) {
+      closeSwitchModal();
+      return;
+    }
+    if (invitePop && invitePop.classList.contains('open')) {
+      closeInvitePop();
+      return;
+    }
     if (pModal && pModal.classList.contains('open')) {
       pModal.classList.remove('open');
       return;
@@ -1170,6 +1657,12 @@ export const PARTY_SHELL_SCRIPT = String.raw`(function () {
     var es = new EventSource(apiBase + '/events?playerId=' + encodeURIComponent(playerId));
     es.addEventListener('init', function (e) { try { applySnapshot(JSON.parse(e.data)); } catch (err) {} });
     es.addEventListener('state', function (e) { try { applySnapshot(JSON.parse(e.data)); } catch (err) {} });
+    es.addEventListener('room_switched', function (e) {
+      try {
+        var target = JSON.parse(e.data);
+        migrateToRoom(target);
+      } catch (err) {}
+    });
     es.addEventListener('reaction', function (e) {
       try {
         var r = JSON.parse(e.data);
@@ -1212,10 +1705,25 @@ export function renderPartyRoomPage(options: {
     ? `${options.publicBaseUrl.replace(/\/$/, '')}/games/${options.gameId}/room/${options.roomId}`
     : '';
 
+  const shortCode = options.roomId.includes('-')
+    ? options.roomId.split('-').slice(1).join('-')
+    : options.roomId;
+  const switchGames = [...PARTY_GAMES_BY_ID.values()].map((g) => ({
+    id: g.id,
+    title: g.title,
+    subtitle: g.subtitle,
+    badge: g.badge,
+    accent: g.accent,
+    players: g.players,
+    duration: g.duration,
+  }));
+
   const bootPayload = JSON.stringify({
     gameId: options.gameId,
     roomId: options.roomId,
+    shortCode,
     meta,
+    switchGames,
     avatars: PARTY_AVATARS,
     colors: PARTY_COLORS,
     reactions: PARTY_REACTIONS,
@@ -1241,6 +1749,15 @@ export function renderPartyRoomPage(options: {
   const icoVolume = shellSvg('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>', 15);
   const icoUser = shellSvg('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>', 14);
   const icoNote = shellSvg('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 14);
+  const icoChevronDown = shellSvg('<polyline points="6 9 12 15 18 9"/>', 13);
+  const icoCopy = shellSvg('<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', 13);
+  const icoSearch = shellSvg('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 14);
+  const icoClose = shellSvg('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', 14);
+  const icoSwitch = shellSvg('<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>', 15);
+  const codeHintText =
+    shortCode.length === 4
+      ? 'Друг может ввести эти 4 символа на <code>/games</code> или перейти по ссылке'
+      : 'Друг может ввести этот код на <code>/games</code> или перейти по ссылке';
 
   const drawerHeading =
     options.gameId === 'draw' ? `${icoNote}<span>Блокнот угадывания</span>` : `${icoUsers}<span>Игроки и чат</span>`;
@@ -1272,8 +1789,22 @@ ${ogUrl ? `<meta property="og:url" content="${escape(ogUrl)}">` : ''}
 <header class="pr-top">
   <div class="pr-top-l">
     <a class="pr-chip pr-back-pill" href="/games">${icoArrowLeft}<span class="pr-chip-lbl">Игры</span></a>
-    <span class="pr-title-pill"><span class="pr-title-dot" aria-hidden="true"></span><span>${escape(meta.title)}</span></span>
-    <button type="button" class="pr-code-pill" id="prCodeBtn" title="Нажми, чтобы скопировать ссылку-приглашение"><span>#${escape(options.roomId)}</span>${icoLink}</button>
+    <button type="button" class="pr-title-pill pr-switch-btn" id="prSwitchGameBtn" title="Сменить игру для всей комнаты (Хост)" aria-haspopup="dialog" aria-expanded="false"><span class="pr-title-dot" aria-hidden="true"></span><span class="pr-title-name">${escape(meta.title)}</span><span class="pr-switch-chev" id="prSwitchChev" aria-hidden="true">${icoChevronDown}</span></button>
+    <div class="pr-invite-wrap">
+      <button type="button" class="pr-code-pill" id="prCodeBtn" title="Код комнаты и ссылка-приглашение" aria-haspopup="true" aria-expanded="false"><span>#${escape(options.roomId)}</span>${icoLink}</button>
+      <div class="pr-invite-pop" id="prInvitePop" role="dialog" aria-label="Пригласить в комнату">
+        <div class="pr-inv-code-box">
+          <span class="pr-inv-lbl">Код комнаты</span>
+          <div class="pr-inv-short" id="prInvShort">${escape(shortCode)}</div>
+          <div class="pr-inv-full">Полный код: <code>${escape(options.roomId)}</code></div>
+          <p class="pr-inv-hint">${codeHintText}</p>
+        </div>
+        <div class="pr-inv-btns">
+          <button type="button" class="p-btn p-btn-primary p-btn-sm pr-inv-btn" id="prInvCopyLink">${icoLink}<span>Копировать ссылку</span></button>
+          <button type="button" class="p-btn p-btn-ghost p-btn-sm pr-inv-btn" id="prInvCopyCode">${icoCopy}<span>Копировать код</span></button>
+        </div>
+      </div>
+    </div>
   </div>
   <div class="pr-top-r">
     <button type="button" class="pr-chip pr-chat-pill pr-crew-pill" id="prChatBtn" title="Открыть игроков и чат комнаты">${icoUsers}<span class="pr-chip-lbl">Игроки</span><span class="pr-crew-sep" aria-hidden="true">·</span><span class="pr-crew-num" id="prPlayerCount">0</span><span class="pr-pill-div" aria-hidden="true"></span>${icoChat}<span class="pr-chip-lbl">Чат</span><span class="pr-unread-dot" id="prUnreadDot" aria-hidden="true"></span></button>
@@ -1337,6 +1868,27 @@ ${ogUrl ? `<meta property="og:url" content="${escape(ogUrl)}">` : ''}
       <div class="drw-tools">${colPicker}</div>
     </div>
     <button type="button" class="p-btn p-btn-primary" id="prProfileSave">Сохранить</button>
+  </div>
+</div>
+
+<div class="pr-modal-bg" id="prSwitchModal" role="dialog" aria-modal="true" aria-labelledby="prSwitchTitle">
+  <div class="pr-modal pr-switch-modal">
+    <div class="pr-switch-head">
+      <div class="pr-switch-head-l">
+        <span class="pr-switch-ico" aria-hidden="true">${icoSwitch}</span>
+        <div>
+          <h3 class="p-h2" id="prSwitchTitle">Сменить игру для всей комнаты</h3>
+          <p class="pr-switch-sub">Все игроки автоматически перейдут в новую игру с сохранением кода ${escape(shortCode)}</p>
+        </div>
+      </div>
+      <button type="button" class="p-btn p-btn-ghost p-btn-sm" id="prSwitchClose" aria-label="Закрыть">${icoClose}</button>
+    </div>
+    <div class="pr-switch-role-note" id="prSwitchRoleNote"></div>
+    <div class="pr-switch-search-wrap">
+      <span class="pr-switch-search-ico" aria-hidden="true">${icoSearch}</span>
+      <input class="p-input pr-switch-search" id="prSwitchSearch" type="search" placeholder="Найти игру (мафия, бункер, karaoke, uno)…" autocomplete="off" aria-label="Поиск игры">
+    </div>
+    <div class="pr-switch-grid" id="prSwitchGrid"></div>
   </div>
 </div>
 
