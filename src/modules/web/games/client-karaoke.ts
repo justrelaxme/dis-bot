@@ -279,9 +279,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '.kar-stage-src-pill{font-family:var(--mono);font-size:10px;color:var(--kar-brass,#f0c674);opacity:0.86;flex-shrink:0}' +
     '.kar-stage-acts{display:flex;align-items:center;gap:8px;flex-shrink:0}' +
     '.kar-stage-tc{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--kar-brass,#f0c674);letter-spacing:0.04em;margin-right:4px}' +
-    '.kar-progress-track{position:relative;width:100%;height:3px;background:rgba(255,244,228,0.09);overflow:hidden}' +
+    '.kar-progress-track{position:relative;width:100%;height:5px;background:rgba(255,244,228,0.09);overflow:hidden;cursor:pointer;transition:height 0.14s ease}' +
+    '.kar-progress-track:hover{height:8px}' +
     '.kar-progress-fill{height:100%;width:0%;background:linear-gradient(90deg,#e11d48 0%,#f0c674 100%);' +
-      'box-shadow:0 0 12px rgba(240,198,116,0.55);transition:width 0.1s linear}' +
+      'box-shadow:0 0 12px rgba(240,198,116,0.55);transition:width 0.1s linear;pointer-events:none}' +
+    '.kar-pause-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;' +
+      'width:100%;max-width:min(720px,96%);margin:0 auto;padding:8px 14px;border-radius:9px;' +
+      'background:rgba(20,16,26,0.90);border:1px solid rgba(240,198,116,0.44);' +
+      'box-shadow:0 10px 26px rgba(0,0,0,0.48),inset 0 1px 0 rgba(240,198,116,0.16);backdrop-filter:blur(8px)}' +
+    '.kar-pause-info{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);' +
+      'font-size:11.5px;font-weight:700;letter-spacing:0.04em;color:var(--kar-brass,#f0c674)}' +
 
     /* Frameless Corner Video PiP (Rutube / YouTube) */
     '.kar-pip-frame{position:absolute;right:16px;top:64px;width:min(204px,30vw);z-index:7;display:flex;flex-direction:column;gap:5px;isolation:isolate;transform:translateZ(0)}' +
@@ -460,6 +467,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     mic: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
     micOff: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
     play: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+    pause: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
     stop: '<svg class="kar-svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
     vinyl: '<svg class="kar-svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6" opacity="0.45"/><circle cx="12" cy="12" r="2.2"/></svg>',
     search: '<svg class="kar-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
@@ -546,6 +554,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   var lastPhase = '';
   var mountedPhaseKey = '';
   var serverClockOffsetMs = 0;
+  var clockCalibBusy = false;
+  var clockCalibStarted = false;
+  var clockCalibTimer = null;
 
   // Lobby local UI state
   var lobbyTab = 'search'; // 'search' | 'upload' | 'youtube'
@@ -621,6 +632,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     lastNote: '—',
     beatEnergy: 0,
     localPaused: false,
+    appliedSyncRev: -1,
+    globalPaused: false,
+    pausedAtSec: 0,
+    suppressSyncUntilMs: 0,
+    lastIframeResyncMs: 0,
+    audioWaitTimer: null,
+    ytBufTimer: null,
   };
 
   // ── 4. Real-Time WebAudio DSP Engine (3-Mode Vocal Remover + Hall Reverb + Pitch/Energy) ──
@@ -645,9 +663,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var Ctx = window.AudioContext || window.webkitAudioContext;
       if (Ctx) {
         try {
-          dsp.ctx = new Ctx({ latencyHint: 'interactive' });
-        } catch (e) {
-          dsp.ctx = new Ctx();
+          dsp.ctx = new Ctx({ latencyHint: 0 });
+        } catch (e0) {
+          try {
+            dsp.ctx = new Ctx({ latencyHint: 'interactive' });
+          } catch (e1) {
+            dsp.ctx = new Ctx();
+          }
         }
       }
     }
@@ -655,6 +677,28 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       dsp.ctx.resume().catch(function () {});
     }
     return dsp.ctx;
+  }
+
+  function isSingingAudioTrackActive() {
+    if (previewingTrackId) return false;
+    var s = API.getSnap();
+    if (!s || !s.game || s.game.phase !== 'singing') return false;
+    var tr = s.game.track ? normTrack(s.game.track) : null;
+    if (!tr) return false;
+    return tr.audioSource !== 'rutube' && tr.audioSource !== 'youtube';
+  }
+
+  function clearAudioBufferingAndMaybeResume() {
+    if (stageState.audioWaitTimer) {
+      clearTimeout(stageState.audioWaitTimer);
+      stageState.audioWaitTimer = null;
+    }
+    if (!isSingingAudioTrackActive()) return;
+    var s = API.getSnap();
+    var cNg = s && s.game ? normGame(s.game) : null;
+    if (cNg && cNg.phase === 'singing' && cNg.isPaused && cNg.pausedReason === 'buffering' && cNg.pausedById === API.me().playerId) {
+      API.act('resume_track', { onlyIfMyReason: 'buffering' });
+    }
   }
 
   function ensurePersistentAudioEl() {
@@ -671,12 +715,59 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     el.preload = 'auto';
     el.style.display = 'none';
     el.addEventListener('ended', function () {
+      if (stageState.audioWaitTimer) {
+        clearTimeout(stageState.audioWaitTimer);
+        stageState.audioWaitTimer = null;
+      }
       if (previewingTrackId) {
         previewingTrackId = '';
         updateSearchResultsDom();
         syncVinylSpinDom();
       }
     });
+    el.addEventListener('pause', function () {
+      if (Date.now() < stageState.suppressSyncUntilMs) return;
+      if (!isSingingAudioTrackActive() || !stageState.audioStarted || el.ended) return;
+      var s = API.getSnap();
+      var cNg = s && s.game ? normGame(s.game) : null;
+      if (cNg && cNg.phase === 'singing' && !cNg.isPaused) {
+        API.act('pause_track', {
+          positionSec: Number((el.currentTime || stageState.currentT || 0).toFixed(2)),
+          reason: 'user',
+        });
+      }
+    });
+    el.addEventListener('play', function () {
+      if (Date.now() < stageState.suppressSyncUntilMs) return;
+      if (!isSingingAudioTrackActive() || !stageState.audioStarted) return;
+      var s = API.getSnap();
+      var cNg = s && s.game ? normGame(s.game) : null;
+      if (cNg && cNg.phase === 'singing' && cNg.isPaused) {
+        API.act('resume_track', {
+          positionSec: Number((el.currentTime || stageState.currentT || 0).toFixed(2)),
+        });
+      }
+    });
+    el.addEventListener('waiting', function () {
+      if (!isSingingAudioTrackActive() || !stageState.audioStarted) return;
+      if (stageState.audioWaitTimer) clearTimeout(stageState.audioWaitTimer);
+      stageState.audioWaitTimer = setTimeout(function () {
+        stageState.audioWaitTimer = null;
+        if (!isSingingAudioTrackActive() || !stageState.audioStarted) return;
+        if (!dsp.audioEl || dsp.audioEl.ended || dsp.audioEl.readyState >= 3) return;
+        var s = API.getSnap();
+        var cNg = s && s.game ? normGame(s.game) : null;
+        if (cNg && cNg.phase === 'singing' && !cNg.isPaused) {
+          API.act('pause_track', {
+            positionSec: Number((dsp.audioEl.currentTime || stageState.currentT || 0).toFixed(2)),
+            reason: 'buffering',
+          });
+        }
+      }, 1100);
+    });
+    el.addEventListener('playing', clearAudioBufferingAndMaybeResume);
+    el.addEventListener('canplay', clearAudioBufferingAndMaybeResume);
+    el.addEventListener('canplaythrough', clearAudioBufferingAndMaybeResume);
     el.addEventListener('error', function () {
       var cur = el.getAttribute('src') || '';
       if (cur.indexOf('/api/games/karaoke/proxy-audio?url=') === 0) {
@@ -919,13 +1010,22 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (msg.type === 'player:ready') {
       stageState.rtReady = true;
       applyRutubeVolume();
-      if (stageState.rtPendingSeekSec > 0.5) {
-        var seekSec = stageState.rtPendingSeekSec;
+      if (stageState.globalPaused) {
+        stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
+        var pSec = Math.max(0, stageState.pausedAtSec || 0);
         stageState.rtPendingSeekSec = 0;
-        sendRutubeCmd('player:setCurrentTime', { time: seekSec });
-      }
-      if (stageState.audioStarted) {
-        sendRutubeCmd('player:play', {});
+        if (pSec > 0.2) sendRutubeCmd('player:setCurrentTime', { time: pSec });
+        sendRutubeCmd('player:pause', {});
+      } else {
+        if (stageState.rtPendingSeekSec > 0.5) {
+          var seekSec = stageState.rtPendingSeekSec;
+          stageState.rtPendingSeekSec = 0;
+          sendRutubeCmd('player:setCurrentTime', { time: seekSec });
+        }
+        if (stageState.audioStarted) {
+          stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
+          sendRutubeCmd('player:play', {});
+        }
       }
       updatePipHintDom();
       return;
@@ -936,7 +1036,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       if (isFinite(tVal) && tVal >= 0) {
         stageState.rtLastTime = tVal;
         stageState.rtLastPerf = performance.now();
-        stageState.rtPlaying = true;
+        if (!stageState.globalPaused) {
+          stageState.rtPlaying = true;
+        }
         stageState.rtAdPlaying = false;
         updatePipHintDom();
       }
@@ -953,10 +1055,27 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
     if (msg.type === 'player:changeState') {
       var st = String(data.state || '').toLowerCase();
+      var wasRtPlaying = stageState.rtPlaying;
       stageState.rtPlaying = (st === 'playing');
       if (stageState.rtPlaying) {
         stageState.rtLastPerf = performance.now();
         stageState.rtAdPlaying = false;
+      }
+      if (Date.now() >= stageState.suppressSyncUntilMs && stageState.audioStarted && !stageState.rtAdPlaying) {
+        var rtSnap = API.getSnap();
+        var rtNg = rtSnap && rtSnap.game ? normGame(rtSnap.game) : null;
+        if (rtNg && rtNg.phase === 'singing' && rtNg.track && rtNg.track.audioSource === 'rutube') {
+          if (st === 'paused' && wasRtPlaying && !rtNg.isPaused) {
+            API.act('pause_track', {
+              positionSec: Number((stageState.rtLastTime || stageState.currentT || 0).toFixed(2)),
+              reason: 'user',
+            });
+          } else if (st === 'playing' && rtNg.isPaused) {
+            API.act('resume_track', {
+              positionSec: Number((stageState.rtLastTime || stageState.currentT || 0).toFixed(2)),
+            });
+          }
+        }
       }
       updatePipHintDom();
       return;
@@ -966,6 +1085,14 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       stageState.rtAdPlaying = true;
       stageState.rtPlaying = false;
       updatePipHintDom();
+      var adSnap = API.getSnap();
+      var adNg = adSnap && adSnap.game ? normGame(adSnap.game) : null;
+      if (adNg && adNg.phase === 'singing' && !adNg.isPaused) {
+        API.act('pause_track', {
+          positionSec: Number((stageState.rtLastTime || stageState.currentT || 0).toFixed(2)),
+          reason: 'ad',
+        });
+      }
       return;
     }
 
@@ -973,6 +1100,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       stageState.rtAdPlaying = false;
       stageState.rtLastPerf = performance.now();
       updatePipHintDom();
+      var adEndSnap = API.getSnap();
+      var adEndNg = adEndSnap && adEndSnap.game ? normGame(adEndSnap.game) : null;
+      if (
+        adEndNg &&
+        adEndNg.phase === 'singing' &&
+        adEndNg.isPaused &&
+        adEndNg.pausedReason === 'ad' &&
+        adEndNg.pausedById === API.me().playerId
+      ) {
+        API.act('resume_track', { onlyIfMyReason: 'ad' });
+      }
     }
   });
 
@@ -1096,6 +1234,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     remoteLevels: {},
     relaySending: false,
     relayProc: null,
+    relayWorkletNode: null,
+    relayWorkletUrl: '',
+    relayWorkletLoadedCtx: null,
+    relayStartSeq: 0,
     relaySilentGain: null,
     relayBuf: [],
     relaySeq: 0,
@@ -1106,7 +1248,44 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     relayPlayHeads: {},
     relayLastRxAt: {},
     micEnabledAtMs: 0,
+    serverRttMs: null,
+    statsTimer: null,
   };
+
+  // 3-Sample Min-RTT Server Clock Calibration (eliminates network jitter & measures live relay ping)
+  function calibrateServerClock() {
+    if (clockCalibBusy) return;
+    clockCalibBusy = true;
+    var samples = [];
+    var runSample = function (idx) {
+      if (idx >= 3) {
+        clockCalibBusy = false;
+        if (samples.length) {
+          samples.sort(function (a, b) { return a.rtt - b.rtt; });
+          var best = samples[0];
+          serverClockOffsetMs = best.offset;
+          rtc.serverRttMs = Math.max(1, Math.round(best.rtt));
+          refreshVoiceUiBadges();
+        }
+        return;
+      }
+      var t0 = Date.now();
+      fetch('/api/games/karaoke/ping', { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          var t1 = Date.now();
+          if (data && typeof data.t === 'number' && isFinite(data.t)) {
+            var rtt = Math.max(0, t1 - t0);
+            samples.push({ rtt: rtt, offset: data.t - (t0 + rtt / 2) });
+          }
+          runSample(idx + 1);
+        })
+        .catch(function () {
+          runSample(idx + 1);
+        });
+    };
+    runSample(0);
+  }
 
   // G.711 mu-law 8-bit codec (16 kHz mono = ~16 KB/s) for automatic NAT/firewall voice relay fallback
   function encodeUlawSample(sample) {
@@ -1208,7 +1387,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         var isAudio = (tr.receiver && tr.receiver.track && tr.receiver.track.kind === 'audio') ||
           (tr.sender && tr.sender.track && tr.sender.track.kind === 'audio');
         if (isAudio && tr.sender && tr.sender.replaceTrack && tr.sender.track !== activeTrack) {
-          tr.sender.replaceTrack(activeTrack).catch(function () {});
+          tr.sender.replaceTrack(activeTrack).then(function () {
+            applyLowLatencySenderParams(entry.pc);
+          }).catch(function () {});
           break;
         }
       }
@@ -1317,12 +1498,83 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
-  // ── Automatic HTTPS/SSE Server Voice Relay Fallback (NAT / CG-NAT / No-TURN Proof!) ──
+  // ── Extreme Low-Latency 30ms Binary Voice Relay (AudioWorklet 128-sample + ScriptProcessor(512) Fallback) ──
+  var KAR_ULAW_WORKLET_CODE =
+    'class KarUlawRelayProcessor extends AudioWorkletProcessor{' +
+      'constructor(){super();this.ratio=sampleRate/16000;this.phase=0;this.buf=new Float32Array(480);this.pos=0;this.silentRun=0;}' +
+      'process(inputs){' +
+        'var ch=inputs&&inputs[0]&&inputs[0][0];' +
+        'if(!ch||!ch.length)return true;' +
+        'var len=ch.length;' +
+        'while(this.phase<len){' +
+          'var i0=Math.floor(this.phase);' +
+          'var f=this.phase-i0;' +
+          'var s0=ch[i0]||0;' +
+          'var s1=ch[i0+1<len?i0+1:len-1]||s0;' +
+          'this.buf[this.pos++]=s0+(s1-s0)*f;' +
+          'this.phase+=this.ratio;' +
+          'if(this.pos>=480){' +
+            'var sumSq=0;var out=new Uint8Array(480);' +
+            'for(var i=0;i<480;i++){' +
+              'var v=this.buf[i];sumSq+=v*v;' +
+              'var s=v<-1?-1:(v>1?1:v);' +
+              'var pcm=Math.round(s*32767);var sign=0;' +
+              'if(pcm<0){sign=128;pcm=-pcm;}' +
+              'if(pcm>32635)pcm=32635;' +
+              'pcm+=132;var exp=7;' +
+              'for(var mask=16384;(pcm&mask)===0&&exp>0;mask>>=1){exp--;}' +
+              'var mant=(pcm>>(exp+3))&15;' +
+              'out[i]=(~(sign|(exp<<4)|mant))&255;' +
+            '}' +
+            'this.pos=0;' +
+            'var rms=Math.sqrt(sumSq/480);' +
+            'if(rms<0.004){this.silentRun+=1;if(this.silentRun<=3){this.port.postMessage(out.buffer,[out.buffer]);}}' +
+            'else{this.silentRun=0;this.port.postMessage(out.buffer,[out.buffer]);}' +
+          '}' +
+        '}' +
+        'this.phase-=len;' +
+        'return true;' +
+      '}' +
+    '}' +
+    'registerProcessor("kar-ulaw-relay",KarUlawRelayProcessor);';
+
+  function sendBinaryVoiceChunk(bytes, targetSr) {
+    if (!rtc.relaySending || !rtc.micEnabled || rtc.micMuted || !rtc.sseReady) return;
+    if (rtc.autoGateOn && !rtc.autoGateOpen) return;
+    if (!bytes || !bytes.length) return;
+    if (rtc.relayInFlight >= 2) return;
+    var roomId = API.boot && API.boot.roomId;
+    var meId = API.me().playerId;
+    if (!roomId || !meId) return;
+    rtc.relaySeq += 1;
+    rtc.relayInFlight += 1;
+    var releaseSlot = function () {
+      rtc.relayInFlight = Math.max(0, rtc.relayInFlight - 1);
+    };
+    fetch(
+      '/api/games/karaoke/rooms/' + encodeURIComponent(roomId) + '/rtc-audio-bin?fromPeerId=' +
+        encodeURIComponent(meId) + '&seq=' + rtc.relaySeq + '&sr=' + targetSr,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: bytes,
+      }
+    ).then(releaseSlot, releaseSlot);
+  }
+
   function stopVoiceRelaySender() {
+    rtc.relayStartSeq += 1;
     rtc.relaySending = false;
     rtc.relayBuf = [];
     rtc.relayInFlight = 0;
     rtc.relaySilentRun = 0;
+    if (rtc.relayWorkletNode) {
+      try {
+        if (rtc.relayWorkletNode.port) rtc.relayWorkletNode.port.onmessage = null;
+        rtc.relayWorkletNode.disconnect();
+      } catch (e) {}
+      rtc.relayWorkletNode = null;
+    }
     if (rtc.relayProc) {
       try { rtc.relayProc.onaudioprocess = null; rtc.relayProc.disconnect(); } catch (e) {}
       rtc.relayProc = null;
@@ -1333,20 +1585,20 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
-  function startVoiceRelaySender() {
-    if (rtc.relaySending || !rtc.micEnabled || !rtc.micGateGain) return;
-    var ctx = getAudioCtx();
-    if (!ctx || typeof ctx.createScriptProcessor !== 'function') return;
-    if (ctx.state === 'suspended') ctx.resume().catch(function () {});
-
+  function startVoiceRelayScriptFallback(ctx, startSeq) {
+    if (!rtc.relaySending || startSeq !== rtc.relayStartSeq || !rtc.micEnabled || !rtc.micGateGain) return;
+    if (!ctx || typeof ctx.createScriptProcessor !== 'function') {
+      stopVoiceRelaySender();
+      return;
+    }
     var TARGET_SR = 16000;
-    var CHUNK_SAMPLES = 960; // 60 ms @ 16 kHz = 960 B raw (~1.28 KB base64)
+    var CHUNK_SAMPLES = 480; // 30 ms @ 16 kHz = 480 B raw binary
     var srcRate = ctx.sampleRate || 48000;
     var ratio = srcRate / TARGET_SR;
     var phase = 0;
 
     try {
-      var proc = ctx.createScriptProcessor(1024, 1, 1);
+      var proc = ctx.createScriptProcessor(512, 1, 1);
       var silent = ctx.createGain();
       silent.gain.value = 0.0;
       rtc.micGateGain.connect(proc);
@@ -1354,9 +1606,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       silent.connect(ctx.destination);
       rtc.relayProc = proc;
       rtc.relaySilentGain = silent;
-      rtc.relaySending = true;
       rtc.relayBuf = [];
-      rtc.relayInFlight = 0;
       rtc.relaySilentRun = 0;
 
       proc.onaudioprocess = function (ev) {
@@ -1378,11 +1628,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           rtc.relayBuf.splice(0, rtc.relayBuf.length - CHUNK_SAMPLES);
         }
 
-        if (rtc.relayBuf.length >= CHUNK_SAMPLES) {
+        while (rtc.relayBuf.length >= CHUNK_SAMPLES) {
           var frame = rtc.relayBuf.splice(0, CHUNK_SAMPLES);
-          if (rtc.relayInFlight >= 2) {
-            return;
-          }
+          if (rtc.relayInFlight >= 2) break;
           var sumSq = 0;
           var encoded = new Uint8Array(CHUNK_SAMPLES);
           for (var i = 0; i < CHUNK_SAMPLES; i++) {
@@ -1393,34 +1641,90 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var rms = Math.sqrt(sumSq / CHUNK_SAMPLES);
           if (rms < 0.004) {
             rtc.relaySilentRun += 1;
-            if (rtc.relaySilentRun > 4) return;
+            if (rtc.relaySilentRun > 3) continue;
           } else {
             rtc.relaySilentRun = 0;
           }
-          var roomId = API.boot && API.boot.roomId;
-          var meId = API.me().playerId;
-          if (!roomId || !meId) return;
-          rtc.relaySeq += 1;
-          rtc.relayInFlight += 1;
-          var releaseSlot = function () {
-            rtc.relayInFlight = Math.max(0, rtc.relayInFlight - 1);
-          };
-          fetch('/api/games/karaoke/rooms/' + encodeURIComponent(roomId) + '/rtc-audio', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              fromPeerId: meId,
-              seq: rtc.relaySeq,
-              sampleRate: TARGET_SR,
-              encoding: 'ulaw8',
-              data: uint8ToBase64(encoded),
-            }),
-          }).then(releaseSlot, releaseSlot);
+          sendBinaryVoiceChunk(encoded, TARGET_SR);
         }
       };
       refreshVoiceUiBadges();
     } catch (e) {
       stopVoiceRelaySender();
+    }
+  }
+
+  function startVoiceRelaySender() {
+    if (rtc.relaySending || !rtc.micEnabled || !rtc.micGateGain) return;
+    var ctx = getAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+
+    rtc.relayStartSeq += 1;
+    var mySeq = rtc.relayStartSeq;
+    rtc.relaySending = true;
+    rtc.relayBuf = [];
+    rtc.relayInFlight = 0;
+    rtc.relaySilentRun = 0;
+
+    var canWorklet = Boolean(
+      ctx.audioWorklet &&
+      typeof ctx.audioWorklet.addModule === 'function' &&
+      typeof window.AudioWorkletNode === 'function' &&
+      typeof window.Blob === 'function' &&
+      typeof URL !== 'undefined' &&
+      typeof URL.createObjectURL === 'function'
+    );
+
+    if (!canWorklet) {
+      startVoiceRelayScriptFallback(ctx, mySeq);
+      return;
+    }
+
+    var mountWorklet = function () {
+      if (!rtc.relaySending || mySeq !== rtc.relayStartSeq || !rtc.micEnabled || !rtc.micGateGain) return;
+      try {
+        var node = new window.AudioWorkletNode(ctx, 'kar-ulaw-relay', {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [1],
+        });
+        var silent = ctx.createGain();
+        silent.gain.value = 0.0;
+        node.port.onmessage = function (ev) {
+          if (!rtc.relaySending || mySeq !== rtc.relayStartSeq) return;
+          var ab = ev && ev.data;
+          if (ab) sendBinaryVoiceChunk(new Uint8Array(ab), 16000);
+        };
+        rtc.micGateGain.connect(node);
+        node.connect(silent);
+        silent.connect(ctx.destination);
+        rtc.relayWorkletNode = node;
+        rtc.relaySilentGain = silent;
+        refreshVoiceUiBadges();
+      } catch (e) {
+        startVoiceRelayScriptFallback(ctx, mySeq);
+      }
+    };
+
+    if (rtc.relayWorkletLoadedCtx === ctx) {
+      mountWorklet();
+      return;
+    }
+
+    try {
+      if (!rtc.relayWorkletUrl) {
+        var blob = new window.Blob([KAR_ULAW_WORKLET_CODE], { type: 'application/javascript' });
+        rtc.relayWorkletUrl = URL.createObjectURL(blob);
+      }
+      ctx.audioWorklet.addModule(rtc.relayWorkletUrl).then(function () {
+        rtc.relayWorkletLoadedCtx = ctx;
+        mountWorklet();
+      }).catch(function () {
+        startVoiceRelayScriptFallback(ctx, mySeq);
+      });
+    } catch (e) {
+      startVoiceRelayScriptFallback(ctx, mySeq);
     }
   }
 
@@ -1464,7 +1768,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var buf = ctx.createBuffer(1, bytes.length, sr);
       var ch = buf.getChannelData(0);
       var sumSq = 0;
-      var fade = Math.min(24, Math.floor(bytes.length / 8));
+      var fade = Math.min(16, Math.floor(bytes.length / 8));
       for (var i = 0; i < bytes.length; i++) {
         var s = ULAW_DECODE_TABLE[bytes[i]] || 0;
         if (i < fade) s *= (i / fade);
@@ -1489,8 +1793,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
       var now = ctx.currentTime;
       var head = rtc.relayPlayHeads[fromId] || 0;
-      if (head < now + 0.006 || head > now + 0.16) {
-        head = now + 0.015;
+      if (head < now + 0.004 || head > now + 0.11) {
+        head = now + 0.010;
       }
       src.start(head);
       rtc.relayPlayHeads[fromId] = head + buf.duration;
@@ -1719,11 +2023,19 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       if (existingTr) {
         try { existingTr.direction = 'sendrecv'; } catch (e) {}
         if (existingTr.sender && existingTr.sender.replaceTrack && existingTr.sender.track !== activeTrack) {
-          existingTr.sender.replaceTrack(activeTrack).catch(function () {});
+          existingTr.sender.replaceTrack(activeTrack).then(function () {
+            applyLowLatencySenderParams(pc);
+          }).catch(function () {});
+        } else {
+          applyLowLatencySenderParams(pc);
         }
         return true;
       }
-      try { pc.addTrack(activeTrack, activeStream); return true; } catch (e) {}
+      try {
+        pc.addTrack(activeTrack, activeStream);
+        applyLowLatencySenderParams(pc);
+        return true;
+      } catch (e) {}
     } else if (existingTr) {
       if (existingTr.sender && existingTr.sender.track && existingTr.sender.replaceTrack) {
         existingTr.sender.replaceTrack(null).catch(function () {});
@@ -1778,8 +2090,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       }
     }
 
-    var targetParams = 'minptime=10;ptime=10;maxptime=20;useinbandfec=1;usedtx=0';
-    var overrideKeys = { minptime: 1, ptime: 1, maxptime: 1, useinbandfec: 1, usedtx: 1 };
+    var targetParams = 'minptime=10;ptime=10;maxptime=10;stereo=0;sprop-stereo=0;maxaveragebitrate=48000;useinbandfec=1;usedtx=0';
+    var overrideKeys = {
+      minptime: 1,
+      ptime: 1,
+      maxptime: 1,
+      stereo: 1,
+      'sprop-stereo': 1,
+      maxaveragebitrate: 1,
+      useinbandfec: 1,
+      usedtx: 1,
+    };
 
     if (fmtpIdx !== -1) {
       var rawParams = lines[fmtpIdx].slice(fmtpPrefix.length);
@@ -1832,6 +2153,68 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         try { rec.jitterBufferTarget = 0; } catch (e) {}
       }
     }
+  }
+
+  function applyLowLatencySenderParams(pc) {
+    if (!pc || typeof pc.getSenders !== 'function') return;
+    var senders = pc.getSenders();
+    for (var i = 0; i < senders.length; i++) {
+      var sender = senders[i];
+      if (!sender || typeof sender.getParameters !== 'function' || typeof sender.setParameters !== 'function') continue;
+      if (sender.track && sender.track.kind && sender.track.kind !== 'audio') continue;
+      try {
+        var params = sender.getParameters();
+        if (!params) continue;
+        if (!params.encodings || !params.encodings.length) {
+          params.encodings = [{}];
+        }
+        for (var j = 0; j < params.encodings.length; j++) {
+          params.encodings[j].priority = 'high';
+          params.encodings[j].networkPriority = 'high';
+          params.encodings[j].maxBitrate = 48000;
+        }
+        sender.setParameters(params).catch(function () {});
+      } catch (e) {}
+    }
+  }
+
+  function pollRtcLowLatencyStats() {
+    var pids = Object.keys(rtc.peers);
+    if (!pids.length) return;
+    pids.forEach(function (pid) {
+      var entry = rtc.peers[pid];
+      if (!entry || !entry.pc) return;
+      applyLowLatencyReceiverHints(entry.pc);
+      if (entry.p2pConnected && typeof entry.pc.getStats === 'function') {
+        entry.pc.getStats().then(function (stats) {
+          if (!stats || rtc.peers[pid] !== entry) return;
+          var foundRtt = null;
+          stats.forEach(function (report) {
+            if (
+              report &&
+              report.type === 'candidate-pair' &&
+              report.state === 'succeeded' &&
+              typeof report.currentRoundTripTime === 'number' &&
+              isFinite(report.currentRoundTripTime)
+            ) {
+              var ms = Math.max(1, Math.round(report.currentRoundTripTime * 1000));
+              if (report.nominated || foundRtt === null || ms < foundRtt) {
+                foundRtt = ms;
+              }
+            }
+          });
+          if (foundRtt !== null && entry.rttMs !== foundRtt) {
+            entry.rttMs = foundRtt;
+            refreshVoiceUiBadges();
+          }
+        }).catch(function () {});
+      }
+    });
+  }
+
+  function ensureRtcStatsMaintenance() {
+    if (rtc.statsTimer) return;
+    rtc.statsTimer = setInterval(pollRtcLowLatencyStats, 2500);
   }
 
   function scheduleNegotiatePeer(peerId, iceRestart) {
@@ -1983,13 +2366,18 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       p2pConnected: false,
       p2pFailed: false,
       hasRemoteTrack: false,
+      rttMs: null,
     };
     rtc.peers[peerId] = entry;
+    ensureRtcStatsMaintenance();
 
     var activeTrack = rtc.micEnabled ? getActiveOutgoingTrack() : null;
     var activeStream = rtc.micEnabled ? getActiveOutgoingStream() : null;
     if (activeTrack && activeStream) {
-      try { pc.addTrack(activeTrack, activeStream); } catch (e) {}
+      try {
+        pc.addTrack(activeTrack, activeStream);
+        applyLowLatencySenderParams(pc);
+      } catch (e) {}
     } else if (!isIncomingOffer && typeof pc.addTransceiver === 'function') {
       // Only add recvonly transceiver when initiating an offer; incoming offer creates the matching m-line automatically
       try { pc.addTransceiver('audio', { direction: 'recvonly' }); } catch (e) {}
@@ -2027,6 +2415,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         entry.iceRetryCount = 0;
         if (entry.discTimer) { clearTimeout(entry.discTimer); entry.discTimer = null; }
         applyLowLatencyReceiverHints(pc);
+        applyLowLatencySenderParams(pc);
+        setTimeout(pollRtcLowLatencyStats, 400);
         evaluateVoiceRelayNeed();
         refreshVoiceUiBadges();
         return;
@@ -2389,18 +2779,30 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var otherIds = Object.keys(rtc.voicePeers).filter(function (pid) { return pid && pid !== meId; });
     if (!otherIds.length) return 'Один в комнате';
     var p2pCount = 0;
+    var maxP2pRtt = null;
     for (var i = 0; i < otherIds.length; i++) {
       var p = rtc.peers[otherIds[i]];
-      if (p && p.p2pConnected) p2pCount += 1;
+      if (p && p.p2pConnected) {
+        p2pCount += 1;
+        if (typeof p.rttMs === 'number' && isFinite(p.rttMs)) {
+          if (maxP2pRtt === null || p.rttMs > maxP2pRtt) maxP2pRtt = p.rttMs;
+        }
+      }
     }
     var nowMs = Date.now();
     var relayRxActive = false;
     Object.keys(rtc.relayLastRxAt).forEach(function (pid) {
       if (nowMs - rtc.relayLastRxAt[pid] < 4000) relayRxActive = true;
     });
-    if (p2pCount === otherIds.length) return 'P2P · ' + otherIds.length + ' в голосе';
-    if (rtc.relaySending || relayRxActive) return 'Релей · ' + otherIds.length + ' в голосе';
-    if (p2pCount > 0) return 'P2P ' + p2pCount + '/' + otherIds.length;
+    if (p2pCount === otherIds.length) {
+      return maxP2pRtt !== null ? ('P2P · ' + maxP2pRtt + ' мс') : ('P2P · ' + otherIds.length + ' в голосе');
+    }
+    if (rtc.relaySending || relayRxActive) {
+      return rtc.serverRttMs !== null ? ('Релей · ' + rtc.serverRttMs + ' мс') : ('Релей · ' + otherIds.length + ' в голосе');
+    }
+    if (p2pCount > 0) {
+      return maxP2pRtt !== null ? ('P2P ' + p2pCount + '/' + otherIds.length + ' · ' + maxP2pRtt + ' мс') : ('P2P ' + p2pCount + '/' + otherIds.length);
+    }
     return 'Подключение · ' + otherIds.length;
   }
 
@@ -2445,6 +2847,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   window.addEventListener('beforeunload', function () {
     stopVoiceRelaySender();
+    if (clockCalibTimer) { clearInterval(clockCalibTimer); clockCalibTimer = null; }
+    if (rtc.statsTimer) { clearInterval(rtc.statsTimer); rtc.statsTimer = null; }
+    if (rtc.relayWorkletUrl) {
+      try { URL.revokeObjectURL(rtc.relayWorkletUrl); } catch (e) {}
+      rtc.relayWorkletUrl = '';
+    }
     Object.keys(rtc.peers).forEach(closePeer);
     if (rtc.sse) { try { rtc.sse.close(); } catch (e) {} }
     if (rtc.rawStream) {
@@ -2662,6 +3070,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       playStartedAtMs: (g && (g.startedAtMs || g.playStartedAtMs || g.phaseStartedAtMs)) || null,
       playbackSeq: Number((g && (g.performanceSeq != null ? g.performanceSeq : (g.playbackSeq != null ? g.playbackSeq : g.roundNumber))) || 1),
       phaseEndsAtMs: (g && g.phaseEndsAtMs) || null,
+      isPaused: Boolean(g && g.isPaused),
+      pausedAtTrackSec: Number((g && g.pausedAtTrackSec) || 0),
+      pausedById: (g && g.pausedById) || null,
+      pausedByName: (g && g.pausedByName) || null,
+      pausedReason: (g && g.pausedReason) || null,
+      syncRev: Number((g && g.syncRev) || 0),
       liveEnergy: (g && g.liveEnergy) || {},
       myVote: (g && g.myVote) || null,
       votedPlayerIds: (g && g.votedPlayerIds) || [],
@@ -3956,9 +4370,23 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       cancelAnimationFrame(stageState.rafId);
       stageState.rafId = 0;
     }
+    if (stageState.audioWaitTimer) {
+      clearTimeout(stageState.audioWaitTimer);
+      stageState.audioWaitTimer = null;
+    }
+    if (stageState.ytBufTimer) {
+      clearTimeout(stageState.ytBufTimer);
+      stageState.ytBufTimer = null;
+    }
     stageState.playing = false;
     stageState.localPaused = false;
+    stageState.globalPaused = false;
+    stageState.appliedSyncRev = -1;
     if (stopMedia) {
+      stageState.suppressSyncUntilMs = Date.now() + 900;
+      if (dsp.audioEl) {
+        try { dsp.audioEl.playbackRate = 1.0; } catch (e) {}
+      }
       stopTrackAudio();
       if (stageState.ytPlayer) {
         try { stageState.ytPlayer.stopVideo(); stageState.ytPlayer.destroy(); } catch (e) {}
@@ -3980,6 +4408,157 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       stageState.rtLastPerf = 0;
       stageState.rtAdPlaying = false;
       stageState.rtPendingSeekSec = 0;
+    }
+  }
+
+  function currentPlaybackSec() {
+    if (stageState.globalPaused) return Math.max(0, Number(stageState.pausedAtSec || stageState.currentT || 0));
+    var snap = API.getSnap();
+    var tr = snap && snap.game && snap.game.track ? normTrack(snap.game.track) : null;
+    if (tr && tr.audioSource === 'rutube') {
+      if (stageState.rtPlaying && stageState.rtLastPerf > 0) {
+        return Math.max(0, stageState.rtLastTime + Math.min(0.45, (performance.now() - stageState.rtLastPerf) / 1000));
+      }
+      return Math.max(0, stageState.rtLastTime || stageState.currentT || 0);
+    }
+    if (tr && tr.audioSource === 'youtube' && stageState.ytPlayer && stageState.ytReady && typeof stageState.ytPlayer.getCurrentTime === 'function') {
+      try {
+        var yT = stageState.ytPlayer.getCurrentTime();
+        if (isFinite(yT) && yT >= 0) return yT;
+      } catch (e) {}
+    }
+    if (tr && tr.audioUrl && dsp.audioEl && dsp.currentSrc && !stageState.autoplayBlocked) {
+      return Math.max(0, dsp.audioEl.currentTime || stageState.currentT || 0);
+    }
+    return Math.max(0, stageState.currentT || 0);
+  }
+
+  function toggleGlobalPause() {
+    var cur = API.getSnap();
+    if (!cur || !cur.game || cur.game.phase !== 'singing') return;
+    var curNg = normGame(cur.game);
+    if (curNg.isPaused) {
+      API.act('resume_track', {});
+    } else {
+      API.act('pause_track', {
+        positionSec: Number(currentPlaybackSec().toFixed(2)),
+        reason: 'user',
+      });
+    }
+  }
+
+  function updatePauseUiDom(ng) {
+    var pauseBtn = document.getElementById('karPauseBtn');
+    if (pauseBtn) {
+      pauseBtn.classList.toggle('active', Boolean(ng && ng.isPaused));
+      pauseBtn.innerHTML = (ng && ng.isPaused)
+        ? (ICONS.play + '<span>Продолжить</span>')
+        : (ICONS.pause + '<span>Пауза</span>');
+    }
+    var banner = document.getElementById('karPauseBanner');
+    if (banner) {
+      if (ng && ng.isPaused) {
+        var who = ng.pausedByName || 'Игрок';
+        var label = ng.pausedReason === 'ad'
+          ? ('Реклама Rutube · ' + who)
+          : (ng.pausedReason === 'buffering'
+            ? ('Ждём буферизацию · ' + who)
+            : ('На паузе · ' + who));
+        var txtEl = document.getElementById('karPauseText');
+        if (txtEl) txtEl.textContent = label;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+  }
+
+  function applyGlobalPlaybackSync(ng) {
+    if (!ng || ng.phase !== 'singing') return;
+    stageState.appliedSyncRev = ng.syncRev;
+    stageState.globalPaused = Boolean(ng.isPaused);
+    stageState.pausedAtSec = Math.max(0, Number(ng.pausedAtTrackSec || 0));
+    if (ng.playStartedAtMs) stageState.startedAtMs = ng.playStartedAtMs;
+    stageState.suppressSyncUntilMs = Date.now() + 900;
+    updatePauseUiDom(ng);
+
+    var tr = ng.track;
+    if (ng.isPaused) {
+      var frozenSec = stageState.pausedAtSec;
+      stageState.currentT = frozenSec;
+      stageState.rtLastTime = frozenSec;
+      stageState.rtLastPerf = 0;
+      stageState.rtPlaying = false;
+      if (dsp.audioEl && dsp.currentSrc) {
+        try {
+          dsp.audioEl.playbackRate = 1.0;
+          dsp.audioEl.pause();
+          if (isFinite(dsp.audioEl.duration) && frozenSec <= dsp.audioEl.duration) {
+            dsp.audioEl.currentTime = frozenSec;
+          }
+        } catch (e) {}
+      }
+      if (tr && tr.audioSource === 'rutube' && stageState.rtReady) {
+        sendRutubeCmd('player:pause', {});
+      }
+      if (tr && tr.audioSource === 'youtube' && stageState.ytPlayer && stageState.ytReady) {
+        try { stageState.ytPlayer.pauseVideo(); } catch (e) {}
+      }
+      var tcEl = document.getElementById('karStageTc');
+      if (tcEl) tcEl.textContent = fmtSec(frozenSec) + ' / ' + fmtSec(stageState.durationSec);
+      var barFill = document.getElementById('karStageBarFill');
+      if (barFill) {
+        var pct = Math.max(0, Math.min(100, (frozenSec / Math.max(1, stageState.durationSec)) * 100));
+        barFill.style.width = pct.toFixed(2) + '%';
+      }
+      return;
+    }
+
+    var serverNow = Date.now() + serverClockOffsetMs;
+    var targetSec = stageState.startedAtMs ? Math.max(0, (serverNow - stageState.startedAtMs) / 1000) : 0;
+    if (targetSec > stageState.durationSec - 0.5) targetSec = Math.max(0, stageState.durationSec - 0.5);
+    stageState.currentT = targetSec;
+    stageState.playStartPerfMs = performance.now() - targetSec * 1000;
+
+    if (!stageState.audioStarted && stageState.startedAtMs && stageState.startedAtMs - serverNow > 60) {
+      return;
+    }
+    if (!stageState.audioStarted) {
+      launchActualMediaPlayback(ng, targetSec, false);
+      return;
+    }
+
+    if (tr && tr.audioSource === 'rutube') {
+      stageState.rtLastTime = targetSec;
+      stageState.rtLastPerf = performance.now();
+      if (stageState.rtReady) {
+        sendRutubeCmd('player:setCurrentTime', { time: targetSec });
+        sendRutubeCmd('player:play', {});
+      } else {
+        stageState.rtPendingSeekSec = targetSec;
+      }
+    } else if (tr && tr.audioSource === 'youtube') {
+      if (stageState.ytPlayer && stageState.ytReady) {
+        try {
+          stageState.ytPlayer.seekTo(targetSec, true);
+          stageState.ytPlayer.playVideo();
+        } catch (e) {}
+      }
+    } else if (tr && tr.audioUrl && dsp.audioEl && dsp.currentSrc) {
+      try {
+        dsp.audioEl.playbackRate = 1.0;
+        if (isFinite(dsp.audioEl.duration) && targetSec < dsp.audioEl.duration - 0.2) {
+          dsp.audioEl.currentTime = targetSec;
+        }
+        var pr = dsp.audioEl.play();
+        if (pr && typeof pr.catch === 'function') {
+          pr.catch(function () {
+            stageState.autoplayBlocked = true;
+            var ov = document.getElementById('karUnlockOv');
+            if (ov) ov.classList.remove('hidden');
+          });
+        }
+      } catch (e) {}
     }
   }
 
@@ -4109,6 +4688,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var tr = ng.track;
     if (!tr || stageState.audioStarted) return;
     stageState.audioStarted = true;
+    stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
     var seekPos = Math.max(0, elapsedSec || 0);
     if (seekPos > stageState.durationSec - 1) seekPos = 0;
     stageState.playStartPerfMs = performance.now() - seekPos * 1000;
@@ -4151,9 +4731,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         var ytVol = Math.round(computeEffectiveIframeVolume(Boolean(metaYt.youtubeMinusId)) * 100);
         if (stageState.ytPlayer && stageState.ytVideoId === activeYtId && stageState.ytReady) {
           try {
+            stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
             stageState.ytPlayer.seekTo(seekPos, true);
             stageState.ytPlayer.setVolume(ytVol);
-            stageState.ytPlayer.playVideo();
+            if (stageState.globalPaused) stageState.ytPlayer.pauseVideo();
+            else stageState.ytPlayer.playVideo();
           } catch (e) {}
           return;
         }
@@ -4176,10 +4758,63 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
             onReady: function (ev) {
               stageState.ytReady = true;
               try {
+                stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
                 ev.target.setVolume(ytVol);
-                if (seekPos > 0.5) ev.target.seekTo(seekPos, true);
-                ev.target.playVideo();
+                if (stageState.globalPaused) {
+                  if (stageState.pausedAtSec > 0.2) ev.target.seekTo(stageState.pausedAtSec, true);
+                  ev.target.pauseVideo();
+                } else {
+                  if (seekPos > 0.5) ev.target.seekTo(seekPos, true);
+                  ev.target.playVideo();
+                }
               } catch (e) {}
+            },
+            onStateChange: function (ev) {
+              var ytSt = ev && typeof ev.data === 'number' ? ev.data : -99;
+              if (ytSt !== 3 && stageState.ytBufTimer) {
+                clearTimeout(stageState.ytBufTimer);
+                stageState.ytBufTimer = null;
+              }
+              var curSnap = API.getSnap();
+              var curNg = curSnap && curSnap.game ? normGame(curSnap.game) : null;
+              if (!curNg || curNg.phase !== 'singing' || !curNg.track || curNg.track.audioSource !== 'youtube') return;
+
+              if (ytSt === 3) {
+                if (stageState.ytBufTimer) clearTimeout(stageState.ytBufTimer);
+                stageState.ytBufTimer = setTimeout(function () {
+                  stageState.ytBufTimer = null;
+                  var s2 = API.getSnap();
+                  var ng2 = s2 && s2.game ? normGame(s2.game) : null;
+                  if (!ng2 || ng2.phase !== 'singing' || ng2.isPaused) return;
+                  var curState = -1;
+                  try { curState = stageState.ytPlayer && stageState.ytPlayer.getPlayerState ? stageState.ytPlayer.getPlayerState() : -1; } catch (e) {}
+                  if (curState === 3) {
+                    API.act('pause_track', {
+                      positionSec: Number(currentPlaybackSec().toFixed(2)),
+                      reason: 'buffering',
+                    });
+                  }
+                }, 1400);
+                return;
+              }
+
+              if (ytSt === 1) {
+                if (curNg.isPaused && curNg.pausedReason === 'buffering' && curNg.pausedById === API.me().playerId) {
+                  API.act('resume_track', { onlyIfMyReason: 'buffering' });
+                } else if (Date.now() >= stageState.suppressSyncUntilMs && curNg.isPaused) {
+                  API.act('resume_track', { positionSec: Number(currentPlaybackSec().toFixed(2)) });
+                }
+                return;
+              }
+
+              if (ytSt === 2) {
+                if (Date.now() >= stageState.suppressSyncUntilMs && stageState.audioStarted && !curNg.isPaused) {
+                  API.act('pause_track', {
+                    positionSec: Number(currentPlaybackSec().toFixed(2)),
+                    reason: 'user',
+                  });
+                }
+              }
             },
           },
         });
@@ -4200,7 +4835,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         dsp.currentSrc = src;
       }
       var seekAndPlay = function () {
+        stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
         try {
+          el.playbackRate = 1.0;
           if (seekPos > 0.4 && isFinite(el.duration) && seekPos < el.duration - 0.5) {
             el.currentTime = seekPos;
           } else if (seekPos <= 0.4) {
@@ -4254,11 +4891,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.energyScore = 0;
     stageState.startedAtMs = ng.playStartedAtMs || (Date.now() + serverClockOffsetMs);
     stageState.playing = true;
-    stageState.rtLastTime = 0;
+    stageState.appliedSyncRev = ng.syncRev;
+    stageState.globalPaused = Boolean(ng.isPaused);
+    stageState.pausedAtSec = Math.max(0, Number(ng.pausedAtTrackSec || 0));
+    stageState.lastIframeResyncMs = 0;
+    stageState.rtLastTime = stageState.globalPaused ? stageState.pausedAtSec : 0;
     stageState.rtLastPerf = 0;
     stageState.rtPlaying = false;
     stageState.rtAdPlaying = false;
     stageState.rtPendingSeekSec = 0;
+    updatePauseUiDom(ng);
 
     var snapForRail = API.getSnap();
     if (snapForRail) {
@@ -4282,11 +4924,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       }
     }
 
-    var serverNow = Date.now() + serverClockOffsetMs;
-    var leadRemainingMs = stageState.startedAtMs - serverNow;
-    if (leadRemainingMs <= 60 || forceUnlock) {
-      var elapsed = Math.max(0, (serverNow - stageState.startedAtMs) / 1000);
-      launchActualMediaPlayback(ng, elapsed, forceUnlock);
+    if (stageState.globalPaused) {
+      stageState.currentT = stageState.pausedAtSec;
+      applyGlobalPlaybackSync(ng);
+    } else {
+      var serverNow = Date.now() + serverClockOffsetMs;
+      var leadRemainingMs = stageState.startedAtMs - serverNow;
+      if (leadRemainingMs <= 60 || forceUnlock) {
+        var elapsed = Math.max(0, (serverNow - stageState.startedAtMs) / 1000);
+        launchActualMediaPlayback(ng, elapsed, forceUnlock);
+      }
     }
 
     if (!stageState.rafId) {
@@ -4552,10 +5199,14 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
     var railRebuilt = ensurePrompterRailBuilt(snap, ng, false);
 
-    // 1) Synchronized 3-2-1 Lead-In Countdown before startedAtMs (upcoming lyrics stay visible!)
+    if (ng.syncRev !== stageState.appliedSyncRev || Boolean(ng.isPaused) !== stageState.globalPaused) {
+      applyGlobalPlaybackSync(ng);
+    }
+
+    // 1) Synchronized 3-2-1 Lead-In Countdown before startedAtMs (skipped when globally paused!)
     var serverNow = Date.now() + serverClockOffsetMs;
     var leadMs = stageState.startedAtMs ? (stageState.startedAtMs - serverNow) : 0;
-    if (leadMs > 60 && !stageState.audioStarted) {
+    if (!stageState.globalPaused && leadMs > 60 && !stageState.audioStarted) {
       var cdNum = Math.ceil(leadMs / 1000);
       if (cdNum !== stageState.lastCountdownNum) {
         stageState.lastCountdownNum = cdNum;
@@ -4581,41 +5232,89 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       return;
     }
 
-    if (!stageState.audioStarted) {
+    if (!stageState.globalPaused && !stageState.audioStarted) {
       var startElapsed = Math.max(0, (serverNow - (stageState.startedAtMs || serverNow)) / 1000);
       launchActualMediaPlayback(ng, startElapsed, false);
     }
 
-    // 2) Master Playback Clock (Rutube 60 FPS interpolated / YouTube / HTML5 Audio / Fallback)
+    // 2) Master Playback Clock + Drift Sync (Global Pause Hold / Rutube / YouTube / HTML5 Audio)
     var rawT = 0;
-    if (tr && tr.audioSource === 'rutube') {
-      if (stageState.rtAdPlaying) {
-        rawT = stageState.rtLastTime || 0;
-      } else if (stageState.rtPlaying && stageState.rtLastPerf > 0) {
-        rawT = stageState.rtLastTime + Math.min(0.45, (performance.now() - stageState.rtLastPerf) / 1000);
-      } else if (stageState.rtLastTime > 0) {
-        rawT = stageState.rtLastTime;
-      } else {
-        // Hold cleanly at 0.00 until Rutube audio actually begins (never run ahead!)
-        rawT = 0;
-      }
-      updatePipHintDom();
-    } else if (tr && tr.audioSource === 'youtube' && stageState.ytPlayer && stageState.ytReady && typeof stageState.ytPlayer.getCurrentTime === 'function') {
-      try {
-        var ytT = stageState.ytPlayer.getCurrentTime();
-        if (isFinite(ytT) && ytT >= 0) rawT = ytT;
-        var ytDur = stageState.ytPlayer.getDuration ? stageState.ytPlayer.getDuration() : 0;
-        if (isFinite(ytDur) && ytDur > 3) stageState.durationSec = ytDur;
-      } catch (e) {
-        rawT = (performance.now() - stageState.playStartPerfMs) / 1000;
-      }
-    } else if (tr && tr.audioUrl && dsp.audioEl && dsp.currentSrc && !stageState.autoplayBlocked) {
-      rawT = dsp.audioEl.currentTime || 0;
-      if (isFinite(dsp.audioEl.duration) && dsp.audioEl.duration > 2 && tr.audioSource !== 'preview') {
-        stageState.durationSec = dsp.audioEl.duration;
-      }
+    if (stageState.globalPaused) {
+      rawT = stageState.pausedAtSec;
     } else {
-      rawT = Math.max(0, (performance.now() - stageState.playStartPerfMs) / 1000);
+      var expectedSec = stageState.startedAtMs ? Math.max(0, (serverNow - stageState.startedAtMs) / 1000) : 0;
+      if (tr && tr.audioSource === 'rutube') {
+        if (stageState.rtAdPlaying) {
+          rawT = stageState.rtLastTime || 0;
+        } else if (stageState.rtPlaying && stageState.rtLastPerf > 0) {
+          rawT = stageState.rtLastTime + Math.min(0.45, (performance.now() - stageState.rtLastPerf) / 1000);
+          if (
+            stageState.rtReady &&
+            rawT > 0.2 &&
+            Math.abs(expectedSec - rawT) > 1.8 &&
+            (Date.now() - stageState.lastIframeResyncMs) >= 4000 &&
+            expectedSec < stageState.durationSec - 1
+          ) {
+            stageState.lastIframeResyncMs = Date.now();
+            stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
+            stageState.rtLastTime = expectedSec;
+            stageState.rtLastPerf = performance.now();
+            sendRutubeCmd('player:setCurrentTime', { time: expectedSec });
+            rawT = expectedSec;
+          }
+        } else if (stageState.rtLastTime > 0) {
+          rawT = stageState.rtLastTime;
+        } else {
+          // Hold cleanly at 0.00 until Rutube audio actually begins (never run ahead!)
+          rawT = 0;
+        }
+        updatePipHintDom();
+      } else if (tr && tr.audioSource === 'youtube' && stageState.ytPlayer && stageState.ytReady && typeof stageState.ytPlayer.getCurrentTime === 'function') {
+        try {
+          var ytT = stageState.ytPlayer.getCurrentTime();
+          if (isFinite(ytT) && ytT >= 0) rawT = ytT;
+          var ytDur = stageState.ytPlayer.getDuration ? stageState.ytPlayer.getDuration() : 0;
+          if (isFinite(ytDur) && ytDur > 3) stageState.durationSec = ytDur;
+          if (
+            rawT > 0.2 &&
+            Math.abs(expectedSec - rawT) > 1.8 &&
+            (Date.now() - stageState.lastIframeResyncMs) >= 4000 &&
+            expectedSec < stageState.durationSec - 1
+          ) {
+            stageState.lastIframeResyncMs = Date.now();
+            stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
+            stageState.ytPlayer.seekTo(expectedSec, true);
+            rawT = expectedSec;
+          }
+        } catch (e) {
+          rawT = (performance.now() - stageState.playStartPerfMs) / 1000;
+        }
+      } else if (tr && tr.audioUrl && dsp.audioEl && dsp.currentSrc && !stageState.autoplayBlocked) {
+        rawT = dsp.audioEl.currentTime || 0;
+        if (isFinite(dsp.audioEl.duration) && dsp.audioEl.duration > 2 && tr.audioSource !== 'preview') {
+          stageState.durationSec = dsp.audioEl.duration;
+        }
+        if (stageState.audioStarted && !dsp.audioEl.paused && !dsp.audioEl.ended) {
+          var audioDrift = expectedSec - rawT;
+          if (Math.abs(audioDrift) > 0.9 && isFinite(dsp.audioEl.duration) && expectedSec < dsp.audioEl.duration - 0.5) {
+            stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
+            try {
+              dsp.audioEl.currentTime = expectedSec;
+              dsp.audioEl.playbackRate = 1.0;
+              rawT = expectedSec;
+            } catch (e) {}
+          } else if (Math.abs(audioDrift) > 0.16) {
+            var targetRate = audioDrift > 0 ? 1.04 : 0.96;
+            if (Math.abs(dsp.audioEl.playbackRate - targetRate) > 0.005) {
+              dsp.audioEl.playbackRate = targetRate;
+            }
+          } else if (Math.abs(dsp.audioEl.playbackRate - 1.0) > 0.005) {
+            dsp.audioEl.playbackRate = 1.0;
+          }
+        }
+      } else {
+        rawT = Math.max(0, expectedSec || ((performance.now() - stageState.playStartPerfMs) / 1000));
+      }
     }
     stageState.currentT = rawT;
     var lyricT = rawT + stageState.syncOffsetSec;
@@ -4883,19 +5582,27 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
                 '</div>' +
                 '<div class="kar-stage-acts">' +
                   '<span class="kar-stage-tc" id="karStageTc">0:00 / ' + fmtSec(ng.effectiveDurationSec || tr.durationSec) + '</span>' +
+                  '<button type="button" class="kar-con-chip' + (ng.isPaused ? ' active' : '') + '" id="karPauseBtn">' +
+                    (ng.isPaused ? (ICONS.play + '<span>Продолжить</span>') : (ICONS.pause + '<span>Пауза</span>')) +
+                  '</button>' +
                   (isHost
                     ? '<button type="button" class="kar-con-chip" id="karRestartSongBtn">' + ICONS.repeat + '<span>Сначала</span></button>' +
                       '<button type="button" class="kar-btn-brass" id="karFinishSingingBtn" style="padding:6px 12px;font-size:11.5px">' + ICONS.trophy + '<span>К голосованию</span></button>'
                     : '') +
                 '</div>' +
               '</div>' +
-              '<div class="kar-progress-track" id="karProgressBar"><div class="kar-progress-fill" id="karStageBarFill"></div></div>' +
+              '<div class="kar-progress-track" id="karProgressBar" title="Нажмите для синхронной перемотки"><div class="kar-progress-fill" id="karStageBarFill"></div></div>' +
             '</div>' +
 
             '<div class="kar-stage-main">' +
               '<div class="kar-spot-area">' +
                 '<div class="kar-singer-cue" id="karSpotlightPill">Настраиваем сцену…</div>' +
                 '<div class="kar-chaos-badge hidden" id="karChaosBadge"></div>' +
+              '</div>' +
+
+              '<div class="kar-pause-banner' + (ng.isPaused ? '' : ' hidden') + '" id="karPauseBanner">' +
+                '<span class="kar-pause-info">' + ICONS.pause + '<span id="karPauseText">На паузе</span></span>' +
+                '<button type="button" class="kar-btn-brass" id="karResumeAllBtn" style="padding:5px 12px;font-size:11.5px">' + ICONS.play + '<span>Продолжить для всех</span></button>' +
               '</div>' +
 
               '<div class="kar-prompter" id="karPrompter">' +
@@ -5040,6 +5747,33 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         resumeAllRemoteVoices();
         var cur = API.getSnap();
         startSingingMedia(cur && cur.game ? normGame(cur.game) : ng, true);
+      });
+    }
+
+    // Global synchronized pause / resume & seekable progress bar (available to ALL players!)
+    var pauseBtn = root.querySelector('#karPauseBtn');
+    if (pauseBtn) {
+      pauseBtn.addEventListener('click', function () {
+        API.sfx.click();
+        toggleGlobalPause();
+      });
+    }
+    var resumeAllBtn = root.querySelector('#karResumeAllBtn');
+    if (resumeAllBtn) {
+      resumeAllBtn.addEventListener('click', function () {
+        API.sfx.click();
+        API.act('resume_track', {});
+      });
+    }
+    var progBar = root.querySelector('#karProgressBar');
+    if (progBar) {
+      progBar.addEventListener('click', function (ev) {
+        var rect = progBar.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return;
+        var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+        var targetSec = Number((ratio * Math.max(1, stageState.durationSec)).toFixed(2));
+        API.sfx.click();
+        API.act('seek_track', { positionSec: targetSec });
       });
     }
 
@@ -5299,7 +6033,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
-  // ── 13. Keyboard Shortcuts (M = Mute/Unmute Mic during Singing) ──
+  // ── 13. Keyboard Shortcuts (Space = Global Pause/Resume, M = Mute/Unmute Mic during Singing) ──
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     var snap = API.getSnap();
@@ -5307,6 +6041,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var ae = document.activeElement;
     var tag = ae && ae.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ae && ae.isContentEditable)) return;
+    if ((e.code === 'Space' || e.key === ' ') && tag !== 'BUTTON' && tag !== 'A') {
+      e.preventDefault();
+      API.sfx.click();
+      toggleGlobalPause();
+      return;
+    }
     if ((e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') && rtc.micEnabled) {
       e.preventDefault();
       rtc.micMuted = !rtc.micMuted;
@@ -5320,8 +6060,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   // ── 14. Main Renderer & Lifecycle Dispatcher (lastSig Deduplication Excluding snap.chat!) ──
   function renderKaraoke(root, snap) {
     if (!snap || !snap.game) return;
-    if (snap.serverNowMs) {
+    if (snap.serverNowMs && rtc.serverRttMs === null) {
       serverClockOffsetMs = snap.serverNowMs - Date.now();
+    }
+    if (!clockCalibStarted) {
+      clockCalibStarted = true;
+      calibrateServerClock();
+      clockCalibTimer = setInterval(calibrateServerClock, 20000);
     }
     ensureRtcSignalingConnected();
 
@@ -5370,6 +6115,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         if (ng.playbackSeq !== stageState.seq) {
           stageState.seq = ng.playbackSeq;
           startSingingMedia(ng, false);
+        } else if (ng.syncRev !== stageState.appliedSyncRev || Boolean(ng.isPaused) !== stageState.globalPaused) {
+          applyGlobalPlaybackSync(ng);
         }
         var dockEl = root.querySelector('#karSingersDock');
         if (dockEl && dockEl.querySelectorAll('[data-kar-singer]').length !== (snap.players || []).length) {

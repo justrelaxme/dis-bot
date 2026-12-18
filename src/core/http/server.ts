@@ -83,6 +83,10 @@ export function createHttpServer(deps: HttpServerDeps): FastifyInstance {
     requestTimeout: 60_000,
   });
 
+  server.server.on('connection', (socket) => {
+    socket.setNoDelay(true);
+  });
+
   // Встроенное Brotli/Gzip сжатие без лишних зависимостей: уменьшает тяжёлые HTML/JS/CSS/JSON/WASM
   // страницы GigaStudio и Игрового клуба в ~4–5 раз (200 КБ → ~40 КБ) и ускоряет открытие на мобильных сетях.
   server.addHook('onSend', async (request, reply, payload) => {

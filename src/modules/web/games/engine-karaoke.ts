@@ -28,6 +28,7 @@ export type KaraokePhase = 'lobby' | 'singing' | 'voting' | 'results';
 export type KaraokeDistributionMode = 'roles' | 'random' | 'chaos';
 export type KaraokeVocalMode = 'plus' | 'backing' | 'minus';
 export type KaraokeAudioSource = 'rutube' | 'youtube' | 'uploaded' | 'preview' | 'metronome';
+export type KaraokePauseReason = 'user' | 'buffering' | 'ad';
 
 export interface KaraokeConfig {
   distributionMode: KaraokeDistributionMode;
@@ -100,6 +101,13 @@ export interface KaraokeState {
   effectiveDurationSec: number;
   phaseStartedAtMs: number | null;
   phaseEndsAtMs: number | null;
+  isPaused: boolean;
+  pausedAtTrackSec: number;
+  pausedAtMs: number | null;
+  pausedById: string | null;
+  pausedByName: string | null;
+  pausedReason: KaraokePauseReason | null;
+  syncRev: number;
   energyByPlayer: Record<string, KaraokeEnergyStats>;
   votes: Record<string, string>;
   scores: Record<string, number>;
@@ -451,6 +459,16 @@ function resetPerformanceEnergy(state: KaraokeState, players: readonly PartyPlay
   }
 }
 
+function resetPauseState(state: KaraokeState): void {
+  state.isPaused = false;
+  state.pausedAtTrackSec = 0;
+  state.pausedAtMs = null;
+  state.pausedById = null;
+  state.pausedByName = null;
+  state.pausedReason = null;
+  state.syncRev = 0;
+}
+
 function enterSinging(
   state: KaraokeState,
   players: readonly PartyPlayer[],
@@ -475,6 +493,7 @@ function enterSinging(
   }
 
   resetPerformanceEnergy(state, players);
+  resetPauseState(state);
   state.votes = {};
   state.lastRoundResults = [];
   state.lastRoundAwards = { starWinnerIds: [], loudestSingerId: null, mostActiveSingerId: null };
@@ -494,6 +513,7 @@ function enterSinging(
 }
 
 function enterVoting(state: KaraokeState, nowMs: number, pushSystemChat: (text: string) => void, reason?: string): void {
+  resetPauseState(state);
   state.phase = 'voting';
   state.votes = {};
   state.phaseStartedAtMs = nowMs;
@@ -690,6 +710,13 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
       effectiveDurationSec: EXPRESS_CLIP_SECONDS,
       phaseStartedAtMs: null,
       phaseEndsAtMs: null,
+      isPaused: false,
+      pausedAtTrackSec: 0,
+      pausedAtMs: null,
+      pausedById: null,
+      pausedByName: null,
+      pausedReason: null,
+      syncRev: 0,
       energyByPlayer: {},
       votes: {},
       scores: {},
@@ -878,6 +905,7 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         state.startedAtMs = null;
         state.phaseStartedAtMs = nowMs;
         state.phaseEndsAtMs = null;
+        resetPauseState(state);
         state.votes = {};
         state.energyByPlayer = {};
 
@@ -1070,6 +1098,96 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         return { ok: true };
       }
 
+      case 'pause_track': {
+        if (state.phase !== 'singing' || !state.track) {
+          return { ok: false, error: 'Пауза доступна только во время пения.' };
+        }
+        const rawReason = payload.reason;
+        const reason: KaraokePauseReason =
+          rawReason === 'buffering' || rawReason === 'ad' ? rawReason : 'user';
+
+        if (state.isPaused) {
+          if (state.pausedReason === 'user' && reason !== 'user') {
+            return { ok: true };
+          }
+          if (state.pausedReason === reason) {
+            return { ok: true };
+          }
+        }
+
+        let pos: number;
+        if (typeof payload.positionSec === 'number' && Number.isFinite(payload.positionSec)) {
+          pos = Math.max(0, Math.min(state.effectiveDurationSec, payload.positionSec));
+        } else if (state.isPaused) {
+          pos = state.pausedAtTrackSec;
+        } else {
+          pos = state.startedAtMs
+            ? Math.max(0, Math.min(state.effectiveDurationSec, (nowMs - state.startedAtMs) / 1000))
+            : 0;
+        }
+
+        const actor = players.find((p) => p.playerId === playerId);
+        state.isPaused = true;
+        state.pausedAtTrackSec = Math.round(pos * 100) / 100;
+        state.pausedAtMs = nowMs;
+        state.pausedById = playerId;
+        state.pausedByName = actor?.name ?? 'Игрок';
+        state.pausedReason = reason;
+        state.phaseEndsAtMs = null;
+        state.syncRev += 1;
+        return { ok: true };
+      }
+
+      case 'resume_track': {
+        if (state.phase !== 'singing' || !state.track) {
+          return { ok: false, error: 'Возобновление доступно только во время пения.' };
+        }
+        if (!state.isPaused) {
+          return { ok: true };
+        }
+        const onlyReason =
+          typeof payload.onlyIfMyReason === 'string' && payload.onlyIfMyReason.length > 0
+            ? payload.onlyIfMyReason
+            : undefined;
+        if (onlyReason !== undefined && (state.pausedById !== playerId || state.pausedReason !== onlyReason)) {
+          return { ok: true };
+        }
+
+        const resumeSec =
+          onlyReason === undefined && typeof payload.positionSec === 'number' && Number.isFinite(payload.positionSec)
+            ? Math.round(Math.max(0, Math.min(state.effectiveDurationSec, payload.positionSec)) * 100) / 100
+            : state.pausedAtTrackSec;
+
+        state.isPaused = false;
+        state.startedAtMs = nowMs - Math.round(resumeSec * 1000);
+        state.phaseEndsAtMs = state.startedAtMs + (state.effectiveDurationSec + 5) * 1000;
+        state.pausedAtMs = null;
+        state.pausedById = null;
+        state.pausedByName = null;
+        state.pausedReason = null;
+        state.syncRev += 1;
+        return { ok: true };
+      }
+
+      case 'seek_track': {
+        if (state.phase !== 'singing' || !state.track) {
+          return { ok: false, error: 'Перемотка доступна только во время пения.' };
+        }
+        if (typeof payload.positionSec !== 'number' || !Number.isFinite(payload.positionSec)) {
+          return { ok: false, error: 'Укажи корректную позицию перемотки.' };
+        }
+        const maxSeek = Math.max(0, state.effectiveDurationSec - 0.5);
+        const pos = Math.round(Math.max(0, Math.min(maxSeek, payload.positionSec)) * 100) / 100;
+        if (state.isPaused) {
+          state.pausedAtTrackSec = pos;
+        } else {
+          state.startedAtMs = nowMs - Math.round(pos * 1000);
+          state.phaseEndsAtMs = state.startedAtMs + (state.effectiveDurationSec + 5) * 1000;
+        }
+        state.syncRev += 1;
+        return { ok: true };
+      }
+
       case 'report_energy': {
         if (state.phase !== 'singing') {
           return { ok: false, error: 'Пульс вокала принимается только во время выступления.' };
@@ -1197,6 +1315,7 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         state.startedAtMs = null;
         state.phaseStartedAtMs = nowMs;
         state.phaseEndsAtMs = null;
+        resetPauseState(state);
         state.votes = {};
         state.energyByPlayer = {};
         pushSystemChat('🏠 Караоке-Клуб в лобби! Ищите новый хит или крутите режимы!');
@@ -1209,6 +1328,7 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
   },
 
   onTick(state, { players, nowMs, pushSystemChat }) {
+    if (state.phase === 'singing' && state.isPaused) return false;
     if (!state.phaseEndsAtMs || nowMs < state.phaseEndsAtMs) return false;
 
     if (state.phase === 'singing') {
@@ -1274,6 +1394,12 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
       effectiveDurationSec: state.effectiveDurationSec,
       phaseStartedAtMs: state.phaseStartedAtMs,
       phaseEndsAtMs: state.phaseEndsAtMs,
+      isPaused: state.isPaused,
+      pausedAtTrackSec: state.pausedAtTrackSec,
+      pausedById: state.pausedById,
+      pausedByName: state.pausedByName,
+      pausedReason: state.pausedReason,
+      syncRev: state.syncRev,
       liveEnergy,
       votedPlayerIds: Object.keys(state.votes),
       myVote,

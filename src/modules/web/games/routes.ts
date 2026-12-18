@@ -604,6 +604,8 @@ export function registerGamesHubRoutes(
 
     reply.hijack();
     const raw = reply.raw;
+    request.socket?.setNoDelay(true);
+    raw.socket?.setNoDelay(true);
     raw.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-transform',
@@ -744,6 +746,10 @@ export function registerGamesHubRoutes(
   );
 
   // ── Караоке-Клуб (`/games/karaoke`): LRCLIB + iTunes + Rutube/YouTube Full Track + Vocal-Remover Audio Proxy + WebRTC ──
+  server.get('/api/games/karaoke/ping', async (_request, reply) => {
+    return reply.header('cache-control', 'no-store').send({ t: Date.now() });
+  });
+
   server.get<{ Querystring: { q?: string } }>('/api/games/karaoke/search', async (request, reply) => {
     const q = String(request.query.q ?? '').trim().slice(0, 100);
     const results = await searchKaraokeTracks(q);
@@ -895,6 +901,8 @@ export function registerGamesHubRoutes(
     }
     reply.hijack();
     const raw = reply.raw;
+    request.socket?.setNoDelay(true);
+    raw.socket?.setNoDelay(true);
     raw.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-transform',
@@ -1020,6 +1028,47 @@ export function registerGamesHubRoutes(
 
   server.post('/api/games/karaoke/rooms/:roomId/voice/audio', { bodyLimit: 36_864 }, handleKaraokeRtcAudio);
   server.post('/api/games/karaoke/rooms/:roomId/rtc-audio', { bodyLimit: 36_864 }, handleKaraokeRtcAudio);
+
+  const handleKaraokeRtcAudioBin = async (
+    request: import('fastify').FastifyRequest<{
+      Params: { roomId: string };
+      Querystring: { fromPeerId?: string; seq?: string; sr?: string };
+    }>,
+    reply: import('fastify').FastifyReply,
+  ) => {
+    const roomId = sanitizeKaraokeVoiceRoomId(request.params.roomId);
+    if (!roomId) return reply.code(400).send({ error: 'Некорректный код комнаты.' });
+    const buf = Buffer.isBuffer(request.body) ? request.body : null;
+    if (!buf || buf.length < 16 || buf.length > 4_096) {
+      return reply.code(400).send({ error: 'Некорректный бинарный аудио-чанк.' });
+    }
+    const fromPeerId = String(request.query.fromPeerId ?? '').trim();
+    if (!isValidKaraokePeerId(fromPeerId)) {
+      return reply.code(400).send({ error: 'Некорректный идентификатор пира.' });
+    }
+    const rawSrStr = request.query.sr !== undefined ? String(request.query.sr).trim() : '';
+    const sampleRate = rawSrStr ? Number.parseInt(rawSrStr, 10) : 16_000;
+    if (!Number.isInteger(sampleRate) || sampleRate < 8_000 || sampleRate > 48_000) {
+      return reply.code(400).send({ error: 'Некорректная частота дискретизации.' });
+    }
+    const rawSeqStr = request.query.seq !== undefined ? String(request.query.seq).trim() : '';
+    const seq = rawSeqStr ? Number.parseInt(rawSeqStr, 10) : 0;
+    if (!Number.isInteger(seq) || seq < 0 || seq > 1_000_000_000) {
+      return reply.code(400).send({ error: 'Некорректный номер аудио-чанка.' });
+    }
+    const res = karaokeVoiceHub.broadcastVoiceChunk(roomId, {
+      fromPeerId,
+      seq,
+      sampleRate,
+      encoding: 'ulaw8',
+      data: buf.toString('base64'),
+    });
+    if (!res.ok) return reply.code(res.status).send({ error: res.error });
+    return reply.header('cache-control', 'no-store').send({ ok: true, relayed: res.relayed });
+  };
+
+  server.post('/api/games/karaoke/rooms/:roomId/voice/audio-bin', { bodyLimit: 4_096 }, handleKaraokeRtcAudioBin);
+  server.post('/api/games/karaoke/rooms/:roomId/rtc-audio-bin', { bodyLimit: 4_096 }, handleKaraokeRtcAudioBin);
 
   // ── Витрина Игрового клуба (27 нативных игр + Open-Source Арена внутри сайта) ──
   server.get('/games', async (_request, reply) => {
@@ -1486,6 +1535,8 @@ export function registerGamesHubRoutes(
 
       reply.hijack();
       const raw = reply.raw;
+      request.socket?.setNoDelay(true);
+      raw.socket?.setNoDelay(true);
       raw.writeHead(200, {
         'content-type': 'text/event-stream; charset=utf-8',
         'cache-control': 'no-cache, no-transform',

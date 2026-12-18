@@ -2019,7 +2019,7 @@ const VOICE_ROOM_IDLE_TTL_MS = 30 * 60_000;
 const VOICE_ROOM_GC_MS = 60_000;
 export const MAX_KARAOKE_SIGNAL_BYTES = 64_000;
 export const MAX_KARAOKE_AUDIO_CHUNK_BYTES = 24_576;
-const MAX_VOICE_CHUNKS_PER_SEC = 35;
+const MAX_VOICE_CHUNKS_PER_SEC = 65;
 
 export interface KaraokeVoicePeerPublic {
   peerId: string;
