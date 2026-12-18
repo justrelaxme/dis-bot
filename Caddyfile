@@ -5,8 +5,8 @@
 	# Караоке, 2P-кооп Аркады, P2P AirDrop, Криллион) НЕ сжимаем и сбрасываем мгновенно:
 	# gzip копит байты до заполнения блока, из-за чего WebRTC offer/answer/ICE и звук
 	# застревали бы в буфере вместо мгновенной доставки.
-	@sse path /api/live/* */events */rtc-events */voice/events
-	@compressible not path /api/live/* */events */rtc-events */voice/events /models/*.glb /models/heroes/*.glb
+	@sse path /api/live/* */events */rtc-events */voice/events */voice-ws */voice/ws
+	@compressible not path /api/live/* */events */rtc-events */voice/events */voice-ws */voice/ws /models/*.glb /models/heroes/*.glb
 	encode @compressible gzip
 
 	@metrics path /metrics

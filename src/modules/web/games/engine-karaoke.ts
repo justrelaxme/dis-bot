@@ -16,16 +16,18 @@ import { shuffleArray, type PartyGameEngine, type PartyGameId, type PartyPlayer 
  * Фазы: `lobby` -> `singing` -> `voting` -> `results`.
  *
  * Режимы распределения строк (`distributionMode`):
- * - `roles`: 🎭 По ролям + Припев хором (куплеты чередуются, припевы поют все `'ALL'`).
- * - `random`: 🔀 Рандом-Эстафета (случайное сбалансированное распределение строк).
- * - `chaos`: ⚡ Хаос-Фразы (случайные прыжки + угарные вокальные челленджи на каждой строке!).
+ * - `roles`: По ролям + Припев хором (куплеты чередуются, припевы поют все `'ALL'`).
+ * - `random`: Рандом-Эстафета (случайное сбалансированное распределение строк).
+ * - `chaos`: Хаос-Фразы (случайные прыжки + вокальные челленджи на каждой строке).
+ * - `duel`: Перестрелка 1v1 (быстрая поочерёдная смена каждую строку в куплетах/бридже, припев `'ALL'`).
+ * - `fx_roulette`: FX-Рулетка (сбалансированные ходы + автопереключение живых голосовых FX каждые 1–2 строки).
  *
  * Режимы звука (`vocalMode`): `'plus'` (100%), `'backing'` (бэки 35%), `'minus'` (Студийный минус / Vocal Remover).
  * Источники (`audioSource`): `'rutube'` (полный трек + студийный минус Rutube), `'youtube'` (полный трек + минус YouTube), `'uploaded'` (`.mp3`/`.wav`), `'preview'` (30с iTunes через CORS-чистый прокси), `'metronome'` (акапелла/метроном).
  */
 
 export type KaraokePhase = 'lobby' | 'singing' | 'voting' | 'results';
-export type KaraokeDistributionMode = 'roles' | 'random' | 'chaos';
+export type KaraokeDistributionMode = 'roles' | 'random' | 'chaos' | 'duel' | 'fx_roulette';
 export type KaraokeVocalMode = 'plus' | 'backing' | 'minus';
 export type KaraokeAudioSource = 'rutube' | 'youtube' | 'uploaded' | 'preview' | 'metronome';
 export type KaraokePauseReason = 'user' | 'buffering' | 'ad';
@@ -54,6 +56,20 @@ export interface KaraokeTrack {
   durationSec: number;
   hasSynced: boolean;
   lines: KaraokeLine[];
+}
+
+export interface KaraokeQueueItem {
+  queueId: string;
+  id: string;
+  title: string;
+  artist: string;
+  artistId?: string;
+  album: string;
+  durationSec: number;
+  artworkUrl: string;
+  previewUrl: string;
+  addedById: string;
+  addedByName: string;
 }
 
 export interface KaraokeEnergyStats {
@@ -112,6 +128,7 @@ export interface KaraokeState {
   votes: Record<string, string>;
   scores: Record<string, number>;
   stars: Record<string, number>;
+  queue: KaraokeQueueItem[];
   lastRoundResults: KaraokePlayerResult[];
   lastRoundAwards: KaraokeRoundAwards;
 }
@@ -131,6 +148,25 @@ export const KARAOKE_CHAOS_CHALLENGES = [
   '🔥 С максимальным пафосом!',
 ] as const;
 
+export const KARAOKE_FX_ROULETTE_ITEMS = [
+  { id: 'autotune', label: 'АВТОТЮН' },
+  { id: 'chipmunk', label: 'БУРУНДУК' },
+  { id: 'demon', label: 'ДЕМОН' },
+  { id: 'robot', label: 'РОБОТ' },
+  { id: 'radio', label: 'РАЦИЯ' },
+  { id: 'drunk', label: 'ПЬЯНЫЙ' },
+  { id: 'bitcrush', label: '8-BIT' },
+  { id: 'concert', label: 'СТАДИОН' },
+] as const;
+
+const VALID_DISTRIBUTION_MODES = new Set<KaraokeDistributionMode>([
+  'roles',
+  'random',
+  'chaos',
+  'duel',
+  'fx_roulette',
+]);
+
 const COUNTDOWN_LEAD_MS = 3_500;
 const VOTING_SECONDS = 45;
 const EXPRESS_CLIP_SECONDS = 31;
@@ -140,6 +176,7 @@ const MAX_VOCAL_POINTS_PER_ROUND = 400;
 const ENERGY_SCORE_COOLDOWN_MS = 400;
 const ENERGY_LIVE_DECAY_MS = 2_600;
 const MAX_TRACK_LINES = 260;
+const MAX_QUEUE_ITEMS = 30;
 
 const VALID_SECTIONS = new Set<KaraokeLineSection>(['verse', 'chorus', 'bridge']);
 
@@ -181,6 +218,28 @@ function sanitizeLocalAudioUrl(raw: unknown): string {
   return '';
 }
 
+function extractAllowedPreviewUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1500) return '';
+  if (isAllowedKaraokePreviewUrl(trimmed)) return trimmed;
+  const proxyMatch = /^\/api\/games\/karaoke\/(?:preview-proxy|proxy-audio|audio-proxy)\?url=(.+)$/.exec(trimmed);
+  if (proxyMatch?.[1]) {
+    try {
+      const decoded = decodeURIComponent(proxyMatch[1].split('&')[0] ?? '');
+      if (decoded && isAllowedKaraokePreviewUrl(decoded)) return decoded;
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function normalizeQueueDedupeKey(artist: string, title: string): string {
+  const norm = (s: string): string => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  return `${norm(artist)}::${norm(title)}`;
+}
+
 function sanitizeTrackLines(raw: unknown): KaraokeLine[] {
   if (!Array.isArray(raw) || raw.length === 0) return [];
   const out: KaraokeLine[] = [];
@@ -204,8 +263,10 @@ function sanitizeTrackLines(raw: unknown): KaraokeLine[] {
       : 'verse';
     const id =
       typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 24) : `kl-${out.length + 1}`;
+    const fxTag =
+      typeof item.fxTag === 'string' && item.fxTag.trim() ? item.fxTag.trim().slice(0, 24) : undefined;
 
-    out.push({ id, startSec, endSec, text, section });
+    out.push({ id, startSec, endSec, text, section, ...(fxTag ? { fxTag } : {}) });
   }
 
   out.sort((a, b) => a.startSec - b.startSec);
@@ -304,20 +365,79 @@ function pickNonRepeatingChallenge(prevTag: string | undefined): string {
   return picked;
 }
 
+function createSeededRng(seedInput: number): () => number {
+  let s = (Math.floor(seedInput) >>> 0) || 0x9e3779b9;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashSeedString(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = arr[i]!;
+    arr[i] = arr[j]!;
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function pickDeterministicNonRepeatingFx(
+  prevFxId: string | undefined,
+  rng: () => number,
+): (typeof KARAOKE_FX_ROULETTE_ITEMS)[number] {
+  const pool = KARAOKE_FX_ROULETTE_ITEMS;
+  let idx = Math.floor(rng() * pool.length);
+  if (pool[idx]?.id === prevFxId && pool.length > 1) {
+    idx = (idx + 1 + Math.floor(rng() * (pool.length - 1))) % pool.length;
+  }
+  return pool[idx] ?? pool[0];
+}
+
 /**
- * Распределяет строки песни между игроками согласно `distributionMode` (`roles` / `random` / `chaos`).
+ * Распределяет строки песни между игроками согласно `distributionMode` (`roles` / `random` / `chaos` / `duel` / `fx_roulette`).
  */
 export function assignKaraokeLines(
   sourceLines: readonly KaraokeLine[],
   players: readonly PartyPlayer[],
   mode: KaraokeDistributionMode,
-  shuffleOrder = false,
+  shuffleOrderOrSeed: boolean | number = false,
+  seedArg?: number,
 ): KaraokeLine[] {
   if (sourceLines.length === 0) return [];
 
+  const shuffleOrder = typeof shuffleOrderOrSeed === 'boolean' ? shuffleOrderOrSeed : false;
+  const numericSeed =
+    typeof shuffleOrderOrSeed === 'number' && Number.isFinite(shuffleOrderOrSeed)
+      ? shuffleOrderOrSeed
+      : typeof seedArg === 'number' && Number.isFinite(seedArg)
+        ? seedArg
+        : 0;
+  const deterministicBase =
+    (numericSeed * 2654435761) ^
+    (sourceLines.length * 40503) ^
+    hashSeedString(sourceLines[0]?.text ?? 'karaoke');
+  const rng = createSeededRng(deterministicBase || 1337);
+
   if (players.length === 0) {
     let prevTag: string | undefined;
-    return sourceLines.map((line) => {
+    let prevFxId: string | undefined;
+    let linesSinceFx = 0;
+    let nextFxStep = 1;
+    return sourceLines.map((line, idx) => {
       const base: KaraokeLine = {
         id: line.id,
         startSec: line.startSec,
@@ -330,12 +450,125 @@ export function assignKaraokeLines(
         const tag = pickNonRepeatingChallenge(prevTag);
         prevTag = tag;
         base.challengeTag = tag;
+      } else if (mode === 'fx_roulette') {
+        if (idx === 0 || linesSinceFx >= nextFxStep) {
+          const item = pickDeterministicNonRepeatingFx(prevFxId, rng);
+          prevFxId = item.id;
+          base.fxTag = item.id;
+          base.challengeTag = `FX: ${item.label}`;
+          linesSinceFx = 1;
+          nextFxStep = rng() < 0.55 ? 2 : 1;
+        } else {
+          linesSinceFx += 1;
+        }
       }
       return base;
     });
   }
 
   const orderedPlayers = shuffleOrder ? shuffleArray(players) : [...players];
+
+  if (mode === 'duel') {
+    if (orderedPlayers.length === 1) {
+      const soloId = orderedPlayers[0]!.playerId;
+      return sourceLines.map((line) => ({
+        id: line.id,
+        startSec: line.startSec,
+        endSec: line.endSec,
+        text: line.text,
+        section: line.section,
+        assignedTo: soloId,
+      }));
+    }
+
+    const duelPlayers = shuffleOrder ? orderedPlayers : shuffleWithRng(orderedPlayers, rng);
+    let duelCursor = 0;
+    return sourceLines.map((line) => {
+      if (line.section === 'chorus') {
+        return {
+          id: line.id,
+          startSec: line.startSec,
+          endSec: line.endSec,
+          text: line.text,
+          section: line.section,
+          assignedTo: 'ALL',
+        };
+      }
+      const assignee = duelPlayers[duelCursor % duelPlayers.length]!.playerId;
+      duelCursor += 1;
+      return {
+        id: line.id,
+        startSec: line.startSec,
+        endSec: line.endSec,
+        text: line.text,
+        section: line.section,
+        assignedTo: assignee,
+      };
+    });
+  }
+
+  if (mode === 'fx_roulette') {
+    const hasChorus = sourceLines.some((l) => l.section === 'chorus');
+    const nonChorusCount = sourceLines.filter((l) => l.section !== 'chorus').length;
+    const linesPerTurn = nonChorusCount >= orderedPlayers.length * 2 ? 2 : 1;
+
+    let cursor = 0;
+    let turnCount = 0;
+    let prevAssignee: string | undefined;
+    let prevFxId: string | undefined;
+    let linesSinceFx = 0;
+    let nextFxStep = 1;
+
+    return sourceLines.map((line, idx) => {
+      const isFinaleChoir =
+        !hasChorus && orderedPlayers.length > 1 && sourceLines.length >= 8 && idx >= sourceLines.length - 2;
+      let assignedTo: string | 'ALL';
+      if (line.section === 'chorus' || isFinaleChoir) {
+        if (turnCount > 0) {
+          cursor += 1;
+          turnCount = 0;
+        }
+        assignedTo = 'ALL';
+      } else {
+        const prev = idx > 0 ? sourceLines[idx - 1] : undefined;
+        if (prev && turnCount > 0 && line.startSec - prev.endSec >= 3.2) {
+          cursor += 1;
+          turnCount = 0;
+        }
+        assignedTo = orderedPlayers[cursor % orderedPlayers.length]!.playerId;
+        turnCount += 1;
+        if (turnCount >= linesPerTurn) {
+          cursor += 1;
+          turnCount = 0;
+        }
+      }
+
+      const singerChanged = idx === 0 || assignedTo !== prevAssignee;
+      prevAssignee = assignedTo;
+
+      const out: KaraokeLine = {
+        id: line.id,
+        startSec: line.startSec,
+        endSec: line.endSec,
+        text: line.text,
+        section: line.section,
+        assignedTo,
+      };
+
+      if (singerChanged || linesSinceFx >= nextFxStep) {
+        const item = pickDeterministicNonRepeatingFx(prevFxId, rng);
+        prevFxId = item.id;
+        out.fxTag = item.id;
+        out.challengeTag = `FX: ${item.label}`;
+        linesSinceFx = 1;
+        nextFxStep = rng() < 0.6 ? 2 : 1;
+      } else {
+        linesSinceFx += 1;
+      }
+
+      return out;
+    });
+  }
 
   if (mode === 'roles') {
     const hasChorus = sourceLines.some((l) => l.section === 'chorus');
@@ -486,10 +719,18 @@ function enterSinging(
       (l) => !l.assignedTo || (l.assignedTo !== 'ALL' && !activeIds.has(l.assignedTo)),
     ) ||
       (players.length > 1 &&
-        state.track.lines.every((l) => l.assignedTo === 'ALL')));
+        state.track.lines.every((l) => l.assignedTo === 'ALL')) ||
+      (state.config.distributionMode === 'fx_roulette' &&
+        !state.track.lines.some((l) => Boolean(l.fxTag))));
 
   if (needsReassign) {
-    state.track.lines = assignKaraokeLines(state.track.lines, players, state.config.distributionMode, false);
+    state.track.lines = assignKaraokeLines(
+      state.track.lines,
+      players,
+      state.config.distributionMode,
+      false,
+      state.assignmentSeed,
+    );
   }
 
   resetPerformanceEnergy(state, players);
@@ -533,6 +774,8 @@ function pickKaraokeAward(params: {
   if (params.isLoudest && params.peakEnergy >= 72) return '🔥 Взрыв микрофона';
   if (params.isMostActive && params.samples >= 6) return '🎵 Золотые связки';
   if (params.mode === 'chaos' && params.samples >= 3) return '⚡ Мастер Хаоса';
+  if (params.mode === 'duel' && params.samples >= 3) return 'Дуэлянт сцены';
+  if (params.mode === 'fx_roulette' && params.samples >= 3) return 'Мастер FX-Рулетки';
   if (params.samples >= 2) return '🎤 Душа компании';
   return '🤫 Таинственный бэк-вокал';
 }
@@ -721,6 +964,7 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
       votes: {},
       scores: {},
       stars: {},
+      queue: [],
       lastRoundResults: [],
       lastRoundAwards: {
         starWinnerIds: [],
@@ -748,8 +992,14 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         players.some((p) => !assignedPlayerIds.has(p.playerId));
 
       if (hasStaleAssignee || hasUnassignedPlayer) {
-        state.track.lines = assignKaraokeLines(state.track.lines, players, state.config.distributionMode, false);
         state.assignmentSeed += 1;
+        state.track.lines = assignKaraokeLines(
+          state.track.lines,
+          players,
+          state.config.distributionMode,
+          false,
+          state.assignmentSeed,
+        );
       }
     }
   },
@@ -767,12 +1017,12 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         let distributionChanged = false;
         if (
           state.phase === 'lobby' &&
-          (payload.distributionMode === 'roles' ||
-            payload.distributionMode === 'random' ||
-            payload.distributionMode === 'chaos')
+          typeof payload.distributionMode === 'string' &&
+          VALID_DISTRIBUTION_MODES.has(payload.distributionMode as KaraokeDistributionMode)
         ) {
-          if (state.config.distributionMode !== payload.distributionMode) {
-            state.config.distributionMode = payload.distributionMode;
+          const nextDist = payload.distributionMode as KaraokeDistributionMode;
+          if (state.config.distributionMode !== nextDist) {
+            state.config.distributionMode = nextDist;
             distributionChanged = true;
           }
         }
@@ -797,8 +1047,14 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         }
 
         if (distributionChanged && state.track && state.track.lines.length > 0) {
-          state.track.lines = assignKaraokeLines(state.track.lines, players, state.config.distributionMode, false);
           state.assignmentSeed += 1;
+          state.track.lines = assignKaraokeLines(
+            state.track.lines,
+            players,
+            state.config.distributionMode,
+            false,
+            state.assignmentSeed,
+          );
         }
         return { ok: true };
       }
@@ -841,8 +1097,7 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         const parsedYoutubeId = parseKaraokeYoutubeId(payload.youtubeId);
         const parsedYoutubeMinusId = parseKaraokeYoutubeId(payload.youtubeMinusId);
         const localAudioUrl = sanitizeLocalAudioUrl(payload.audioUrl);
-        const rawPreview = typeof payload.previewUrl === 'string' ? payload.previewUrl.trim() : '';
-        const validPreviewUrl = rawPreview && isAllowedKaraokePreviewUrl(rawPreview) ? rawPreview : '';
+        const validPreviewUrl = extractAllowedPreviewUrl(payload.previewUrl);
 
         let audioSource: KaraokeAudioSource;
         let audioUrl = '';
@@ -874,7 +1129,14 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
           audioSource = 'metronome';
         }
 
-        const assignedLines = assignKaraokeLines(rawLines, players, state.config.distributionMode, false);
+        const nextSeed = state.assignmentSeed + 1;
+        const assignedLines = assignKaraokeLines(
+          rawLines,
+          players,
+          state.config.distributionMode,
+          false,
+          nextSeed,
+        );
 
         const trackId =
           typeof payload.id === 'string' && payload.id.trim()
@@ -1076,8 +1338,14 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
           return { ok: false, error: 'Сначала выбери трек с текстом песни.' };
         }
 
-        state.track.lines = assignKaraokeLines(state.track.lines, players, state.config.distributionMode, true);
         state.assignmentSeed += 1;
+        state.track.lines = assignKaraokeLines(
+          state.track.lines,
+          players,
+          state.config.distributionMode,
+          true,
+          state.assignmentSeed,
+        );
         pushSystemChat('🎲 Хост перемешал роли и строчки песни!');
         return { ok: true };
       }
@@ -1322,6 +1590,89 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
         return { ok: true };
       }
 
+      case 'queue_add': {
+        const title = typeof payload.title === 'string' ? payload.title.replace(/\s+/g, ' ').trim().slice(0, 96) : '';
+        if (!title) {
+          return { ok: false, error: 'Укажи название трека для очереди.' };
+        }
+        const artistRaw =
+          typeof payload.artist === 'string' ? payload.artist.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+        const artist = artistRaw || 'Неизвестный исполнитель';
+        const key = normalizeQueueDedupeKey(artist, title);
+        if (state.queue.some((item) => normalizeQueueDedupeKey(item.artist, item.title) === key)) {
+          return { ok: true };
+        }
+        if (state.queue.length >= MAX_QUEUE_ITEMS) {
+          return { ok: false, error: `В очереди максимум ${MAX_QUEUE_ITEMS} треков.` };
+        }
+
+        const id =
+          typeof payload.id === 'string' && payload.id.trim()
+            ? payload.id.trim().slice(0, 64)
+            : `qtrk-${nowMs.toString(36)}-${state.queue.length}`;
+        const artistId =
+          typeof payload.artistId === 'string' && payload.artistId.trim()
+            ? payload.artistId.trim().slice(0, 32)
+            : undefined;
+        const album =
+          typeof payload.album === 'string' ? payload.album.replace(/\s+/g, ' ').trim().slice(0, 96) : '';
+        const rawDur =
+          typeof payload.durationSec === 'number' && Number.isFinite(payload.durationSec)
+            ? Math.round(payload.durationSec)
+            : 180;
+        const durationSec = Math.max(15, Math.min(900, rawDur));
+        const artworkUrl = sanitizeImageUrl(payload.artworkUrl);
+        const allowedPreview = extractAllowedPreviewUrl(payload.previewUrl);
+        const previewUrl = allowedPreview
+          ? `/api/games/karaoke/preview-proxy?url=${encodeURIComponent(allowedPreview)}`
+          : '';
+        const actor = players.find((p) => p.playerId === playerId);
+        const addedByName = (actor?.name ?? 'Игрок').slice(0, 48);
+        const queueId = `q-${nowMs.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+        state.queue.push({
+          queueId,
+          id,
+          title,
+          artist,
+          ...(artistId ? { artistId } : {}),
+          album,
+          durationSec,
+          artworkUrl,
+          previewUrl,
+          addedById: playerId,
+          addedByName,
+        });
+        pushSystemChat(`${addedByName} добавил(а) в очередь: «${artist} — ${title}»`);
+        return { ok: true };
+      }
+
+      case 'queue_remove': {
+        const queueId = typeof payload.queueId === 'string' ? payload.queueId.trim() : '';
+        if (!queueId) {
+          return { ok: false, error: 'Не указан трек для удаления из очереди.' };
+        }
+        const idx = state.queue.findIndex((item) => item.queueId === queueId);
+        if (idx === -1) {
+          return { ok: true };
+        }
+        const target = state.queue[idx]!;
+        if (!isHost && target.addedById !== playerId) {
+          return { ok: false, error: 'Удалить чужой трек из очереди может только хост.' };
+        }
+        state.queue.splice(idx, 1);
+        return { ok: true };
+      }
+
+      case 'queue_clear': {
+        if (!isHost) {
+          return { ok: false, error: 'Только хост может очистить очередь комнаты.' };
+        }
+        state.queue = [];
+        pushSystemChat('Хост очистил очередь комнаты.');
+        return { ok: true };
+      }
+
       default:
         return { ok: false, error: `Неизвестное действие караоке: ${action}` };
     }
@@ -1411,6 +1762,7 @@ export const karaokeEngine: PartyGameEngine<KaraokeState> = {
           : { starWinnerIds: [], loudestSingerId: null, mostActiveSingerId: null },
       scores: state.scores,
       stars: state.stars,
+      queue: state.queue,
       leaderboard: buildLeaderboard(state, players),
     };
   },

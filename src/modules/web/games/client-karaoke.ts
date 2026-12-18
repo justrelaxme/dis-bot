@@ -1,516 +1,879 @@
 /**
- * Клиентский скрипт для бесшовного караоке-клуба «Shibuya Velvet VIP KTV» (`karaoke`, `/games/karaoke`).
+ * Клиентский скрипт «Giga Music» (`karaoke`, `/games/karaoke`) — 1:1 визуальная и анимационная
+ * реплика Яндекс Музыки с 60–120 FPS GPU-анимациями и полным сохранением всех караоке-механик:
+ * - Pitch-black `#08080a` + Яндекс Solar Yellow `#ffdb4d` + `Unbounded`/`Manrope` (0 внешних шрифтов).
+ * - Боковая панель Giga Music (`Поиск`, `Моя волна`, `Тренды и Чарты`, `Подборки`, `Коллекция`, `Режимы и Голос`)
+ *   + нижняя карточка профиля `Giga Plus` со статусом микрофона и сервера голоса.
+ * - Экран «Моя волна»: вертикальное колесо настроений с векторными глифами и карточкой «В стиле артиста»,
+ *   лёгкий 60 FPS GPU-канвас органической волны (`320×320` буфер, авто-пауза вне вкладки),
+ *   обложка, стеклянная пилюля трека с живым прогрессом превью, кнопки транспорта и «Спеть сейчас».
+ * - Полноэкранная сцена пения с динамическим ambient-фоном из обложки трека, 2-колоночной сеткой
+ *   (обложка / переключаемое видео Rutube & YouTube + тонкий seekbar + многострочный синхронный текст с ролями и FX),
+ *   сворачиванием `v` в мини-плеер без обрыва звука и нижней капсулой со студийной шторкой.
+ * - Полная поддержка Real-Time Auto-Tune + 9 Voice FX AudioWorklet, Discord-выбор голосового сервера
+ *   (`Авто`/`РФ`/`EU`/`TURN`/`WSS`) + NetEQ + Soft PLC, синхронная пауза/перемотка, очередь комнаты, голосование и подиум.
  *
- * Архитектура:
- * - Визуальный язык «Shibuya Velvet & Smoked Brass VIP KTV Lounge»: обсидиановый бархат `#0d0a11` / `#14101a`,
- *   шлифованный металл `#1b1622`, акцент Velvet Ruby `#e11d48` / `#f43f5e`, шампанская латунь `#f0c674`,
- *   тёплый пергамент `#faf6ef`, волосяные рамки и чистая геометрия SVG без неонового шума.
- * - Асимметричное лобби 2 колонки: слева липкая виниловая дека (конверт + выезжающий и крутящийся винил,
- *   авто-резолв полного трека Rutube + студийный минус, переключатель источника в 1 клик, кнопка «Выйти на сцену»,
- *   студийные регуляторы), справа каталог-тачбук Apple Music / DAM KTV со строками треков и выдвижной схемой ролей.
- * - Автоматическое воспроизведение полных треков через официальный Rutube IFrame (`postMessage` API с 60 FPS
- *   интерполяцией часов, обработкой рекламы и живым бесшовным переключением Оригинал ↔ Студийный минус) + YouTube IFrame API.
- * - Реальный 3-режимный WebAudio DSP Vocal Remover для загруженных `.mp3`/`.wav` и превью:
- *   Mid-Side Center-Channel Canceller (`L - R`) + Sub-Bass Rescue (`< 180 Hz`) + Center Vocal Band (`220–4500 Hz`) + Limiter.
- * - Караоке-Эхо (концертный Hall Reverb ConvolverNode + монитор в наушники) + автокорреляционный Pitch/Energy детектор.
- * - Живой WebRTC P2P голосовой канал (`/rtc-events` + `/rtc-signal`) с Авто-Гейтом и живыми кольцами уровня голоса.
- * - Точный пословный свайп телесуфлёра (строгий непересекающийся выбор строки, плавный старт строго с 0.0% 1-го слова,
- *   подсветка Apple Music Sing в тёплом шампанском золоте, тонкая подстройка синхрона `±0.2с` / `±0.5с`).
- *
- * Vanilla ES2020, без внешних зависимостей, `lastSig`-защита от сброса ввода/аудио/Rutube/YouTube/WebRTC при чате.
+ * ES5-safe внутри String.raw, 0 внешних зависимостей, 0 Unicode-эмодзи на элементах UI.
  */
 
 export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   var API = window.PARTY_API;
   if (!API) return;
 
-  // ── 1. Inject Bespoke "Shibuya Velvet & Smoked Brass VIP KTV Lounge" CSS ──
+  // ── 1. Inject Giga Music (1:1 Yandex Music) Pitch-Black & Solar-Yellow GPU CSS ──
   API.injectStyle('karKtvCss',
-    /* Palette tokens & layout base */
     'body[data-game="karaoke"]{' +
-      '--kar-bg:#0d0a11;--kar-surface:#14101a;--kar-metal:#1b1622;--kar-metal-hi:#241e2e;' +
-      '--kar-ruby:#e11d48;--kar-ruby-hi:#f43f5e;--kar-ruby-deep:#9f1239;' +
-      '--kar-brass:#f0c674;--kar-brass-soft:rgba(240,198,116,0.14);' +
-      '--kar-ink:#faf6ef;--kar-muted:#a89eb0;--kar-dim:#746a7d;' +
-      '--kar-hair:rgba(255,244,228,0.10);--kar-hair-hi:rgba(255,244,228,0.18);--kar-sage:#6ee7b7' +
+      '--gm-bg:#08080a;--gm-surf:#141418;--gm-elev:#1c1c22;--gm-elev-hi:#24242c;' +
+      '--gm-yellow:#ffdb4d;--gm-yellow-hi:#ffe675;--gm-yellow-soft:rgba(255,219,77,0.14);' +
+      '--gm-ink:#ffffff;--gm-muted:#8a8a96;--gm-dim:#5c5c68;' +
+      '--gm-hair:rgba(255,255,255,0.07);--gm-hair-hi:rgba(255,255,255,0.14);' +
+      '--gm-green:#34d399;--gm-red:#ff4d6d;' +
+      '--kar-bg:#08080a;--kar-surface:#141418;--kar-metal:#1c1c22;--kar-metal-hi:#24242c;' +
+      '--kar-ruby:#ff4d6d;--kar-ruby-hi:#ff6b86;--kar-brass:#ffdb4d;' +
+      '--kar-ink:#ffffff;--kar-muted:#8a8a96;--kar-dim:#5c5c68;' +
+      '--kar-hair:rgba(255,255,255,0.07);--kar-hair-hi:rgba(255,255,255,0.14);--kar-sage:#34d399;' +
+      'background:#08080a!important;color:#ffffff' +
     '}' +
-    '.kar-wrap{display:flex;flex-direction:column;gap:16px;width:100%;padding-bottom:48px;color:var(--kar-ink,#faf6ef)}' +
-    '.kar-svg{display:inline-block;vertical-align:middle;flex-shrink:0}' +
+    'body[data-game="karaoke"] .pr-bg,body[data-game="karaoke"] #prWorldCanvas,body[data-game="karaoke"] .pr-scene,body[data-game="karaoke"] .pr-masthead{display:none!important}' +
+    'body[data-game="karaoke"] .pr-layout{max-width:100%!important;padding:0!important;margin:0!important}' +
+    'body[data-game="karaoke"] .pr-stage,body[data-game="karaoke"] .pr-main{gap:0!important;max-width:100%!important;min-width:0!important;overflow-x:clip!important}' +
+    'body[data-game="karaoke"] .pr-top{' +
+      'position:fixed;top:0;left:224px;right:0;z-index:35;padding:10px 22px 6px;' +
+      'background:linear-gradient(180deg,rgba(8,8,10,0.88) 0%,rgba(8,8,10,0) 100%);pointer-events:none;transition:opacity 0.2s ease' +
+    '}' +
+    'body[data-game="karaoke"].gm-stage-open .pr-top{opacity:0!important;pointer-events:none!important}' +
+    'body[data-game="karaoke"] .pr-title-pill,body[data-game="karaoke"] .pr-code-pill,body[data-game="karaoke"] .pr-chip{' +
+      'background:rgba(20,20,24,0.82)!important;border-color:rgba(255,255,255,0.10)!important;color:#ffffff!important' +
+    '}' +
+    'body[data-game="karaoke"] .pr-title-dot{background:#ffdb4d!important;box-shadow:0 0 8px rgba(255,219,77,0.65)!important}' +
+    '.kar-svg,.gm-svg{display:inline-block;vertical-align:middle;flex-shrink:0}' +
     '.hidden{display:none!important}' +
 
-    /* ── LOBBY: 2-COLUMN ASYMMETRIC VINYL TURNTABLE + KTV TOUCHBOOK ── */
-    '.kar-lobby-grid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;align-items:start}' +
+    /* ── APP SHELL & LEFT SIDEBAR (224px Desktop, Compact Bottom Bar Mobile) ── */
+    '.gm-shell{position:relative;min-height:100vh;width:100%;max-width:100vw;box-sizing:border-box;overflow-x:clip;background:#08080a;color:#ffffff}' +
+    '.gm-sidebar{' +
+      'position:fixed;top:0;left:0;bottom:0;width:224px;z-index:36;' +
+      'display:flex;flex-direction:column;justify-content:space-between;' +
+      'background:#08080a;border-right:1px solid rgba(255,255,255,0.06);' +
+      'padding:18px 12px 14px;user-select:none' +
+    '}' +
+    '.gm-brand{' +
+      'display:flex;align-items:center;gap:10px;padding:2px 10px 18px;cursor:pointer;border:none;background:transparent;text-align:left;width:100%' +
+    '}' +
+    '.gm-brand-sun{width:28px;height:28px;color:#ffdb4d;flex-shrink:0;transition:transform 0.35s cubic-bezier(0.22,1,0.36,1)}' +
+    '.gm-brand:hover .gm-brand-sun{transform:rotate(24deg) scale(1.06)}' +
+    '.gm-brand-word{display:flex;flex-direction:column;line-height:1}' +
+    '.gm-brand-top{font-family:var(--body);font-size:11px;font-weight:800;letter-spacing:0.03em;color:#ffffff;margin-bottom:1px}' +
+    '.gm-brand-main{font-family:var(--display);font-size:18px;font-weight:900;letter-spacing:-0.02em;color:#ffdb4d}' +
+    '.gm-nav{display:flex;flex-direction:column;gap:3px;flex:1;overflow-y:auto;scrollbar-width:none}' +
+    '.gm-nav::-webkit-scrollbar{display:none}' +
+    '.gm-nav-item{' +
+      'position:relative;display:flex;align-items:center;gap:13px;height:42px;padding:0 12px;border-radius:10px;' +
+      'border:none;background:transparent;color:#8a8a96;font-size:13.5px;font-weight:600;cursor:pointer;' +
+      'text-align:left;width:100%;transition:color 0.14s,background 0.14s' +
+    '}' +
+    '.gm-nav-item:hover{color:#ffffff;background:rgba(255,255,255,0.04)}' +
+    '.gm-nav-item.active{color:#ffffff;font-weight:700;background:rgba(255,255,255,0.06)}' +
+    '.gm-nav-item.active .gm-nav-ico{color:#ffffff}' +
+    '.gm-nav-item[data-gm-nav="wave"].active .gm-nav-ico{color:#ffdb4d}' +
+    '.gm-nav-ico{width:20px;height:20px;display:grid;place-items:center;flex-shrink:0;color:inherit}' +
+    '.gm-nav-lbl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.gm-nav-badge{' +
+      'font-family:var(--mono);font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;' +
+      'background:#ffdb4d;color:#08080a;line-height:1.4' +
+    '}' +
+    '.gm-nav-badge.dim{background:rgba(255,255,255,0.10);color:#ffffff}' +
 
-    /* Left Sticky VIP Vinyl Deck Console */
-    '.kar-deck-panel{position:sticky;top:64px;display:flex;flex-direction:column;' +
-      'background:linear-gradient(180deg,#16111e 0%,#0f0b15 100%);' +
-      'border:1px solid var(--kar-hair,rgba(255,244,228,0.10));border-radius:14px;overflow:hidden;' +
-      'box-shadow:0 24px 54px rgba(0,0,0,0.56),inset 0 1px 0 rgba(255,244,228,0.06)}' +
-    '.kar-deck-top{padding:20px 20px 18px;display:flex;flex-direction:column;gap:14px;' +
-      'background:radial-gradient(ellipse at 50% 0%,rgba(240,198,116,0.07),transparent 65%)}' +
+    /* Bottom-Left User + Giga Plus + Room Voice Card */
+    '.gm-user-box{' +
+      'display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;' +
+      'background:#121216;border:1px solid rgba(255,255,255,0.06);margin-top:10px' +
+    '}' +
+    '.gm-user-row{display:flex;align-items:center;gap:9px;min-width:0}' +
+    '.gm-user-av{' +
+      'width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;' +
+      'font-family:var(--display);font-size:13px;font-weight:800;color:#08080a;' +
+      'border:1.5px solid rgba(255,255,255,0.22)' +
+    '}' +
+    '.gm-user-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}' +
+    '.gm-user-name{font-size:13px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.gm-user-sub{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}' +
+    '.gm-plus-pill{' +
+      'display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;' +
+      'background:linear-gradient(90deg,#7c3aed 0%,#ec4899 54%,#f59e0b 100%);' +
+      'font-size:9.5px;font-weight:800;letter-spacing:0.02em;color:#ffffff;line-height:1.25;white-space:nowrap' +
+    '}' +
+    '.gm-room-cnt{font-family:var(--mono);font-size:10px;color:#8a8a96;white-space:nowrap}' +
+    '.gm-user-voice{display:flex;align-items:center;gap:6px}' +
+    '.gm-side-mic{' +
+      'width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,0.09);' +
+      'background:#1a1a20;color:#8a8a96;display:grid;place-items:center;cursor:pointer;flex-shrink:0;transition:all 0.14s' +
+    '}' +
+    '.gm-side-mic:hover{color:#ffffff;border-color:rgba(255,219,77,0.45)}' +
+    '.gm-side-mic.on{background:rgba(255,219,77,0.16);border-color:rgba(255,219,77,0.55);color:#ffdb4d}' +
+    '.gm-side-mic.muted{background:rgba(255,77,109,0.15);border-color:rgba(255,77,109,0.45);color:#ff6b86}' +
+    '.gm-side-srv{' +
+      'flex:1;min-width:0;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border-radius:8px;' +
+      'border:1px solid rgba(255,255,255,0.08);background:#1a1a20;color:#d4d4dc;' +
+      'font-family:var(--mono);font-size:10px;font-weight:700;cursor:pointer;transition:all 0.14s;overflow:hidden' +
+    '}' +
+    '.gm-side-srv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.gm-side-srv:hover{border-color:rgba(255,219,77,0.42);color:#ffdb4d}' +
 
-    /* Physical Vinyl Sleeve + Peeking Spinning Record */
-    '.kar-vinyl-stage{position:relative;height:148px;display:flex;align-items:center;justify-content:center;padding-right:34px;user-select:none}' +
-    '.kar-vinyl-wrap{position:relative;width:136px;height:136px;cursor:pointer}' +
-    '.kar-vinyl-disc{position:absolute;top:4px;left:4px;width:128px;height:128px;border-radius:50%;' +
-      'background:radial-gradient(circle at center,#0d0a11 0 11%,#f0c674 11% 29%,#221b2b 29% 31%,transparent 31%),' +
-      'repeating-radial-gradient(circle at center,#120e17 0 2px,#1e1826 2px 3.6px,#0b0810 3.6px 5.2px);' +
-      'box-shadow:0 10px 26px rgba(0,0,0,0.72),inset 0 0 0 1px rgba(255,244,228,0.12);' +
-      'transform:translateX(0);transition:transform 0.55s cubic-bezier(0.22,1,0.36,1)}' +
-    '.kar-vinyl-disc::after{content:"";position:absolute;inset:0;border-radius:50%;' +
-      'background:conic-gradient(from 25deg,rgba(255,244,228,0.11) 0 18deg,transparent 42deg 185deg,rgba(240,198,116,0.09) 205deg 225deg,transparent 255deg 360deg);' +
-      'pointer-events:none}' +
-    '.kar-vinyl-wrap.loaded .kar-vinyl-disc{transform:translateX(46px)}' +
-    '.kar-vinyl-disc-rotor{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center}' +
-    '.kar-vinyl-wrap.spinning .kar-vinyl-disc-rotor{animation:karVinylSpin 3.4s linear infinite}' +
-    '.kar-vinyl-spindle{width:7px;height:7px;border-radius:50%;background:#0d0a11;border:1px solid rgba(255,244,228,0.28);z-index:2}' +
-    '@keyframes karVinylSpin{to{transform:rotate(360deg)}}' +
-    '.kar-sleeve{position:relative;z-index:3;width:136px;height:136px;border-radius:5px;overflow:hidden;' +
-      'background:linear-gradient(145deg,#211a2b,#110d17);' +
-      'border:1px solid rgba(255,244,228,0.16);' +
-      'box-shadow:0 14px 32px rgba(0,0,0,0.68),inset 3px 0 6px rgba(255,244,228,0.06)}' +
-    '.kar-sleeve img{width:100%;height:100%;object-fit:cover;display:block}' +
-    '.kar-sleeve-ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;' +
-      'color:var(--kar-brass,#f0c674);background:radial-gradient(circle at 30% 25%,rgba(225,29,72,0.16),transparent 62%),#15101d}' +
-    '.kar-sleeve-ph span{font-family:var(--mono);font-size:9px;letter-spacing:0.18em;color:var(--kar-dim,#746a7d);text-transform:uppercase}' +
-    '.kar-sleeve-play{position:absolute;right:7px;bottom:7px;width:28px;height:28px;border-radius:50%;' +
-      'display:grid;place-items:center;background:rgba(13,10,17,0.84);color:var(--kar-ink,#faf6ef);' +
-      'border:1px solid rgba(240,198,116,0.42);backdrop-filter:blur(6px);transition:transform 0.14s,background 0.14s}' +
-    '.kar-vinyl-wrap:hover .kar-sleeve-play{background:var(--kar-ruby,#e11d48);border-color:rgba(255,244,228,0.4);transform:scale(1.06)}' +
+    /* Main Workspace Container */
+    '.gm-main{margin-left:224px;width:calc(100% - 224px);max-width:calc(100vw - 224px);min-width:0;box-sizing:border-box;min-height:100vh;padding:54px clamp(18px,3vw,36px) 96px;position:relative;overflow-x:clip}' +
+    '.gm-main.has-mini{padding-bottom:108px}' +
+    '.gm-viewport{width:100%;max-width:1280px;min-width:0;margin:0 auto}' +
 
-    /* Deck Track Identity & Resolve Status */
-    '.kar-deck-id{display:flex;flex-direction:column;gap:4px;min-width:0}' +
-    '.kar-kicker{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--kar-brass,#f0c674)}' +
-    '.kar-deck-title{margin:0;font-family:var(--display);font-size:18px;font-weight:700;line-height:1.22;color:var(--kar-ink,#faf6ef);' +
-      'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
-    '.kar-deck-artist{font-size:13px;font-weight:500;line-height:1.4;color:var(--kar-muted,#a89eb0);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
-    '.kar-deck-meta{font-family:var(--mono);font-size:11px;color:var(--kar-dim,#746a7d);margin-top:3px;line-height:1.45}' +
-    '.kar-resolve-line{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--kar-brass,#f0c674);min-height:18px;margin-top:2px}' +
-    '.kar-resolve-line.dim{color:var(--kar-dim,#746a7d)}' +
-    '.kar-pulse-dot{width:6px;height:6px;border-radius:50%;background:var(--kar-brass,#f0c674);flex-shrink:0;animation:karPulse 1.1s ease-in-out infinite}' +
-    '.kar-pulse-dot.ready{background:var(--kar-sage,#6ee7b7);animation:none}' +
-    '.kar-pulse-dot.ruby{background:var(--kar-ruby-hi,#f43f5e)}' +
-    '@keyframes karPulse{0%,100%{opacity:0.35;transform:scale(0.85)}50%{opacity:1;transform:scale(1.15)}}' +
+    /* ── «МОЯ ВОЛНА» HERO VIEW (EXACT 1:1 SCREENSHOT 2!) ── */
+    '.gm-wave-layout{' +
+      'display:grid;grid-template-columns:304px minmax(0,1fr);gap:24px;align-items:center;' +
+      'min-height:calc(100vh - 150px);position:relative' +
+    '}' +
+    '.gm-mood-wheel{' +
+      'position:relative;display:flex;flex-direction:column;gap:4px;' +
+      'max-height:calc(100vh - 156px);overflow-y:auto;scrollbar-width:none;padding:40px 8px 44px;' +
+      '-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 87%,transparent 100%);' +
+      'mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 87%,transparent 100%)' +
+    '}' +
+    '.gm-mood-wheel::-webkit-scrollbar{display:none}' +
+    '.gm-mood-item{' +
+      'display:flex;align-items:center;gap:16px;padding:10px 10px;border-radius:14px;border:none;background:transparent;' +
+      'color:#ffffff;cursor:pointer;text-align:left;width:100%;opacity:0.86;' +
+      'transform:translateZ(0);transition:transform 0.18s cubic-bezier(0.22,1,0.36,1),opacity 0.16s,color 0.16s' +
+    '}' +
+    '.gm-mood-item:hover{opacity:1;transform:scale(1.04) translateX(4px)}' +
+    '.gm-mood-item.active{opacity:1;transform:scale(1.04) translateX(4px)}' +
+    '.gm-mood-item.active .gm-mood-title{color:#ffdb4d}' +
+    '.gm-mood-glyph{width:46px;height:46px;flex-shrink:0;display:grid;place-items:center;transition:transform 0.22s ease}' +
+    '.gm-mood-item:hover .gm-mood-glyph{transform:scale(1.07)}' +
+    '.gm-mood-artist-av{' +
+      'width:46px;height:46px;border-radius:50%;overflow:hidden;flex-shrink:0;' +
+      'border:1.5px solid rgba(255,255,255,0.22);background:#1c1c22;display:grid;place-items:center' +
+    '}' +
+    '.gm-mood-artist-av img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.08);transition:filter 0.25s ease}' +
+    '.gm-mood-item:hover .gm-mood-artist-av img,.gm-mood-item.active .gm-mood-artist-av img{filter:grayscale(0) contrast(1)}' +
+    '.gm-mood-txt{display:flex;flex-direction:column;gap:2px;min-width:0}' +
+    '.gm-mood-sub{font-size:11px;font-weight:600;color:#8a8a96;line-height:1.2}' +
+    '.gm-mood-title{font-family:var(--body);font-size:15px;font-weight:700;color:#ffffff;line-height:1.24;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.gm-mood-item.is-shake .gm-mood-title{color:#b8b272}' +
+    '.gm-mood-item.is-shake:hover .gm-mood-title{color:#ffdb4d}' +
 
-    /* 1-Click Audio Source Segmented Strip */
-    '.kar-src-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:9px;' +
-      'background:#0b0810;border:1px solid var(--kar-hair,rgba(255,244,228,0.10))}' +
-    '.kar-src-btn{padding:6px 5px;border-radius:6px;border:1px solid transparent;background:transparent;' +
-      'color:var(--kar-dim,#746a7d);font-family:var(--mono);font-size:10.5px;font-weight:700;cursor:pointer;' +
-      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color 0.14s,background 0.14s,border-color 0.14s}' +
-    '.kar-src-btn:hover:not(:disabled){color:var(--kar-ink,#faf6ef);background:rgba(255,244,228,0.04)}' +
-    '.kar-src-btn.active{background:var(--kar-metal-hi,#241e2e);color:var(--kar-brass,#f0c674);border-color:rgba(240,198,116,0.34)}' +
-    '.kar-src-btn:disabled{opacity:0.34;cursor:not-allowed}' +
+    /* Wave Hero Right Column */
+    '.gm-wave-hero{' +
+      'position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+      'min-height:540px;padding:24px 12px 16px;text-align:center' +
+    '}' +
+    '.gm-wave-topr{position:absolute;top:0;right:0;display:flex;align-items:center;gap:10px;z-index:5}' +
+    '.gm-mode-pill{' +
+      'display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:999px;' +
+      'background:rgba(20,20,24,0.82);border:1px solid rgba(255,255,255,0.10);color:#ffffff;' +
+      'font-size:12px;font-weight:700;cursor:pointer;transition:border-color 0.14s,color 0.14s' +
+    '}' +
+    '.gm-mode-pill:hover{border-color:rgba(255,219,77,0.55);color:#ffdb4d}' +
+    '.gm-mode-pill-dot{width:6px;height:6px;border-radius:50%;background:#ffdb4d}' +
+    '.gm-badge-2026{' +
+      'width:34px;height:38px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+      'background:linear-gradient(155deg,#ef4444 0%,#b91c1c 56%,#f59e0b 100%);' +
+      'border:1px solid rgba(255,219,77,0.55);box-shadow:0 6px 18px rgba(239,68,68,0.28);' +
+      'font-family:var(--display);font-size:10.5px;font-weight:900;line-height:1.05;color:#fff7d6;user-select:none' +
+    '}' +
+    '.gm-wave-canvas{' +
+      'position:absolute;left:50%;top:43%;transform:translate(-50%,-50%) translateZ(0);' +
+      'width:min(540px,84vw);height:min(540px,84vw);pointer-events:none;z-index:1;will-change:transform' +
+    '}' +
+    '.gm-wave-fg{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;width:100%;max-width:600px}' +
+    '.gm-wave-h1{' +
+      'margin:0 0 22px;font-family:var(--display);font-size:clamp(40px,5.2vw,68px);font-weight:900;' +
+      'letter-spacing:-0.028em;line-height:1.04;color:#ffdb4d;' +
+      'text-shadow:0 8px 36px rgba(0,0,0,0.55);user-select:none' +
+    '}' +
+    '.gm-wave-cover-wrap{' +
+      'width:112px;height:112px;border-radius:14px;overflow:hidden;margin-bottom:22px;' +
+      'background:#18181f;border:1px solid rgba(255,255,255,0.14);' +
+      'box-shadow:0 18px 44px rgba(0,0,0,0.68);cursor:pointer;' +
+      'transition:transform 0.24s cubic-bezier(0.22,1,0.36,1),opacity 0.2s ease' +
+    '}' +
+    '.gm-wave-cover-wrap:hover{transform:scale(1.04)}' +
+    '.gm-wave-cover-wrap.swapping{transform:scale(0.92);opacity:0.6}' +
+    '.gm-wave-cover-wrap img{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.gm-wave-cover-ph{width:100%;height:100%;display:grid;place-items:center;color:#ffdb4d;background:radial-gradient(circle at 30% 25%,rgba(255,219,77,0.18),#141418)}' +
 
-    /* Sculpted Velvet Ruby Primary CTA Push-Button */
-    '.kar-stage-cta{position:relative;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:9px;' +
-      'padding:14px 20px;border-radius:10px;cursor:pointer;' +
-      'background:linear-gradient(180deg,#f43f5e 0%,#e11d48 52%,#be123c 100%);' +
-      'border:1px solid rgba(255,232,236,0.28);color:#faf6ef;' +
-      'font-family:var(--display);font-size:14.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;' +
-      'text-shadow:0 1px 2px rgba(52,5,18,0.55);' +
-      'box-shadow:inset 0 1px 0 rgba(255,240,244,0.36),0 4px 0 #7f0d2a,0 12px 28px rgba(225,29,72,0.32);' +
-      'transition:transform 0.08s,box-shadow 0.16s,filter 0.16s}' +
-    '.kar-stage-cta:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px);' +
-      'box-shadow:inset 0 1px 0 rgba(255,240,244,0.46),0 5px 0 #7f0d2a,0 14px 34px rgba(225,29,72,0.42),0 0 22px rgba(240,198,116,0.22)}' +
-    '.kar-stage-cta:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,240,244,0.24),0 1px 0 #7f0d2a}' +
-    '.kar-stage-cta:disabled{opacity:0.72;cursor:not-allowed;background:linear-gradient(180deg,#8c223e 0%,#6f172f 52%,#541124 100%);border:1px solid rgba(240,198,116,0.46);color:#faf6ef;filter:none;box-shadow:inset 0 1px 0 rgba(255,240,244,0.22),0 3px 0 #3a0b18}' +
-    '.kar-wait-note{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:9px;' +
-      'background:rgba(240,198,116,0.06);border:1px solid rgba(240,198,116,0.24);' +
-      'font-family:var(--mono);font-size:11px;font-weight:600;color:var(--kar-brass,#f0c674);text-align:center}' +
+    /* Signature Wave Track Control Row */
+    '.gm-wave-pill-row{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-bottom:20px}' +
+    '.gm-circ-btn{' +
+      'width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,0.08);' +
+      'background:rgba(20,20,24,0.78);color:#ffdb4d;display:grid;place-items:center;cursor:pointer;flex-shrink:0;' +
+      'transition:transform 0.14s,background 0.14s,border-color 0.14s,color 0.14s' +
+    '}' +
+    '.gm-circ-btn:hover{transform:scale(1.08);background:rgba(36,36,44,0.92);border-color:rgba(255,219,77,0.45)}' +
+    '.gm-circ-btn.active{background:rgba(255,219,77,0.18);border-color:#ffdb4d;color:#ffdb4d}' +
+    '.gm-wave-pill{' +
+      'position:relative;flex:0 1 340px;min-width:190px;height:44px;border-radius:999px;overflow:hidden;' +
+      'background:rgba(24,24,30,0.84);border:1px solid rgba(255,255,255,0.09);backdrop-filter:blur(12px);' +
+      'display:flex;align-items:center;justify-content:center;padding:0 18px;gap:6px;cursor:pointer' +
+    '}' +
+    '.gm-wave-pill-prog{' +
+      'position:absolute;inset:0;background:rgba(255,255,255,0.10);transform-origin:left center;' +
+      'transform:scaleX(0);pointer-events:none;will-change:transform' +
+    '}' +
+    '.gm-wave-pill-txt{' +
+      'position:relative;z-index:2;display:inline-flex;align-items:center;gap:6px;max-width:100%;' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px' +
+    '}' +
+    '.gm-wp-artist{color:rgba(255,255,255,0.68);font-weight:600;cursor:pointer}' +
+    '.gm-wp-artist:hover{color:#ffffff;text-decoration:underline}' +
+    '.gm-wp-sep{color:rgba(255,255,255,0.35)}' +
+    '.gm-wp-title{color:#ffdb4d;font-weight:800;overflow:hidden;text-overflow:ellipsis}' +
+    '.gm-e-badge{' +
+      'display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;flex-shrink:0;' +
+      'border:1px solid rgba(255,255,255,0.34);color:rgba(255,255,255,0.68);' +
+      'font-family:var(--mono);font-size:9px;font-weight:800;line-height:1' +
+    '}' +
 
-    /* Studio Console Hairline Control Sections inside Left Deck */
-    '.kar-con-sec{padding:13px 18px;border-top:1px solid var(--kar-hair,rgba(255,244,228,0.08));display:flex;flex-direction:column;gap:8px}' +
-    '.kar-con-head{display:flex;align-items:center;justify-content:space-between;gap:8px}' +
-    '.kar-con-lbl{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--kar-dim,#746a7d)}' +
-    '.kar-studio-tag{font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;' +
-      'padding:2px 6px;border-radius:4px;color:var(--kar-brass,#f0c674);background:rgba(240,198,116,0.12);border:1px solid rgba(240,198,116,0.28)}' +
-    '.kar-hw-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:8px;' +
-      'background:#0b0810;border:1px solid var(--kar-hair,rgba(255,244,228,0.09))}' +
-    '.kar-hw-btn{padding:7px 4px;border-radius:6px;border:1px solid transparent;background:transparent;' +
-      'color:var(--kar-muted,#a89eb0);font-size:11.5px;font-weight:600;cursor:pointer;text-align:center;' +
-      'transition:color 0.14s,background 0.14s,border-color 0.14s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.kar-hw-btn:hover:not(:disabled){color:var(--kar-ink,#faf6ef);background:rgba(255,244,228,0.04)}' +
-    '.kar-hw-btn.active{background:var(--kar-metal-hi,#241e2e);color:var(--kar-ink,#faf6ef);' +
-      'border-color:rgba(240,198,116,0.36);box-shadow:inset 0 1px 0 rgba(255,244,228,0.08)}' +
-    '.kar-hw-btn:disabled{opacity:0.48;cursor:default}' +
+    /* Big Yellow Transport Row + Sing CTA */
+    '.gm-wave-transport{display:flex;align-items:center;justify-content:center;gap:22px;margin-bottom:18px}' +
+    '.gm-skip-btn{' +
+      'width:40px;height:40px;border-radius:50%;border:none;background:transparent;color:#ffdb4d;' +
+      'display:grid;place-items:center;cursor:pointer;transition:transform 0.14s,color 0.14s' +
+    '}' +
+    '.gm-skip-btn:hover{transform:scale(1.14);color:#ffe675}' +
+    '.gm-skip-btn:disabled{opacity:0.32;cursor:default;transform:none}' +
+    '.gm-play-big{' +
+      'width:64px;height:64px;border-radius:50%;border:none;background:#ffdb4d;color:#08080a;' +
+      'display:grid;place-items:center;cursor:pointer;box-shadow:0 12px 34px rgba(255,219,77,0.30);' +
+      'transition:transform 0.15s cubic-bezier(0.22,1,0.36,1),background 0.14s,box-shadow 0.15s' +
+    '}' +
+    '.gm-play-big:hover{transform:scale(1.06);background:#ffe675;box-shadow:0 16px 40px rgba(255,219,77,0.42)}' +
+    '.gm-play-big:active{transform:scale(0.96)}' +
+    '.gm-wave-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}' +
+    '.gm-btn-sing{' +
+      'display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;border-radius:999px;' +
+      'background:rgba(255,219,77,0.14);border:1.5px solid #ffdb4d;color:#ffdb4d;' +
+      'font-family:var(--display);font-size:12.5px;font-weight:800;letter-spacing:0.02em;cursor:pointer;' +
+      'transition:transform 0.14s,background 0.14s,color 0.14s,box-shadow 0.15s' +
+    '}' +
+    '.gm-btn-sing:hover:not(:disabled){background:#ffdb4d;color:#08080a;transform:translateY(-1px);box-shadow:0 10px 26px rgba(255,219,77,0.28)}' +
+    '.gm-btn-sing:disabled{opacity:0.55;cursor:wait}' +
+    '.gm-btn-ghost{' +
+      'display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 15px;border-radius:999px;' +
+      'background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);color:#ffffff;' +
+      'font-size:12.5px;font-weight:700;cursor:pointer;transition:all 0.14s' +
+    '}' +
+    '.gm-btn-ghost:hover:not(:disabled){background:rgba(255,255,255,0.11);border-color:rgba(255,219,77,0.45);color:#ffdb4d}' +
+    '.gm-btn-ghost:disabled{opacity:0.4;cursor:default}' +
+    '.gm-btn-yellow{' +
+      'display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;border-radius:999px;' +
+      'background:#ffdb4d;border:none;color:#08080a;font-family:var(--display);font-size:12.5px;font-weight:800;' +
+      'cursor:pointer;transition:transform 0.14s,background 0.14s,box-shadow 0.15s' +
+    '}' +
+    '.gm-btn-yellow:hover:not(:disabled){background:#ffe675;transform:translateY(-1px);box-shadow:0 10px 26px rgba(255,219,77,0.32)}' +
+    '.gm-btn-yellow:disabled{opacity:0.45;cursor:not-allowed}' +
+    '.gm-wave-caption{font-size:13px;font-weight:600;color:rgba(255,255,255,0.72);line-height:1.45;max-width:460px}' +
+    '.gm-wave-caption b{color:#ffffff}' +
 
-    /* Inline WebRTC Mic Console Strip */
-    '.kar-mic-strip{display:flex;align-items:center;gap:8px}' +
-    '.kar-mic-toggle{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;' +
-      'padding:8px 11px;border-radius:8px;cursor:pointer;' +
-      'background:var(--kar-metal,#1b1622);border:1px solid var(--kar-hair,rgba(255,244,228,0.12));' +
-      'color:var(--kar-ink,#faf6ef);font-size:12px;font-weight:600;transition:border-color 0.14s,background 0.14s}' +
-    '.kar-mic-toggle:hover{border-color:rgba(240,198,116,0.38)}' +
-    '.kar-mic-toggle.on{background:rgba(225,29,72,0.16);border-color:rgba(244,63,94,0.58);color:#faf6ef}' +
-    '.kar-mic-toggle.muted{background:rgba(255,244,228,0.04);border-color:rgba(255,244,228,0.16);color:var(--kar-muted,#a89eb0)}' +
-    '.kar-mic-left{display:inline-flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.kar-mic-meter{width:42px;height:4px;border-radius:999px;background:rgba(255,244,228,0.12);overflow:hidden;flex-shrink:0}' +
-    '.kar-mic-meter-fill{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#f0c674,#f43f5e);transition:width 0.06s linear}' +
-    '.kar-con-chip{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:8px;cursor:pointer;' +
-      'background:transparent;border:1px solid var(--kar-hair,rgba(255,244,228,0.12));' +
-      'color:var(--kar-muted,#a89eb0);font-size:11.5px;font-weight:600;white-space:nowrap;transition:all 0.14s}' +
-    '.kar-con-chip:hover:not(:disabled){color:var(--kar-ink,#faf6ef);border-color:rgba(255,244,228,0.24)}' +
-    '.kar-con-chip.active{background:rgba(240,198,116,0.13);border-color:rgba(240,198,116,0.44);color:var(--kar-brass,#f0c674)}' +
-    '.kar-con-chip:disabled{opacity:0.42;cursor:not-allowed}' +
+    /* ── CATALOG VIEWS: SEARCH, TRENDS, VIBES, COLLECTION, ARTIST, STUDIO ── */
+    '.gm-page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:20px}' +
+    '.gm-page-title{margin:0;font-family:var(--display);font-size:clamp(22px,2.8vw,32px);font-weight:900;letter-spacing:-0.02em;color:#ffffff}' +
+    '.gm-page-sub{font-size:13px;color:#8a8a96;margin-top:4px}' +
+    '.gm-subtabs{display:inline-flex;align-items:center;gap:6px;padding:4px;border-radius:12px;background:#141418;border:1px solid rgba(255,255,255,0.07);flex-wrap:wrap}' +
+    '.gm-subtab{' +
+      'padding:7px 14px;border-radius:8px;border:none;background:transparent;color:#8a8a96;' +
+      'font-size:12.5px;font-weight:700;cursor:pointer;transition:all 0.14s;white-space:nowrap' +
+    '}' +
+    '.gm-subtab:hover{color:#ffffff}' +
+    '.gm-subtab.active{background:#ffdb4d;color:#08080a}' +
 
-    /* ── RIGHT COLUMN: EDITORIAL KTV TOUCHBOOK CATALOG ── */
-    '.kar-book-panel{display:flex;flex-direction:column;' +
-      'background:var(--kar-surface,#14101a);border:1px solid var(--kar-hair,rgba(255,244,228,0.10));' +
-      'border-radius:14px;overflow:hidden;box-shadow:0 20px 48px rgba(0,0,0,0.46)}' +
-    '.kar-book-head{display:flex;align-items:center;justify-content:space-between;gap:12px;' +
-      'padding:0 18px;border-bottom:1px solid var(--kar-hair,rgba(255,244,228,0.09));background:#110d17}' +
-    '.kar-tabs{display:flex;align-items:stretch;gap:22px}' +
-    '.kar-tab{position:relative;padding:14px 2px;border:none;background:transparent;cursor:pointer;' +
-      'color:var(--kar-muted,#a89eb0);font-size:13px;font-weight:600;letter-spacing:0.01em;' +
-      'transition:color 0.15s;white-space:nowrap}' +
-    '.kar-tab:hover{color:var(--kar-ink,#faf6ef)}' +
-    '.kar-tab.active{color:var(--kar-ink,#faf6ef)}' +
-    '.kar-tab.active::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--kar-brass,#f0c674)}' +
-    '.kar-book-count{font-family:var(--mono);font-size:10.5px;color:var(--kar-dim,#746a7d);letter-spacing:0.06em}' +
+    /* Search Bar */
+    '.gm-search-box{' +
+      'display:flex;align-items:center;gap:12px;padding:0 16px;height:52px;border-radius:14px;' +
+      'background:#141418;border:1.5px solid rgba(255,255,255,0.09);margin-bottom:14px;transition:border-color 0.16s' +
+    '}' +
+    '.gm-search-box:focus-within{border-color:#ffdb4d}' +
+    '.gm-search-inp{flex:1;min-width:0;border:none;background:transparent;color:#ffffff;font-size:15px;font-weight:600;outline:none}' +
+    '.gm-search-inp::placeholder{color:#5c5c68}' +
+    '.gm-chips-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:18px}' +
+    '.gm-chip{' +
+      'padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.09);background:#141418;' +
+      'color:#b4b4c0;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.13s' +
+    '}' +
+    '.gm-chip:hover{color:#ffffff;border-color:rgba(255,219,77,0.45)}' +
+    '.gm-chip.active{background:#ffdb4d;border-color:#ffdb4d;color:#08080a;font-weight:800}' +
 
-    /* Spotlight Search Bar & Clean Monochrome Artist Chips */
-    '.kar-search-bar{display:flex;align-items:center;gap:10px;padding:12px 18px;' +
-      'border-bottom:1px solid var(--kar-hair,rgba(255,244,228,0.07));background:#0f0b15}' +
-    '.kar-search-icon{color:var(--kar-dim,#746a7d);display:flex;align-items:center}' +
-    '.kar-search-input{flex:1;min-width:0;border:none;background:transparent;color:var(--kar-ink,#faf6ef);' +
-      'font-size:14px;font-weight:500;outline:none;padding:4px 0}' +
-    '.kar-search-input::placeholder{color:var(--kar-dim,#746a7d)}' +
-    '.kar-search-submit{padding:6px 13px;border-radius:7px;cursor:pointer;' +
-      'background:var(--kar-metal,#1b1622);border:1px solid var(--kar-hair-hi,rgba(255,244,228,0.16));' +
-      'color:var(--kar-brass,#f0c674);font-size:12px;font-weight:600;transition:all 0.14s}' +
-    '.kar-search-submit:hover{background:var(--kar-metal-hi,#241e2e);border-color:rgba(240,198,116,0.42)}' +
-    '.kar-chips{display:flex;gap:6px;flex-wrap:wrap;padding:11px 18px;border-bottom:1px solid var(--kar-hair,rgba(255,244,228,0.07))}' +
-    '.kar-chip{padding:5px 10px;border-radius:6px;cursor:pointer;background:transparent;' +
-      'border:1px solid var(--kar-hair,rgba(255,244,228,0.09));color:var(--kar-muted,#a89eb0);' +
-      'font-size:11.5px;font-weight:500;transition:all 0.14s}' +
-    '.kar-chip:hover{color:var(--kar-ink,#faf6ef);border-color:rgba(255,244,228,0.22);background:rgba(255,244,228,0.03)}' +
-    '.kar-chip.active{color:var(--kar-brass,#f0c674);border-color:rgba(240,198,116,0.44);background:rgba(240,198,116,0.09)}' +
+    /* High-Performance Track List Rows */
+    '.gm-track-list{display:flex;flex-direction:column;gap:2px}' +
+    '.gm-track-row{' +
+      'display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;' +
+      'content-visibility:auto;contain-intrinsic-size:64px;contain:layout paint style;' +
+      'transition:background 0.12s' +
+    '}' +
+    '.gm-track-row:hover{background:#16161c}' +
+    '.gm-track-row.is-playing{background:rgba(255,219,77,0.08)}' +
+    '.gm-rank{font-family:var(--mono);font-size:13px;font-weight:800;color:#6c6c78;width:28px;text-align:center;flex-shrink:0}' +
+    '.gm-rank.top3{color:#ffdb4d}' +
+    '.gm-art-btn{' +
+      'position:relative;width:46px;height:46px;border-radius:8px;overflow:hidden;flex-shrink:0;padding:0;' +
+      'border:1px solid rgba(255,255,255,0.08);background:#1c1c22;cursor:pointer;display:grid;place-items:center' +
+    '}' +
+    '.gm-art-btn img{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.gm-art-ov{' +
+      'position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,8,10,0.68);color:#ffdb4d;' +
+      'opacity:0;transition:opacity 0.13s' +
+    '}' +
+    '.gm-track-row:hover .gm-art-ov,.gm-art-btn.playing .gm-art-ov{opacity:1}' +
+    '.gm-art-btn.playing .gm-art-ov{background:rgba(255,219,77,0.92);color:#08080a}' +
+    '.gm-row-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}' +
+    '.gm-row-title-line{display:flex;align-items:center;gap:6px;min-width:0}' +
+    '.gm-row-title{font-size:14px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.gm-track-row.is-playing .gm-row-title{color:#ffdb4d}' +
+    '.gm-row-artist{' +
+      'font-size:12.5px;font-weight:500;color:#8a8a96;background:none;border:none;padding:0;text-align:left;' +
+      'cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;width:fit-content' +
+    '}' +
+    '.gm-row-artist:hover{color:#ffffff;text-decoration:underline}' +
+    '.gm-row-tags{display:flex;align-items:center;gap:6px;flex-shrink:0}' +
+    '.gm-tag{font-family:var(--mono);font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,0.06);color:#b4b4c0}' +
+    '.gm-tag.lrc{background:rgba(255,219,77,0.12);color:#ffdb4d}' +
+    '.gm-tag.hd{background:rgba(52,211,153,0.12);color:#34d399}' +
+    '.gm-row-dur{font-family:var(--mono);font-size:11.5px;color:#6c6c78;min-width:38px;text-align:right;flex-shrink:0}' +
+    '.gm-row-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}' +
+    '.gm-ico-btn{' +
+      'width:34px;height:34px;border-radius:999px;border:1px solid transparent;background:transparent;' +
+      'color:#8a8a96;display:grid;place-items:center;cursor:pointer;transition:all 0.13s' +
+    '}' +
+    '.gm-ico-btn:hover{color:#ffffff;background:rgba(255,255,255,0.07)}' +
+    '.gm-ico-btn.liked,.gm-ico-btn.active{color:#ffdb4d}' +
+    '.gm-sing-sm{' +
+      'display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border-radius:999px;' +
+      'background:rgba(255,219,77,0.12);border:1px solid rgba(255,219,77,0.42);color:#ffdb4d;' +
+      'font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;transition:all 0.13s' +
+    '}' +
+    '.gm-sing-sm:hover:not(:disabled){background:#ffdb4d;color:#08080a}' +
+    '.gm-sing-sm:disabled{opacity:0.5;cursor:wait}' +
 
-    /* Clean Scannable Track List Rows (Apple Music / DAM KTV Touchbook) */
-    '.kar-track-list{display:flex;flex-direction:column;max-height:460px;overflow-y:auto}' +
-    '.kar-track-row{position:relative;display:flex;align-items:center;gap:12px;padding:9px 18px;cursor:pointer;' +
-      'border-bottom:1px solid rgba(255,244,228,0.05);transition:background 0.13s}' +
-    '.kar-track-row:last-child{border-bottom:none}' +
-    '.kar-track-row:hover{background:rgba(255,244,228,0.035)}' +
-    '.kar-track-row.selected{background:linear-gradient(90deg,rgba(225,29,72,0.12) 0%,rgba(240,198,116,0.04) 48%,transparent 100%)}' +
-    '.kar-track-row.selected::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:0 2px 2px 0;' +
-      'background:linear-gradient(180deg,#f0c674,#e11d48)}' +
-    '.kar-row-art-btn{position:relative;width:44px;height:44px;border-radius:5px;flex-shrink:0;padding:0;border:1px solid rgba(255,244,228,0.12);' +
-      'overflow:hidden;background:#1b1622;cursor:pointer;display:grid;place-items:center}' +
-    '.kar-row-art-btn img{width:100%;height:100%;object-fit:cover;display:block}' +
-    '.kar-row-art-ph{color:var(--kar-dim,#746a7d);display:grid;place-items:center;width:100%;height:100%}' +
-    '.kar-row-play-ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(13,10,17,0.68);color:#faf6ef;' +
-      'opacity:0;transition:opacity 0.14s}' +
-    '.kar-track-row:hover .kar-row-play-ov,.kar-row-art-btn.playing .kar-row-play-ov{opacity:1}' +
-    '.kar-row-art-btn.playing .kar-row-play-ov{background:rgba(225,29,72,0.78)}' +
-    '.kar-row-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}' +
-    '.kar-row-title{font-size:13.5px;font-weight:600;color:var(--kar-ink,#faf6ef);line-height:1.25;' +
-      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.kar-track-row.selected .kar-row-title{color:#fff}' +
-    '.kar-row-artist{font-size:12px;color:var(--kar-muted,#a89eb0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.kar-row-meta{display:flex;align-items:center;gap:10px;flex-shrink:0;font-family:var(--mono);font-size:11px}' +
-    '.kar-tag-lrc{color:var(--kar-brass,#f0c674);font-weight:700;letter-spacing:0.03em}' +
-    '.kar-tag-hd{color:var(--kar-sage,#6ee7b7);font-size:10px;font-weight:700;letter-spacing:0.05em;padding:2px 5px;border-radius:4px;' +
-      'background:rgba(110,231,183,0.10);border:1px solid rgba(110,231,183,0.26)}' +
-    '.kar-tag-dur{color:var(--kar-dim,#746a7d);min-width:34px;text-align:right}' +
-    '.kar-row-check{color:var(--kar-brass,#f0c674);display:inline-flex;align-items:center}' +
-    '.kar-empty-state{padding:36px 20px;text-align:center;color:var(--kar-muted,#a89eb0);font-size:13px;line-height:1.5}' +
+    /* Horizontal Carousel (World Hits) & Editorial Vibe Grid */
+    '.gm-sec-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}' +
+    '.gm-sec-h2{margin:0;font-family:var(--display);font-size:17px;font-weight:800;color:#ffffff}' +
+    '.gm-hscroll{display:flex;gap:14px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:#2c2c34 transparent}' +
+    '.gm-sq-card{' +
+      'width:162px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;' +
+      'background:#141418;border:1px solid rgba(255,255,255,0.06);contain:layout paint style;transition:background 0.14s,transform 0.14s' +
+    '}' +
+    '.gm-sq-card:hover{background:#1c1c22;transform:translateY(-2px)}' +
+    '.gm-sq-art{position:relative;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#1e1e26;cursor:pointer}' +
+    '.gm-sq-art img{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.gm-sq-play{' +
+      'position:absolute;right:8px;bottom:8px;width:36px;height:36px;border-radius:50%;border:none;' +
+      'background:#ffdb4d;color:#08080a;display:grid;place-items:center;cursor:pointer;' +
+      'box-shadow:0 8px 20px rgba(0,0,0,0.55);opacity:0;transform:translateY(4px);transition:all 0.16s' +
+    '}' +
+    '.gm-sq-card:hover .gm-sq-play,.gm-sq-play.playing{opacity:1;transform:translateY(0)}' +
+    '.gm-vibe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}' +
+    '.gm-vibe-card{' +
+      'position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:14px;' +
+      'min-height:132px;padding:18px;border-radius:16px;border:1px solid rgba(255,255,255,0.08);' +
+      'background:#141418;cursor:pointer;text-align:left;contain:layout paint style;' +
+      'transition:transform 0.16s cubic-bezier(0.22,1,0.36,1),border-color 0.16s' +
+    '}' +
+    '.gm-vibe-card:hover{transform:translateY(-3px);border-color:rgba(255,219,77,0.48)}' +
+    '.gm-vibe-glow{position:absolute;right:-24px;top:-24px;width:130px;height:130px;border-radius:50%;filter:blur(34px);opacity:0.32;pointer-events:none}' +
+    '.gm-vibe-card-title{position:relative;z-index:2;font-family:var(--display);font-size:16px;font-weight:800;color:#ffffff;margin-bottom:3px}' +
+    '.gm-vibe-card-sub{position:relative;z-index:2;font-size:12px;color:#a0a0ae;line-height:1.35}' +
 
-    /* Upload & YouTube Studio Panes inside Right Touchbook */
-    '.kar-pane-pad{padding:18px;display:flex;flex-direction:column;gap:12px}' +
-    '.kar-dropzone{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;' +
-      'padding:24px 16px;border-radius:10px;text-align:center;cursor:pointer;' +
-      'border:1px dashed rgba(240,198,116,0.36);background:rgba(255,244,228,0.02);transition:border-color 0.15s,background 0.15s}' +
-    '.kar-dropzone:hover,.kar-dropzone.drag-over{border-color:var(--kar-brass,#f0c674);background:rgba(240,198,116,0.06)}' +
-    '.kar-dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}' +
-    '.kar-field{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--kar-hair-hi,rgba(255,244,228,0.14));' +
-      'background:#0d0a11;color:var(--kar-ink,#faf6ef);font-size:13px;outline:none;transition:border-color 0.14s}' +
-    '.kar-field:focus{border-color:rgba(240,198,116,0.52)}' +
-    '.kar-field::placeholder{color:var(--kar-dim,#746a7d)}' +
-    '.kar-lrc-area{width:100%;min-height:104px;resize:vertical;padding:10px 12px;border-radius:8px;' +
-      'border:1px solid var(--kar-hair-hi,rgba(255,244,228,0.14));background:#0d0a11;color:var(--kar-ink,#faf6ef);' +
-      'font-family:var(--mono);font-size:11.5px;line-height:1.5;outline:none}' +
-    '.kar-lrc-area:focus{border-color:rgba(240,198,116,0.52)}' +
-    '.kar-btn-brass{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 15px;border-radius:8px;cursor:pointer;' +
-      'background:rgba(240,198,116,0.14);border:1px solid rgba(240,198,116,0.42);color:var(--kar-brass,#f0c674);' +
-      'font-size:12.5px;font-weight:700;transition:all 0.14s}' +
-    '.kar-btn-brass:hover:not(:disabled){background:rgba(240,198,116,0.22);border-color:var(--kar-brass,#f0c674);color:#fff}' +
-    '.kar-btn-brass:disabled{opacity:0.42;cursor:not-allowed}' +
+    /* Artist Header */
+    '.gm-artist-hero{' +
+      'display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:22px 24px;border-radius:18px;' +
+      'background:linear-gradient(135deg,#18181f 0%,#101014 100%);border:1px solid rgba(255,255,255,0.07);margin-bottom:20px' +
+    '}' +
+    '.gm-artist-pic{width:96px;height:96px;border-radius:50%;overflow:hidden;flex-shrink:0;background:#1e1e26;border:2px solid rgba(255,219,77,0.38)}' +
+    '.gm-artist-pic img{width:100%;height:100%;object-fit:cover;display:block}' +
 
-    /* Expandable Hairline Roles Drawer below Track List */
-    '.kar-roles-drawer{border-top:1px solid var(--kar-hair,rgba(255,244,228,0.09));background:#110d17}' +
-    '.kar-roles-sum{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;' +
-      'padding:12px 18px;user-select:none;transition:background 0.14s}' +
-    '.kar-roles-sum::-webkit-details-marker{display:none}' +
-    '.kar-roles-sum:hover{background:rgba(255,244,228,0.025)}' +
-    '.kar-roles-sum-l{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--kar-ink,#faf6ef)}' +
-    '.kar-roles-chev{color:var(--kar-dim,#746a7d);transition:transform 0.18s}' +
-    '.kar-roles-drawer[open] .kar-roles-chev{transform:rotate(180deg)}' +
-    '.kar-roles-body{padding:0 18px 14px;display:flex;flex-direction:column;gap:3px;max-height:240px;overflow-y:auto}' +
-    '.kar-roles-body .kar-line-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:6px;font-size:12px;' +
-      'border-bottom:1px solid rgba(255,244,228,0.04)}' +
-    '.kar-roles-body .kar-line-row.chorus{background:rgba(240,198,116,0.07);border-bottom-color:rgba(240,198,116,0.14)}' +
-    '.kar-line-tc{font-family:var(--mono);font-size:10.5px;color:var(--kar-dim,#746a7d);min-width:34px}' +
-    '.kar-singer-dot-lbl{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--kar-ink,#faf6ef);' +
-      'min-width:96px;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}' +
-    '.kar-singer-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}' +
-    '.kar-line-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--kar-muted,#a89eb0)}' +
-    '.kar-roles-body .kar-line-row.chorus .kar-line-txt{color:var(--kar-ink,#faf6ef)}' +
-    '.kar-chal-tag{font-family:var(--mono);font-size:10px;color:var(--kar-brass,#f0c674);flex-shrink:0}' +
+    /* Studio & Forms */
+    '.gm-studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px;min-width:0;width:100%}' +
+    '.gm-studio-card{' +
+      'display:flex;flex-direction:column;gap:14px;padding:18px 20px;border-radius:16px;min-width:0;max-width:100%;box-sizing:border-box;' +
+      'background:#141418;border:1px solid rgba(255,255,255,0.07);contain:layout paint style' +
+    '}' +
+    '.gm-card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
+    '.gm-card-title{font-family:var(--display);font-size:14px;font-weight:800;color:#ffffff}' +
+    '.gm-pill-wrap{display:flex;flex-wrap:wrap;gap:6px}' +
+    '.gm-pill-btn{' +
+      'display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;cursor:pointer;' +
+      'background:#1c1c22;border:1px solid rgba(255,255,255,0.08);color:#a0a0ae;' +
+      'font-size:12px;font-weight:700;transition:all 0.13s;white-space:nowrap' +
+    '}' +
+    '.gm-pill-btn:hover:not(:disabled){color:#ffffff;border-color:rgba(255,219,77,0.4)}' +
+    '.gm-pill-btn.active{background:rgba(255,219,77,0.16);border-color:#ffdb4d;color:#ffdb4d}' +
+    '.gm-pill-btn.active.is-roulette{background:rgba(255,77,109,0.20);border-color:#ff4d6d;color:#ffe4e6}' +
+    '.gm-pill-btn:disabled{opacity:0.42;cursor:default}' +
+    '.kar-at-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:#0c0c10;border:1px solid rgba(255,219,77,0.26)}' +
+    '.kar-at-lbl{font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#ffdb4d}' +
+    '.kar-at-sel{padding:5px 8px;border-radius:7px;background:#1c1c22;border:1px solid rgba(255,255,255,0.12);color:#ffffff;font-family:var(--mono);font-size:11.5px;font-weight:700;outline:none;cursor:pointer}' +
+    '.kar-at-seg{display:inline-flex;gap:3px;padding:2px;border-radius:7px;background:#141418;border:1px solid rgba(255,255,255,0.08)}' +
+    '.kar-at-btn{padding:4px 8px;border-radius:5px;border:none;background:transparent;color:#8a8a96;font-family:var(--mono);font-size:10.5px;font-weight:700;cursor:pointer}' +
+    '.kar-at-btn.active{background:#ffdb4d;color:#08080a}' +
+    '.kar-srv-dot{width:7px;height:7px;border-radius:50%;background:#5c5c68;flex-shrink:0;display:inline-block}' +
+    '.kar-srv-dot.good{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,0.5)}' +
+    '.kar-srv-dot.warn{background:#ffdb4d}' +
+    '.kar-srv-dot.bad{background:#ff4d6d}' +
+    '.kar-mic-toggle{' +
+      'display:inline-flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 13px;border-radius:10px;' +
+      'background:#1c1c22;border:1px solid rgba(255,255,255,0.10);color:#ffffff;font-size:12.5px;font-weight:700;cursor:pointer;transition:all 0.14s' +
+    '}' +
+    '.kar-mic-toggle:hover{border-color:rgba(255,219,77,0.45)}' +
+    '.kar-mic-toggle.on{background:rgba(255,219,77,0.16);border-color:#ffdb4d;color:#ffdb4d}' +
+    '.kar-mic-toggle.muted{background:rgba(255,77,109,0.14);border-color:rgba(255,77,109,0.45);color:#ff8fa3}' +
+    '.kar-mic-left{display:inline-flex;align-items:center;gap:7px;min-width:0;white-space:nowrap}' +
+    '.kar-mic-meter{width:44px;height:4px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;flex-shrink:0}' +
+    '.kar-mic-meter-fill{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#34d399,#ffdb4d);transition:width 0.06s linear}' +
+    '.gm-dropzone{' +
+      'position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;' +
+      'padding:26px 16px;border-radius:14px;text-align:center;cursor:pointer;' +
+      'border:1.5px dashed rgba(255,219,77,0.34);background:#101014;transition:border-color 0.15s,background 0.15s' +
+    '}' +
+    '.gm-dropzone:hover,.gm-dropzone.drag-over{border-color:#ffdb4d;background:rgba(255,219,77,0.05)}' +
+    '.gm-dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}' +
+    '.gm-field{width:100%;padding:10px 13px;border-radius:10px;border:1px solid rgba(255,255,255,0.11);background:#0d0d11;color:#ffffff;font-size:13px;outline:none}' +
+    '.gm-field:focus{border-color:#ffdb4d}' +
+    '.gm-lrc-area{width:100%;min-height:110px;resize:vertical;padding:10px 13px;border-radius:10px;border:1px solid rgba(255,255,255,0.11);background:#0d0d11;color:#ffffff;font-family:var(--mono);font-size:11.5px;line-height:1.5;outline:none}' +
+    '.gm-lrc-area:focus{border-color:#ffdb4d}' +
+    '.gm-empty{padding:42px 20px;text-align:center;color:#8a8a96;font-size:13.5px;line-height:1.5}' +
+    '.gm-load-more-wrap{display:flex;justify-content:center;padding:18px 0 8px}' +
 
-    /* ── CINEMA LIVE SINGING STAGE (SHIBUYA VELVET THEATER) ── */
-    '.kar-stage-theater{position:relative;border-radius:16px;overflow:hidden;min-height:438px;' +
-      'background:#0a070f;border:1px solid var(--kar-hair,rgba(255,244,228,0.11));' +
-      'box-shadow:0 28px 68px rgba(0,0,0,0.74),inset 0 1px 0 rgba(255,244,228,0.06)}' +
-    '.kar-stage-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;pointer-events:none}' +
-    '.kar-stage-content{position:relative;z-index:4;display:flex;flex-direction:column;justify-content:space-between;' +
-      'min-height:438px;background:radial-gradient(ellipse at 50% 45%,rgba(10,7,15,0.16) 0%,rgba(8,6,13,0.68) 100%)}' +
+    /* Expandable Roles Preview inside Studio */
+    '.gm-roles-list{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow-y:auto}' +
+    '.gm-role-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;font-size:12px;background:#0e0e12}' +
+    '.gm-role-row.chorus{background:rgba(255,219,77,0.08)}' +
+    '.gm-singer-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;display:inline-block}' +
 
-    /* Minimal Integrated Stage Header + Hairline Gold Progress */
-    '.kar-stage-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;' +
-      'padding:12px 18px;border-bottom:1px solid rgba(255,244,228,0.08);background:rgba(13,10,17,0.52);backdrop-filter:blur(8px)}' +
-    '.kar-stage-id{display:flex;align-items:center;gap:10px;min-width:0;flex:1}' +
-    '.kar-onair{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;font-weight:700;' +
-      'letter-spacing:0.12em;text-transform:uppercase;color:#fda4af;padding:3px 8px;border-radius:4px;' +
-      'background:rgba(225,29,72,0.18);border:1px solid rgba(244,63,94,0.42);flex-shrink:0}' +
-    '.kar-stage-song{font-family:var(--display);font-size:13.5px;font-weight:700;color:var(--kar-ink,#faf6ef);' +
-      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.kar-stage-src-pill{font-family:var(--mono);font-size:10px;color:var(--kar-brass,#f0c674);opacity:0.86;flex-shrink:0}' +
-    '.kar-stage-acts{display:flex;align-items:center;gap:8px;flex-shrink:0}' +
-    '.kar-stage-tc{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--kar-brass,#f0c674);letter-spacing:0.04em;margin-right:4px}' +
-    '.kar-progress-track{position:relative;width:100%;height:5px;background:rgba(255,244,228,0.09);overflow:hidden;cursor:pointer;transition:height 0.14s ease}' +
-    '.kar-progress-track:hover{height:8px}' +
-    '.kar-progress-fill{height:100%;width:0%;background:linear-gradient(90deg,#e11d48 0%,#f0c674 100%);' +
-      'box-shadow:0 0 12px rgba(240,198,116,0.55);transition:width 0.1s linear;pointer-events:none}' +
-    '.kar-pause-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;' +
-      'width:100%;max-width:min(720px,96%);margin:0 auto;padding:8px 14px;border-radius:9px;' +
-      'background:rgba(20,16,26,0.90);border:1px solid rgba(240,198,116,0.44);' +
-      'box-shadow:0 10px 26px rgba(0,0,0,0.48),inset 0 1px 0 rgba(240,198,116,0.16);backdrop-filter:blur(8px)}' +
-    '.kar-pause-info{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);' +
-      'font-size:11.5px;font-weight:700;letter-spacing:0.04em;color:var(--kar-brass,#f0c674)}' +
+    /* ── BOTTOM MINI-PLAYER BAR ── */
+    '.gm-mini-bar{' +
+      'position:fixed;left:224px;right:0;bottom:0;height:68px;z-index:39;' +
+      'background:rgba(16,16,20,0.94);backdrop-filter:blur(18px);border-top:1px solid rgba(255,255,255,0.08);' +
+      'display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 22px;' +
+      'transition:transform 0.28s cubic-bezier(0.22,1,0.36,1)' +
+    '}' +
+    '.gm-mini-prog{position:absolute;top:0;left:0;right:0;height:2.5px;background:rgba(255,255,255,0.10)}' +
+    '.gm-mini-prog-fill{height:100%;width:0%;background:#ffdb4d;transition:width 0.12s linear}' +
+    '.gm-mini-l{display:flex;align-items:center;gap:12px;min-width:0;flex:1;cursor:pointer}' +
+    '.gm-mini-art{width:44px;height:44px;border-radius:8px;overflow:hidden;flex-shrink:0;background:#1c1c22}' +
+    '.gm-mini-art img{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.gm-mini-r{display:flex;align-items:center;gap:10px;flex-shrink:0}' +
 
-    /* Frameless Corner Video PiP (Rutube / YouTube) */
-    '.kar-pip-frame{position:absolute;right:16px;top:64px;width:min(204px,30vw);z-index:7;display:flex;flex-direction:column;gap:5px;isolation:isolate;transform:translateZ(0)}' +
-    '.kar-pip-box{width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#07050a;isolation:isolate;transform:translateZ(0);' +
-      'border:1px solid rgba(255,244,228,0.15);box-shadow:0 14px 32px rgba(0,0,0,0.72)}' +
-    '.kar-pip-box > div,.kar-pip-box iframe{width:100%;height:100%;border:0;display:block}' +
-    '.kar-pip-hint{padding:5px 9px;border-radius:6px;background:rgba(13,10,17,0.88);border:1px solid rgba(240,198,116,0.34);' +
-      'font-family:var(--mono);font-size:10px;line-height:1.35;color:var(--kar-brass,#f0c674);text-align:center;backdrop-filter:blur(6px)}' +
+    /* ── FULLSCREEN LYRICS / SINGING STAGE (EXACT 1:1 SCREENSHOT 1!) ── */
+    '.gm-stage-overlay{' +
+      'position:fixed;inset:0;z-index:160;display:flex;flex-direction:column;overflow:hidden;' +
+      'background:radial-gradient(ellipse at 26% 24%,var(--gm-amb-glow,rgba(168,160,104,0.22)),transparent 58%),' +
+        'linear-gradient(155deg,var(--gm-amb-1,#3a3822) 0%,var(--gm-amb-2,#222114) 100%);' +
+      'transform:translate3d(0,0,0);opacity:1;' +
+      'transition:transform 0.36s cubic-bezier(0.22,1,0.36,1),opacity 0.28s ease' +
+    '}' +
+    '.gm-stage-overlay.minimized{transform:translate3d(0,100%,0);opacity:0;pointer-events:none}' +
+    '.gm-stage-top{' +
+      'position:relative;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:12px;' +
+      'padding:18px clamp(16px,2.8vw,32px) 6px' +
+    '}' +
+    '.gm-stage-ctx{' +
+      'display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border-radius:999px;' +
+      'background:rgba(12,12,16,0.38);border:1px solid rgba(255,255,255,0.10);backdrop-filter:blur(12px);' +
+      'font-size:12px;font-weight:700;color:rgba(255,255,255,0.92);max-width:72vw;overflow:hidden' +
+    '}' +
+    '.gm-stage-ctx.my-turn{background:rgba(255,219,77,0.20);border-color:rgba(255,219,77,0.62);color:#fff8dc}' +
+    '.gm-stage-ctx.chorus{background:rgba(255,219,77,0.14);border-color:rgba(255,219,77,0.42);color:#ffdb4d}' +
+    '.gm-stage-ctx-mode{font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#ffdb4d;flex-shrink:0}' +
+    '.gm-stage-ctx-sep{opacity:0.35}' +
+    '.gm-stage-fx-tag{' +
+      'font-family:var(--mono);font-size:10px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;' +
+      'padding:2px 8px;border-radius:999px;background:#ffdb4d;color:#08080a;flex-shrink:0' +
+    '}' +
+    '.gm-stage-topr{display:flex;align-items:center;gap:8px}' +
+    '.gm-stage-close{' +
+      'width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,0.10);' +
+      'background:rgba(255,255,255,0.10);color:#ffffff;display:grid;place-items:center;cursor:pointer;' +
+      'backdrop-filter:blur(8px);transition:background 0.15s,transform 0.15s' +
+    '}' +
+    '.gm-stage-close:hover{background:rgba(255,255,255,0.20);transform:scale(1.06)}' +
+    '.gm-pause-banner{' +
+      'position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:12;' +
+      'display:inline-flex;align-items:center;gap:12px;padding:7px 14px;border-radius:999px;' +
+      'background:rgba(12,12,16,0.88);border:1px solid rgba(255,219,77,0.52);backdrop-filter:blur(12px);' +
+      'font-size:12px;font-weight:700;color:#ffdb4d;box-shadow:0 12px 32px rgba(0,0,0,0.48)' +
+    '}' +
 
-    /* Stage Core Body: Singer Cue + Apple-Music-Sing 3-Line Teleprompter + Avatar Strip */
-    '.kar-stage-main{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:18px 24px 18px;gap:14px}' +
-    '.kar-spot-area{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;max-width:calc(100% - 236px);margin:0 auto}' +
-    '.kar-singer-cue{display:inline-flex;align-items:center;gap:8px;padding:6px 16px;border-radius:999px;' +
-      'background:rgba(13,10,17,0.72);border:1px solid rgba(255,244,228,0.16);backdrop-filter:blur(8px);' +
-      'font-size:12.5px;font-weight:600;color:var(--kar-ink,#faf6ef);transition:border-color 0.2s,background 0.2s}' +
-    '.kar-singer-cue.my-turn{border-color:rgba(244,63,94,0.68);background:rgba(225,29,72,0.16)}' +
-    '.kar-singer-cue.chorus{border-color:rgba(240,198,116,0.64);background:rgba(240,198,116,0.12);color:var(--kar-brass,#f0c674)}' +
-    '.kar-cue-tag{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;' +
-      'padding:2px 7px;border-radius:4px;background:rgba(225,29,72,0.32);color:#ffe4e6}' +
-    '.kar-chaos-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:6px;' +
-      'background:rgba(240,198,116,0.14);border:1px solid rgba(240,198,116,0.42);color:var(--kar-brass,#f0c674);' +
-      'font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:0.03em}' +
+    /* Two-Column Fullscreen Stage Grid */
+    '.gm-stage-body{' +
+      'flex:1;min-height:0;display:flex;align-items:center;justify-content:center;' +
+      'padding:6px clamp(20px,4vw,56px) 78px' +
+    '}' +
+    '.gm-stage-grid{' +
+      'display:grid;grid-template-columns:minmax(270px,370px) minmax(0,1fr);' +
+      'align-items:center;gap:clamp(28px,5vw,84px);width:min(1260px,100%)' +
+    '}' +
+    '.gm-stage-left{display:flex;flex-direction:column;align-items:center;width:100%}' +
+    '.gm-stage-cover{' +
+      'position:relative;isolation:isolate;z-index:1;width:min(370px,34vw);max-width:100%;aspect-ratio:1;border-radius:12px;overflow:hidden;' +
+      'background:rgba(0,0,0,0.34);box-shadow:0 28px 68px rgba(0,0,0,0.48);margin-bottom:22px' +
+    '}' +
+    '.gm-stage-cover-img{position:relative;z-index:2;width:100%;height:100%;object-fit:cover;display:block;transition:opacity 0.25s ease}' +
+    '.gm-stage-cover.show-video .gm-stage-cover-img{opacity:0;pointer-events:none}' +
+    '.gm-stage-video-layer{position:absolute;inset:0;z-index:0;background:#000000;opacity:0.001;pointer-events:none;clip-path:inset(100%)}' +
+    '.gm-stage-cover.show-video .gm-stage-video-layer{z-index:3;opacity:1;pointer-events:auto;clip-path:none}' +
+    '.gm-stage-overlay.drawer-open .gm-stage-video-layer{clip-path:inset(100%)!important;pointer-events:none!important}' +
+    '.gm-stage-video-layer iframe,.gm-stage-video-layer > div{width:100%;height:100%;border:0;display:block}' +
+    '.gm-video-toggle{' +
+      'position:absolute;right:10px;bottom:10px;z-index:5;padding:5px 10px;border-radius:999px;' +
+      'background:rgba(10,10,14,0.72);border:1px solid rgba(255,255,255,0.16);color:#ffffff;' +
+      'font-size:11px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px);opacity:0.78;transition:opacity 0.14s,border-color 0.14s' +
+    '}' +
+    '.gm-stage-cover:hover .gm-video-toggle,.gm-video-toggle.active{opacity:1;border-color:#ffdb4d;color:#ffdb4d}' +
+    '.gm-pip-hint{' +
+      'position:absolute;left:10px;right:10px;top:10px;z-index:6;padding:6px 10px;border-radius:8px;' +
+      'background:rgba(10,10,14,0.86);border:1px solid rgba(255,219,77,0.48);color:#ffdb4d;' +
+      'font-family:var(--mono);font-size:10.5px;text-align:center' +
+    '}' +
+    '.gm-countdown-ov{' +
+      'position:absolute;inset:0;z-index:7;display:grid;place-items:center;' +
+      'background:rgba(8,8,10,0.56);backdrop-filter:blur(4px);' +
+      'font-family:var(--display);font-size:72px;font-weight:900;color:#ffdb4d;text-shadow:0 8px 32px rgba(0,0,0,0.65)' +
+    '}' +
+    '.gm-stage-meta{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;width:100%;margin-bottom:14px}' +
+    '.gm-stage-title{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:18px;font-weight:800;color:#ffffff;line-height:1.25;max-width:100%}' +
+    '.gm-stage-title span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.gm-stage-artist{' +
+      'font-size:14px;font-weight:500;color:rgba(255,255,255,0.65);background:none;border:none;padding:0;cursor:pointer' +
+    '}' +
+    '.gm-stage-artist:hover{color:#ffffff;text-decoration:underline}' +
 
-    /* Smooth Multi-Line Apple Music Sing Teleprompter (5-6 lines visible simultaneously) */
-    '.kar-prompter{position:relative;width:100%;height:clamp(240px,37vh,340px);overflow:hidden;padding:0 10px;' +
-      '-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 14%,#000 84%,transparent 100%);' +
-      'mask-image:linear-gradient(to bottom,transparent 0%,#000 14%,#000 84%,transparent 100%)}' +
-    '.kar-intro-bar{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(240px,56%);height:2.5px;' +
-      'border-radius:999px;background:rgba(255,244,228,0.12);overflow:hidden;z-index:5;pointer-events:none}' +
-    '.kar-intro-bar-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#e11d48 0%,#f0c674 100%);' +
-      'transition:width 0.08s linear}' +
-    '.kar-prompter-rail{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;' +
-      'width:100%;padding:32px 0 220px;transform:translate3d(0,0,0);' +
-      'transition:transform 0.38s cubic-bezier(0.22,1,0.36,1);will-change:transform}' +
-    '.kar-prompter-rail.no-anim{transition:none}' +
-    '.kar-prompter-rail .kar-line-row{display:flex;flex-direction:column;align-items:center;gap:4px;' +
-      'width:100%;max-width:min(860px,94%);text-align:center;padding:3px 10px;' +
-      'opacity:0.14;transform:scale(0.95);transform-origin:center center;color:rgba(250,246,239,0.82);' +
-      'transition:opacity 0.32s ease,transform 0.32s ease,color 0.25s ease}' +
-    '.kar-prompter-rail .kar-line-text{font-family:var(--display);font-weight:600;line-height:1.28;letter-spacing:-0.012em}' +
-    '.kar-prompter-rail .kar-line-row.is-past{opacity:0.22;transform:scale(0.96);color:rgba(250,246,239,0.72)}' +
-    '.kar-prompter-rail .kar-line-row.is-past .kar-line-text{font-size:clamp(16px,2vw,22px);font-weight:600}' +
-    '.kar-prompter-rail .kar-line-row.is-active{opacity:1;transform:scale(1);color:var(--kar-ink,#faf6ef);padding:6px 10px}' +
-    '.kar-prompter-rail .kar-line-row.is-active .kar-line-text{font-size:clamp(23px,3.1vw,36px);font-weight:800;' +
-      'line-height:1.22;letter-spacing:-0.015em;filter:drop-shadow(0 6px 22px rgba(0,0,0,0.82))}' +
-    '.kar-prompter-rail .kar-line-row.is-next-1{opacity:0.78;transform:scale(0.985);color:rgba(250,246,239,0.88)}' +
-    '.kar-prompter-rail .kar-line-row.is-next-1 .kar-line-text{font-size:clamp(18px,2.3vw,25px);font-weight:700}' +
-    '.kar-prompter-rail .kar-line-row.is-next-1.is-soon{opacity:0.95;color:#f0c674;transform:scale(0.995)}' +
-    '.kar-prompter-rail .kar-line-row.is-next-1.is-soon .kar-line-text{text-shadow:0 0 18px rgba(240,198,116,0.28)}' +
-    '.kar-prompter-rail .kar-line-row.is-next-2{opacity:0.48;transform:scale(0.97);color:rgba(250,246,239,0.82)}' +
-    '.kar-prompter-rail .kar-line-row.is-next-2 .kar-line-text{font-size:clamp(17px,2.1vw,22px);font-weight:600}' +
-    '.kar-prompter-rail .kar-line-row.is-next-3{opacity:0.28;transform:scale(0.96);color:rgba(250,246,239,0.78)}' +
-    '.kar-prompter-rail .kar-line-row.is-next-3 .kar-line-text{font-size:clamp(16px,1.9vw,20px);font-weight:600}' +
-    '.kar-prompter-rail .kar-line-row.is-far{opacity:0.14;transform:scale(0.95);color:rgba(250,246,239,0.72)}' +
-    '.kar-prompter-rail .kar-line-row.is-far .kar-line-text{font-size:clamp(15px,1.8vw,19px);font-weight:600}' +
-    '.kar-line-tag{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;' +
-      'font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;' +
-      'background:rgba(13,10,17,0.62);border:1px solid rgba(255,244,228,0.14);color:rgba(250,246,239,0.78);' +
-      'transition:border-color 0.2s,background 0.2s,color 0.2s}' +
-    '.kar-line-tag.chorus{background:rgba(240,198,116,0.12);border-color:rgba(240,198,116,0.36);color:var(--kar-brass,#f0c674)}' +
-    '.kar-line-tag.mine{background:rgba(225,29,72,0.18);border-color:rgba(244,63,94,0.52);color:#ffe4e6}' +
-    '.kar-prompter-rail .kar-line-row.is-next-1.is-soon .kar-line-tag{border-color:rgba(240,198,116,0.56);color:#f0c674}' +
-    '.kar-prompter-rail .kar-line-row.is-next-1.is-soon .kar-line-tag.mine{background:rgba(225,29,72,0.30);border-color:rgba(244,63,94,0.78);color:#ffe4e6}' +
-    '.kar-line-chal{color:var(--kar-brass,#f0c674);opacity:0.92}' +
-    '.kar-word{display:inline-block;margin:0 0.13em;padding:2px 0;color:inherit;' +
-      'transition:transform 0.12s cubic-bezier(0.22,1,0.36,1),color 0.12s ease}' +
-    '.kar-prompter-rail .kar-line-row.is-active .kar-word{color:rgba(250,246,239,0.36)}' +
-    '.kar-prompter-rail .kar-line-row.is-active .kar-word.sweeping{' +
-      'background-image:linear-gradient(90deg,#faf6ef 0%,#f0c674 max(0%,calc(var(--wfill,0%) - 6%)),#faf6ef var(--wfill,0%),rgba(250,246,239,0.36) calc(var(--wfill,0%) + 1.5%));' +
+    /* Signature Razor-Thin Seekable Progress Bar (Screenshot 1!) */
+    '.gm-seek-hit{width:100%;padding:8px 0;cursor:pointer}' +
+    '.gm-seek-track{position:relative;width:100%;height:3px;border-radius:999px;background:rgba(255,255,255,0.22);overflow:hidden;transition:height 0.14s ease}' +
+    '.gm-seek-hit:hover .gm-seek-track{height:6px}' +
+    '.gm-seek-fill{height:100%;width:0%;border-radius:999px;background:#ffffff;pointer-events:none;transition:width 0.08s linear}' +
+    '.gm-stage-times{width:100%;display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:rgba(255,255,255,0.48);margin-top:2px}' +
+    '.gm-stage-ctrl{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap}' +
+    '.gm-st-btn{' +
+      'width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,0.10);color:#ffffff;' +
+      'display:grid;place-items:center;cursor:pointer;transition:background 0.14s,transform 0.14s,color 0.14s' +
+    '}' +
+    '.gm-st-btn:hover{background:rgba(255,255,255,0.20);transform:scale(1.07)}' +
+    '.gm-st-btn.primary{width:42px;height:42px;background:#ffffff;color:#08080a}' +
+    '.gm-st-btn.primary:hover{background:#ffdb4d}' +
+    '.gm-vocal-mini{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(0,0,0,0.28);border:1px solid rgba(255,255,255,0.10)}' +
+    '.gm-vocal-mini button{' +
+      'padding:4px 10px;border-radius:999px;border:none;background:transparent;color:rgba(255,255,255,0.62);' +
+      'font-size:11px;font-weight:700;cursor:pointer;transition:all 0.13s' +
+    '}' +
+    '.gm-vocal-mini button.active{background:rgba(255,255,255,0.18);color:#ffffff}' +
+
+    /* Hero Multi-Line Synced Lyrics Column (Screenshot 1!) */
+    '.gm-prompter{' +
+      'position:relative;width:100%;height:min(74vh,620px);overflow:hidden;padding:0 12px;' +
+      '-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 84%,transparent 100%);' +
+      'mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 84%,transparent 100%)' +
+    '}' +
+    '.gm-intro-bar{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:min(220px,52%);height:3px;border-radius:999px;background:rgba(255,255,255,0.18);overflow:hidden;z-index:5;pointer-events:none}' +
+    '.gm-intro-bar-fill{height:100%;width:0%;border-radius:999px;background:#ffdb4d;transition:width 0.08s linear}' +
+    '.gm-prompter-rail{' +
+      'position:relative;display:flex;flex-direction:column;align-items:center;gap:20px;' +
+      'width:100%;padding:48px 0 320px;transform:translate3d(0,0,0);' +
+      'transition:transform 0.38s cubic-bezier(0.22,1,0.36,1);will-change:transform' +
+    '}' +
+    '.gm-prompter-rail.no-anim{transition:none}' +
+    '.gm-lrow{' +
+      'display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;max-width:740px;' +
+      'text-align:center;padding:4px 14px;border-radius:12px;cursor:pointer;' +
+      'opacity:0.12;transform:scale(0.96);transform-origin:center center;color:#ffffff;' +
+      'transition:opacity 0.32s ease,transform 0.32s ease' +
+    '}' +
+    '.gm-lrow:hover{opacity:0.65}' +
+    '.gm-lrow.is-past{opacity:0.20;transform:scale(0.96)}' +
+    '.gm-lrow.is-active{opacity:1;transform:scale(1);padding:8px 14px}' +
+    '.gm-lrow.is-active.is-mine{text-shadow:0 0 28px rgba(255,219,77,0.32)}' +
+    '.gm-lrow.is-next-1{opacity:0.42;transform:scale(0.985)}' +
+    '.gm-lrow.is-next-1.is-soon{opacity:0.68}' +
+    '.gm-lrow.is-next-2{opacity:0.25;transform:scale(0.97)}' +
+    '.gm-lrow.is-next-3{opacity:0.14;transform:scale(0.96)}' +
+    '.gm-lrow.is-far{opacity:0.08;transform:scale(0.95)}' +
+    '.gm-ltag{' +
+      'display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;font-weight:800;' +
+      'letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.72)' +
+    '}' +
+    '.gm-ltag.mine{color:#ffdb4d}' +
+    '.gm-ltag.chorus{color:#ffe675}' +
+    '.gm-ltag-fx{padding:1px 7px;border-radius:999px;background:#ffdb4d;color:#08080a;font-size:9.5px;font-weight:900}' +
+    '.gm-ltext{' +
+      'font-family:var(--display);font-size:clamp(22px,2.5vw,32px);font-weight:800;line-height:1.25;letter-spacing:-0.015em' +
+    '}' +
+    '.gm-lrow.is-active .gm-ltext{font-size:clamp(26px,3.1vw,42px);line-height:1.20}' +
+    '.kar-word{display:inline-block;margin:0 0.12em;color:inherit;transition:transform 0.1s ease}' +
+    '.gm-lrow.is-active .kar-word{color:rgba(255,255,255,0.44)}' +
+    '.gm-lrow.is-active .kar-word.sweeping{' +
+      'background-image:linear-gradient(90deg,#ffffff 0%,#fff6cc max(0%,calc(var(--wfill,0%) - 5%)),#ffffff var(--wfill,0%),rgba(255,255,255,0.44) calc(var(--wfill,0%) + 1.5%));' +
       '-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;' +
-      'filter:drop-shadow(0 0 18px rgba(240,198,116,0.42));transform:translateY(-1.5px)}' +
-    '.kar-prompter-rail .kar-line-row.is-active .kar-word.done{color:#faf6ef;text-shadow:0 0 22px rgba(240,198,116,0.55),0 2px 10px rgba(0,0,0,0.72)}' +
-    '.kar-prompter-rail .kar-line-row.is-past .kar-word.done{color:rgba(250,246,239,0.88);text-shadow:none}' +
-    '.kar-prompter-empty{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;' +
-      'font-family:var(--display);font-size:clamp(18px,2.4vw,26px);font-weight:700;color:rgba(240,198,116,0.84)}' +
-    '.kar-prompter-finale{margin-top:10px;font-family:var(--display);font-size:clamp(19px,2.5vw,28px);font-weight:700;' +
-      'letter-spacing:0.02em;color:var(--kar-brass,#f0c674);opacity:0.16;transition:opacity 0.35s ease,transform 0.35s ease;' +
-      'transform:scale(0.95)}' +
-    '.kar-prompter-finale.is-active{opacity:1;transform:scale(1);text-shadow:0 0 24px rgba(240,198,116,0.42)}' +
+      'transform:translateY(-1px)' +
+    '}' +
+    '.gm-lrow.is-active .kar-word.done{color:#ffffff}' +
+    '.gm-lrow.is-active.is-mine .kar-word.done{color:#fff9db}' +
+    '.gm-prompter-empty{height:100%;display:grid;place-items:center;text-align:center;font-family:var(--display);font-size:clamp(20px,2.6vw,30px);font-weight:800;color:rgba(255,255,255,0.72)}' +
+    '.gm-prompter-finale{margin-top:14px;font-family:var(--display);font-size:24px;font-weight:800;color:#ffdb4d;opacity:0.16;transition:opacity 0.35s}' +
+    '.gm-prompter-finale.is-active{opacity:1}' +
 
-    /* Autoplay Unlock Overlay (only for HTML5 <audio>, never blocks Rutube/YouTube iframe) */
-    '.kar-unlock-ov{position:absolute;inset:0;z-index:16;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;' +
-      'background:rgba(10,7,15,0.84);backdrop-filter:blur(8px);text-align:center;padding:24px}' +
+    /* Autoplay Unlock Overlay inside Stage */
+    '.kar-unlock-ov{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(8,8,10,0.82);backdrop-filter:blur(10px);text-align:center;padding:24px}' +
 
-    /* Centered Singer Avatar Strip */
-    '.kar-singers-dock{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding-top:4px}' +
-    '.kar-singer-chip{display:inline-flex;align-items:center;gap:8px;padding:5px 11px 5px 6px;border-radius:999px;' +
-      'background:rgba(13,10,17,0.78);border:1px solid rgba(255,244,228,0.12);transition:border-color 0.16s,background 0.16s,transform 0.16s}' +
-    '.kar-singer-chip.singing{border-color:rgba(240,198,116,0.62);background:rgba(36,24,38,0.92);transform:translateY(-1px)}' +
-    '.kar-av-ring{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:16px;' +
-      'border:1.5px solid rgba(255,244,228,0.55);' +
-      'box-shadow:0 0 calc(2px + var(--vlvl,0) * 22px) var(--ring-col,#f0c674);' +
-      'transform:scale(calc(1 + var(--vlvl,0) * 0.14));transition:transform 0.06s linear,box-shadow 0.06s linear}' +
-    '.kar-singer-name{font-size:12px;font-weight:600;color:var(--kar-ink,#faf6ef);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    /* Bottom-Center Floating Capsule & Frosted 3-Tab Drawer (Screenshot 1!) */
+    '.gm-capsule{' +
+      'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:170;' +
+      'display:inline-flex;align-items:center;gap:8px;padding:6px 10px 6px 12px;border-radius:999px;' +
+      'background:rgba(15,15,20,0.80);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.13);' +
+      'box-shadow:0 12px 34px rgba(0,0,0,0.46)' +
+    '}' +
+    '.gm-cap-main{' +
+      'display:inline-flex;align-items:center;gap:7px;padding:4px 8px;border-radius:999px;' +
+      'border:none;background:transparent;color:#ffffff;font-size:12.5px;font-weight:700;cursor:pointer' +
+    '}' +
+    '.gm-cap-main:hover{background:rgba(255,255,255,0.08)}' +
+    '.gm-cap-chev{transition:transform 0.2s ease}' +
+    '.gm-capsule.open .gm-cap-chev{transform:rotate(180deg)}' +
+    '.gm-cap-div{width:1px;height:16px;background:rgba(255,255,255,0.12)}' +
+    '.gm-cap-btn{' +
+      'display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border-radius:999px;' +
+      'border:none;background:rgba(255,255,255,0.07);color:#ffffff;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;transition:all 0.13s' +
+    '}' +
+    '.gm-cap-btn:hover{background:rgba(255,255,255,0.14)}' +
+    '.gm-cap-btn.on{background:rgba(255,219,77,0.20);color:#ffdb4d}' +
+    '.gm-cap-btn.muted{background:rgba(255,77,109,0.22);color:#ff8fa3}' +
+    '.gm-stage-drawer{' +
+      'position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:180;' +
+      'width:min(700px,calc(100vw - 24px));max-height:min(62vh,460px);overflow-y:auto;' +
+      'background:rgba(14,14,19,0.92);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.12);' +
+      'border-radius:18px;padding:16px 18px;box-shadow:0 24px 64px rgba(0,0,0,0.62);' +
+      'display:flex;flex-direction:column;gap:14px' +
+    '}' +
+    '.gm-singers-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
+    '.gm-singer-chip{' +
+      'display:inline-flex;align-items:center;gap:8px;padding:4px 10px 4px 5px;border-radius:999px;' +
+      'background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);transition:border-color 0.15s' +
+    '}' +
+    '.gm-singer-chip.singing{border-color:#ffdb4d;background:rgba(255,219,77,0.12)}' +
+    '.kar-av-ring{' +
+      'width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#08080a;' +
+      'border:1.5px solid rgba(255,255,255,0.55);' +
+      'box-shadow:0 0 calc(2px + var(--vlvl,0) * 20px) var(--ring-col,#ffdb4d);' +
+      'transform:scale(calc(1 + var(--vlvl,0) * 0.14));transition:transform 0.06s linear,box-shadow 0.06s linear' +
+    '}' +
+    '.kar-peer-fx{font-family:var(--mono);font-size:9px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(255,219,77,0.16);color:#ffdb4d}' +
+    '.gm-nudge-group{display:inline-flex;align-items:center;gap:3px;padding:3px 6px;border-radius:10px;background:#0b0b0f;border:1px solid rgba(255,255,255,0.08)}' +
+    '.gm-nudge-btn{padding:4px 7px;border-radius:6px;border:none;background:transparent;color:#a0a0ae;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer}' +
+    '.gm-nudge-btn:hover{background:rgba(255,255,255,0.08);color:#ffffff}' +
+    '.gm-nudge-val{font-family:var(--mono);font-size:11.5px;font-weight:800;color:#ffdb4d;min-width:44px;text-align:center;cursor:pointer}' +
+    '.gm-slider-wrap{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:#a0a0ae}' +
+    '.gm-slider{width:92px;accent-color:#ffdb4d;cursor:pointer}' +
 
-    /* ── ONE SLIM BRUSHED-METAL STUDIO MIXER CONSOLE ── */
-    '.kar-mixer{display:flex;flex-direction:column;' +
-      'background:linear-gradient(180deg,#1b1622 0%,#120e18 100%);' +
-      'border:1px solid var(--kar-hair,rgba(255,244,228,0.10));border-radius:12px;overflow:hidden;' +
-      'box-shadow:0 16px 40px rgba(0,0,0,0.48),inset 0 1px 0 rgba(255,244,228,0.06)}' +
-    '.kar-mixer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 16px}' +
-    '.kar-mixer-row + .kar-mixer-row{border-top:1px solid rgba(255,244,228,0.07)}' +
-    '.kar-mixer-seg{display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:#0b0810;border:1px solid var(--kar-hair,rgba(255,244,228,0.09))}' +
-    '.kar-mixer-seg button{padding:6px 11px;border-radius:6px;border:1px solid transparent;background:transparent;' +
-      'color:var(--kar-muted,#a89eb0);font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.14s}' +
-    '.kar-mixer-seg button:hover{color:var(--kar-ink,#faf6ef)}' +
-    '.kar-mixer-seg button.active{background:var(--kar-metal-hi,#241e2e);color:var(--kar-brass,#f0c674);border-color:rgba(240,198,116,0.36)}' +
+    /* ── VOTING & RESULTS PODIUM (GIGA MUSIC #08080a + #ffdb4d) ── */
+    '.gm-panel{background:#141418;border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:24px 26px}' +
+    '.gm-star-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:16px}' +
+    '.gm-star-card{' +
+      'display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;text-align:left;' +
+      'background:#1a1a20;border:1px solid rgba(255,255,255,0.08);contain:layout paint style;transition:all 0.15s' +
+    '}' +
+    '.gm-star-card.clickable{cursor:pointer}' +
+    '.gm-star-card.clickable:hover{transform:translateY(-2px);border-color:rgba(255,219,77,0.52);background:#202028}' +
+    '.gm-star-card.picked,.gm-star-card.winner{border-color:#ffdb4d;background:linear-gradient(180deg,rgba(255,219,77,0.12),#1a1a20)}' +
+    '.gm-podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;align-items:end;margin-top:18px}' +
+    '.gm-pod{padding:18px 14px;border-radius:16px;text-align:center;background:#1a1a20;border:1px solid rgba(255,255,255,0.08)}' +
+    '.gm-pod.r1{padding-top:26px;border-color:#ffdb4d;background:linear-gradient(180deg,rgba(255,219,77,0.15) 0%,#1a1a20 100%)}' +
+    '.gm-energy-track{width:100%;height:4px;border-radius:999px;background:rgba(255,255,255,0.10);overflow:hidden}' +
+    '.gm-energy-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#ffdb4d,#34d399)}' +
 
-    /* Fine Sync Nudge (-0.5 / -0.2 / 0.0 / +0.2 / +0.5) */
-    '.kar-nudge-group{display:inline-flex;align-items:center;gap:3px;padding:3px 5px;border-radius:8px;' +
-      'background:#0b0810;border:1px solid var(--kar-hair,rgba(255,244,228,0.09))}' +
-    '.kar-nudge-lbl{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--kar-dim,#746a7d);padding:0 5px}' +
-    '.kar-nudge-btn{padding:4px 7px;border-radius:5px;border:none;background:transparent;color:var(--kar-muted,#a89eb0);' +
-      'font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;transition:all 0.12s}' +
-    '.kar-nudge-btn:hover{background:rgba(255,244,228,0.08);color:var(--kar-ink,#faf6ef)}' +
-    '.kar-nudge-val{font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--kar-brass,#f0c674);min-width:46px;text-align:center;cursor:pointer;padding:3px 4px;border-radius:4px}' +
-    '.kar-nudge-val:hover{background:rgba(240,198,116,0.12)}' +
-
-    /* Brass Sliders & Analog Pitch/Drive Meter */
-    '.kar-sliders{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap}' +
-    '.kar-slider-wrap{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--kar-muted,#a89eb0)}' +
-    '.kar-slider{width:78px;accent-color:#f0c674;cursor:pointer}' +
-    '.kar-slider-val{min-width:32px;text-align:right;color:var(--kar-ink,#faf6ef);font-weight:700}' +
-    '.kar-analog-meter{display:inline-flex;align-items:center;gap:9px;padding:5px 10px;border-radius:7px;' +
-      'background:#0b0810;border:1px solid var(--kar-hair,rgba(255,244,228,0.08));font-family:var(--mono);font-size:11px;color:var(--kar-muted,#a89eb0)}' +
-    '.kar-energy-track{width:74px;height:4px;border-radius:999px;background:rgba(255,244,228,0.10);overflow:hidden}' +
-    '.kar-energy-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#f0c674,#f43f5e);transition:width 0.08s linear}' +
-    '.kar-hype-strip{display:inline-flex;align-items:center;gap:4px}' +
-    '.kar-cheer-btn{width:30px;height:30px;border-radius:7px;cursor:pointer;display:grid;place-items:center;font-size:14px;' +
-      'background:transparent;border:1px solid var(--kar-hair,rgba(255,244,228,0.10));transition:transform 0.1s,border-color 0.14s,background 0.14s}' +
-    '.kar-cheer-btn:hover{transform:translateY(-1px);border-color:rgba(240,198,116,0.48);background:rgba(240,198,116,0.10)}' +
-
-    /* ── VOTING & PODIUM (VELVET & CHAMPAGNE GOLD EDITORIAL) ── */
-    '.kar-panel{background:linear-gradient(180deg,#16111e 0%,#100c16 100%);' +
-      'border:1px solid var(--kar-hair,rgba(255,244,228,0.10));border-radius:14px;padding:22px 24px;' +
-      'box-shadow:0 22px 52px rgba(0,0,0,0.52)}' +
-    '.kar-vote-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;' +
-      'padding-bottom:16px;border-bottom:1px solid var(--kar-hair,rgba(255,244,228,0.08))}' +
-    '.kar-h1{margin:4px 0 0;font-family:var(--display);font-size:clamp(20px,2.6vw,28px);font-weight:800;color:var(--kar-ink,#faf6ef);line-height:1.18}' +
-    '.kar-sub{font-size:13px;color:var(--kar-muted,#a89eb0);margin-top:4px}' +
-    '.kar-star-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:16px}' +
-    '.kar-star-card{display:flex;flex-direction:column;gap:10px;padding:15px 16px;border-radius:10px;text-align:left;' +
-      'background:#120e18;border:1px solid var(--kar-hair,rgba(255,244,228,0.10));transition:border-color 0.15s,background 0.15s,transform 0.14s}' +
-    '.kar-star-card.clickable{cursor:pointer}' +
-    '.kar-star-card.clickable:hover{transform:translateY(-2px);border-color:rgba(240,198,116,0.46);background:#181320}' +
-    '.kar-star-card.picked,.kar-star-card.winner{border-color:var(--kar-brass,#f0c674);' +
-      'background:linear-gradient(180deg,rgba(240,198,116,0.11),rgba(20,16,26,0.96));' +
-      'box-shadow:0 10px 28px rgba(0,0,0,0.42),inset 0 1px 0 rgba(240,198,116,0.22)}' +
-    '.kar-podium{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;align-items:end;margin-top:18px}' +
-    '.kar-pod{padding:18px 14px;border-radius:10px;text-align:center;background:#120e18;' +
-      'border:1px solid var(--kar-hair,rgba(255,244,228,0.10))}' +
-    '.kar-pod.r1{padding-top:26px;border-color:rgba(240,198,116,0.58);' +
-      'background:linear-gradient(180deg,rgba(240,198,116,0.12) 0%,#120e18 100%);' +
-      'box-shadow:0 16px 36px rgba(0,0,0,0.48)}' +
-    '.kar-pod.r2{border-color:rgba(214,207,199,0.34)}' +
-    '.kar-pod.r3{border-color:rgba(201,123,99,0.36)}' +
-    '.kar-rank-num{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--kar-dim,#746a7d)}' +
-    '.kar-pod.r1 .kar-rank-num{color:var(--kar-brass,#f0c674)}' +
-    '.kar-mono-stat{font-family:var(--mono);font-size:11px;color:var(--kar-muted,#a89eb0)}' +
-
-    /* Responsive adjustments */
-    '@media(max-width:940px){.kar-lobby-grid{grid-template-columns:1fr}.kar-deck-panel{position:static}}' +
-    '@media(max-width:680px){' +
-      '.kar-stage-theater,.kar-stage-content{min-height:380px}' +
-      '.kar-prompter{height:clamp(220px,34vh,280px);padding:0 6px}' +
-      '.kar-prompter-rail{gap:8px}' +
-      '.kar-pip-frame{width:142px;top:56px;right:10px}' +
-      '.kar-stage-main{padding:14px 14px 16px}' +
-      '.kar-book-head{padding:0 12px}.kar-tabs{gap:14px}' +
-      '.kar-track-row{padding:9px 12px}.kar-search-bar,.kar-chips{padding:10px 12px}' +
+    /* ── RESPONSIVE (< 1020px & Mobile < 840px) ── */
+    '@media(max-width:1060px){' +
+      '.gm-wave-layout{grid-template-columns:1fr;gap:12px;min-height:auto}' +
+      '.gm-mood-wheel{flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:none;padding:6px 4px 12px;-webkit-mask-image:none;mask-image:none;gap:8px}' +
+      '.gm-mood-item{width:auto;flex-shrink:0;padding:8px 12px;background:#141418;border:1px solid rgba(255,255,255,0.07)}' +
+      '.gm-mood-glyph,.gm-mood-artist-av{width:32px;height:32px}' +
+      '.gm-mood-title{font-size:13px}' +
+      '.gm-wave-hero{min-height:460px}' +
+      '.gm-stage-grid{grid-template-columns:1fr;gap:18px;align-content:center}' +
+      '.gm-stage-cover{width:min(210px,46vw);margin-bottom:12px}' +
+      '.gm-prompter{height:min(44vh,340px)}' +
+    '}' +
+    '@media(max-width:840px){' +
+      'body[data-game="karaoke"] .pr-top{left:0;padding:8px 12px 4px}' +
+      '.gm-sidebar{' +
+        'top:auto;left:0;right:0;bottom:0;width:100%;height:60px;flex-direction:row;align-items:center;' +
+        'padding:0 6px;border-right:none;border-top:1px solid rgba(255,255,255,0.08);background:rgba(10,10,13,0.96);backdrop-filter:blur(16px)' +
+      '}' +
+      '.gm-brand,.gm-user-box{display:none!important}' +
+      '.gm-nav{flex-direction:row;justify-content:space-around;align-items:center;gap:2px;overflow:visible}' +
+      '.gm-nav-item{flex-direction:column;gap:3px;height:52px;padding:4px 6px;justify-content:center;align-items:center;width:auto;flex:1}' +
+      '.gm-nav-lbl{font-size:10px;text-align:center}' +
+      '.gm-nav-badge{position:absolute;top:4px;right:8px;font-size:9px;padding:0 4px}' +
+      '.gm-main{margin-left:0;width:100%;max-width:100vw;padding:54px 14px 86px}' +
+      '.gm-main.has-mini{padding-bottom:146px}' +
+      '.gm-mini-bar{left:0;bottom:60px;padding:0 12px}' +
+      '.gm-row-tags{display:none}' +
     '}'
   );
 
-  // ── 2. Crisp Geometric Inline SVG Icons & Constants ──
+  // ── 2. Crisp Inline SVGs (Sunburst, Organic Mood Wheel Glyphs, UI Icons — ZERO Unicode Emojis!) ──
   var ICONS = {
-    mic: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
-    micOff: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
-    play: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
-    pause: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
-    stop: '<svg class="kar-svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
-    vinyl: '<svg class="kar-svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6" opacity="0.45"/><circle cx="12" cy="12" r="2.2"/></svg>',
-    search: '<svg class="kar-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
-    upload: '<svg class="kar-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
-    headphones: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>',
-    sliders: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
-    shuffle: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>',
-    repeat: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
-    trophy: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
-    chevron: '<svg class="kar-svg kar-roles-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
-    check: '<svg class="kar-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
-    music: '<svg class="kar-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
-    wave: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="14" y1="3" x2="14" y2="21"/><line x1="19" y1="8" x2="19" y2="16"/></svg>',
-    volume: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
-    link: '<svg class="kar-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
-    star: '<svg class="kar-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
-    starFill: '<svg class="kar-svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    sunburst: '<svg class="gm-svg" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16.2 1.8l1.6 10.6 7.8-6.4-5.1 8.8 10.1-1.3-9.1 4.8 7.5 6.8-9.6-3.7 1.1 9.4-4.5-8.9-6.6 7.4 3.5-9.4-10.3 1.8 9.1-5.2-7.1-6.5 9.3 3.9z"/></svg>',
+    search: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="20.5" y1="20.5" x2="16.3" y2="16.3"/></svg>',
+    waveNav: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 32 32" fill="currentColor"><path d="M16.2 2.4l1.5 10.1 7.4-6-4.8 8.4 9.5-1.2-8.6 4.5 7 6.4-9-3.5 1 8.8-4.3-8.4-6.2 7 3.3-8.9-9.7 1.7 8.6-4.9-6.7-6.1 8.8 3.6z"/></svg>',
+    trends: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+    vibes: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>',
+    collection: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+    heartFill: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+    heart: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+    studio: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+    mic: '<svg class="gm-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+    micOff: '<svg class="gm-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>',
+    play: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+    playBig: '<svg class="gm-svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 21 12 7 20 7 4"/></svg>',
+    pause: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+    pauseBig: '<svg class="gm-svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/></svg>',
+    prev: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="5" width="2.4" height="14" rx="1"/><polygon points="20 5 9 12 20 19 20 5"/></svg>',
+    next: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="17.6" y="5" width="2.4" height="14" rx="1"/><polygon points="4 5 15 12 4 19 4 5"/></svg>',
+    volume: '<svg class="gm-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>',
+    volumeOff: '<svg class="gm-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>',
+    skipBad: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.7" y1="5.7" x2="18.3" y2="18.3"/></svg>',
+    plus: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    check: '<svg class="gm-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    trash: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
+    chevDown: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+    chevUp: '<svg class="gm-svg gm-cap-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
+    back: '<svg class="gm-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
+    users: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    upload: '<svg class="gm-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+    headphones: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>',
+    shuffle: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>',
+    repeat: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+    trophy: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+    music: '<svg class="gm-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    wave: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="14" y1="3" x2="14" y2="21"/><line x1="19" y1="8" x2="19" y2="16"/></svg>',
+    link: '<svg class="gm-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    star: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    starFill: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    chat: '<svg class="gm-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    server: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="7" y1="17" x2="7.01" y2="17"/></svg>',
+    refresh: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+    fxClean: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
+    fxAutotune: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v11"/><circle cx="6.5" cy="18" r="2.5"/><path d="M16.5 14a2.5 2.5 0 1 0 2.5 2.5"/><path d="M3 10h3M4.5 8.5v3"/></svg>',
+    fxChipmunk: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 14 12 9 17 14"/><polyline points="7 19 12 14 17 19"/><line x1="12" y1="4" x2="12" y2="9"/></svg>',
+    fxDemon: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 10 12 15 17 10"/><polyline points="7 5 12 10 17 5"/><line x1="12" y1="15" x2="12" y2="20"/></svg>',
+    fxRobot: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><line x1="12" y1="3" x2="12" y2="7"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><line x1="9" y1="16" x2="15" y2="16"/></svg>',
+    fxRadio: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>',
+    fxConcert: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h2l2-5 3 10 3-14 3 12 2-3h3"/></svg>',
+    fxDrunk: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0 2 2 2 0"/></svg>',
+    fxBitcrush: '<svg class="gm-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 16 7 16 7 9 12 9 12 18 17 18 17 6 21 6"/></svg>',
   };
+
+  // Bespoke Yandex Music Organic Vector Mood Glyphs (1:1 Screenshot 2 playful silhouettes!)
+  var MOOD_GLYPHS = {
+    shake: '<svg width="42" height="42" viewBox="0 0 48 48" fill="none"><path d="M11 38c0-9 6-14 11-11s9-1 13-14" stroke="#b3a634" stroke-width="4.2" stroke-linecap="round"/><path d="M27 11l9 1-2 9" stroke="#b3a634" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    karaoke_ru: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M10 13l18-5c4-1 8 2 8 6v19c0 5-5 8-10 6L12 33c-3-1-5-4-5-7V18c0-3 1-4 3-5z" fill="#1cc9e8"/><path d="M32 10l6 2v23l-6 2z" fill="#5ce8ff" opacity="0.65"/></svg>',
+    nostalgia: '<svg width="42" height="42" viewBox="0 0 48 48" fill="none"><path d="M11 33h17c6.5 0 11-4.5 11-10.5S34.5 12 28 12H16" stroke="#ffdb4d" stroke-width="4.6" stroke-linecap="round"/><path d="M22 6l-7 6 7 6" stroke="#ffdb4d" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    rock: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M10 17c5-6 11-2 13-9 2 7 9 1 13 6-4 6 4 10 1 17-6 2-8 9-15 6-5-2-9 3-13-3-3-5 4-9 1-17z" fill="#ff8433"/><circle cx="29" cy="18" r="3" fill="#ffd29d" opacity="0.55"/></svg>',
+    lyric: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M24 41C14 34 8 26 8 17c0-6 5-10 10-10 3.5 0 6 2 7 5 2-4 5.5-5 9-4 5 1 8 6 7 12-1 8-8 15-17 21z" fill="#f43f8e"/><path d="M24 12l-3 12 7-7" stroke="#08080a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/></svg>',
+    rap: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M6 28l9-14 7 10 10-16 10 18-7 13-11-9-9 10z" fill="#f43f5e"/></svg>',
+    chart: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M8 34l4-18 12 8 12-12 4 22H8z" fill="#ffdb4d"/><rect x="8" y="37" width="32" height="4" rx="2" fill="#ffe675"/></svg>',
+    pop: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><circle cx="20" cy="24" r="13" fill="#22c55e"/><circle cx="32" cy="18" r="9" fill="#4ade80" opacity="0.82"/></svg>',
+    anime: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><path d="M12 10c7 4 13-4 20 1 6 4 6 14 2 21-4 7-13 9-19 5-6-3-7-12-3-18 2-3 0-7 0-9z" fill="#0d8aa8"/><path d="M20 14c4 3 10 1 13 6s1 11-4 14" stroke="#38d9f5" stroke-width="3.2" stroke-linecap="round" opacity="0.7"/></svg>',
+    world: '<svg width="44" height="44" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="15" fill="#6366f1"/><path d="M10 24h28M24 9c5 4 5 26 0 30M24 9c-5 4-5 26 0 30" stroke="#c7d2fe" stroke-width="2.2" opacity="0.72"/></svg>',
+  };
+
+  var WAVE_MOOD_ITEMS = [
+    { id: 'shake', label: 'Встряхнуть Мою волну', accent: [212, 188, 62], isShake: true },
+    { id: 'karaoke_ru', label: 'Караоке-хиты', accent: [46, 178, 224] },
+    { id: 'artist_style', label: 'В стиле артиста', accent: [148, 163, 210], isArtist: true },
+    { id: 'nostalgia', label: 'Хиты 2000-х', accent: [232, 194, 68] },
+    { id: 'rock', label: 'Русский рок', accent: [236, 120, 56] },
+    { id: 'lyric', label: 'Лирика · Помечтать', accent: [228, 72, 146] },
+    { id: 'rap', label: 'Рэп и хип-хоп', accent: [190, 68, 118] },
+    { id: 'chart', label: 'Чарт РФ · Топ-100', accent: [242, 198, 62] },
+    { id: 'pop', label: 'Поп-вечеринка', accent: [52, 198, 138] },
+    { id: 'anime', label: 'Аниме и Игры', accent: [48, 148, 218] },
+    { id: 'world', label: 'Мировые хиты', accent: [110, 124, 240] },
+  ];
+
+  var EDITORIAL_VIBES = [
+    { id: 'karaoke_ru', label: 'Караоке-хиты', subtitle: 'Главные песни, которые поёт вся компания', accent: '#1cc9e8' },
+    { id: 'rock', label: 'Русский рок', subtitle: 'Король и Шут, Кино, Звери, БИ-2, Сплин', accent: '#ff8433' },
+    { id: 'rap', label: 'Рэп и хип-хоп', subtitle: 'Каста, Баста, Скриптонит, Miyagi', accent: '#f43f5e' },
+    { id: 'nostalgia', label: 'Хиты 2000-х', subtitle: 'МакSим, Руки Вверх, золотая ностальгия', accent: '#ffdb4d' },
+    { id: 'pop', label: 'Поп-вечеринка', subtitle: 'Танцевальные хиты и громкие припевы', accent: '#22c55e' },
+    { id: 'lyric', label: 'Лирика', subtitle: 'Красивые дуэты и атмосферные медляки', accent: '#f43f8e' },
+    { id: 'anime', label: 'Аниме и Игры', subtitle: 'Культовые опенинги, OST и гик-хиты', accent: '#0ea5e9' },
+    { id: 'world', label: 'Мировые хиты', subtitle: 'Queen, Linkin Park, главные западные бэнгеры', accent: '#6366f1' },
+  ];
 
   var ARTIST_FILTERS = [
     'Король и Шут',
     'Кино',
+    'Влади, Каста',
     'МакSим',
     'Звери',
+    'Баста',
     'Linkin Park',
     'Queen',
-    'Баста',
     'YOASOBI',
   ];
 
   var DIST_MODES = [
     { id: 'roles', label: 'По ролям' },
-    { id: 'random', label: 'Рандом' },
+    { id: 'random', label: 'Эстафета' },
     { id: 'chaos', label: 'Хаос' },
+    { id: 'duel', label: 'Перестрелка 1v1' },
+    { id: 'fx_roulette', label: 'FX-Рулетка' },
+  ];
+
+  var VOICE_FX_PRESETS = [
+    { id: 'clean', label: 'Чистый', badge: '', icon: 'fxClean' },
+    { id: 'autotune', label: 'Автотюн', badge: 'АВТОТЮН', icon: 'fxAutotune' },
+    { id: 'chipmunk', label: 'Бурундук', badge: 'БУРУНДУК', icon: 'fxChipmunk' },
+    { id: 'demon', label: 'Демон', badge: 'ДЕМОН', icon: 'fxDemon' },
+    { id: 'robot', label: 'Робот', badge: 'РОБОТ', icon: 'fxRobot' },
+    { id: 'radio', label: 'Рация', badge: 'РАЦИЯ', icon: 'fxRadio' },
+    { id: 'concert', label: 'Стадион', badge: 'СТАДИОН', icon: 'fxConcert' },
+    { id: 'drunk', label: 'Пьяный', badge: 'ПЬЯНЫЙ', icon: 'fxDrunk' },
+    { id: 'bitcrush', label: '8-Bit', badge: '8-BIT', icon: 'fxBitcrush' },
+  ];
+
+  var AUTOTUNE_SCALES = [
+    { id: 'minor', label: 'Минор' },
+    { id: 'major', label: 'Мажор' },
+    { id: 'chromatic', label: 'Хроматика' },
+    { id: 'pentatonic', label: 'Пентатоника' },
+  ];
+
+  var AUTOTUNE_STRENGTHS = [
+    { val: 0.55, label: 'Мягко' },
+    { val: 0.85, label: 'Трэп' },
+    { val: 1.0, label: 'T-Pain 100%' },
+  ];
+
+  var VOICE_SERVER_OPTIONS = [
+    { id: 'auto', label: 'Авто', shortLabel: 'Авто' },
+    { id: 'ru', label: 'РФ · Москва', shortLabel: 'РФ' },
+    { id: 'eu', label: 'Европа · EU', shortLabel: 'EU' },
+    { id: 'relay', label: 'TURN Реле', shortLabel: 'TURN' },
+    { id: 'wss', label: 'Сервер · WSS', shortLabel: 'WSS' },
+  ];
+
+  var JITTER_PROFILE_OPTIONS = [
+    { id: 'auto', label: 'Авто (по пингу)' },
+    { id: 'ultra', label: 'Ультра 30мс' },
+    { id: 'balanced', label: 'Баланс 60мс' },
+    { id: 'stable', label: 'Стабильный 120мс' },
   ];
 
   var VOCAL_MODES = [
-    { id: 'plus', label: 'Оригинал', shortLabel: 'Оригинал' },
+    { id: 'plus', label: 'Оригинал', shortLabel: 'Плюс' },
     { id: 'backing', label: 'С бэками', shortLabel: 'Бэки' },
     { id: 'minus', label: 'Минус', shortLabel: 'Минус' },
   ];
 
-  var CHEER_EMOJIS = ['🔥', '👏', '🎤', '⭐', '👑'];
   var NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   var DEFAULT_RTC_ICE_SERVERS = [
     { urls: 'stun:stun.cloudflare.com:3478' },
@@ -520,6 +883,42 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   var RTC_ICE_SERVERS = DEFAULT_RTC_ICE_SERVERS.slice();
   var rtcIcePromise = null;
 
+  function readStorage(key, fallback) {
+    try {
+      var v = window.localStorage ? window.localStorage.getItem(key) : null;
+      return v !== null && v !== undefined && v !== '' ? v : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeStorage(key, val) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(key, String(val));
+    } catch (e) {}
+  }
+
+  function findDistModeLabel(id) {
+    for (var i = 0; i < DIST_MODES.length; i++) {
+      if (DIST_MODES[i].id === id) return DIST_MODES[i].label;
+    }
+    return 'По ролям';
+  }
+
+  function findVoiceFxPreset(fxId) {
+    for (var i = 0; i < VOICE_FX_PRESETS.length; i++) {
+      if (VOICE_FX_PRESETS[i].id === fxId) return VOICE_FX_PRESETS[i];
+    }
+    return VOICE_FX_PRESETS[0];
+  }
+
+  function findVoiceServerOpt(profileId) {
+    for (var i = 0; i < VOICE_SERVER_OPTIONS.length; i++) {
+      if (VOICE_SERVER_OPTIONS[i].id === profileId) return VOICE_SERVER_OPTIONS[i];
+    }
+    return VOICE_SERVER_OPTIONS[0];
+  }
+
   function normalizeKaraokeIceServers(raw) {
     var list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.iceServers) ? raw.iceServers : null);
     if (!list || !list.length) return null;
@@ -527,6 +926,86 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       return s && (typeof s.urls === 'string' ? s.urls.length > 0 : (Array.isArray(s.urls) && s.urls.length > 0));
     });
     return valid.length ? valid : null;
+  }
+
+  function iceServersHaveTurn(list) {
+    if (!Array.isArray(list)) return false;
+    for (var i = 0; i < list.length; i++) {
+      var urls = list[i] && list[i].urls;
+      var arr = Array.isArray(urls) ? urls : (typeof urls === 'string' ? [urls] : []);
+      for (var j = 0; j < arr.length; j++) {
+        if (/^turns?:/i.test(String(arr[j] || ''))) return true;
+      }
+    }
+    return false;
+  }
+
+  function extractTurnServers(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (s) { return iceServersHaveTurn([s]); });
+  }
+
+  function getActiveIceConfig() {
+    var profileId = rtc.serverProfile || 'auto';
+    if (profileId === 'wss') {
+      return { iceServers: [], iceTransportPolicy: 'all', forceWss: true };
+    }
+    if (Array.isArray(rtc.iceProfiles) && rtc.iceProfiles.length) {
+      for (var i = 0; i < rtc.iceProfiles.length; i++) {
+        var pr = rtc.iceProfiles[i];
+        if (pr && pr.id === profileId) {
+          var isWssMode = Boolean(pr.mode === 'wss' || pr.forceWss || pr.transport === 'wss');
+          if (isWssMode) {
+            return { iceServers: [], iceTransportPolicy: 'all', forceWss: true };
+          }
+          var pServers = normalizeKaraokeIceServers(pr.iceServers) || RTC_ICE_SERVERS.slice();
+          var rawPolicy = pr.transportPolicy || pr.iceTransportPolicy || 'all';
+          var wantsRelay = rawPolicy === 'relay' || profileId === 'relay';
+          var policy = wantsRelay && iceServersHaveTurn(pServers) ? 'relay' : 'all';
+          return {
+            iceServers: pServers,
+            iceTransportPolicy: policy,
+            forceWss: false,
+          };
+        }
+      }
+    }
+    var turnOnly = extractTurnServers(RTC_ICE_SERVERS);
+    if (profileId === 'ru') {
+      return {
+        iceServers: [
+          { urls: 'stun:stun.sipnet.ru:3478' },
+          { urls: 'stun:stun.sipnet.net:3478' },
+          { urls: 'stun:stun.cloudflare.com:3478' },
+        ].concat(turnOnly),
+        iceTransportPolicy: 'all',
+        forceWss: false,
+      };
+    }
+    if (profileId === 'eu') {
+      return {
+        iceServers: [
+          { urls: 'stun:stun.cloudflare.com:3478' },
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+        ].concat(turnOnly),
+        iceTransportPolicy: 'all',
+        forceWss: false,
+      };
+    }
+    if (profileId === 'relay') {
+      var hasTurn = turnOnly.length > 0;
+      return {
+        iceServers: hasTurn ? turnOnly : RTC_ICE_SERVERS.slice(),
+        iceTransportPolicy: hasTurn ? 'relay' : 'all',
+        forceWss: false,
+      };
+    }
+    return {
+      iceServers: RTC_ICE_SERVERS.slice(),
+      iceTransportPolicy: 'all',
+      forceWss: false,
+    };
   }
 
   function loadKaraokeIceServers() {
@@ -539,6 +1018,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       .then(function (data) {
         var parsed = normalizeKaraokeIceServers(data);
         if (parsed) RTC_ICE_SERVERS = parsed;
+        if (data && Array.isArray(data.profiles) && data.profiles.length) {
+          rtc.iceProfiles = data.profiles;
+        }
         return RTC_ICE_SERVERS;
       })
       .catch(function () {
@@ -556,17 +1038,60 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   var clockCalibStarted = false;
   var clockCalibTimer = null;
 
-  // Lobby local UI state
-  var lobbyTab = 'search'; // 'search' | 'upload' | 'youtube'
+  // Giga Music Navigation & Catalog Discovery Cache (0ms tab switches!)
+  var activeNav = 'wave'; // 'search' | 'wave' | 'trends' | 'vibes' | 'queue' | 'studio'
+  var searchSubTab = 'catalog'; // 'catalog' | 'upload' | 'youtube'
+  var queueSubTab = 'room'; // 'room' | 'liked' | 'upload'
+  var selectedVibeId = ''; // '' = grid of collections, or vibeId
+  var activeArtist = null; // { name, artistId, artworkUrl, prevNav }
+  var stageMinimized = false;
+  var stageShowVideo = false;
+  var stageDrawerOpen = false;
+  var stageDrawerTab = 'voice'; // 'voice' | 'server' | 'queue'
+  var singLaunchBusyKey = '';
+
+  // Discovery Cache & Infinite Wave State
+  var discoverCache = {}; // key -> { items, hasMore, page, total, seed, loading }
+  var previewUrlCache = {}; // trackKey -> previewUrl
+  var ambientColorCache = {}; // url -> { r, g, b, amb1, amb2, glow }
+  var waveVibe = 'wave';
+  var waveSeed = Math.floor(Math.random() * 900000) + 10000;
+  var waveArtistRef = { name: 'Каста', artistId: '', artworkUrl: '' };
+  var waveTracks = [];
+  var wavePage = 0;
+  var waveHasMore = true;
+  var waveLoading = false;
+  var waveIdx = 0;
+  var waveReqSeq = 0;
+
+  // Dedicated Catalog Preview Audio (never conflicts with singing stage dsp.audioEl!)
+  var previewAudioEl = null;
+  var previewingTrackId = '';
+  var previewingTrackObj = null;
+  var previewMuted = false;
+  var previewLoadingId = '';
+  var previewProgPct = 0;
+
+  // Liked Tracks (persisted in localStorage)
+  var likedTracks = (function () {
+    try {
+      var raw = readStorage('gm_liked_tracks', '[]');
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.slice(0, 100) : [];
+    } catch (e) {
+      return [];
+    }
+  })();
+
+  // Search local state
   var searchQuery = '';
   var searchLoading = false;
-  var searchAutoLoaded = false;
+  var searchDebounceTimer = null;
   var searchSeq = 0;
   var searchResults = [];
   var searchError = '';
-  var previewingTrackId = '';
 
-  // Full-track auto-resolver cache (trackId -> { status, rutubeId, rutubeDurationSec, rutubeMinusId, rutubeMinusDurationSec, youtubeId, youtubeDurationSec })
+  // Full-track auto-resolver cache
   var resolveSeq = 0;
   var resolvedFullByTrackId = {};
 
@@ -585,6 +1110,23 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   var ytArtistDraft = '';
   var ytOffsetDraft = 0;
 
+  // 60 FPS GPU Wave Canvas State (pre-allocated zero-GC arrays!)
+  var waveAnim = {
+    rafId: 0,
+    r: 72,
+    g: 122,
+    b: 214,
+    tr: 72,
+    tg: 122,
+    tb: 214,
+    burst: 0,
+    energy: 0.12,
+    ptsX: new Float32Array(12),
+    ptsY: new Float32Array(12),
+    inX: new Float32Array(12),
+    inY: new Float32Array(12),
+  };
+
   // Live Singing Stage state
   var stageState = {
     seq: -1,
@@ -602,7 +1144,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     prompterRailSig: '',
     prompterRows: [],
     prompterFocusIdx: -1,
-    prompterFocalRatio: 0.30,
+    prompterFocalRatio: 0.34,
     lastIntroSec: -1,
     rafId: 0,
     playStartPerfMs: 0,
@@ -610,11 +1152,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     audioStarted: false,
     lastCountdownNum: -1,
     lastEnergyPostMs: 0,
-    // YouTube player state
     ytPlayer: null,
     ytReady: false,
     ytVideoId: '',
-    // Rutube IFrame postMessage player state
     rtReady: false,
     rtVideoId: '',
     rtPlaying: false,
@@ -622,8 +1162,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     rtLastPerf: 0,
     rtAdPlaying: false,
     rtPendingSeekSec: 0,
-    // Visuals & vocal telemetry
-    sparks: [],
     energyScore: 0,
     energySamples: 0,
     energySum: 0,
@@ -661,13 +1199,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var Ctx = window.AudioContext || window.webkitAudioContext;
       if (Ctx) {
         try {
-          dsp.ctx = new Ctx({ latencyHint: 0 });
-        } catch (e0) {
-          try {
-            dsp.ctx = new Ctx({ latencyHint: 'interactive' });
-          } catch (e1) {
-            dsp.ctx = new Ctx();
-          }
+          dsp.ctx = new Ctx({ latencyHint: 'interactive' });
+        } catch (e1) {
+          dsp.ctx = new Ctx();
         }
       }
     }
@@ -983,14 +1517,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       hintEl.classList.add('hidden');
       return;
     }
-    if (stageState.rtAdPlaying) {
+    if (stageState.rtReady && stageState.rtAdPlaying) {
       hintEl.textContent = 'Реклама Rutube — старт сразу после';
       hintEl.classList.remove('hidden');
-    } else if (stageState.audioStarted && !stageState.rtPlaying && stageState.rtLastTime <= 0.05) {
-      hintEl.textContent = 'Нажми ▶ в плеере, если звук не стартовал сам';
+      syncStageCoverVideoDom(true);
+    } else if (stageState.rtReady && stageState.audioStarted && !stageState.rtPlaying && stageState.rtLastTime <= 0.05) {
+      hintEl.textContent = 'Нажмите «Видео» и Play в плеере, если звук не стартовал сам';
       hintEl.classList.remove('hidden');
+      syncStageCoverVideoDom(false);
     } else {
       hintEl.classList.add('hidden');
+      syncStageCoverVideoDom(false);
     }
   }
 
@@ -1204,12 +1741,21 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     });
   }
 
-  // ── 5. Live Microphone + Hall Reverb + Pitch/Energy Analyzer + WebRTC P2P Voice Mesh + Auto HTTPS/SSE Voice Relay ──
+  // ── 5. Live Microphone + Real-Time Auto-Tune & 9 Voice FX + WebRTC P2P/TURN + Persistent Binary WSS & NetEQ ──
   var rtc = {
     sse: null,
     sseRoomId: '',
     sseConnectingRoomId: '',
     sseReady: false,
+    peerId: '',
+    ws: null,
+    wsRoomId: '',
+    wsReady: false,
+    wsRttMs: null,
+    wsPingTimer: null,
+    wsReconnectTimer: null,
+    wsReconnectDelay: 1500,
+    bestClockRttMs: null,
     micEnabled: false,
     micMuted: false,
     reverbOn: false,
@@ -1217,12 +1763,40 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     autoGateOn: false,
     autoGateOpen: true,
     autoplayBlocked: false,
+    voiceFx: 'clean',
+    manualVoiceFx: 'clean',
+    rouletteActive: false,
+    atKeyRoot: Math.max(0, Math.min(11, parseInt(readStorage('kar_at_key', '0'), 10) || 0)),
+    atScale: readStorage('kar_at_scale', 'minor'),
+    atStrength: Number(readStorage('kar_at_str', '0.85')) || 0.85,
+    serverProfile: readStorage('kar_voice_srv', 'auto'),
+    jitterProfile: readStorage('kar_voice_jit', 'auto'),
+    autoSyncComp: readStorage('kar_auto_sync', '1') !== '0',
+    voiceDrawerOpen: false,
+    iceProfiles: [],
+    activeRouteLabel: '',
+    effectiveRttMs: null,
+    lastSentMetaSig: '',
+    peerMeta: {},
     rawStream: null,
     outStream: null,
+    outDest: null,
+    micSetupSeq: 0,
     micSource: null,
     micGateGain: null,
+    fxWorkletNode: null,
+    fxWorkletUrl: '',
+    fxWorkletLoadedCtx: null,
+    fxBypassConnected: false,
+    fxBandFilter: null,
+    fxShaper: null,
+    fxComp: null,
+    fxFallbackOsc: null,
+    fxFallbackModGain: null,
+    micConvolver: null,
     micDryGain: null,
     micWetGain: null,
+    micMixBus: null,
     micMonitorGain: null,
     micAnalyser: null,
     micTimeBuf: null,
@@ -1244,11 +1818,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     relayEvalTimer: null,
     relayMasterGain: null,
     relayPlayHeads: {},
+    relayPeerState: {},
     relayLastRxAt: {},
     micEnabledAtMs: 0,
     serverRttMs: null,
     statsTimer: null,
   };
+  if (['auto', 'ru', 'eu', 'relay', 'wss'].indexOf(rtc.serverProfile) === -1) rtc.serverProfile = 'auto';
+  if (['auto', 'ultra', 'balanced', 'stable'].indexOf(rtc.jitterProfile) === -1) rtc.jitterProfile = 'auto';
+  if (['minor', 'major', 'chromatic', 'pentatonic'].indexOf(rtc.atScale) === -1) rtc.atScale = 'minor';
+  if (rtc.atStrength < 0.4 || rtc.atStrength > 1.0) rtc.atStrength = 0.85;
 
   // 3-Sample Min-RTT Server Clock Calibration (eliminates network jitter & measures live relay ping)
   function calibrateServerClock() {
@@ -1352,8 +1931,173 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     return impulse;
   }
 
+  // ── Real-Time Auto-Tune & 9 Voice FX AudioWorkletProcessor (off-main-thread 128-sample DSP) ──
+  var KAR_VOICE_FX_WORKLET_CODE =
+    'class KarVoiceFxProcessor extends AudioWorkletProcessor{' +
+      'constructor(){' +
+        'super();' +
+        'this.fx="clean";' +
+        'this.keyRoot=0;' +
+        'this.scale="minor";' +
+        'this.retuneStrength=0.85;' +
+        'this.scales={minor:[0,2,3,5,7,8,10],major:[0,2,4,5,7,9,11],chromatic:[0,1,2,3,4,5,6,7,8,9,10,11],pentatonic:[0,3,5,7,10]};' +
+        'this.detBuf=new Float32Array(2048);this.detIdx=0;this.detCount=0;' +
+        'this.dec=new Float32Array(1024);this.normBuf=new Float32Array(512);' +
+        'this.ringSize=4096;this.ringMask=4095;this.ring=new Float32Array(4096);this.writeIdx=0;' +
+        'this.winSize=1024;this.grainPhase=0;this.curRatio=1.0;this.targetRatio=1.0;' +
+        'this.robotPhase=0;this.lfoPhase=0;' +
+        'this.combLen=Math.max(48,Math.min(256,Math.round(120*sampleRate/48000)));' +
+        'this.combBuf=new Float32Array(this.combLen);this.combIdx=0;' +
+        'this.crushHold=Math.max(4,Math.round(6*sampleRate/48000));this.crushCnt=0;this.crushVal=0;' +
+        'var self=this;' +
+        'this.port.onmessage=function(e){' +
+          'var d=e&&e.data;if(!d)return;' +
+          'if(typeof d.fx==="string")self.fx=d.fx;' +
+          'if(typeof d.keyRoot==="number")self.keyRoot=((Math.round(d.keyRoot)%12)+12)%12;' +
+          'if(typeof d.scale==="string")self.scale=d.scale;' +
+          'if(typeof d.retuneStrength==="number")self.retuneStrength=Math.max(0,Math.min(1,d.retuneStrength));' +
+        '};' +
+      '}' +
+      'updateAutotuneRatio(){' +
+        'var eAll=0;var start=this.detIdx;' +
+        'for(var i=0;i<1024;i++){' +
+          'var i0=(start+i*2)&2047;var i1=(i0+1)&2047;' +
+          'var v=(this.detBuf[i0]+this.detBuf[i1])*0.5;' +
+          'this.dec[i]=v;eAll+=v*v;' +
+        '}' +
+        'var rms=Math.sqrt(eAll/1024);' +
+        'if(rms<=0.012){this.targetRatio=this.targetRatio*0.85+0.15;return;}' +
+        'var sr2=sampleRate*0.5;' +
+        'var minLag=Math.max(8,Math.floor(sr2/720));' +
+        'var maxLag=Math.min(500,Math.ceil(sr2/75));' +
+        'var W=512;var e0=0;' +
+        'for(var j=0;j<W;j+=2){var d0=this.dec[j];e0+=d0*d0;}' +
+        'if(e0<1e-7){this.targetRatio=this.targetRatio*0.85+0.15;return;}' +
+        'var maxNorm=0;var maxLagIdx=-1;' +
+        'for(var lag=minLag;lag<=maxLag;lag++){' +
+          'var corr=0;var e1=0;' +
+          'for(var k=0;k<W;k+=2){var a=this.dec[k];var b=this.dec[k+lag];corr+=a*b;e1+=b*b;}' +
+          'var norm=corr/Math.sqrt(e0*e1+1e-9);' +
+          'this.normBuf[lag]=norm;' +
+          'if(norm>maxNorm){maxNorm=norm;maxLagIdx=lag;}' +
+        '}' +
+        'if(maxNorm<=0.55||maxLagIdx<=0){this.targetRatio=this.targetRatio*0.85+0.15;return;}' +
+        'var bestLag=maxLagIdx;var thr=maxNorm*0.90;' +
+        'for(var l2=minLag+1;l2<maxLag;l2++){' +
+          'var nv=this.normBuf[l2];' +
+          'if(nv>=thr&&nv>=this.normBuf[l2-1]&&nv>=this.normBuf[l2+1]){bestLag=l2;break;}' +
+        '}' +
+        'var refLag=bestLag;' +
+        'if(bestLag>minLag&&bestLag<maxLag){' +
+          'var y0=this.normBuf[bestLag-1];var y1=this.normBuf[bestLag];var y2=this.normBuf[bestLag+1];' +
+          'var den=2*(y0-2*y1+y2);' +
+          'if(Math.abs(den)>1e-7){var dl=(y0-y2)/den;if(dl<-0.5)dl=-0.5;else if(dl>0.5)dl=0.5;refLag=bestLag+dl;}' +
+        '}' +
+        'var f0=sr2/refLag;' +
+        'if(f0<70||f0>760){this.targetRatio=this.targetRatio*0.85+0.15;return;}' +
+        'var midi=69+12*Math.log2(f0/440);' +
+        'var sc=this.scales[this.scale]||this.scales.minor;' +
+        'var rel=((midi-this.keyRoot)%12+12)%12;' +
+        'var bestDiff=0;var bestAbs=99;' +
+        'for(var s=0;s<sc.length;s++){' +
+          'var note=sc[s];' +
+          'var dA=note-rel;var dB=note-12-rel;var dC=note+12-rel;' +
+          'if(Math.abs(dA)<bestAbs){bestAbs=Math.abs(dA);bestDiff=dA;}' +
+          'if(Math.abs(dB)<bestAbs){bestAbs=Math.abs(dB);bestDiff=dB;}' +
+          'if(Math.abs(dC)<bestAbs){bestAbs=Math.abs(dC);bestDiff=dC;}' +
+        '}' +
+        'var ratio=Math.pow(2,(bestDiff*this.retuneStrength)/12);' +
+        'if(ratio<0.72)ratio=0.72;else if(ratio>1.42)ratio=1.42;' +
+        'this.targetRatio=ratio;' +
+      '}' +
+      'shiftSample(x,ratio){' +
+        'this.ring[this.writeIdx]=x;' +
+        'this.grainPhase+=(1-ratio)/this.winSize;' +
+        'if(this.grainPhase>=1||this.grainPhase<0)this.grainPhase-=Math.floor(this.grainPhase);' +
+        'var p1=this.grainPhase;' +
+        'var p2=p1+0.5;if(p2>=1)p2-=1;' +
+        'var pos1=this.writeIdx-(p1*this.winSize+2);' +
+        'var pos2=this.writeIdx-(p2*this.winSize+2);' +
+        'var f1=Math.floor(pos1);var fr1=pos1-f1;' +
+        'var a1=f1&this.ringMask;var b1=(a1+1)&this.ringMask;' +
+        'var s1=this.ring[a1]+(this.ring[b1]-this.ring[a1])*fr1;' +
+        'var f2=Math.floor(pos2);var fr2=pos2-f2;' +
+        'var a2=f2&this.ringMask;var b2=(a2+1)&this.ringMask;' +
+        'var s2=this.ring[a2]+(this.ring[b2]-this.ring[a2])*fr2;' +
+        'var w1=0.5-0.5*Math.cos(6.283185307179586*p1);' +
+        'var w2=1.0-w1;' +
+        'this.writeIdx=(this.writeIdx+1)&this.ringMask;' +
+        'return s1*w1+s2*w2;' +
+      '}' +
+      'process(inputs,outputs){' +
+        'var inp=inputs&&inputs[0]&&inputs[0][0];' +
+        'var out=outputs&&outputs[0]&&outputs[0][0];' +
+        'if(!out||!out.length)return true;' +
+        'if(!inp||!inp.length){for(var z=0;z<out.length;z++)out[z]=0;return true;}' +
+        'var fx=this.fx;var len=out.length;' +
+        'if(fx==="autotune"){' +
+          'var glide=this.retuneStrength>=0.95?0.22:(this.retuneStrength>=0.75?0.10:0.05);' +
+          'var alpha=1-Math.pow(1-glide,1/128);' +
+          'for(var i=0;i<len;i++){' +
+            'var x=inp[i];' +
+            'this.detBuf[this.detIdx]=x;this.detIdx=(this.detIdx+1)&2047;' +
+            'this.detCount+=1;if(this.detCount>=256){this.detCount=0;this.updateAutotuneRatio();}' +
+            'this.curRatio+=(this.targetRatio-this.curRatio)*alpha;' +
+            'out[i]=this.shiftSample(x,this.curRatio);' +
+          '}' +
+        '}else if(fx==="chipmunk"){' +
+          'for(var c=0;c<len;c++){this.curRatio+=(1.48-this.curRatio)*0.02;out[c]=this.shiftSample(inp[c],this.curRatio);}' +
+        '}else if(fx==="demon"){' +
+          'for(var d=0;d<len;d++){this.curRatio+=(0.67-this.curRatio)*0.02;out[d]=this.shiftSample(inp[d],this.curRatio);}' +
+        '}else if(fx==="drunk"){' +
+          'var lfoInc=15.079644737231007/sampleRate;' +
+          'for(var w=0;w<len;w++){' +
+            'this.lfoPhase+=lfoInc;if(this.lfoPhase>=6.283185307179586)this.lfoPhase-=6.283185307179586;' +
+            'out[w]=this.shiftSample(inp[w],1.0+0.035*Math.sin(this.lfoPhase));' +
+          '}' +
+        '}else if(fx==="robot"){' +
+          'var rInc=345.57519189487726/sampleRate;' +
+          'for(var r=0;r<len;r++){' +
+            'var xr=inp[r];' +
+            'this.ring[this.writeIdx]=xr;this.writeIdx=(this.writeIdx+1)&this.ringMask;' +
+            'this.robotPhase+=rInc;if(this.robotPhase>=6.283185307179586)this.robotPhase-=6.283185307179586;' +
+            'var mod=xr*(0.18+0.82*Math.sin(this.robotPhase));' +
+            'var cOut=mod+this.combBuf[this.combIdx]*0.52;' +
+            'this.combBuf[this.combIdx]=cOut;this.combIdx=(this.combIdx+1)%this.combLen;' +
+            'var sc=cOut*1.08;out[r]=sc>1?1:(sc<-1?-1:sc*(1.5-0.5*sc*sc));' +
+          '}' +
+        '}else if(fx==="bitcrush"){' +
+          'for(var b=0;b<len;b++){' +
+            'var xb=inp[b];' +
+            'this.ring[this.writeIdx]=xb;this.writeIdx=(this.writeIdx+1)&this.ringMask;' +
+            'if(this.crushCnt<=0){this.crushVal=Math.round(xb*16)/16;this.crushCnt=this.crushHold;}' +
+            'this.crushCnt-=1;out[b]=this.crushVal;' +
+          '}' +
+        '}else{' +
+          'for(var p=0;p<len;p++){' +
+            'var xp=inp[p];' +
+            'this.ring[this.writeIdx]=xp;this.writeIdx=(this.writeIdx+1)&this.ringMask;' +
+            'out[p]=xp;' +
+          '}' +
+        '}' +
+        'return true;' +
+      '}' +
+    '}' +
+    'registerProcessor("kar-voice-fx",KarVoiceFxProcessor);';
+
+  var RADIO_OVERDRIVE_CURVE = (function () {
+    var n = 256;
+    var curve = new Float32Array(n);
+    var k = 18;
+    for (var i = 0; i < n; i++) {
+      var x = (i * 2) / n - 1;
+      curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    }
+    return curve;
+  })();
+
   function getActiveOutgoingStream() {
-    var needDsp = rtc.reverbOn || rtc.autoGateOn;
+    var needDsp = rtc.reverbOn || rtc.autoGateOn || rtc.voiceFx !== 'clean';
     if (needDsp && rtc.outStream) return rtc.outStream;
     return rtc.rawStream || rtc.outStream || null;
   }
@@ -1370,7 +2114,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function syncOutgoingTrackMode() {
     if (!rtc.micEnabled) return;
-    if (rtc.reverbOn || rtc.autoGateOn) {
+    if (rtc.reverbOn || rtc.autoGateOn || rtc.voiceFx !== 'clean') {
       var ctx = getAudioCtx();
       if (ctx && ctx.state === 'suspended') ctx.resume().catch(function () {});
     }
@@ -1394,6 +2138,125 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     });
   }
 
+  function postVoiceFxWorkletParams() {
+    if (!rtc.fxWorkletNode || !rtc.fxWorkletNode.port) return;
+    try {
+      rtc.fxWorkletNode.port.postMessage({
+        fx: rtc.voiceFx,
+        keyRoot: rtc.atKeyRoot,
+        scale: rtc.atScale,
+        retuneStrength: rtc.atStrength,
+      });
+    } catch (e) {}
+  }
+
+  function applyVoiceFxNodes() {
+    var ctx = dsp.ctx;
+    var fx = rtc.voiceFx || 'clean';
+    postVoiceFxWorkletParams();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+
+    if (rtc.fxBandFilter) {
+      try {
+        if (fx === 'radio') {
+          rtc.fxBandFilter.type = 'bandpass';
+          rtc.fxBandFilter.frequency.setTargetAtTime(1350, now, 0.02);
+          rtc.fxBandFilter.Q.setTargetAtTime(1.15, now, 0.02);
+          rtc.fxBandFilter.gain.setTargetAtTime(0, now, 0.02);
+        } else if (fx === 'demon') {
+          rtc.fxBandFilter.type = 'lowshelf';
+          rtc.fxBandFilter.frequency.setTargetAtTime(240, now, 0.02);
+          rtc.fxBandFilter.Q.setTargetAtTime(0.7, now, 0.02);
+          rtc.fxBandFilter.gain.setTargetAtTime(6, now, 0.02);
+        } else if (fx === 'autotune' || fx === 'concert') {
+          rtc.fxBandFilter.type = 'highshelf';
+          rtc.fxBandFilter.frequency.setTargetAtTime(3500, now, 0.02);
+          rtc.fxBandFilter.Q.setTargetAtTime(0.7, now, 0.02);
+          rtc.fxBandFilter.gain.setTargetAtTime(4, now, 0.02);
+        } else {
+          rtc.fxBandFilter.type = 'allpass';
+          rtc.fxBandFilter.frequency.setTargetAtTime(1000, now, 0.02);
+          rtc.fxBandFilter.Q.setTargetAtTime(0.707, now, 0.02);
+          rtc.fxBandFilter.gain.setTargetAtTime(0, now, 0.02);
+        }
+      } catch (e) {}
+    }
+
+    if (rtc.fxShaper) {
+      try {
+        rtc.fxShaper.curve = (fx === 'radio' || (!rtc.fxWorkletNode && fx === 'bitcrush')) ? RADIO_OVERDRIVE_CURVE : null;
+        rtc.fxShaper.oversample = fx === 'radio' ? '2x' : 'none';
+      } catch (e) {}
+    }
+
+    if (rtc.fxComp) {
+      try {
+        rtc.fxComp.threshold.setTargetAtTime(fx === 'radio' ? -24 : -18, now, 0.02);
+        rtc.fxComp.ratio.setTargetAtTime(fx === 'radio' ? 8 : 4, now, 0.02);
+      } catch (e) {}
+    }
+
+    if (rtc.fxFallbackModGain) {
+      try {
+        rtc.fxFallbackModGain.gain.setTargetAtTime(!rtc.fxWorkletNode && fx === 'robot' ? 0.65 : 0.0, now, 0.02);
+      } catch (e) {}
+    }
+
+    updateMicRoutingGains();
+  }
+
+  function setVoiceFx(fxId, opts) {
+    var preset = findVoiceFxPreset(fxId);
+    var cleanId = preset ? preset.id : 'clean';
+    var isAuto = Boolean(opts && opts.autoRoulette);
+    var isSilent = Boolean(opts && opts.silent);
+    var changed = rtc.voiceFx !== cleanId;
+    rtc.voiceFx = cleanId;
+    if (!isAuto) {
+      rtc.manualVoiceFx = cleanId;
+      rtc.rouletteActive = false;
+    }
+    applyVoiceFxNodes();
+    syncOutgoingTrackMode();
+    if (changed) {
+      sendVoiceWsMeta(true);
+    }
+    refreshVoiceUiBadges();
+    if (!isSilent && changed) {
+      API.toast(cleanId === 'clean' ? 'Эффект голоса: Чистый' : ('Эффект голоса: ' + preset.label));
+    }
+  }
+
+  function setAutotuneParams(patch) {
+    if (!patch) return;
+    if (typeof patch.keyRoot === 'number' && isFinite(patch.keyRoot)) {
+      rtc.atKeyRoot = ((Math.round(patch.keyRoot) % 12) + 12) % 12;
+      writeStorage('kar_at_key', rtc.atKeyRoot);
+    }
+    if (typeof patch.scale === 'string' && ['minor', 'major', 'chromatic', 'pentatonic'].indexOf(patch.scale) !== -1) {
+      rtc.atScale = patch.scale;
+      writeStorage('kar_at_scale', rtc.atScale);
+    }
+    if (typeof patch.retuneStrength === 'number' && isFinite(patch.retuneStrength)) {
+      rtc.atStrength = Math.max(0.4, Math.min(1.0, patch.retuneStrength));
+      writeStorage('kar_at_str', rtc.atStrength);
+    }
+    postVoiceFxWorkletParams();
+    refreshVoiceUiBadges();
+  }
+
+  function restoreManualVoiceFxIfRoulette() {
+    if (!rtc.rouletteActive) return;
+    rtc.rouletteActive = false;
+    var target = rtc.manualVoiceFx || 'clean';
+    if (rtc.voiceFx !== target) {
+      setVoiceFx(target, { silent: true });
+    } else {
+      refreshVoiceUiBadges();
+    }
+  }
+
   function updateMicRoutingGains() {
     var ctx = dsp.ctx;
     var gateOpen = rtc.micEnabled && !rtc.micMuted && (!rtc.autoGateOn || rtc.autoGateOpen);
@@ -1401,10 +2264,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var now = ctx.currentTime;
       rtc.micGateGain.gain.setTargetAtTime(gateOpen ? 1.0 : 0.0, now, 0.025);
       if (rtc.micWetGain) {
-        rtc.micWetGain.gain.setTargetAtTime(rtc.reverbOn ? 0.38 : 0.0, now, 0.04);
+        var wetLevel = rtc.voiceFx === 'concert' ? 0.52 : (rtc.reverbOn ? 0.38 : 0.0);
+        rtc.micWetGain.gain.setTargetAtTime(wetLevel, now, 0.04);
       }
       if (rtc.micMonitorGain) {
-        rtc.micMonitorGain.gain.setTargetAtTime(rtc.monitorOn && gateOpen ? 0.38 : 0.0, now, 0.04);
+        rtc.micMonitorGain.gain.setTargetAtTime(rtc.monitorOn && gateOpen ? 0.42 : 0.0, now, 0.04);
       }
     }
     if (rtc.rawStream) {
@@ -1415,17 +2279,36 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function teardownLocalMicDsp() {
+    rtc.micSetupSeq += 1;
     stopVoiceRelaySender();
     try { if (rtc.micSource) rtc.micSource.disconnect(); } catch (e) {}
     try { if (rtc.micGateGain) rtc.micGateGain.disconnect(); } catch (e) {}
+    try { if (rtc.fxWorkletNode) rtc.fxWorkletNode.disconnect(); } catch (e) {}
+    try { if (rtc.fxFallbackOsc) { rtc.fxFallbackOsc.stop(); rtc.fxFallbackOsc.disconnect(); } } catch (e) {}
+    try { if (rtc.fxFallbackModGain) rtc.fxFallbackModGain.disconnect(); } catch (e) {}
+    try { if (rtc.fxBandFilter) rtc.fxBandFilter.disconnect(); } catch (e) {}
+    try { if (rtc.fxShaper) rtc.fxShaper.disconnect(); } catch (e) {}
+    try { if (rtc.fxComp) rtc.fxComp.disconnect(); } catch (e) {}
+    try { if (rtc.micConvolver) rtc.micConvolver.disconnect(); } catch (e) {}
     try { if (rtc.micDryGain) rtc.micDryGain.disconnect(); } catch (e) {}
     try { if (rtc.micWetGain) rtc.micWetGain.disconnect(); } catch (e) {}
+    try { if (rtc.micMixBus) rtc.micMixBus.disconnect(); } catch (e) {}
     try { if (rtc.micMonitorGain) rtc.micMonitorGain.disconnect(); } catch (e) {}
     rtc.outStream = null;
+    rtc.outDest = null;
     rtc.micSource = null;
     rtc.micGateGain = null;
+    rtc.fxWorkletNode = null;
+    rtc.fxBypassConnected = false;
+    rtc.fxFallbackOsc = null;
+    rtc.fxFallbackModGain = null;
+    rtc.fxBandFilter = null;
+    rtc.fxShaper = null;
+    rtc.fxComp = null;
+    rtc.micConvolver = null;
     rtc.micDryGain = null;
     rtc.micWetGain = null;
+    rtc.micMixBus = null;
     rtc.micMonitorGain = null;
     rtc.micAnalyser = null;
     rtc.micTimeBuf = null;
@@ -1433,6 +2316,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function setupLocalMicDsp(stream) {
     teardownLocalMicDsp();
+    var mySetupSeq = rtc.micSetupSeq;
     var ctx = getAudioCtx();
     if (!ctx) {
       rtc.outStream = stream;
@@ -1450,6 +2334,22 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       analyser.fftSize = 1024;
       analyser.smoothingTimeConstant = 0.6;
 
+      var fxBandFilter = ctx.createBiquadFilter();
+      fxBandFilter.type = 'allpass';
+      fxBandFilter.frequency.value = 1000;
+      fxBandFilter.Q.value = 0.707;
+
+      var fxShaper = ctx.createWaveShaper();
+      fxShaper.curve = null;
+      fxShaper.oversample = 'none';
+
+      var fxComp = ctx.createDynamicsCompressor();
+      fxComp.threshold.value = -18;
+      fxComp.knee.value = 12;
+      fxComp.ratio.value = 4;
+      fxComp.attack.value = 0.005;
+      fxComp.release.value = 0.12;
+
       var dryGain = ctx.createGain();
       dryGain.gain.value = 1.0;
 
@@ -1457,18 +2357,27 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       convolver.buffer = createHallImpulse(ctx, 1.55, 2.4);
 
       var wetGain = ctx.createGain();
-      wetGain.gain.value = rtc.reverbOn ? 0.38 : 0.0;
+      wetGain.gain.value = rtc.voiceFx === 'concert' ? 0.52 : (rtc.reverbOn ? 0.38 : 0.0);
 
       var mixBus = ctx.createGain();
       mixBus.gain.value = 1.0;
 
       var monGain = ctx.createGain();
-      monGain.gain.value = rtc.monitorOn ? 0.38 : 0.0;
+      monGain.gain.value = rtc.monitorOn ? 0.42 : 0.0;
+
+      // Fallback ring-modulator gain on fxBandFilter input when AudioWorklet is unavailable
+      var fallbackGain = ctx.createGain();
+      fallbackGain.gain.value = 1.0;
 
       micSrc.connect(gateGain);
       gateGain.connect(analyser);
-      gateGain.connect(dryGain);
-      gateGain.connect(convolver);
+      // Initial zero-gap bypass wire while AudioWorklet mounts asynchronously
+      gateGain.connect(fallbackGain);
+      fallbackGain.connect(fxBandFilter);
+      fxBandFilter.connect(fxShaper);
+      fxShaper.connect(fxComp);
+      fxComp.connect(dryGain);
+      fxComp.connect(convolver);
       convolver.connect(wetGain);
       dryGain.connect(mixBus);
       wetGain.connect(mixBus);
@@ -1478,6 +2387,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       if (typeof ctx.createMediaStreamDestination === 'function') {
         var dest = ctx.createMediaStreamDestination();
         mixBus.connect(dest);
+        rtc.outDest = dest;
         rtc.outStream = dest.stream;
       } else {
         rtc.outStream = stream;
@@ -1485,21 +2395,109 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
       rtc.micSource = micSrc;
       rtc.micGateGain = gateGain;
+      rtc.fxBypassConnected = true;
+      rtc.fxBandFilter = fxBandFilter;
+      rtc.fxShaper = fxShaper;
+      rtc.fxComp = fxComp;
+      rtc.micConvolver = convolver;
       rtc.micDryGain = dryGain;
       rtc.micWetGain = wetGain;
+      rtc.micMixBus = mixBus;
       rtc.micMonitorGain = monGain;
       rtc.micAnalyser = analyser;
       rtc.micTimeBuf = new Float32Array(analyser.fftSize);
+
+      var enableFallbackModulator = function () {
+        if (mySetupSeq !== rtc.micSetupSeq || rtc.fxWorkletNode) return;
+        try {
+          var osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = 55;
+          var modG = ctx.createGain();
+          modG.gain.value = rtc.voiceFx === 'robot' ? 0.65 : 0.0;
+          osc.connect(modG);
+          modG.connect(fallbackGain.gain);
+          osc.start();
+          rtc.fxFallbackOsc = osc;
+          rtc.fxFallbackModGain = modG;
+        } catch (e) {}
+        applyVoiceFxNodes();
+      };
+
+      var canWorklet = Boolean(
+        ctx.audioWorklet &&
+        typeof ctx.audioWorklet.addModule === 'function' &&
+        typeof window.AudioWorkletNode === 'function' &&
+        typeof window.Blob === 'function' &&
+        typeof URL !== 'undefined' &&
+        typeof URL.createObjectURL === 'function'
+      );
+
+      var mountFxWorklet = function () {
+        if (mySetupSeq !== rtc.micSetupSeq || !rtc.micGateGain || !rtc.fxBandFilter) return;
+        try {
+          var fxNode = new window.AudioWorkletNode(ctx, 'kar-voice-fx', {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [1],
+          });
+          rtc.micGateGain.connect(fxNode);
+          fxNode.connect(rtc.fxBandFilter);
+          if (rtc.fxBypassConnected) {
+            try { rtc.micGateGain.disconnect(fallbackGain); } catch (e) {}
+            try { fallbackGain.disconnect(); } catch (e) {}
+            rtc.fxBypassConnected = false;
+          }
+          rtc.fxWorkletNode = fxNode;
+          applyVoiceFxNodes();
+        } catch (e) {
+          enableFallbackModulator();
+        }
+      };
+
+      if (canWorklet) {
+        if (rtc.fxWorkletLoadedCtx === ctx) {
+          mountFxWorklet();
+        } else {
+          try {
+            if (!rtc.fxWorkletUrl) {
+              var fxBlob = new window.Blob([KAR_VOICE_FX_WORKLET_CODE], { type: 'application/javascript' });
+              rtc.fxWorkletUrl = URL.createObjectURL(fxBlob);
+            }
+            ctx.audioWorklet.addModule(rtc.fxWorkletUrl).then(function () {
+              rtc.fxWorkletLoadedCtx = ctx;
+              mountFxWorklet();
+            }).catch(function () {
+              enableFallbackModulator();
+            });
+          } catch (e) {
+            enableFallbackModulator();
+          }
+        }
+      } else {
+        enableFallbackModulator();
+      }
+
+      applyVoiceFxNodes();
       updateMicRoutingGains();
     } catch (e) {
       rtc.outStream = stream;
     }
   }
 
-  // ── Clean 60ms Binary Voice Relay (AudioWorklet + ScriptProcessor(1024) Fallback, zero-drop HTTP/2 pipeline) ──
+  // ── Clean 40ms/60ms Binary Voice Relay (Persistent WSS + HTTP/2 Fallback + Adaptive NetEQ & Soft PLC) ──
   var KAR_ULAW_WORKLET_CODE =
     'class KarUlawRelayProcessor extends AudioWorkletProcessor{' +
-      'constructor(){super();this.ratio=sampleRate/16000;this.phase=0;this.buf=new Float32Array(960);this.pos=0;this.silentRun=0;}' +
+      'constructor(){' +
+        'super();this.ratio=sampleRate/16000;this.phase=0;this.chunkSize=960;this.buf=new Float32Array(960);this.pos=0;this.silentRun=0;' +
+        'var self=this;' +
+        'this.port.onmessage=function(e){' +
+          'var d=e&&e.data;if(d&&typeof d.chunkSamples==="number"){' +
+            'var next=Math.max(320,Math.min(960,Math.round(d.chunkSamples)));' +
+            'self.chunkSize=next;' +
+          '}' +
+        '};' +
+      '}' +
       'process(inputs){' +
         'var ch=inputs&&inputs[0]&&inputs[0][0];' +
         'if(!ch||!ch.length)return true;' +
@@ -1511,9 +2509,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           'var s1=ch[i0+1<len?i0+1:len-1]||s0;' +
           'this.buf[this.pos++]=s0+(s1-s0)*f;' +
           'this.phase+=this.ratio;' +
-          'if(this.pos>=960){' +
-            'var sumSq=0;var out=new Uint8Array(960);' +
-            'for(var i=0;i<960;i++){' +
+          'if(this.pos>=this.chunkSize){' +
+            'var csz=this.pos;' +
+            'var sumSq=0;var out=new Uint8Array(csz);' +
+            'for(var i=0;i<csz;i++){' +
               'var v=this.buf[i];sumSq+=v*v;' +
               'var s=v<-1?-1:(v>1?1:v);' +
               'var pcm=Math.round(s*32767);var sign=0;' +
@@ -1525,7 +2524,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
               'out[i]=(~(sign|(exp<<4)|mant))&255;' +
             '}' +
             'this.pos=0;' +
-            'var rms=Math.sqrt(sumSq/960);' +
+            'var rms=Math.sqrt(sumSq/csz);' +
             'if(rms<0.0035){this.silentRun+=1;if(this.silentRun<=3){this.port.postMessage(out.buffer,[out.buffer]);}}' +
             'else{this.silentRun=0;this.port.postMessage(out.buffer,[out.buffer]);}' +
           '}' +
@@ -1536,12 +2535,327 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     '}' +
     'registerProcessor("kar-ulaw-relay",KarUlawRelayProcessor);';
 
-  function sendBinaryVoiceChunk(bytes, targetSr) {
-    if (!rtc.relaySending || !rtc.micEnabled || rtc.micMuted || !rtc.sseReady) return;
+  function utf8Encode(str) {
+    var s = String(str || '');
+    if (typeof window.TextEncoder === 'function') {
+      return new window.TextEncoder().encode(s);
+    }
+    var enc = unescape(encodeURIComponent(s));
+    var out = new Uint8Array(enc.length);
+    for (var i = 0; i < enc.length; i++) out[i] = enc.charCodeAt(i);
+    return out;
+  }
+
+  function utf8Decode(bytes) {
+    if (!bytes || !bytes.length) return '';
+    if (typeof window.TextDecoder === 'function') {
+      try { return new window.TextDecoder('utf-8').decode(bytes); } catch (e) {}
+    }
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    try { return decodeURIComponent(escape(bin)); } catch (e2) { return bin; }
+  }
+
+  function syncRelayWorkletChunkSize() {
+    if (!rtc.relayWorkletNode || !rtc.relayWorkletNode.port) return;
+    try {
+      rtc.relayWorkletNode.port.postMessage({ chunkSamples: rtc.wsReady ? 640 : 960 });
+    } catch (e) {}
+  }
+
+  function getEffectiveRttMs() {
+    if (rtc.serverProfile === 'wss') {
+      return rtc.wsRttMs !== null ? rtc.wsRttMs : rtc.serverRttMs;
+    }
+    var maxPeerRtt = null;
+    Object.keys(rtc.peers).forEach(function (pid) {
+      var p = rtc.peers[pid];
+      if (p && p.p2pConnected && typeof p.rttMs === 'number' && isFinite(p.rttMs)) {
+        if (maxPeerRtt === null || p.rttMs > maxPeerRtt) maxPeerRtt = p.rttMs;
+      }
+    });
+    if (maxPeerRtt !== null) return maxPeerRtt;
+    if (rtc.wsRttMs !== null) return rtc.wsRttMs;
+    return rtc.serverRttMs;
+  }
+
+  function computeActiveRouteInfo() {
+    var meId = API.me().playerId;
+    var otherIds = Object.keys(rtc.voicePeers).filter(function (pid) { return pid && pid !== meId; });
+    var p2pCount = 0;
+    var turnCount = 0;
+    var maxP2pRtt = null;
+    for (var i = 0; i < otherIds.length; i++) {
+      var p = rtc.peers[otherIds[i]];
+      if (p && p.p2pConnected) {
+        p2pCount += 1;
+        if (p.routeType === 'TURN') turnCount += 1;
+        if (typeof p.rttMs === 'number' && isFinite(p.rttMs)) {
+          if (maxP2pRtt === null || p.rttMs > maxP2pRtt) maxP2pRtt = p.rttMs;
+        }
+      }
+    }
+    var nowMs = Date.now();
+    var relayRxActive = false;
+    Object.keys(rtc.relayLastRxAt).forEach(function (pid) {
+      if (nowMs - rtc.relayLastRxAt[pid] < 4000) relayRxActive = true;
+    });
+    var rtt = getEffectiveRttMs();
+    var route = '';
+    if (rtc.serverProfile === 'wss') {
+      route = rtc.wsReady ? 'WSS' : 'HTTP';
+      rtt = rtc.wsRttMs !== null ? rtc.wsRttMs : rtc.serverRttMs;
+    } else if (otherIds.length > 0 && p2pCount === otherIds.length) {
+      route = turnCount > 0 ? 'TURN' : 'P2P';
+      rtt = maxP2pRtt !== null ? maxP2pRtt : rtt;
+    } else if (rtc.relaySending || relayRxActive) {
+      route = rtc.wsReady ? 'WSS' : 'HTTP';
+      rtt = rtc.wsRttMs !== null ? rtc.wsRttMs : rtc.serverRttMs;
+    } else if (p2pCount > 0) {
+      route = turnCount > 0 ? 'TURN' : 'P2P';
+      rtt = maxP2pRtt !== null ? maxP2pRtt : rtt;
+    } else if (rtc.wsReady) {
+      route = 'WSS';
+      rtt = rtc.wsRttMs !== null ? rtc.wsRttMs : rtc.serverRttMs;
+    } else {
+      route = otherIds.length ? 'ICE' : '';
+    }
+    rtc.activeRouteLabel = route;
+    rtc.effectiveRttMs = rtt;
+    return {
+      route: route,
+      rttMs: rtt,
+      otherCount: otherIds.length,
+      p2pCount: p2pCount,
+      turnCount: turnCount,
+      relayRxActive: relayRxActive,
+    };
+  }
+
+  function sendVoiceWsPing() {
+    if (!rtc.wsReady || !rtc.ws || rtc.ws.readyState !== 1) return;
+    try {
+      var buf = new ArrayBuffer(9);
+      var view = new DataView(buf);
+      view.setUint8(0, 0x02);
+      view.setFloat64(1, Date.now(), false);
+      rtc.ws.send(buf);
+    } catch (e) {}
+  }
+
+  function sendVoiceWsMeta(force) {
+    if (!rtc.wsReady || !rtc.ws || rtc.ws.readyState !== 1) return;
+    var info = computeActiveRouteInfo();
+    var metaObj = {
+      fx: rtc.voiceFx || 'clean',
+      route: info.route || 'WSS',
+      rttMs: info.rttMs !== null ? info.rttMs : undefined,
+    };
+    var sig = metaObj.fx + '|' + metaObj.route + '|' + (metaObj.rttMs != null ? Math.round(metaObj.rttMs / 10) : '');
+    if (!force && sig === rtc.lastSentMetaSig) return;
+    rtc.lastSentMetaSig = sig;
+    try {
+      var jsonBytes = utf8Encode(JSON.stringify(metaObj));
+      var packet = new Uint8Array(1 + jsonBytes.length);
+      packet[0] = 0x04;
+      packet.set(jsonBytes, 1);
+      rtc.ws.send(packet.buffer);
+    } catch (e) {}
+  }
+
+  function disconnectVoiceWs() {
+    if (rtc.wsPingTimer) {
+      clearInterval(rtc.wsPingTimer);
+      rtc.wsPingTimer = null;
+    }
+    if (rtc.wsReconnectTimer) {
+      clearTimeout(rtc.wsReconnectTimer);
+      rtc.wsReconnectTimer = null;
+    }
+    rtc.wsReady = false;
+    if (rtc.ws) {
+      var old = rtc.ws;
+      rtc.ws = null;
+      try { old.onopen = null; old.onmessage = null; old.onerror = null; old.onclose = null; old.close(); } catch (e) {}
+    }
+  }
+
+  function scheduleVoiceWsReconnect() {
+    if (rtc.wsReconnectTimer) return;
+    var delay = rtc.wsReconnectDelay || 1500;
+    rtc.wsReconnectDelay = Math.min(4000, Math.round(delay * 1.6));
+    rtc.wsReconnectTimer = setTimeout(function () {
+      rtc.wsReconnectTimer = null;
+      connectVoiceWs(false);
+    }, delay);
+  }
+
+  function connectVoiceWs(forceReset) {
+    var roomId = API.boot && API.boot.roomId;
+    var meId = API.me().playerId;
+    if (!roomId || !meId || typeof window.WebSocket !== 'function') return;
+    rtc.peerId = meId;
+
+    if (!forceReset && rtc.ws && rtc.wsRoomId === roomId && (rtc.ws.readyState === 0 || rtc.ws.readyState === 1)) {
+      return;
+    }
+    disconnectVoiceWs();
+    rtc.wsRoomId = roomId;
+
+    var proto = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+    var url = proto + window.location.host +
+      '/api/games/karaoke/rooms/' + encodeURIComponent(roomId) +
+      '/voice-ws?peerId=' + encodeURIComponent(meId);
+
+    var ws;
+    try {
+      ws = new window.WebSocket(url);
+      ws.binaryType = 'arraybuffer';
+    } catch (e) {
+      scheduleVoiceWsReconnect();
+      return;
+    }
+    rtc.ws = ws;
+
+    ws.onopen = function () {
+      if (rtc.ws !== ws) return;
+      rtc.wsReady = true;
+      rtc.wsReconnectDelay = 1500;
+      rtc.lastSentMetaSig = '';
+      syncRelayWorkletChunkSize();
+      sendVoiceWsPing();
+      sendVoiceWsMeta(true);
+      if (rtc.wsPingTimer) clearInterval(rtc.wsPingTimer);
+      rtc.wsPingTimer = setInterval(sendVoiceWsPing, 2500);
+      evaluateVoiceRelayNeed();
+      refreshVoiceUiBadges();
+    };
+
+    ws.onmessage = function (ev) {
+      if (rtc.ws !== ws) return;
+      var buf = ev && ev.data;
+      if (!(buf instanceof ArrayBuffer) || buf.byteLength < 2) return;
+      var view = new DataView(buf);
+      var type = view.getUint8(0);
+
+      // 0x03 Pong: [0x03][float64BE clientMs][optional float64BE serverMs]
+      if (type === 0x03 && buf.byteLength >= 9) {
+        var clientMs = view.getFloat64(1, false);
+        var nowMs = Date.now();
+        var rtt = Math.max(1, Math.round(nowMs - clientMs));
+        if (rtt < 5000) {
+          rtc.wsRttMs = rtt;
+          rtc.serverRttMs = rtt;
+          if (buf.byteLength >= 17) {
+            var srvMs = view.getFloat64(9, false);
+            if (isFinite(srvMs) && srvMs > 1e12) {
+              var offset = srvMs - (clientMs + rtt / 2);
+              if (rtc.bestClockRttMs === null || rtt <= rtc.bestClockRttMs + 8) {
+                rtc.bestClockRttMs = rtc.bestClockRttMs === null ? rtt : Math.min(rtc.bestClockRttMs, rtt);
+                serverClockOffsetMs = offset;
+              } else {
+                rtc.bestClockRttMs = rtc.bestClockRttMs * 0.96 + rtt * 0.04;
+                serverClockOffsetMs = serverClockOffsetMs * 0.85 + offset * 0.15;
+              }
+            }
+          }
+          refreshVoiceUiBadges();
+        }
+        return;
+      }
+
+      // 0x01 Binary Audio: [0x01][1B peerIdLen][peerId UTF-8][uint32BE seq][uint16BE sampleRate][ulaw Uint8Array]
+      if (type === 0x01 && buf.byteLength >= 10) {
+        var pidLen = view.getUint8(1);
+        var hdrLen = 8 + pidLen;
+        if (pidLen > 0 && buf.byteLength > hdrLen) {
+          var fromPeerId = utf8Decode(new Uint8Array(buf, 2, pidLen));
+          var seq = view.getUint32(2 + pidLen, false);
+          var sr = view.getUint16(6 + pidLen, false);
+          var ulaw = new Uint8Array(buf, hdrLen);
+          playRelayAudioBinary(fromPeerId, seq, sr, ulaw);
+        }
+        return;
+      }
+
+      // 0x04 Peer Meta: [0x04][1B peerIdLen][peerId UTF-8][json]
+      if (type === 0x04 && buf.byteLength >= 4) {
+        var mPidLen = view.getUint8(1);
+        if (mPidLen > 0 && buf.byteLength > 2 + mPidLen) {
+          var metaPeerId = utf8Decode(new Uint8Array(buf, 2, mPidLen));
+          var jsonStr = utf8Decode(new Uint8Array(buf, 2 + mPidLen));
+          try {
+            var parsed = JSON.parse(jsonStr);
+            if (parsed && typeof parsed === 'object' && metaPeerId) {
+              rtc.peerMeta[metaPeerId] = {
+                fx: typeof parsed.fx === 'string' ? parsed.fx : 'clean',
+                route: typeof parsed.route === 'string' ? parsed.route : '',
+                rttMs: typeof parsed.rttMs === 'number' && isFinite(parsed.rttMs) ? parsed.rttMs : null,
+              };
+              refreshVoiceUiBadges();
+            }
+          } catch (e) {}
+        }
+      }
+    };
+
+    ws.onerror = function () {};
+    ws.onclose = function () {
+      if (rtc.ws !== ws) return;
+      rtc.wsReady = false;
+      rtc.ws = null;
+      if (rtc.wsPingTimer) {
+        clearInterval(rtc.wsPingTimer);
+        rtc.wsPingTimer = null;
+      }
+      syncRelayWorkletChunkSize();
+      refreshVoiceUiBadges();
+      scheduleVoiceWsReconnect();
+    };
+  }
+
+  function hasPeerNeedingRelay() {
+    var meId = API.me().playerId;
+    var otherIds = Object.keys(rtc.voicePeers).filter(function (pid) { return pid && pid !== meId; });
+    if (!otherIds.length) {
+      return rtc.serverProfile === 'wss' && Object.keys(rtc.peerMeta).length > 0;
+    }
+    if (rtc.serverProfile === 'wss') return true;
+    for (var i = 0; i < otherIds.length; i++) {
+      var p = rtc.peers[otherIds[i]];
+      if (!p || !p.p2pConnected) return true;
+    }
+    return false;
+  }
+
+  function sendRelayChunk(ulawBytes, targetSr) {
+    var forceWss = rtc.serverProfile === 'wss';
+    if (!rtc.micEnabled || rtc.micMuted) return;
+    if (!rtc.relaySending && !forceWss) return;
+    if (!forceWss && !hasPeerNeedingRelay()) return;
     if (rtc.autoGateOn && !rtc.autoGateOpen) return;
-    if (!bytes || !bytes.length) return;
-    // Allow up to 8 multiplexed HTTP/2 chunks in flight (~480ms RTT headroom) so voice is never chopped into robot-voice!
-    if (rtc.relayInFlight >= 8) return;
+    if (!ulawBytes || !ulawBytes.length) return;
+
+    var sr = Math.max(8000, Math.min(48000, Number(targetSr) || 16000));
+
+    // Primary ultra-low-latency path: Persistent Binary WebSocket (0x01)
+    if (rtc.wsReady && rtc.ws && rtc.ws.readyState === 1) {
+      if (rtc.ws.bufferedAmount > 24576) return;
+      rtc.relaySeq += 1;
+      try {
+        var packet = new Uint8Array(7 + ulawBytes.length);
+        var view = new DataView(packet.buffer);
+        view.setUint8(0, 0x01);
+        view.setUint32(1, rtc.relaySeq >>> 0, false);
+        view.setUint16(5, sr, false);
+        packet.set(ulawBytes, 7);
+        rtc.ws.send(packet.buffer);
+        return;
+      } catch (e) {}
+    }
+
+    // Automatic HTTP/2 binary relay fallback (/rtc-audio-bin with relayInFlight < 8)
+    if (!rtc.sseReady || rtc.relayInFlight >= 8) return;
     var roomId = API.boot && API.boot.roomId;
     var meId = API.me().playerId;
     if (!roomId || !meId) return;
@@ -1552,11 +2866,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     };
     fetch(
       '/api/games/karaoke/rooms/' + encodeURIComponent(roomId) + '/rtc-audio-bin?fromPeerId=' +
-        encodeURIComponent(meId) + '&seq=' + rtc.relaySeq + '&sr=' + targetSr,
+        encodeURIComponent(meId) + '&seq=' + rtc.relaySeq + '&sr=' + sr,
       {
         method: 'POST',
         headers: { 'content-type': 'application/octet-stream' },
-        body: bytes,
+        body: ulawBytes,
       }
     ).then(releaseSlot, releaseSlot);
   }
@@ -1585,13 +2899,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function startVoiceRelayScriptFallback(ctx, startSeq) {
-    if (!rtc.relaySending || startSeq !== rtc.relayStartSeq || !rtc.micEnabled || !rtc.micGateGain) return;
+    var tapNode = rtc.micMixBus || rtc.micGateGain;
+    if (!rtc.relaySending || startSeq !== rtc.relayStartSeq || !rtc.micEnabled || !tapNode) return;
     if (!ctx || typeof ctx.createScriptProcessor !== 'function') {
       stopVoiceRelaySender();
       return;
     }
     var TARGET_SR = 16000;
-    var CHUNK_SAMPLES = 960; // 60 ms @ 16 kHz = 960 B raw binary (smooth, zero robot-voice)
     var srcRate = ctx.sampleRate || 48000;
     var ratio = srcRate / TARGET_SR;
     var phase = 0;
@@ -1600,7 +2914,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var proc = ctx.createScriptProcessor(1024, 1, 1);
       var silent = ctx.createGain();
       silent.gain.value = 0.0;
-      rtc.micGateGain.connect(proc);
+      tapNode.connect(proc);
       proc.connect(silent);
       silent.connect(ctx.destination);
       rtc.relayProc = proc;
@@ -1609,8 +2923,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       rtc.relaySilentRun = 0;
 
       proc.onaudioprocess = function (ev) {
-        if (!rtc.relaySending || !rtc.micEnabled || rtc.micMuted || !rtc.sseReady) return;
+        if (!rtc.relaySending || !rtc.micEnabled || rtc.micMuted || (!rtc.wsReady && !rtc.sseReady)) return;
         if (rtc.autoGateOn && !rtc.autoGateOpen) return;
+        var chunkSamples = rtc.wsReady ? 640 : 960;
         var input = ev.inputBuffer.getChannelData(0);
         var inLen = input.length;
         while (phase < inLen) {
@@ -1623,28 +2938,28 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         }
         phase -= inLen;
 
-        if (rtc.relayBuf.length > CHUNK_SAMPLES * 2) {
-          rtc.relayBuf.splice(0, rtc.relayBuf.length - CHUNK_SAMPLES);
+        if (rtc.relayBuf.length > chunkSamples * 2) {
+          rtc.relayBuf.splice(0, rtc.relayBuf.length - chunkSamples);
         }
 
-        while (rtc.relayBuf.length >= CHUNK_SAMPLES) {
-          var frame = rtc.relayBuf.splice(0, CHUNK_SAMPLES);
-          if (rtc.relayInFlight >= 8) break;
+        while (rtc.relayBuf.length >= chunkSamples) {
+          var frame = rtc.relayBuf.splice(0, chunkSamples);
+          if (!rtc.wsReady && rtc.relayInFlight >= 8) break;
           var sumSq = 0;
-          var encoded = new Uint8Array(CHUNK_SAMPLES);
-          for (var i = 0; i < CHUNK_SAMPLES; i++) {
+          var encoded = new Uint8Array(chunkSamples);
+          for (var i = 0; i < chunkSamples; i++) {
             var v = frame[i] || 0;
             sumSq += v * v;
             encoded[i] = encodeUlawSample(v);
           }
-          var rms = Math.sqrt(sumSq / CHUNK_SAMPLES);
+          var rms = Math.sqrt(sumSq / chunkSamples);
           if (rms < 0.0035) {
             rtc.relaySilentRun += 1;
             if (rtc.relaySilentRun > 3) continue;
           } else {
             rtc.relaySilentRun = 0;
           }
-          sendBinaryVoiceChunk(encoded, TARGET_SR);
+          sendRelayChunk(encoded, TARGET_SR);
         }
       };
       refreshVoiceUiBadges();
@@ -1654,7 +2969,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function startVoiceRelaySender() {
-    if (rtc.relaySending || !rtc.micEnabled || !rtc.micGateGain) return;
+    var tapNode = rtc.micMixBus || rtc.micGateGain;
+    if (rtc.relaySending || !rtc.micEnabled || !tapNode) return;
     var ctx = getAudioCtx();
     if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume().catch(function () {});
@@ -1681,7 +2997,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     var mountWorklet = function () {
-      if (!rtc.relaySending || mySeq !== rtc.relayStartSeq || !rtc.micEnabled || !rtc.micGateGain) return;
+      var curTap = rtc.micMixBus || rtc.micGateGain;
+      if (!rtc.relaySending || mySeq !== rtc.relayStartSeq || !rtc.micEnabled || !curTap) return;
       try {
         var node = new window.AudioWorkletNode(ctx, 'kar-ulaw-relay', {
           numberOfInputs: 1,
@@ -1693,13 +3010,14 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         node.port.onmessage = function (ev) {
           if (!rtc.relaySending || mySeq !== rtc.relayStartSeq) return;
           var ab = ev && ev.data;
-          if (ab) sendBinaryVoiceChunk(new Uint8Array(ab), 16000);
+          if (ab) sendRelayChunk(new Uint8Array(ab), 16000);
         };
-        rtc.micGateGain.connect(node);
+        curTap.connect(node);
         node.connect(silent);
         silent.connect(ctx.destination);
         rtc.relayWorkletNode = node;
         rtc.relaySilentGain = silent;
+        syncRelayWorkletChunkSize();
         refreshVoiceUiBadges();
       } catch (e) {
         startVoiceRelayScriptFallback(ctx, mySeq);
@@ -1727,23 +3045,31 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
-  function handleIncomingVoiceChunk(msg) {
-    if (!msg || !msg.fromPeerId || !msg.data) return;
-    var meId = API.me().playerId;
-    var fromId = String(msg.fromPeerId);
-    if (!fromId || fromId === meId) return;
+  function computeNetEqCushionSec(jitterMs) {
+    if (rtc.jitterProfile === 'ultra') return 0.035;
+    if (rtc.jitterProfile === 'balanced') return 0.065;
+    if (rtc.jitterProfile === 'stable') return 0.130;
+    return Math.max(0.045, Math.min(0.160, 0.045 + ((jitterMs || 0) * 2.2) / 1000));
+  }
 
-    // If direct WebRTC P2P is already connected, actively playing, and unmuted for this peer, skip relay to prevent echo
-    var peerEntry = rtc.peers[fromId];
-    if (
-      peerEntry &&
-      peerEntry.p2pConnected &&
-      peerEntry.hasRemoteTrack &&
-      peerEntry.audioEl &&
-      !peerEntry.audioEl.paused &&
-      !rtc.autoplayBlocked
-    ) {
-      return;
+  function playRelayAudioBinary(fromPeerId, seqNum, sampleRate, ulawBytes) {
+    var meId = API.me().playerId;
+    var fromId = String(fromPeerId || '');
+    if (!fromId || fromId === meId || !ulawBytes || !ulawBytes.length) return;
+
+    // If direct WebRTC P2P/TURN is already connected, actively playing, and unmuted for this peer (and not forced WSS), skip relay to prevent echo
+    if (rtc.serverProfile !== 'wss') {
+      var peerEntry = rtc.peers[fromId];
+      if (
+        peerEntry &&
+        peerEntry.p2pConnected &&
+        peerEntry.hasRemoteTrack &&
+        peerEntry.audioEl &&
+        !peerEntry.audioEl.paused &&
+        !rtc.autoplayBlocked
+      ) {
+        return;
+      }
     }
 
     var ctx = getAudioCtx();
@@ -1761,31 +3087,54 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     try {
-      // Discard out-of-order stale chunks so network jitter never scrambles speech
-      var seqNum = typeof msg.seq === 'number' && isFinite(msg.seq) ? msg.seq : 0;
-      if (!rtc.relayLastSeq) rtc.relayLastSeq = {};
-      var prevSeq = rtc.relayLastSeq[fromId] || 0;
-      if (seqNum > 0 && prevSeq > 0 && seqNum <= prevSeq && prevSeq - seqNum < 40) {
+      var st = rtc.relayPeerState[fromId];
+      if (!st) {
+        st = { lastSeq: 0, lastArrivalMs: 0, jitterMs: 10, nextTime: 0, lastTail: null };
+        rtc.relayPeerState[fromId] = st;
+      }
+
+      var seq = typeof seqNum === 'number' && isFinite(seqNum) ? seqNum : 0;
+      if (seq > 0 && st.lastSeq > 0 && seq <= st.lastSeq && st.lastSeq - seq < 40) {
         return;
       }
-      if (seqNum > 0) rtc.relayLastSeq[fromId] = seqNum;
+      if (seq > 0) st.lastSeq = seq;
 
-      var bytes = base64ToUint8(String(msg.data));
-      if (!bytes.length) return;
-      var sr = Math.max(8000, Math.min(48000, Number(msg.sampleRate) || 16000));
-      var buf = ctx.createBuffer(1, bytes.length, sr);
+      var sr = Math.max(8000, Math.min(48000, Number(sampleRate) || 16000));
+      var len = ulawBytes.length;
+      var expectedChunkMs = (len / sr) * 1000;
+      var arrivalMs = performance.now();
+      if (st.lastArrivalMs > 0) {
+        var delta = arrivalMs - st.lastArrivalMs;
+        if (delta < 500) {
+          st.jitterMs = st.jitterMs * 0.8 + Math.min(180, Math.abs(delta - expectedChunkMs)) * 0.2;
+        }
+      }
+      st.lastArrivalMs = arrivalMs;
+
+      var buf = ctx.createBuffer(1, len, sr);
       var ch = buf.getChannelData(0);
       var sumSq = 0;
-      var fade = Math.min(32, Math.floor(bytes.length / 8));
-      for (var i = 0; i < bytes.length; i++) {
-        var s = ULAW_DECODE_TABLE[bytes[i]] || 0;
-        if (i < fade) s *= (i / fade);
-        else if (i >= bytes.length - fade) s *= ((bytes.length - 1 - i) / fade);
+      var fadeIn = Math.min(40, Math.floor(len / 6));
+      var fadeOut = Math.min(28, Math.floor(len / 8));
+      var tailLen = Math.min(Math.round(sr * 0.02), len);
+      var nextTail = new Float32Array(tailLen);
+      var tailStart = len - tailLen;
+
+      for (var i = 0; i < len; i++) {
+        var raw = ULAW_DECODE_TABLE[ulawBytes[i]] || 0;
+        if (i >= tailStart) nextTail[i - tailStart] = raw;
+        var s = raw;
+        if (i < fadeIn) {
+          s *= (0.5 - 0.5 * Math.cos((Math.PI * i) / fadeIn));
+        } else if (i >= len - fadeOut) {
+          var outIdx = len - 1 - i;
+          s *= (0.5 - 0.5 * Math.cos((Math.PI * outIdx) / fadeOut));
+        }
         ch[i] = s;
-        sumSq += s * s;
+        sumSq += raw * raw;
       }
 
-      var rms = Math.sqrt(sumSq / bytes.length);
+      var rms = Math.sqrt(sumSq / len);
       rtc.remoteLevels[fromId] = (rtc.remoteLevels[fromId] || 0) * 0.5 + Math.min(1, rms * 6.5) * 0.5;
       rtc.relayLastRxAt[fromId] = Date.now();
 
@@ -1795,18 +3144,43 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         rtc.relayMasterGain.connect(ctx.destination);
       }
 
+      var now = ctx.currentTime;
+      var targetCushion = computeNetEqCushionSec(st.jitterMs);
+
+      // Soft PLC: bridge tiny packet-arrival underrun gaps with a 20ms cosine-decayed tail so there is never a harsh click/buzz
+      if (st.nextTime > 0 && st.nextTime < now - 0.01 && now - st.nextTime < 0.24 && st.lastTail && st.lastTail.length > 16) {
+        var plcLen = st.lastTail.length;
+        var plcBuf = ctx.createBuffer(1, plcLen, sr);
+        var plcCh = plcBuf.getChannelData(0);
+        for (var p = 0; p < plcLen; p++) {
+          var decay = Math.pow(1 - p / plcLen, 1.8) * 0.6;
+          plcCh[p] = st.lastTail[plcLen - 1 - p] * decay;
+        }
+        var plcSrc = ctx.createBufferSource();
+        plcSrc.buffer = plcBuf;
+        plcSrc.connect(rtc.relayMasterGain);
+        plcSrc.start(now);
+        st.nextTime = now + targetCushion;
+      } else if (st.nextTime < now + 0.004 || st.nextTime > now + Math.max(0.32, targetCushion + 0.20)) {
+        st.nextTime = now + targetCushion;
+      }
+
       var src = ctx.createBufferSource();
       src.buffer = buf;
       src.connect(rtc.relayMasterGain);
+      src.start(st.nextTime);
+      st.nextTime += buf.duration;
+      st.lastTail = nextTail;
+      rtc.relayPlayHeads[fromId] = st.nextTime;
+    } catch (e) {}
+  }
 
-      var now = ctx.currentTime;
-      var head = rtc.relayPlayHeads[fromId] || 0;
-      // 55ms smooth jitter cushion eliminates choppy robot-voice under 100-250ms network jitter
-      if (head < now + 0.008 || head > now + 0.30) {
-        head = now + 0.055;
-      }
-      src.start(head);
-      rtc.relayPlayHeads[fromId] = head + buf.duration;
+  function handleIncomingVoiceChunk(msg) {
+    if (!msg || !msg.fromPeerId || !msg.data) return;
+    try {
+      var bytes = base64ToUint8(String(msg.data));
+      if (!bytes.length) return;
+      playRelayAudioBinary(String(msg.fromPeerId), Number(msg.seq || 0), Number(msg.sampleRate || 16000), bytes);
     } catch (e) {}
   }
 
@@ -1817,7 +3191,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
     var meId = API.me().playerId;
     var otherIds = Object.keys(rtc.voicePeers).filter(function (pid) { return pid && pid !== meId; });
-    if (!rtc.micEnabled || rtc.micMuted || !rtc.sseReady || otherIds.length === 0) {
+    var transportReady = rtc.wsReady || rtc.sseReady;
+    var forceWss = rtc.serverProfile === 'wss';
+    var hasRemote = otherIds.length > 0 || (forceWss && Object.keys(rtc.peerMeta).length > 0);
+
+    if (!rtc.micEnabled || rtc.micMuted || !transportReady || !hasRemote) {
       if (rtc.relaySending) {
         stopVoiceRelaySender();
         refreshVoiceUiBadges();
@@ -1825,7 +3203,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       return;
     }
 
-    var allP2pReady = true;
+    if (forceWss) {
+      startVoiceRelaySender();
+      refreshVoiceUiBadges();
+      return;
+    }
+
+    var allP2pReady = otherIds.length > 0;
     var anyFailed = false;
     for (var i = 0; i < otherIds.length; i++) {
       var p = rtc.peers[otherIds[i]];
@@ -2148,12 +3532,21 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     });
   }
 
-  function applyLowLatencyReceiverHints(pc, rttMs) {
+  function applyLowLatencyReceiverHints(pc, rttMs, jitterMs, lossPct) {
     if (!pc || typeof pc.getReceivers !== 'function') return;
-    // Adaptive anti-robot jitter cushion: 25ms on LAN/fast P2P, 45ms on normal internet, 65ms on high-RTT/Wi-Fi
-    var targetMs = (typeof rttMs === 'number' && isFinite(rttMs))
-      ? (rttMs <= 45 ? 25 : (rttMs <= 120 ? 45 : 65))
-      : 45;
+    var targetMs;
+    if (rtc.jitterProfile === 'ultra') {
+      targetMs = 30;
+    } else if (rtc.jitterProfile === 'balanced') {
+      targetMs = 60;
+    } else if (rtc.jitterProfile === 'stable') {
+      targetMs = 120;
+    } else {
+      var r = typeof rttMs === 'number' && isFinite(rttMs) ? rttMs : 40;
+      var j = typeof jitterMs === 'number' && isFinite(jitterMs) ? jitterMs : 5;
+      var l = typeof lossPct === 'number' && isFinite(lossPct) ? lossPct : 0;
+      targetMs = Math.round(Math.max(25, Math.min(150, 25 + Math.min(45, r * 0.28) + Math.min(55, j * 2.5) + Math.min(35, l * 6))));
+    }
     var recs = pc.getReceivers();
     for (var i = 0; i < recs.length; i++) {
       var rec = recs[i];
@@ -2193,31 +3586,95 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function pollRtcLowLatencyStats() {
     var pids = Object.keys(rtc.peers);
-    if (!pids.length) return;
+    if (!pids.length) {
+      computeActiveRouteInfo();
+      return;
+    }
     pids.forEach(function (pid) {
       var entry = rtc.peers[pid];
       if (!entry || !entry.pc) return;
-      applyLowLatencyReceiverHints(entry.pc, entry.rttMs);
+      applyLowLatencyReceiverHints(entry.pc, entry.rttMs, entry.jitterMs, entry.lossPct);
       if (entry.p2pConnected && typeof entry.pc.getStats === 'function') {
         entry.pc.getStats().then(function (stats) {
           if (!stats || rtc.peers[pid] !== entry) return;
+          var localCands = {};
+          var remoteCands = {};
+          var activePair = null;
           var foundRtt = null;
+          var foundJitter = null;
+          var lossPct = 0;
+
           stats.forEach(function (report) {
-            if (
-              report &&
-              report.type === 'candidate-pair' &&
-              report.state === 'succeeded' &&
-              typeof report.currentRoundTripTime === 'number' &&
-              isFinite(report.currentRoundTripTime)
-            ) {
-              var ms = Math.max(1, Math.round(report.currentRoundTripTime * 1000));
-              if (report.nominated || foundRtt === null || ms < foundRtt) {
-                foundRtt = ms;
+            if (!report) return;
+            if (report.type === 'local-candidate') localCands[report.id] = report;
+            else if (report.type === 'remote-candidate') remoteCands[report.id] = report;
+          });
+
+          stats.forEach(function (report) {
+            if (!report) return;
+            if (report.type === 'candidate-pair' && report.state === 'succeeded') {
+              if (report.nominated || !activePair) {
+                activePair = report;
               }
+              if (typeof report.currentRoundTripTime === 'number' && isFinite(report.currentRoundTripTime)) {
+                var ms = Math.max(1, Math.round(report.currentRoundTripTime * 1000));
+                if (report.nominated || foundRtt === null || ms < foundRtt) {
+                  foundRtt = ms;
+                }
+              }
+            } else if (report.type === 'remote-inbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio')) {
+              if (typeof report.roundTripTime === 'number' && isFinite(report.roundTripTime) && foundRtt === null) {
+                foundRtt = Math.max(1, Math.round(report.roundTripTime * 1000));
+              }
+              if (typeof report.jitter === 'number' && isFinite(report.jitter)) {
+                foundJitter = Math.max(0, Math.round(report.jitter * 1000));
+              }
+              if (typeof report.fractionLost === 'number' && isFinite(report.fractionLost)) {
+                lossPct = Math.max(lossPct, Math.round(report.fractionLost * 100));
+              }
+            } else if (report.type === 'inbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio')) {
+              if (typeof report.jitter === 'number' && isFinite(report.jitter)) {
+                var inJit = Math.max(0, Math.round(report.jitter * 1000));
+                if (foundJitter === null || inJit > foundJitter) foundJitter = inJit;
+              }
+              var lost = Number(report.packetsLost || 0);
+              var rx = Number(report.packetsReceived || 0);
+              if (entry.prevRxCount !== undefined && rx > entry.prevRxCount) {
+                var dLost = Math.max(0, lost - (entry.prevLostCount || 0));
+                var dRx = rx - entry.prevRxCount;
+                if (dLost + dRx > 0) {
+                  lossPct = Math.max(lossPct, Math.round((dLost / (dLost + dRx)) * 100));
+                }
+              }
+              entry.prevLostCount = lost;
+              entry.prevRxCount = rx;
             }
           });
+
+          var routeType = 'P2P';
+          if (activePair) {
+            var lc = localCands[activePair.localCandidateId];
+            var rc = remoteCands[activePair.remoteCandidateId];
+            if ((lc && lc.candidateType === 'relay') || (rc && rc.candidateType === 'relay')) {
+              routeType = 'TURN';
+            }
+          }
+
+          var changed = false;
+          if (entry.routeType !== routeType) {
+            entry.routeType = routeType;
+            changed = true;
+          }
           if (foundRtt !== null && entry.rttMs !== foundRtt) {
             entry.rttMs = foundRtt;
+            changed = true;
+          }
+          if (foundJitter !== null) entry.jitterMs = foundJitter;
+          entry.lossPct = lossPct;
+
+          applyLowLatencyReceiverHints(entry.pc, entry.rttMs, entry.jitterMs, entry.lossPct);
+          if (changed) {
+            sendVoiceWsMeta(false);
             refreshVoiceUiBadges();
           }
         }).catch(function () {});
@@ -2227,7 +3684,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function ensureRtcStatsMaintenance() {
     if (rtc.statsTimer) return;
-    rtc.statsTimer = setInterval(pollRtcLowLatencyStats, 2500);
+    rtc.statsTimer = setInterval(pollRtcLowLatencyStats, 2000);
   }
 
   function scheduleNegotiatePeer(peerId, iceRestart) {
@@ -2347,18 +3804,23 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function ensurePeerConnection(peerId, isIncomingOffer) {
     var meId = API.me().playerId;
     if (!peerId || peerId === meId) return null;
+    if (rtc.serverProfile === 'wss') return null;
     if (rtc.peers[peerId]) return rtc.peers[peerId];
     if (typeof window.RTCPeerConnection !== 'function') return null;
+
+    var iceCfg = getActiveIceConfig();
+    if (iceCfg.forceWss) return null;
 
     var pc;
     try {
       pc = new window.RTCPeerConnection({
-        iceServers: RTC_ICE_SERVERS,
+        iceServers: iceCfg.iceServers,
+        iceTransportPolicy: iceCfg.iceTransportPolicy || 'all',
         iceCandidatePoolSize: 4,
         bundlePolicy: 'max-bundle',
       });
     } catch (e) {
-      pc = new window.RTCPeerConnection({ iceServers: RTC_ICE_SERVERS });
+      pc = new window.RTCPeerConnection({ iceServers: iceCfg.iceServers });
     }
     var entry = {
       pc: pc,
@@ -2380,6 +3842,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       p2pFailed: false,
       hasRemoteTrack: false,
       rttMs: null,
+      jitterMs: 5,
+      lossPct: 0,
+      routeType: iceCfg.iceTransportPolicy === 'relay' ? 'TURN' : 'P2P',
     };
     rtc.peers[peerId] = entry;
     ensureRtcStatsMaintenance();
@@ -2645,7 +4110,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var roomId = API.boot && API.boot.roomId;
     var me = API.me();
     var meId = me.playerId;
-    if (!roomId || !meId || typeof window.EventSource !== 'function') return;
+    if (!roomId || !meId) return;
+    rtc.peerId = meId;
+    connectVoiceWs(false);
+    if (typeof window.EventSource !== 'function') return;
     if (rtc.sse && rtc.sseRoomId === roomId) return;
     if (rtc.sseConnectingRoomId === roomId) return;
 
@@ -2662,8 +4130,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var curMe = API.me();
       var url = '/api/games/karaoke/rooms/' + encodeURIComponent(roomId) + '/rtc-events?peerId=' + encodeURIComponent(curMe.playerId || meId) +
         '&name=' + encodeURIComponent(curMe.name || me.name || 'Певец') +
-        '&avatar=' + encodeURIComponent(curMe.avatar || me.avatar || '🎤') +
-        '&color=' + encodeURIComponent(curMe.color || me.color || '#e11d48');
+        '&avatar=' + encodeURIComponent(curMe.avatar || me.avatar || 'G') +
+        '&color=' + encodeURIComponent(curMe.color || me.color || '#ffdb4d');
       var es = new window.EventSource(url);
       rtc.sse = es;
 
@@ -2764,6 +4232,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       setupLocalMicDsp(stream);
       attachLocalTrackToAllPeers(API.getSnap());
       broadcastMicStateToPeers(true);
+      sendVoiceWsMeta(true);
       evaluateVoiceRelayNeed();
       API.sfx.pop();
       API.toast('Микрофон в эфире · друзья в комнате тебя слышат');
@@ -2787,47 +4256,105 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     resumeAllRemoteVoices();
   }
 
-  function computeVoiceStatusText() {
-    var meId = API.me().playerId;
-    var otherIds = Object.keys(rtc.voicePeers).filter(function (pid) { return pid && pid !== meId; });
-    if (!otherIds.length) return 'Один в комнате';
-    var p2pCount = 0;
-    var maxP2pRtt = null;
-    for (var i = 0; i < otherIds.length; i++) {
-      var p = rtc.peers[otherIds[i]];
-      if (p && p.p2pConnected) {
-        p2pCount += 1;
-        if (typeof p.rttMs === 'number' && isFinite(p.rttMs)) {
-          if (maxP2pRtt === null || p.rttMs > maxP2pRtt) maxP2pRtt = p.rttMs;
+  function reconnectVoiceWithProfile(profileId) {
+    var valid = ['auto', 'ru', 'eu', 'relay', 'wss'];
+    var nextProfile = valid.indexOf(profileId) !== -1 ? profileId : rtc.serverProfile;
+    rtc.serverProfile = nextProfile;
+    writeStorage('kar_voice_srv', nextProfile);
+
+    // Tear down stale RTCPeerConnections and NetEQ playheads cleanly
+    Object.keys(rtc.peers).forEach(closePeer);
+    rtc.relayPeerState = {};
+    rtc.relayPlayHeads = {};
+    if (rtc.relaySending) stopVoiceRelaySender();
+
+    connectVoiceWs(nextProfile === 'wss');
+
+    if (nextProfile !== 'wss') {
+      var meId = API.me().playerId;
+      Object.keys(rtc.voicePeers).forEach(function (pid) {
+        if (!pid || pid === meId) return;
+        if (meId < pid || rtc.micEnabled) {
+          ensurePeerConnection(pid, false);
+          scheduleNegotiatePeer(pid, false);
+        } else {
+          sendRtcSignal(pid, 'voice_renegotiate', {});
         }
+      });
+    }
+
+    evaluateVoiceRelayNeed();
+    sendVoiceWsMeta(true);
+    refreshVoiceUiBadges();
+    var opt = findVoiceServerOpt(nextProfile);
+    API.toast('Сервер голоса: ' + opt.label + ' · переподключение');
+  }
+
+  function setJitterProfile(jitId) {
+    var valid = ['auto', 'ultra', 'balanced', 'stable'];
+    if (valid.indexOf(jitId) === -1) return;
+    rtc.jitterProfile = jitId;
+    writeStorage('kar_voice_jit', jitId);
+    Object.keys(rtc.peers).forEach(function (pid) {
+      var entry = rtc.peers[pid];
+      if (entry && entry.pc) {
+        applyLowLatencyReceiverHints(entry.pc, entry.rttMs, entry.jitterMs, entry.lossPct);
       }
-    }
-    var nowMs = Date.now();
-    var relayRxActive = false;
-    Object.keys(rtc.relayLastRxAt).forEach(function (pid) {
-      if (nowMs - rtc.relayLastRxAt[pid] < 4000) relayRxActive = true;
     });
-    if (p2pCount === otherIds.length) {
-      return maxP2pRtt !== null ? ('P2P · ' + maxP2pRtt + ' мс') : ('P2P · ' + otherIds.length + ' в голосе');
+    refreshVoiceUiBadges();
+  }
+
+  function toggleAutoSyncComp() {
+    rtc.autoSyncComp = !rtc.autoSyncComp;
+    writeStorage('kar_auto_sync', rtc.autoSyncComp ? '1' : '0');
+    refreshVoiceUiBadges();
+    API.toast(rtc.autoSyncComp ? 'Авто-поправка ритма по пингу включена' : 'Авто-поправка ритма выключена');
+  }
+
+  function computeVoiceStatusText() {
+    var info = computeActiveRouteInfo();
+    var srvOpt = findVoiceServerOpt(rtc.serverProfile);
+    if (rtc.serverProfile === 'wss') {
+      return info.rttMs !== null ? (info.route + ' · ' + info.rttMs + ' мс') : (info.route + ' · Подключение');
     }
-    if (rtc.relaySending || relayRxActive) {
-      return rtc.serverRttMs !== null ? ('Релей · ' + rtc.serverRttMs + ' мс') : ('Релей · ' + otherIds.length + ' в голосе');
+    if (!info.otherCount) {
+      return info.rttMs !== null ? (srvOpt.shortLabel + ' · ' + info.rttMs + ' мс') : (srvOpt.shortLabel + ' · Готов');
     }
-    if (p2pCount > 0) {
-      return maxP2pRtt !== null ? ('P2P ' + p2pCount + '/' + otherIds.length + ' · ' + maxP2pRtt + ' мс') : ('P2P ' + p2pCount + '/' + otherIds.length);
+    if (info.p2pCount === info.otherCount) {
+      return info.rttMs !== null
+        ? (srvOpt.shortLabel + ' · ' + info.route + ' ' + info.rttMs + ' мс')
+        : (srvOpt.shortLabel + ' · ' + info.route);
     }
-    return 'Подключение · ' + otherIds.length;
+    if (rtc.relaySending || info.relayRxActive) {
+      return info.rttMs !== null
+        ? (info.route + ' · ' + info.rttMs + ' мс')
+        : (info.route + ' · ' + info.otherCount + ' в голосе');
+    }
+    if (info.p2pCount > 0) {
+      return info.rttMs !== null
+        ? (info.route + ' ' + info.p2pCount + '/' + info.otherCount + ' · ' + info.rttMs + ' мс')
+        : (info.route + ' ' + info.p2pCount + '/' + info.otherCount);
+    }
+    return srvOpt.shortLabel + ' · Подключение';
   }
 
   function refreshVoiceUiBadges() {
+    var info = computeActiveRouteInfo();
+    var statusText = computeVoiceStatusText();
+    var dotClass = info.rttMs === null
+      ? ''
+      : (info.rttMs <= 70 ? 'good' : (info.rttMs <= 140 ? 'warn' : 'bad'));
+    var activePreset = findVoiceFxPreset(rtc.voiceFx);
+
     document.querySelectorAll('[data-kar-mic-toggle]').forEach(function (btn) {
       btn.classList.toggle('on', rtc.micEnabled && !rtc.micMuted);
       btn.classList.toggle('muted', rtc.micEnabled && rtc.micMuted);
       var lbl = btn.querySelector('[data-kar-mic-lbl]');
       if (lbl) {
+        var routeSuffix = info.route ? (' (' + info.route + ')') : '';
         lbl.textContent = !rtc.micEnabled
           ? 'Включить микрофон'
-          : (rtc.micMuted ? 'Микрофон на паузе' : (rtc.relaySending ? 'В эфире (Релей)' : 'В эфире (WebRTC)'));
+          : (rtc.micMuted ? 'Микрофон на паузе' : ('В эфире' + routeSuffix));
       }
       var ico = btn.querySelector('[data-kar-mic-ico]');
       if (ico) {
@@ -2840,7 +4367,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       btn.textContent = rtc.micMuted ? 'Вкл. голос' : 'Мьют';
     });
     document.querySelectorAll('[data-kar-reverb-btn]').forEach(function (btn) {
-      btn.classList.toggle('active', rtc.reverbOn);
+      btn.classList.toggle('active', rtc.reverbOn || rtc.voiceFx === 'concert');
     });
     document.querySelectorAll('[data-kar-monitor-btn]').forEach(function (btn) {
       btn.classList.toggle('active', rtc.monitorOn);
@@ -2849,10 +4376,74 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       btn.classList.toggle('active', rtc.autoGateOn);
       btn.textContent = rtc.autoGateOn ? 'Авто-гейт: ВКЛ' : 'Авто-гейт';
     });
-    var statusText = computeVoiceStatusText();
     document.querySelectorAll('[data-kar-voice-status]').forEach(function (el) {
       el.textContent = statusText;
     });
+    document.querySelectorAll('[data-kar-srv-dot]').forEach(function (dot) {
+      dot.className = 'kar-srv-dot' + (dotClass ? (' ' + dotClass) : '');
+    });
+    document.querySelectorAll('[data-kar-srv-toggle]').forEach(function (btn) {
+      btn.classList.toggle('open', rtc.voiceDrawerOpen);
+    });
+    document.querySelectorAll('[data-kar-srv-drawer]').forEach(function (drw) {
+      drw.classList.toggle('hidden', !rtc.voiceDrawerOpen);
+    });
+    document.querySelectorAll('[data-kar-srv-opt]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-kar-srv-opt') === rtc.serverProfile);
+    });
+    document.querySelectorAll('[data-kar-jit-opt]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-kar-jit-opt') === rtc.jitterProfile);
+    });
+    var pingCompMs = (rtc.autoSyncComp && info.rttMs) ? Math.min(180, Math.round(info.rttMs / 2)) : 0;
+    document.querySelectorAll('[data-kar-autosync-btn]').forEach(function (btn) {
+      btn.classList.toggle('active', rtc.autoSyncComp);
+      btn.textContent = rtc.autoSyncComp
+        ? (pingCompMs > 0 ? ('Поправка ритма: +' + pingCompMs + ' мс') : 'Поправка ритма: ВКЛ')
+        : 'Поправка ритма: ВЫКЛ';
+    });
+    document.querySelectorAll('[data-kar-srv-readout]').forEach(function (el) {
+      var rttStr = info.rttMs !== null ? (info.rttMs + ' мс') : '—';
+      el.textContent = 'Маршрут: ' + (info.route || '—') + ' · Пинг: ' + rttStr;
+    });
+
+    // Live Voice FX pills & Auto-Tune tuner bar sync
+    document.querySelectorAll('[data-kar-fx]').forEach(function (btn) {
+      var isAct = btn.getAttribute('data-kar-fx') === rtc.voiceFx;
+      btn.classList.toggle('active', isAct);
+      btn.classList.toggle('is-roulette', isAct && rtc.rouletteActive);
+    });
+    document.querySelectorAll('[data-kar-at-bar]').forEach(function (bar) {
+      bar.classList.toggle('hidden', rtc.voiceFx !== 'autotune');
+    });
+    document.querySelectorAll('[data-kar-at-key]').forEach(function (sel) {
+      if (String(sel.value) !== String(rtc.atKeyRoot)) sel.value = String(rtc.atKeyRoot);
+    });
+    document.querySelectorAll('[data-kar-at-scale]').forEach(function (sel) {
+      if (String(sel.value) !== String(rtc.atScale)) sel.value = String(rtc.atScale);
+    });
+    document.querySelectorAll('[data-kar-at-str]').forEach(function (btn) {
+      var v = Number(btn.getAttribute('data-kar-at-str') || 0);
+      btn.classList.toggle('active', Math.abs(v - rtc.atStrength) < 0.05);
+    });
+    document.querySelectorAll('[data-kar-fx-cur]').forEach(function (el) {
+      el.textContent = rtc.rouletteActive ? ('AUTO: ' + activePreset.label) : activePreset.label;
+    });
+
+    // Peer live FX badges in singers dock
+    var meId = API.me().playerId;
+    document.querySelectorAll('[data-kar-peer-fx]').forEach(function (badge) {
+      var pid = badge.getAttribute('data-kar-peer-fx');
+      var fxId = pid === meId ? rtc.voiceFx : (rtc.peerMeta[pid] ? rtc.peerMeta[pid].fx : 'clean');
+      var pr = findVoiceFxPreset(fxId);
+      if (pr && pr.badge) {
+        badge.textContent = pr.badge;
+        badge.classList.remove('hidden');
+      } else {
+        badge.textContent = '';
+        badge.classList.add('hidden');
+      }
+    });
+
     document.querySelectorAll('[data-kar-unlock-voice]').forEach(function (btn) {
       btn.style.display = rtc.autoplayBlocked ? 'inline-flex' : 'none';
     });
@@ -2860,11 +4451,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   window.addEventListener('beforeunload', function () {
     stopVoiceRelaySender();
+    disconnectVoiceWs();
     if (clockCalibTimer) { clearInterval(clockCalibTimer); clockCalibTimer = null; }
     if (rtc.statsTimer) { clearInterval(rtc.statsTimer); rtc.statsTimer = null; }
     if (rtc.relayWorkletUrl) {
       try { URL.revokeObjectURL(rtc.relayWorkletUrl); } catch (e) {}
       rtc.relayWorkletUrl = '';
+    }
+    if (rtc.fxWorkletUrl) {
+      try { URL.revokeObjectURL(rtc.fxWorkletUrl); } catch (e) {}
+      rtc.fxWorkletUrl = '';
     }
     Object.keys(rtc.peers).forEach(closePeer);
     if (rtc.sse) { try { rtc.sse.close(); } catch (e) {} }
@@ -3011,6 +4607,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         singerId: assignee,
         isChorus: Boolean(ln.isChorus || ln.chorus || sec === 'chorus' || assignee === 'ALL'),
         challenge: ln.challengeTag || ln.challenge || ln.modifier || '',
+        fxTag: ln.fxTag ? String(ln.fxTag) : '',
       };
     });
 
@@ -3095,6 +4692,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       voteCandidates: (g && g.voteCandidates) || [],
       roundResults: (g && (g.roundResults || g.results)) || [],
       roundAwards: (g && g.roundAwards) || null,
+      queue: Array.isArray(g && g.queue) ? g.queue : [],
       leaderboard: (g && g.leaderboard) || [],
     };
   }
@@ -3132,13 +4730,15 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       syncedLyrics: tr.syncedLyrics || '',
       plainLyrics: tr.plainLyrics || '',
       lines: (tr.lines || []).map(function (ln) {
-        return {
+        var row = {
           id: ln.id,
           startSec: ln.startSec,
           endSec: ln.endSec,
           text: ln.text,
           section: ln.section || (ln.isChorus ? 'chorus' : 'verse'),
         };
+        if (ln.fxTag) row.fxTag = ln.fxTag;
+        return row;
       }),
     };
     if (typeof explicitOffset === 'number' && isFinite(explicitOffset)) {
@@ -3403,601 +5003,1193 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       });
   }
 
-  function syncVinylSpinDom() {
-    var wrap = document.getElementById('karVinylWrap');
-    if (!wrap) return;
-    var deckTid = wrap.getAttribute('data-deck-tid') || '';
-    var isSpinning = Boolean(deckTid && previewingTrackId === deckTid);
-    wrap.classList.toggle('spinning', isSpinning);
-    var playIco = wrap.querySelector('[data-deck-play-ico]');
-    if (playIco) playIco.innerHTML = isSpinning ? ICONS.stop : ICONS.play;
+  // ── 9. Ambient Cover Color Extraction (Yandex Music Moody Velvet Backdrop + Wave Sync) ──
+  var ambientProbeCanvas = null;
+  var VELVET_FALLBACKS = [
+    { r: 112, g: 106, b: 58, amb1: '#3c3a23', amb2: '#232215', glow: 'rgba(176,168,104,0.22)' },
+    { r: 68, g: 114, b: 196, amb1: '#1f2d42', amb2: '#121a28', glow: 'rgba(98,148,236,0.24)' },
+    { r: 146, g: 76, b: 138, amb1: '#382038', amb2: '#201221', glow: 'rgba(196,112,188,0.22)' },
+    { r: 58, g: 136, b: 126, amb1: '#1a3633', amb2: '#102120', glow: 'rgba(84,186,174,0.22)' },
+    { r: 162, g: 74, b: 86, amb1: '#3e1f26', amb2: '#241216', glow: 'rgba(218,108,124,0.22)' },
+    { r: 152, g: 102, b: 64, amb1: '#3b291c', amb2: '#231810', glow: 'rgba(208,146,96,0.22)' },
+  ];
+
+  function hashColorSeed(str) {
+    var s = String(str || 'giga');
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
   }
 
-  function toggleLobbyTrackPreview(track) {
-    var srcRaw = track && (track.previewUrl || track.audioUrl);
-    if (!track || !srcRaw) return;
-    if (previewingTrackId === track.id) {
-      stopTrackAudio();
-      updateSearchResultsDom();
-      syncVinylSpinDom();
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var max = Math.max(r, g, b);
+    var min = Math.min(r, g, b);
+    var h = 0;
+    var s = 0;
+    var l = (max + min) / 2;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+      else if (max === g) h = ((b - r) / d + 2) / 6;
+      else h = ((r - g) / d + 4) / 6;
+    }
+    return { h: h, s: s, l: l };
+  }
+
+  function hslToRgb(h, s, l) {
+    if (s === 0) {
+      var v = Math.round(l * 255);
+      return { r: v, g: v, b: v };
+    }
+    var hue2rgb = function (p, q, t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    var p = 2 * l - q;
+    return {
+      r: Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
+      g: Math.round(hue2rgb(p, q, h) * 255),
+      b: Math.round(hue2rgb(p, q, h - 1 / 3) * 255),
+    };
+  }
+
+  function buildAmbientFromRgb(r, g, b) {
+    var hsl = rgbToHsl(r, g, b);
+    var sat = Math.max(0.24, Math.min(0.52, hsl.s || 0.32));
+    var c1 = hslToRgb(hsl.h, sat, 0.23);
+    var c2 = hslToRgb(hsl.h, sat * 0.88, 0.13);
+    var cg = hslToRgb(hsl.h, Math.min(0.68, sat + 0.14), 0.54);
+    return {
+      r: cg.r,
+      g: cg.g,
+      b: cg.b,
+      amb1: 'rgb(' + c1.r + ',' + c1.g + ',' + c1.b + ')',
+      amb2: 'rgb(' + c2.r + ',' + c2.g + ',' + c2.b + ')',
+      glow: 'rgba(' + cg.r + ',' + cg.g + ',' + cg.b + ',0.24)',
+    };
+  }
+
+  function fallbackAmbientForTrack(seedStr) {
+    var idx = hashColorSeed(seedStr) % VELVET_FALLBACKS.length;
+    return VELVET_FALLBACKS[idx];
+  }
+
+  function extractCoverAmbientColor(imgUrl, seedStr, cb) {
+    var url = String(imgUrl || '').trim();
+    var fb = fallbackAmbientForTrack(seedStr || url);
+    if (!url) {
+      if (cb) cb(fb);
       return;
     }
-    var src = resolveProxiedAudioUrl(srcRaw);
-    var el = ensurePersistentAudioEl();
-    ensureVocalRemoverGraph();
-    applyVocalModeDsp(stageState.vocalMode, false);
-    if (dsp.currentSrc !== src) {
-      el.src = src;
-      dsp.currentSrc = src;
+    if (ambientColorCache[url]) {
+      if (cb) cb(ambientColorCache[url]);
+      return;
     }
-    el.currentTime = 0;
-    previewingTrackId = track.id;
-    el.play().catch(function () {
-      previewingTrackId = '';
-      API.toast('Не удалось проиграть превью.');
-      updateSearchResultsDom();
-      syncVinylSpinDom();
-    });
-    updateSearchResultsDom();
-    syncVinylSpinDom();
+    try {
+      var img = new window.Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try {
+          if (!ambientProbeCanvas) {
+            ambientProbeCanvas = document.createElement('canvas');
+            ambientProbeCanvas.width = 20;
+            ambientProbeCanvas.height = 20;
+          }
+          var pctx = ambientProbeCanvas.getContext('2d', { willReadFrequently: true });
+          if (!pctx) throw new Error('no ctx');
+          pctx.clearRect(0, 0, 20, 20);
+          pctx.drawImage(img, 0, 0, 20, 20);
+          var data = pctx.getImageData(0, 0, 20, 20).data;
+          var sumR = 0;
+          var sumG = 0;
+          var sumB = 0;
+          var sumW = 0;
+          for (var i = 0; i < data.length; i += 4) {
+            var pr = data[i];
+            var pg = data[i + 1];
+            var pb = data[i + 2];
+            var maxC = Math.max(pr, pg, pb);
+            var minC = Math.min(pr, pg, pb);
+            var lum = (maxC + minC) * 0.5;
+            if (lum < 26 || lum > 234) continue;
+            var satW = (maxC - minC) / 255;
+            var wt = 0.25 + satW * satW * 3.2;
+            sumR += pr * wt;
+            sumG += pg * wt;
+            sumB += pb * wt;
+            sumW += wt;
+          }
+          var res = sumW > 0.5 ? buildAmbientFromRgb(sumR / sumW, sumG / sumW, sumB / sumW) : fb;
+          ambientColorCache[url] = res;
+          if (cb) cb(res);
+        } catch (e) {
+          ambientColorCache[url] = fb;
+          if (cb) cb(fb);
+        }
+      };
+      img.onerror = function () {
+        ambientColorCache[url] = fb;
+        if (cb) cb(fb);
+      };
+      img.src = url;
+    } catch (e2) {
+      ambientColorCache[url] = fb;
+      if (cb) cb(fb);
+    }
   }
 
-  // ── 9. 60 FPS Shibuya Velvet Lounge Visualizer Canvas (Warm Brass & Ruby Analog VU) ──
-  function spawnStageSparks(emoji, count) {
-    for (var i = 0; i < (count || 10); i++) {
-      stageState.sparks.push({
-        x: 0.16 + Math.random() * 0.68,
-        y: 0.90,
-        vx: (Math.random() - 0.5) * 0.36,
-        vy: -(0.50 + Math.random() * 0.65),
-        life: 1.0,
-        size: 16 + Math.random() * 12,
-        emoji: emoji || '🔥',
+  function applyStageAmbientColor(tr) {
+    var ov = document.getElementById('karStageOverlay');
+    if (!ov || !tr) return;
+    var seed = (tr.artist || '') + '::' + (tr.title || '');
+    var immediate = (tr.artworkUrl && ambientColorCache[tr.artworkUrl]) || fallbackAmbientForTrack(seed);
+    ov.style.setProperty('--gm-amb-1', immediate.amb1);
+    ov.style.setProperty('--gm-amb-2', immediate.amb2);
+    ov.style.setProperty('--gm-amb-glow', immediate.glow);
+    if (tr.artworkUrl && !ambientColorCache[tr.artworkUrl]) {
+      extractCoverAmbientColor(tr.artworkUrl, seed, function (pal) {
+        var curOv = document.getElementById('karStageOverlay');
+        if (!curOv) return;
+        curOv.style.setProperty('--gm-amb-1', pal.amb1);
+        curOv.style.setProperty('--gm-amb-2', pal.amb2);
+        curOv.style.setProperty('--gm-amb-glow', pal.glow);
       });
     }
   }
 
-  function hexToRgba(hex, alpha) {
-    var clean = String(hex || '').replace('#', '');
-    if (clean.length === 3) clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
-    if (clean.length !== 6) return 'rgba(240,198,116,' + alpha + ')';
-    var r = parseInt(clean.slice(0, 2), 16) || 240;
-    var g = parseInt(clean.slice(2, 4), 16) || 198;
-    var b = parseInt(clean.slice(4, 6), 16) || 116;
-    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  // ── 10. 60 FPS GPU-Lightweight Fluid Wave Canvas (#gmWaveCanvas, 320x320 Zero-GC Buffer) ──
+  function isWaveCanvasActive() {
+    if (document.hidden) return false;
+    if (activeNav !== 'wave' || activeArtist) return false;
+    if (lastPhase === 'voting' || lastPhase === 'results') return false;
+    if (lastPhase === 'singing' && !stageMinimized) return false;
+    return Boolean(document.getElementById('gmWaveCanvas'));
   }
 
-  function drawStageVisualizer(canvas, nowMs, singerColor, isChorus) {
-    if (!canvas) return;
-    var rect = canvas.getBoundingClientRect();
-    var w = Math.max(320, Math.floor(rect.width || 640));
-    var h = Math.max(240, Math.floor(rect.height || 420));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+  function stopWaveAnim() {
+    if (waveAnim.rafId) {
+      cancelAnimationFrame(waveAnim.rafId);
+      waveAnim.rafId = 0;
     }
-    var ctx = canvas.getContext('2d');
+  }
+
+  function drawClosedSmoothLoop(ctx, xs, ys, count) {
+    var lastX = (xs[count - 1] + xs[0]) * 0.5;
+    var lastY = (ys[count - 1] + ys[0]) * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    for (var i = 0; i < count; i++) {
+      var next = (i + 1) % count;
+      var mx = (xs[i] + xs[next]) * 0.5;
+      var my = (ys[i] + ys[next]) * 0.5;
+      ctx.quadraticCurveTo(xs[i], ys[i], mx, my);
+    }
+    ctx.closePath();
+  }
+
+  function drawWaveFrame(nowMs) {
+    waveAnim.rafId = 0;
+    if (!isWaveCanvasActive()) return;
+    var cv = document.getElementById('gmWaveCanvas');
+    if (!cv) return;
+    if (cv.width !== 320 || cv.height !== 320) {
+      cv.width = 320;
+      cv.height = 320;
+    }
+    var ctx = cv.getContext('2d');
     if (!ctx) return;
 
     var t = nowMs * 0.001;
-    var bass = 0.14;
-    var bins = null;
-    if (dsp.musicAnalyser && dsp.freqBins && stageState.playing && dsp.audioEl && !dsp.audioEl.paused) {
-      dsp.musicAnalyser.getByteFrequencyData(dsp.freqBins);
-      bins = dsp.freqBins;
-      var bSum = 0;
-      for (var bi = 0; bi < 8; bi++) bSum += bins[bi];
-      bass = (bSum / (8 * 255));
-    } else if (stageState.playing && (stageState.rtPlaying || stageState.ytReady || !stageState.rtVideoId)) {
-      bass = 0.18 + 0.12 * Math.abs(Math.sin(t * 3.6)) + 0.06 * Math.sin(t * 7.8);
+    // Smooth RGB color lerp toward cover or vibe accent
+    waveAnim.r += (waveAnim.tr - waveAnim.r) * 0.04;
+    waveAnim.g += (waveAnim.tg - waveAnim.g) * 0.04;
+    waveAnim.b += (waveAnim.tb - waveAnim.b) * 0.04;
+    waveAnim.burst *= 0.91;
+
+    var targetE = 0.14;
+    if (previewAudioEl && !previewAudioEl.paused && !previewAudioEl.ended) {
+      targetE = 0.28 + 0.16 * Math.abs(Math.sin(t * 3.8)) + 0.08 * Math.sin(t * 7.4);
+      var dur = previewAudioEl.duration || 30;
+      if (isFinite(dur) && dur > 0) {
+        previewProgPct = Math.max(0, Math.min(1, (previewAudioEl.currentTime || 0) / dur));
+        var progEl = document.getElementById('gmWavePillProg');
+        if (progEl) {
+          var curW = waveTracks[waveIdx];
+          var showP = curW && previewingTrackId === trackKeyOf(curW);
+          progEl.style.transform = 'scaleX(' + (showP ? previewProgPct.toFixed(4) : '0') + ')';
+        }
+      }
     }
-    stageState.beatEnergy = stageState.beatEnergy * 0.78 + bass * 0.22;
+    if (rtc.localLevel > 0.04) {
+      targetE = Math.max(targetE, 0.22 + rtc.localLevel * 0.55);
+    }
+    waveAnim.energy += (targetE - waveAnim.energy) * 0.12;
 
-    // 1) Deep Obsidian Velvet Backdrop with Subtle Stage Wash
-    var bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.36, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.85);
-    bgGrad.addColorStop(0, isChorus ? 'rgba(66,22,38,0.92)' : 'rgba(30,20,38,0.94)');
-    bgGrad.addColorStop(0.55, 'rgba(14,10,20,0.98)');
-    bgGrad.addColorStop(1, '#08060d');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, w, h);
+    var r = Math.round(waveAnim.r);
+    var g = Math.round(waveAnim.g);
+    var b = Math.round(waveAnim.b);
+    var cx = 160;
+    var cy = 160;
+    var pulse = 1 + waveAnim.energy * 0.22 + waveAnim.burst * 0.28;
 
-    // 2) Soft Incandescent Velvet-Ruby & Champagne-Brass Lounge Spotlights
+    ctx.clearRect(0, 0, 320, 320);
+
+    // 1) Wide soft ambient velvet aura
+    var bg = ctx.createRadialGradient(cx, cy, 12, cx, cy, 154 * Math.min(1.12, pulse));
+    bg.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.44)');
+    bg.addColorStop(0.48, 'rgba(' + r + ',' + g + ',' + b + ',0.20)');
+    bg.addColorStop(0.82, 'rgba(' + r + ',' + g + ',' + b + ',0.05)');
+    bg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 320, 320);
+
+    // 2) Three soft drifting cloud lobes (exact Yandex Music luminous cloud look)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    var spots = isChorus
-      ? ['rgba(240,198,116,0.13)', 'rgba(225,29,72,0.13)']
-      : [singerColor ? hexToRgba(singerColor, 0.10) : 'rgba(225,29,72,0.10)', 'rgba(240,198,116,0.09)'];
-
-    for (var s = 0; s < 2; s++) {
-      var originX = w * (s === 0 ? 0.24 : 0.76);
-      var sweep = Math.sin(t * (0.45 + s * 0.18) + s * 2.3) * 0.38;
-      var targetX = originX + Math.sin(sweep) * w * 0.42;
-      var coneW = 110 + stageState.beatEnergy * 80;
-      var coneGrad = ctx.createLinearGradient(originX, 0, targetX, h);
-      coneGrad.addColorStop(0, spots[s]);
-      coneGrad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = coneGrad;
+    for (var L = 0; L < 3; L++) {
+      var ang = t * (0.42 + L * 0.14) + L * 2.094;
+      var dist = (28 + Math.sin(t * 0.8 + L * 1.7) * 14) * pulse;
+      var lx = cx + Math.cos(ang) * dist;
+      var ly = cy + Math.sin(ang * 1.15) * dist;
+      var rad = (82 + Math.sin(t * 1.1 + L) * 14) * pulse;
+      var lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, rad);
+      var r2 = Math.min(255, r + (L === 1 ? 38 : 16));
+      var g2 = Math.min(255, g + (L === 2 ? 42 : 22));
+      var b2 = Math.min(255, b + (L === 0 ? 45 : 28));
+      lg.addColorStop(0, 'rgba(' + r2 + ',' + g2 + ',' + b2 + ',0.32)');
+      lg.addColorStop(0.55, 'rgba(' + r + ',' + g + ',' + b + ',0.12)');
+      lg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = lg;
       ctx.beginPath();
-      ctx.moveTo(originX - 14, -10);
-      ctx.lineTo(originX + 14, -10);
-      ctx.lineTo(targetX + coneW, h + 10);
-      ctx.lineTo(targetX - coneW, h + 10);
-      ctx.closePath();
+      ctx.arc(lx, ly, rad, 0, 6.2831853);
       ctx.fill();
     }
 
-    // 3) Subtle Warm Champagne-Gold Analog VU Spectrum along Floor
-    var barCount = 56;
-    var barGap = 4;
-    var barW = Math.max(2, (w - 48 - barCount * barGap) / barCount);
-    var startX = (w - (barCount * (barW + barGap))) * 0.5;
-    for (var b = 0; b < barCount; b++) {
-      var mirrorIdx = Math.abs(b - barCount / 2);
-      var normIdx = mirrorIdx / (barCount / 2);
-      var val;
-      if (bins) {
-        var binPos = Math.min(bins.length - 1, Math.floor(normIdx * 40));
-        val = bins[binPos] / 255;
-      } else if (stageState.playing && (!stageState.rtVideoId || stageState.rtPlaying)) {
-        val = Math.max(0.05, (0.28 + 0.36 * Math.abs(Math.sin(t * 4.4 + b * 0.32))) * (1 - normIdx * 0.55));
-      } else {
-        val = 0.04 + 0.03 * Math.sin(t * 1.8 + b * 0.35);
-      }
-      var bh = Math.max(3, val * h * 0.24);
-      var bx = startX + b * (barW + barGap);
-      var by = h - bh;
-      var bGrad = ctx.createLinearGradient(bx, h, bx, by);
-      bGrad.addColorStop(0, 'rgba(225,29,72,0.34)');
-      bGrad.addColorStop(0.58, 'rgba(240,198,116,0.32)');
-      bGrad.addColorStop(1, isChorus ? 'rgba(250,246,239,0.58)' : 'rgba(240,198,116,0.55)');
-      ctx.fillStyle = bGrad;
-      ctx.fillRect(bx, by, barW, bh);
+    // 3) Organic closed bezier cloud body + glowing inner electric contour filament
+    var N = 10;
+    for (var i = 0; i < N; i++) {
+      var a = (i / N) * 6.2831853;
+      var wob1 = Math.sin(a * 2 + t * 1.05) * 18 + Math.cos(a * 3 - t * 0.78) * 12;
+      var radOut = (86 + wob1) * pulse;
+      waveAnim.ptsX[i] = cx + Math.cos(a) * radOut;
+      waveAnim.ptsY[i] = cy + Math.sin(a) * radOut;
+
+      var wob2 = Math.sin(a * 3 - t * 1.35 + 1.2) * 15 + Math.cos(a * 2 + t * 0.92) * 11;
+      var radIn = (54 + wob2) * pulse;
+      waveAnim.inX[i] = cx + Math.cos(a + 0.18 * Math.sin(t)) * radIn;
+      waveAnim.inY[i] = cy + Math.sin(a + 0.18 * Math.sin(t)) * radIn;
     }
 
-    // 4) Soft Champagne Dust Bokeh
-    for (var p = 0; p < 12; p++) {
-      var px = ((p * 113.7 + t * (9 + (p % 4) * 4)) % (w + 40)) - 20;
-      var py = ((p * 67.3 - t * (7 + (p % 3) * 4)) % (h + 40) + (h + 40)) % (h + 40) - 20;
-      var rad = 1.6 + (p % 3) * 1.2 + stageState.beatEnergy * 1.6;
-      ctx.fillStyle = p % 3 === 0 ? 'rgba(225,29,72,0.24)' : 'rgba(240,198,116,0.24)';
-      ctx.beginPath();
-      ctx.arc(px, py, rad, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    drawClosedSmoothLoop(ctx, waveAnim.ptsX, waveAnim.ptsY, N);
+    ctx.fillStyle = 'rgba(' + Math.min(255, r + 35) + ',' + Math.min(255, g + 38) + ',' + Math.min(255, b + 48) + ',0.20)';
+    ctx.fill();
 
-    // 5) Subtle Live Voice Halo Ripple
-    if (rtc.localLevel > 0.06) {
-      var auraR = 54 + rtc.localLevel * 110;
-      ctx.strokeStyle = 'rgba(240,198,116,' + (rtc.localLevel * 0.32).toFixed(2) + ')';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(w * 0.5, h * 0.48, auraR, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    drawClosedSmoothLoop(ctx, waveAnim.inX, waveAnim.inY, N);
+    ctx.strokeStyle = 'rgba(' + Math.min(255, r + 115) + ',' + Math.min(255, g + 125) + ',' + Math.min(255, b + 135) + ',' + (0.48 + waveAnim.energy * 0.35).toFixed(2) + ')';
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = 'rgba(' + Math.min(255, r + 130) + ',' + Math.min(255, g + 140) + ',' + Math.min(255, b + 150) + ',0.75)';
+    ctx.shadowBlur = 16;
+    ctx.stroke();
     ctx.restore();
 
-    // 6) Animated Audience Cheer Sparks
-    if (stageState.sparks.length) {
-      ctx.save();
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      var nextSparks = [];
-      for (var si = 0; si < stageState.sparks.length; si++) {
-        var sp = stageState.sparks[si];
-        sp.x += sp.vx * 0.016;
-        sp.y += sp.vy * 0.016;
-        sp.vy += 0.30 * 0.016;
-        sp.life -= 0.018;
-        if (sp.life > 0) {
-          ctx.globalAlpha = Math.max(0, sp.life);
-          ctx.font = Math.round(sp.size) + 'px sans-serif';
-          ctx.fillText(sp.emoji, sp.x * w, sp.y * h);
-          nextSparks.push(sp);
-        }
-      }
-      stageState.sparks = nextSparks;
-      ctx.restore();
+    waveAnim.rafId = requestAnimationFrame(drawWaveFrame);
+  }
+
+  function ensureWaveAnimRunning() {
+    if (!isWaveCanvasActive()) {
+      stopWaveAnim();
+      return;
+    }
+    if (!waveAnim.rafId) {
+      waveAnim.rafId = requestAnimationFrame(drawWaveFrame);
     }
   }
 
-  // ── 10. LOBBY RENDERER (Asymmetric Sticky Vinyl Deck + Editorial KTV Touchbook) ──
-  function sourceDisplayLabel(tr, ng) {
+  if (!window.__gmVisBound) {
+    window.__gmVisBound = true;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) stopWaveAnim();
+      else ensureWaveAnimRunning();
+    });
+  }
+
+  // ── 11. Dedicated Catalog Preview Audio + Liked Tracks + Room Queue & 1-Click Sing ──
+  function trackKeyOf(tr) {
     if (!tr) return '';
-    if (tr.audioSource === 'rutube') return 'Полный трек (Rutube)';
-    if (tr.audioSource === 'youtube') return 'Полный трек (YouTube)';
-    if (tr.audioSource === 'uploaded') return 'Свой аудиофайл';
-    if (tr.audioSource === 'preview') return '30с превью';
-    return 'Акапелла';
+    if (tr.id) return String(tr.id);
+    return String((tr.artist || '') + '::' + (tr.title || '')).toLowerCase();
   }
 
-  function buildDeckHtml(snap, ng, isHost) {
-    var tr = ng.track;
-    var hasTrack = Boolean(tr && (tr.lines.length > 0 || tr.audioUrl || tr.youtubeId || tr.youtubeMinusId || tr.rutubeId || tr.rutubeMinusId));
-    var meta = getTrackMediaMeta(tr);
-    var isSpinning = Boolean(tr && previewingTrackId === tr.id);
-    var canDeckPreview = Boolean(tr && (tr.previewUrl || (tr.audioUrl && tr.audioSource !== 'rutube' && tr.audioSource !== 'youtube')));
+  function normalizePairKey(artist, title) {
+    return (String(artist || '').toLowerCase().replace(/\s+/g, ' ').trim() + '::' +
+      String(title || '').toLowerCase().replace(/\s+/g, ' ').trim());
+  }
 
-    var displayDur = tr
-      ? (tr.audioSource === 'rutube'
-          ? (meta.rutubeDurationSec || ng.effectiveDurationSec || tr.durationSec)
-          : (tr.audioSource === 'youtube'
-              ? (meta.youtubeDurationSec || ng.effectiveDurationSec || tr.durationSec)
-              : (tr.audioSource === 'preview' ? (ng.effectiveDurationSec || 30) : (ng.effectiveDurationSec || tr.durationSec))))
-      : 0;
-
-    var metaParts = [];
-    if (tr) {
-      metaParts.push(fmtSec(displayDur));
-      if (tr.lines.length) metaParts.push(tr.lines.length + ' строк');
-      metaParts.push(sourceDisplayLabel(tr, ng));
+  function isTrackLiked(tr) {
+    if (!tr) return false;
+    var pk = normalizePairKey(tr.artist, tr.title);
+    for (var i = 0; i < likedTracks.length; i++) {
+      if (normalizePairKey(likedTracks[i].artist, likedTracks[i].title) === pk) return true;
     }
+    return false;
+  }
 
-    var resolveHtml = '';
-    if (tr) {
-      if (meta.resolveStatus === 'loading') {
-        resolveHtml = '<div class="kar-resolve-line"><span class="kar-pulse-dot"></span><span>Ищем полный трек…</span></div>';
-      } else if (tr.audioSource === 'rutube' && meta.rutubeMinusId) {
-        resolveHtml = '<div class="kar-resolve-line"><span class="kar-pulse-dot ready"></span><span>Полный трек ' + fmtSec(displayDur) + ' · Минус готов</span></div>';
-      } else if (tr.audioSource === 'rutube') {
-        resolveHtml = '<div class="kar-resolve-line"><span class="kar-pulse-dot ready"></span><span>Полный трек ' + fmtSec(displayDur) + ' · Rutube</span></div>';
-      } else if (tr.audioSource === 'youtube') {
-        resolveHtml = '<div class="kar-resolve-line"><span class="kar-pulse-dot ready"></span><span>Полный трек ' + fmtSec(displayDur) + ' · YouTube</span></div>';
-      } else if (tr.audioSource === 'uploaded') {
-        resolveHtml = '<div class="kar-resolve-line"><span class="kar-pulse-dot ready"></span><span>Студийный Vocal Remover готов</span></div>';
-      } else if (meta.rutubeId || meta.youtubeId) {
-        resolveHtml = '<div class="kar-resolve-line dim"><span class="kar-pulse-dot ready"></span><span>Доступен полный трек (' + (meta.rutubeId ? 'Rutube' : 'YouTube') + ')</span></div>';
-      } else if (meta.resolveStatus === 'none') {
-        resolveHtml = '<div class="kar-resolve-line dim"><span>30с превью · доступен свой MP3/YouTube</span></div>';
+  function saveLikedTracks() {
+    try {
+      writeStorage('gm_liked_tracks', JSON.stringify(likedTracks.slice(0, 100)));
+    } catch (e) {}
+  }
+
+  function toggleTrackLike(tr) {
+    if (!tr || !tr.title) return false;
+    var pk = normalizePairKey(tr.artist, tr.title);
+    var idx = -1;
+    for (var i = 0; i < likedTracks.length; i++) {
+      if (normalizePairKey(likedTracks[i].artist, likedTracks[i].title) === pk) {
+        idx = i;
+        break;
       }
     }
-
-    var sourceStripHtml = '';
-    if (tr && tr.audioSource !== 'uploaded') {
-      var rtAvail = Boolean(meta.rutubeId || meta.rutubeMinusId);
-      var ytAvail = Boolean(meta.youtubeId || meta.youtubeMinusId);
-      var pvAvail = Boolean(tr.previewUrl);
-      sourceStripHtml =
-        '<div class="kar-src-strip" id="karSourceStrip">' +
-          '<button type="button" class="kar-src-btn' + (tr.audioSource === 'rutube' ? ' active' : '') + '" data-kar-src="rutube"' + ((isHost && rtAvail) ? '' : ' disabled') + ' title="' + (rtAvail ? 'Полный трек через Rutube' : 'Полный трек Rutube не найден') + '">Rutube · Полный</button>' +
-          '<button type="button" class="kar-src-btn' + (tr.audioSource === 'youtube' ? ' active' : '') + '" data-kar-src="youtube"' + ((isHost && ytAvail) ? '' : ' disabled') + ' title="' + (ytAvail ? 'Полный трек через YouTube' : 'YouTube-версия не найдена') + '">YouTube</button>' +
-          '<button type="button" class="kar-src-btn' + (tr.audioSource === 'preview' ? ' active' : '') + '" data-kar-src="preview"' + ((isHost && pvAvail) ? '' : ' disabled') + ' title="' + (pvAvail ? '30-секундное превью с Vocal Remover' : 'Превью недоступно') + '">30с Превью</button>' +
-        '</div>';
-    } else if (tr && tr.audioSource === 'uploaded') {
-      sourceStripHtml =
-        '<div class="kar-src-strip" style="grid-template-columns:1fr">' +
-          '<button type="button" class="kar-src-btn active" disabled>Свой аудиофайл · Real-Time Vocal Remover</button>' +
-        '</div>';
+    var nowLiked = false;
+    if (idx !== -1) {
+      likedTracks.splice(idx, 1);
+      API.toast('Удалено из избранного');
+    } else {
+      likedTracks.unshift({
+        id: tr.id || ('lk-' + Date.now()),
+        title: tr.title,
+        artist: tr.artist || 'Неизвестный исполнитель',
+        artistId: tr.artistId || '',
+        album: tr.album || '',
+        durationSec: Number(tr.durationSec || 180),
+        artworkUrl: tr.artworkUrl || '',
+        previewUrl: tr.previewUrl || '',
+        explicit: Boolean(tr.explicit),
+      });
+      if (likedTracks.length > 100) likedTracks.length = 100;
+      nowLiked = true;
+      API.toast('Сохранено в избранное');
     }
-
-    var hasStudioMinus = Boolean(
-      tr && (
-        (tr.audioSource === 'rutube' && meta.rutubeMinusId) ||
-        (tr.audioSource === 'youtube' && meta.youtubeMinusId)
-      )
-    );
-
-    return '<div class="kar-deck-top">' +
-      /* Vinyl Turntable Display */
-      '<div class="kar-vinyl-stage">' +
-        '<div class="kar-vinyl-wrap' + (hasTrack ? ' loaded' : '') + (isSpinning ? ' spinning' : '') + '" id="karVinylWrap" data-deck-tid="' + API.esc(tr ? tr.id : '') + '" title="' + (canDeckPreview ? 'Нажми, чтобы послушать превью' : 'Виниловая дека') + '">' +
-          '<div class="kar-vinyl-disc"><div class="kar-vinyl-disc-rotor"><span class="kar-vinyl-spindle"></span></div></div>' +
-          '<div class="kar-sleeve">' +
-            (tr && tr.artworkUrl
-              ? '<img src="' + API.esc(tr.artworkUrl) + '" alt="">'
-              : '<div class="kar-sleeve-ph">' + ICONS.vinyl + '<span>VIP DECK</span></div>') +
-            (canDeckPreview
-              ? '<span class="kar-sleeve-play" data-deck-play-ico="1">' + (isSpinning ? ICONS.stop : ICONS.play) + '</span>'
-              : '') +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-
-      /* Track Identity & Metadata */
-      '<div class="kar-deck-id">' +
-        '<div class="kar-kicker">' + (hasTrack ? ('Раунд ' + ng.roundNumber + ' · На пульте') : ('Раунд ' + ng.roundNumber + ' · Каталог KTV')) + '</div>' +
-        '<h1 class="kar-deck-title">' + API.esc(tr ? tr.title : 'Выберите трек справа') + '</h1>' +
-        '<div class="kar-deck-artist">' + API.esc(tr ? tr.artist : 'Полный трек и субтитры подключатся автоматически') + '</div>' +
-        (metaParts.length ? '<div class="kar-deck-meta">' + API.esc(metaParts.join(' · ')) + '</div>' : '') +
-        resolveHtml +
-      '</div>' +
-
-      /* 1-Click Source Switcher */
-      sourceStripHtml +
-
-      /* Primary Sculpted Velvet-Ruby CTA */
-      (isHost
-        ? '<button type="button" class="kar-stage-cta" id="karStartStageBtn"' + (hasTrack ? '' : ' disabled') + '>' + ICONS.mic + '<span>Выйти на сцену</span></button>'
-        : '<div class="kar-wait-note"><span class="kar-pulse-dot"></span><span>Ожидаем запуск сцены от хоста</span></div>') +
-    '</div>' +
-
-    /* Studio Console Controls (Hairline Separated, Zero Nested Cards) */
-    '<div class="kar-con-sec">' +
-      '<div class="kar-con-head">' +
-        '<span class="kar-con-lbl">Режим</span>' +
-        '<span class="kar-mono-stat" style="font-size:10px">' + ((snap.players && snap.players.length) || 0) + ' в комнате</span>' +
-      '</div>' +
-      '<div class="kar-hw-seg" id="karDistSeg">' +
-        DIST_MODES.map(function (m) {
-          return '<button type="button" class="kar-hw-btn' + (ng.distributionMode === m.id ? ' active' : '') + '" data-kar-dist="' + m.id + '"' + (isHost ? '' : ' disabled') + '>' + m.label + '</button>';
-        }).join('') +
-      '</div>' +
-    '</div>' +
-
-    '<div class="kar-con-sec">' +
-      '<div class="kar-con-head">' +
-        '<span class="kar-con-lbl">Дорожка</span>' +
-        (hasStudioMinus
-          ? '<span class="kar-studio-tag">Студийный</span>'
-          : (tr && (tr.audioSource === 'uploaded' || tr.audioSource === 'preview') ? '<span class="kar-mono-stat" style="font-size:10px">DSP Vocal Remover</span>' : '')) +
-      '</div>' +
-      '<div class="kar-hw-seg" id="karVocalSeg">' +
-        VOCAL_MODES.map(function (m) {
-          return '<button type="button" class="kar-hw-btn' + (ng.vocalMode === m.id ? ' active' : '') + '" data-kar-vocal="' + m.id + '"' + (isHost ? '' : ' disabled') + '>' + m.label + '</button>';
-        }).join('') +
-      '</div>' +
-    '</div>' +
-
-    '<div class="kar-con-sec">' +
-      '<div class="kar-con-head">' +
-        '<span class="kar-con-lbl">Микрофон (WebRTC)</span>' +
-        '<span class="kar-mono-stat" data-kar-voice-status="1" style="font-size:10px">' + API.esc(computeVoiceStatusText()) + '</span>' +
-      '</div>' +
-      '<div class="kar-mic-strip">' +
-        '<button type="button" class="kar-mic-toggle' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1">' +
-          '<span class="kar-mic-left">' +
-            '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
-            '<span data-kar-mic-lbl="1">' + (!rtc.micEnabled ? 'Включить микрофон' : (rtc.micMuted ? 'Микрофон на паузе' : (rtc.relaySending ? 'В эфире (Релей)' : 'В эфире (WebRTC)'))) + '</span>' +
-          '</span>' +
-          '<span class="kar-mic-meter"><span class="kar-mic-meter-fill" data-kar-mic-fill="1"></span></span>' +
-        '</button>' +
-        '<button type="button" class="kar-con-chip' + (rtc.reverbOn ? ' active' : '') + '" data-kar-reverb-btn="1" title="Концертный Hall Reverb">' + ICONS.wave + '<span>Эхо</span></button>' +
-      '</div>' +
-      '<button type="button" class="kar-con-chip active" data-kar-unlock-voice="1" style="display:' + (rtc.autoplayBlocked ? 'inline-flex' : 'none') + ';margin-top:6px;width:100%;justify-content:center">' + ICONS.volume + '<span>Включить звук друзей</span></button>' +
-    '</div>';
+    saveLikedTracks();
+    syncLikeButtonsDom();
+    if (activeNav === 'queue' && queueSubTab === 'liked') {
+      renderActiveNavPane();
+    }
+    return nowLiked;
   }
 
-  function buildTrackRowHtml(tr, selectedId) {
-    var isSel = selectedId === tr.id;
-    var isPrev = previewingTrackId === tr.id;
-    var cached = resolvedFullByTrackId[tr.id] || null;
-    var hasPrevAudio = Boolean(tr.previewUrl || tr.audioUrl);
-    var hasFull = Boolean(tr.rutubeId || tr.youtubeId || (cached && (cached.rutubeId || cached.youtubeId)));
-    var hasMinus = Boolean(tr.rutubeMinusId || (cached && cached.rutubeMinusId));
-    var lrcTag = tr.lyricsCount > 0
-      ? '<span class="kar-tag-lrc">LRC ' + tr.lyricsCount + '</span>'
-      : '<span class="kar-tag-dur" style="min-width:auto">без LRC</span>';
-
-    return '<div class="kar-track-row' + (isSel ? ' selected' : '') + '" data-kar-row="' + API.esc(tr.id) + '">' +
-      '<button type="button" class="kar-row-art-btn' + (isPrev ? ' playing' : '') + '" data-kar-preview="' + API.esc(tr.id) + '"' + (hasPrevAudio ? '' : ' disabled') + ' title="' + (hasPrevAudio ? (isPrev ? 'Остановить превью' : 'Слушать превью') : 'Превью недоступно') + '">' +
-        (tr.artworkUrl
-          ? '<img src="' + API.esc(tr.artworkUrl) + '" alt="" loading="lazy">'
-          : '<span class="kar-row-art-ph">' + ICONS.music + '</span>') +
-        (hasPrevAudio ? '<span class="kar-row-play-ov">' + (isPrev ? ICONS.stop : ICONS.play) + '</span>' : '') +
-      '</button>' +
-      '<div class="kar-row-info">' +
-        '<div class="kar-row-title" title="' + API.esc(tr.title) + '">' + API.esc(tr.title) + '</div>' +
-        '<div class="kar-row-artist" title="' + API.esc(tr.artist) + '">' + API.esc(tr.artist) + '</div>' +
-      '</div>' +
-      '<div class="kar-row-meta">' +
-        (hasMinus ? '<span class="kar-tag-hd">МИНУС</span>' : (hasFull ? '<span class="kar-tag-hd">FULL</span>' : '')) +
-        lrcTag +
-        '<span class="kar-tag-dur">' + fmtSec(tr.durationSec) + '</span>' +
-        (isSel ? '<span class="kar-row-check">' + ICONS.check + '</span>' : '') +
-      '</div>' +
-    '</div>';
+  function isTrackInQueue(tr, queueList) {
+    if (!tr || !Array.isArray(queueList) || !queueList.length) return false;
+    var pk = normalizePairKey(tr.artist, tr.title);
+    for (var i = 0; i < queueList.length; i++) {
+      if (normalizePairKey(queueList[i].artist, queueList[i].title) === pk) return true;
+    }
+    return false;
   }
 
-  function buildAssignedLinesPreviewHtml(snap, ng) {
-    var tr = ng.track;
-    if (!tr || !tr.lines || !tr.lines.length) {
-      return '<div class="kar-empty-state" style="padding:16px">Выберите песню выше, чтобы увидеть распределение строк и припевов.</div>';
+  function syncQueueButtonsDom(queueList) {
+    var q = Array.isArray(queueList) ? queueList : [];
+    var waveCur = waveTracks[waveIdx] || null;
+    var wqBtn = document.getElementById('gmWaveQueueBtn');
+    if (wqBtn && waveCur) {
+      var wInQ = isTrackInQueue(waveCur, q);
+      wqBtn.classList.toggle('active', wInQ);
+      wqBtn.innerHTML = wInQ ? ICONS.check : ICONS.plus;
     }
-    return tr.lines.map(function (ln) {
-      var isChorus = ln.isChorus || ln.singerId === 'ALL';
-      var pl = !isChorus ? findPlayer(snap, ln.singerId) : null;
-      var dotCol = isChorus ? '#f0c674' : (pl ? pl.color : '#a89eb0');
-      var whoName = isChorus ? 'Все хором' : (pl ? pl.name : 'Соло');
-      var chTag = ln.challenge ? '<span class="kar-chal-tag">' + API.esc(ln.challenge) + '</span>' : '';
-
-      return '<div class="kar-line-row' + (isChorus ? ' chorus' : '') + '">' +
-        '<span class="kar-line-tc">' + fmtSec(ln.startSec) + '</span>' +
-        '<span class="kar-singer-dot-lbl">' +
-          '<span class="kar-singer-dot" style="background:' + API.esc(dotCol) + '"></span>' +
-          '<span>' + API.esc(whoName) + '</span>' +
-        '</span>' +
-        '<span class="kar-line-txt">' + API.esc(ln.text) + '</span>' +
-        chTag +
-      '</div>';
-    }).join('');
-  }
-
-  function bindDeckEvents(deckEl, snap, ng, isHost) {
-    if (!deckEl) return;
-    bindCommonVoiceButtons(deckEl);
-
-    var startBtn = deckEl.querySelector('#karStartStageBtn');
-    if (startBtn) {
-      startBtn.addEventListener('click', function () {
-        stopTrackAudio();
-        API.sfx.reveal();
-        API.act('start_singing', {});
-      });
-    }
-
-    var vinylWrap = deckEl.querySelector('#karVinylWrap');
-    if (vinylWrap && ng.track) {
-      vinylWrap.addEventListener('click', function () {
-        if (ng.track.previewUrl || (ng.track.audioUrl && ng.track.audioSource !== 'rutube' && ng.track.audioSource !== 'youtube')) {
-          toggleLobbyTrackPreview(ng.track);
-        }
-      });
-    }
-
-    // 1-Click Audio Source Switcher
-    deckEl.querySelectorAll('[data-kar-src]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (!isHost || !ng.track) return;
-        var targetSrc = btn.getAttribute('data-kar-src');
-        var meta = getTrackMediaMeta(ng.track);
-        if (targetSrc === ng.track.audioSource) return;
-        API.sfx.click();
-        if (targetSrc === 'rutube' && (meta.rutubeId || meta.rutubeMinusId)) {
-          var rtDur = meta.rutubeDurationSec || meta.rutubeMinusDurationSec || ng.track.durationSec || 180;
-          API.act('set_audio_source', {
-            audioSource: 'rutube',
-            rutubeId: meta.rutubeId || undefined,
-            rutubeMinusId: meta.rutubeMinusId || undefined,
-            youtubeId: meta.youtubeId || undefined,
-            youtubeMinusId: meta.youtubeMinusId || undefined,
-            durationSec: rtDur,
-            lyricsOffsetSec: 0,
-          });
-        } else if (targetSrc === 'youtube' && (meta.youtubeId || meta.youtubeMinusId)) {
-          var ytDur = meta.youtubeDurationSec || ng.track.durationSec || 180;
-          API.act('set_audio_source', {
-            audioSource: 'youtube',
-            youtubeId: meta.youtubeId || undefined,
-            youtubeMinusId: meta.youtubeMinusId || undefined,
-            rutubeId: meta.rutubeId || undefined,
-            rutubeMinusId: meta.rutubeMinusId || undefined,
-            durationSec: ytDur,
-            lyricsOffsetSec: 0,
-          });
-        } else if (targetSrc === 'preview' && ng.track.previewUrl) {
-          API.act('set_audio_source', {
-            audioSource: 'preview',
-            rutubeId: meta.rutubeId || undefined,
-            rutubeMinusId: meta.rutubeMinusId || undefined,
-            youtubeId: meta.youtubeId || undefined,
-            youtubeMinusId: meta.youtubeMinusId || undefined,
-          });
-        }
-      });
-    });
-
-    // Mode selectors
-    deckEl.querySelectorAll('[data-kar-dist]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (!isHost) return;
-        API.sfx.click();
-        API.act('set_config', { distributionMode: btn.getAttribute('data-kar-dist') });
-      });
-    });
-    deckEl.querySelectorAll('[data-kar-vocal]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var vm = btn.getAttribute('data-kar-vocal') || 'plus';
-        applyVocalModeDsp(vm, false);
-        API.sfx.click();
-        if (isHost) API.act('set_config', { vocalMode: vm });
-      });
+    document.querySelectorAll('[data-gm-q-pair]').forEach(function (btn) {
+      var pair = btn.getAttribute('data-gm-q-pair') || '';
+      var inQ = false;
+      for (var i = 0; i < q.length; i++) {
+        if (normalizePairKey(q[i].artist, q[i].title) === pair) { inQ = true; break; }
+      }
+      btn.classList.toggle('active', inQ);
+      btn.title = inQ ? 'Уже в очереди' : 'Добавить в очередь комнаты';
+      btn.innerHTML = inQ ? ICONS.check : ICONS.plus;
     });
   }
 
-  function refreshLobbyDeckFromSnap() {
-    var deckEl = document.getElementById('karDeckPanel');
-    if (!deckEl) return;
+  function addTrackToRoomQueue(tr) {
+    if (!tr || !tr.title) return;
+    API.sfx.pop();
+    API.act('queue_add', {
+      id: tr.id || ('q-' + Date.now()),
+      title: tr.title,
+      artist: tr.artist || 'Неизвестный исполнитель',
+      artistId: tr.artistId || '',
+      album: tr.album || '',
+      durationSec: Number(tr.durationSec || 180),
+      artworkUrl: tr.artworkUrl || '',
+      previewUrl: tr.previewUrl || '',
+    }).then(function () {
+      API.toast('В очереди: ' + tr.artist + ' — ' + tr.title);
+    }).catch(function () {});
+  }
+
+  function ensurePreviewAudioEl() {
+    if (previewAudioEl && previewAudioEl.isConnected) return previewAudioEl;
+    var existing = document.getElementById('gmPreviewAudio');
+    if (existing) {
+      previewAudioEl = existing;
+      return existing;
+    }
+    var a = document.createElement('audio');
+    a.id = 'gmPreviewAudio';
+    a.setAttribute('playsinline', '');
+    a.preload = 'none';
+    a.style.display = 'none';
+    a.muted = previewMuted;
+    a.volume = 0.85;
+    a.addEventListener('ended', function () {
+      var wasWave = activeNav === 'wave' && waveTracks[waveIdx] && previewingTrackId === trackKeyOf(waveTracks[waveIdx]);
+      previewingTrackId = '';
+      previewingTrackObj = null;
+      previewProgPct = 0;
+      syncPreviewButtonsDom();
+      if (wasWave && waveTracks.length > 1) {
+        stepWaveTrack(1, true);
+      }
+    });
+    a.addEventListener('error', function () {
+      previewingTrackId = '';
+      previewingTrackObj = null;
+      previewLoadingId = '';
+      syncPreviewButtonsDom();
+    });
+    document.body.appendChild(a);
+    previewAudioEl = a;
+    return a;
+  }
+
+  function stopCatalogPreview() {
+    if (previewAudioEl) {
+      try { previewAudioEl.pause(); } catch (e) {}
+    }
+    previewingTrackId = '';
+    previewingTrackObj = null;
+    previewLoadingId = '';
+    previewProgPct = 0;
+    var progEl = document.getElementById('gmWavePillProg');
+    if (progEl) progEl.style.transform = 'scaleX(0)';
+    syncPreviewButtonsDom();
+  }
+
+  function syncPreviewButtonsDom() {
+    var activeKey = previewingTrackId;
+    var waveCur = waveTracks[waveIdx] || null;
+    var wavePlaying = Boolean(waveCur && activeKey && activeKey === trackKeyOf(waveCur) && previewAudioEl && !previewAudioEl.paused);
+    var waveBtn = document.getElementById('gmWavePlayBtn');
+    if (waveBtn) {
+      waveBtn.innerHTML = wavePlaying ? ICONS.pauseBig : ICONS.playBig;
+    }
+    document.querySelectorAll('[data-gm-prev-key]').forEach(function (btn) {
+      var k = btn.getAttribute('data-gm-prev-key') || '';
+      var isOn = Boolean(activeKey && k === activeKey && previewAudioEl && !previewAudioEl.paused);
+      btn.classList.toggle('playing', isOn);
+      var ov = btn.querySelector('.gm-art-ov') || btn;
+      if (ov) ov.innerHTML = isOn ? ICONS.pause : ICONS.play;
+      var row = btn.closest('.gm-track-row');
+      if (row) row.classList.toggle('is-playing', isOn);
+    });
+  }
+
+  function syncVinylSpinDom() {
+    syncPreviewButtonsDom();
+  }
+
+  function syncLikeButtonsDom() {
+    var waveCur = waveTracks[waveIdx] || null;
+    var wLike = document.getElementById('gmWaveLikeBtn');
+    if (wLike && waveCur) {
+      var wl = isTrackLiked(waveCur);
+      wLike.classList.toggle('active', wl);
+      wLike.innerHTML = wl ? ICONS.heartFill : ICONS.heart;
+    }
+    document.querySelectorAll('[data-gm-like-pair]').forEach(function (btn) {
+      var pair = btn.getAttribute('data-gm-like-pair') || '';
+      var found = false;
+      for (var i = 0; i < likedTracks.length; i++) {
+        if (normalizePairKey(likedTracks[i].artist, likedTracks[i].title) === pair) { found = true; break; }
+      }
+      btn.classList.toggle('liked', found);
+      btn.innerHTML = found ? ICONS.heartFill : ICONS.heart;
+    });
+  }
+
+  function playCatalogPreview(track) {
+    if (!track) return;
     var snap = API.getSnap();
-    if (!snap || !snap.game || snap.game.phase !== 'lobby') return;
-    var ng = normGame(snap.game);
-    var isHost = snap.hostId === API.me().playerId;
-    deckEl.innerHTML = buildDeckHtml(snap, ng, isHost);
-    bindDeckEvents(deckEl, snap, ng, isHost);
+    if (snap && snap.game && snap.game.phase === 'singing' && !snap.game.isPaused) {
+      API.toast('Сначала поставьте сцену на паузу, чтобы слушать превью');
+      return;
+    }
+    var key = trackKeyOf(track);
+    var el = ensurePreviewAudioEl();
+    if (previewingTrackId === key && !el.paused) {
+      el.pause();
+      previewingTrackId = '';
+      syncPreviewButtonsDom();
+      return;
+    }
+
+    var startPlay = function (rawUrl) {
+      var src = resolveProxiedAudioUrl(rawUrl);
+      if (!src) {
+        previewLoadingId = '';
+        API.toast('Для этого трека превью не найдено — нажмите «Спеть» для полной версии');
+        syncPreviewButtonsDom();
+        return;
+      }
+      previewLoadingId = '';
+      previewingTrackId = key;
+      previewingTrackObj = track;
+      el.muted = previewMuted;
+      if (el.getAttribute('data-cur-src') !== src) {
+        el.src = src;
+        el.setAttribute('data-cur-src', src);
+      }
+      el.currentTime = 0;
+      el.play().then(function () {
+        syncPreviewButtonsDom();
+      }).catch(function () {
+        previewingTrackId = '';
+        syncPreviewButtonsDom();
+      });
+      syncPreviewButtonsDom();
+    };
+
+    var known = track.previewUrl || previewUrlCache[key] || '';
+    if (known) {
+      startPlay(known);
+      return;
+    }
+
+    previewLoadingId = key;
+    var q = ((track.artist || '') + ' ' + (track.title || '')).trim();
+    fetch('/api/games/karaoke/quick-preview?q=' + encodeURIComponent(q))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (previewLoadingId !== key) return;
+        if (d && d.previewUrl) {
+          previewUrlCache[key] = d.previewUrl;
+          track.previewUrl = d.previewUrl;
+          if (!track.artworkUrl && d.artworkUrl) track.artworkUrl = d.artworkUrl;
+          startPlay(d.previewUrl);
+        } else {
+          previewLoadingId = '';
+          API.toast('Превью не найдено — нажмите «Спеть», чтобы запустить полный трек');
+          syncPreviewButtonsDom();
+        }
+      })
+      .catch(function () {
+        if (previewLoadingId === key) previewLoadingId = '';
+        syncPreviewButtonsDom();
+      });
   }
 
-  function updateSearchResultsDom() {
-    var box = document.getElementById('karSearchResultsBox');
-    if (!box) return;
+  function pickBestLyricsMatch(clicked, candidates) {
+    if (!Array.isArray(candidates) || !candidates.length) return null;
+    var wantT = String(clicked.title || '').toLowerCase().trim();
+    var wantA = String(clicked.artist || '').toLowerCase().trim();
+    var best = null;
+    var bestScore = -1;
+    for (var i = 0; i < candidates.length; i++) {
+      var c = normTrack(candidates[i]);
+      if (!c) continue;
+      var sc = 0;
+      if (c.lines && c.lines.length >= 4) sc += 50;
+      else if (c.lines && c.lines.length > 0) sc += 25;
+      if (c.hasSynced) sc += 20;
+      var ct = String(c.title || '').toLowerCase();
+      var ca = String(c.artist || '').toLowerCase();
+      if (wantT && ct.indexOf(wantT) !== -1) sc += 15;
+      if (wantA && ca.indexOf(wantA.split(',')[0].trim()) !== -1) sc += 15;
+      if (c.previewUrl) sc += 5;
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  function loadAndSingTrack(track, queueId, deckOnly) {
+    if (!track || !track.title) return;
     var snap = API.getSnap();
-    var ng = snap && snap.game ? normGame(snap.game) : normGame({});
     var isHost = Boolean(snap && snap.hostId === API.me().playerId);
-    var selId = ng.track ? ng.track.id : '';
-
-    var countEl = document.getElementById('karBookCount');
-    if (countEl) {
-      countEl.textContent = searchLoading ? 'ПОИСК…' : (searchResults.length ? (searchResults.length + ' ТРЕКОВ') : '');
-    }
-
-    if (searchLoading) {
-      box.innerHTML = '<div class="kar-empty-state">Ищем композиции и синхронные LRC-субтитры…</div>';
-      return;
-    }
-    var list = searchResults.length ? searchResults : [];
-    if (!list.length) {
-      box.innerHTML = '<div class="kar-empty-state">' +
-        API.esc(searchError || 'Выберите исполнителя выше или введите название песни.') +
-      '</div>';
+    if (!isHost) {
+      addTrackToRoomQueue(track);
       return;
     }
 
-    box.innerHTML = '<div class="kar-track-list">' +
-      list.map(function (tr) { return buildTrackRowHtml(tr, selId); }).join('') +
-    '</div>';
+    var tKey = trackKeyOf(track);
+    if (singLaunchBusyKey) return;
+    singLaunchBusyKey = tKey;
+    stopCatalogPreview();
+    API.sfx.click();
+    syncSingButtonsBusyDom();
 
-    box.querySelectorAll('[data-kar-preview]').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var tid = btn.getAttribute('data-kar-preview');
-        var chosen = null;
-        for (var i = 0; i < list.length; i++) {
-          if (list[i].id === tid) { chosen = list[i]; break; }
-        }
-        if (chosen) toggleLobbyTrackPreview(chosen);
-      });
-    });
+    var hasLines = Array.isArray(track.lines) && track.lines.length > 0;
+    var q = ((track.artist || '') + ' ' + (track.title || '')).trim();
+    var searchReq = hasLines
+      ? Promise.resolve(null)
+      : fetch('/api/games/karaoke/search?q=' + encodeURIComponent(q))
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; });
 
-    box.querySelectorAll('[data-kar-row]').forEach(function (row) {
-      row.addEventListener('click', function () {
-        var tid = row.getAttribute('data-kar-row');
-        var chosen = null;
-        for (var i = 0; i < list.length; i++) {
-          if (list[i].id === tid) { chosen = list[i]; break; }
-        }
-        if (!chosen) return;
-        if (!isHost) {
-          if (chosen.previewUrl || chosen.audioUrl) {
-            toggleLobbyTrackPreview(chosen);
-          } else {
-            API.toast('Трек для сцены выбирает хост комнаты.');
+    var cachedFull = track.id ? resolvedFullByTrackId[track.id] : null;
+    var rawFullReq = (track.rutubeId || track.youtubeId || (cachedFull && cachedFull.status === 'ready'))
+      ? Promise.resolve(cachedFull || {
+          rutubeId: track.rutubeId || '',
+          rutubeMinusId: track.rutubeMinusId || '',
+          youtubeId: track.youtubeId || '',
+          youtubeMinusId: track.youtubeMinusId || '',
+        })
+      : fetch('/api/games/karaoke/resolve-full?artist=' + encodeURIComponent(track.artist || '') +
+          '&title=' + encodeURIComponent(track.title || '') +
+          '&duration=' + encodeURIComponent(String(Math.round(track.durationSec || 180))))
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; });
+    var fullReq = Promise.race([
+      rawFullReq,
+      new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 3600); }),
+    ]);
+
+    Promise.all([searchReq, fullReq]).then(function (pair) {
+      var sData = pair[0];
+      var fData = pair[1] || {};
+      var arr = sData ? (Array.isArray(sData.tracks) ? sData.tracks : (Array.isArray(sData.results) ? sData.results : [])) : [];
+      var matched = arr.length ? pickBestLyricsMatch(track, arr) : null;
+
+      var rtId = String(fData.rutubeId || track.rutubeId || '');
+      var rtMinusId = String(fData.rutubeMinusId || track.rutubeMinusId || '');
+      var ytId = String(fData.youtubeId || track.youtubeId || '');
+      var ytMinusId = String(fData.youtubeMinusId || track.youtubeMinusId || '');
+      var prevUrl = track.previewUrl || (matched && matched.previewUrl) || previewUrlCache[tKey] || '';
+      var artUrl = track.artworkUrl || (matched && matched.artworkUrl) || '';
+      var durSec = Number(
+        (rtId && fData.rutubeDurationSec) ||
+        (ytId && fData.youtubeDurationSec) ||
+        track.durationSec ||
+        (matched && matched.durationSec) ||
+        180
+      );
+      var mergedLines = hasLines ? track.lines : ((matched && matched.lines) || []);
+      var chosenSource = (rtId || rtMinusId)
+        ? 'rutube'
+        : ((ytId || ytMinusId) ? 'youtube' : (prevUrl ? 'preview' : 'metronome'));
+
+      var mergedTrack = {
+        id: track.id || ('gm-' + Date.now().toString(36)),
+        title: track.title,
+        artist: track.artist || (matched && matched.artist) || 'Неизвестный исполнитель',
+        album: track.album || (matched && matched.album) || '',
+        artworkUrl: artUrl,
+        durationSec: durSec,
+        audioSource: chosenSource,
+        previewUrl: prevUrl,
+        audioUrl: track.audioUrl || '',
+        rutubeId: rtId,
+        rutubeMinusId: rtMinusId,
+        youtubeId: ytId,
+        youtubeMinusId: ytMinusId,
+        hasSynced: Boolean((matched && matched.hasSynced) || mergedLines.length > 0),
+        syncedLyrics: (matched && matched.syncedLyrics) || track.syncedLyrics || '',
+        plainLyrics: (matched && matched.plainLyrics) || track.plainLyrics || '',
+        lines: mergedLines,
+      };
+
+      if (mergedTrack.id && (rtId || rtMinusId || ytId || ytMinusId)) {
+        resolvedFullByTrackId[mergedTrack.id] = {
+          status: 'ready',
+          rutubeId: rtId,
+          rutubeDurationSec: Number(fData.rutubeDurationSec || durSec),
+          rutubeMinusId: rtMinusId,
+          rutubeMinusDurationSec: Number(fData.rutubeMinusDurationSec || 0),
+          youtubeId: ytId,
+          youtubeMinusId: ytMinusId,
+          youtubeDurationSec: Number(fData.youtubeDurationSec || durSec),
+        };
+      }
+
+      var curSnap = API.getSnap();
+      var needsReset = Boolean(curSnap && curSnap.game && (curSnap.game.phase === 'singing' || curSnap.game.phase === 'voting'));
+      var prepP = needsReset
+        ? (stopSingingLoop(true), API.act('back_to_lobby', {}))
+        : Promise.resolve();
+
+      return prepP
+        .then(function () {
+          return API.act('select_track', buildSelectTrackPayload(mergedTrack, 0));
+        })
+        .then(function () {
+          if (queueId) {
+            API.act('queue_remove', { queueId: queueId }).catch(function () {});
           }
+          if (!deckOnly) {
+            stageMinimized = false;
+            API.sfx.reveal();
+            return API.act('start_singing', {});
+          }
+          API.sfx.pop();
+          API.toast('Трек загружен на пульт: ' + mergedTrack.title);
+          return null;
+        });
+    }).catch(function () {
+      API.toast('Не удалось запустить трек — попробуйте ещё раз');
+    }).finally(function () {
+      singLaunchBusyKey = '';
+      syncSingButtonsBusyDom();
+    });
+  }
+
+  function syncSingButtonsBusyDom() {
+    var waveSingBtn = document.getElementById('gmWaveSingBtn');
+    if (waveSingBtn) {
+      var cur = waveTracks[waveIdx];
+      var busy = Boolean(singLaunchBusyKey && cur && singLaunchBusyKey === trackKeyOf(cur));
+      waveSingBtn.disabled = Boolean(singLaunchBusyKey);
+      waveSingBtn.innerHTML = ICONS.mic + '<span>' + (busy ? 'Запускаем…' : (isMeHost() ? 'Спеть сейчас' : 'В очередь')) + '</span>';
+    }
+    document.querySelectorAll('[data-gm-sing-key]').forEach(function (btn) {
+      var k = btn.getAttribute('data-gm-sing-key') || '';
+      var isBusy = Boolean(singLaunchBusyKey && k === singLaunchBusyKey);
+      btn.disabled = Boolean(singLaunchBusyKey);
+      btn.textContent = isBusy ? 'Запуск…' : (isMeHost() ? 'Спеть' : 'В очередь');
+    });
+  }
+
+  function isMeHost() {
+    var s = API.getSnap();
+    return Boolean(s && s.hostId === API.me().playerId);
+  }
+
+  // ── 12. Discovery, Artist & Infinite Wave Fetchers (0ms Memory Cache) ──
+  function fetchDiscoverVibe(vibeId, page, seed, cb) {
+    var p = Math.max(1, Number(page) || 1);
+    var sd = Number(seed) || 0;
+    var cacheKey = 'disc::' + vibeId + '::' + p + '::' + sd;
+    if (discoverCache[cacheKey]) {
+      cb(null, discoverCache[cacheKey]);
+      return;
+    }
+    var url = '/api/games/karaoke/discover?vibe=' + encodeURIComponent(vibeId) +
+      '&page=' + p + '&pageSize=24' + (sd ? ('&seed=' + sd) : '');
+    fetch(url)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !Array.isArray(d.items)) {
+          cb(new Error('empty'), null);
           return;
         }
-        stopTrackAudio();
-        API.sfx.pop();
-        var selPromise = API.act('select_track', buildSelectTrackPayload(chosen, 0)).catch(function () {});
-        resolveFullTrackForHost(chosen, selPromise);
+        discoverCache[cacheKey] = d;
+        cb(null, d);
+      })
+      .catch(function (err) {
+        cb(err, null);
+      });
+  }
+
+  function fetchArtistTracksPage(artistId, artistName, page, cb) {
+    var p = Math.max(1, Number(page) || 1);
+    var cacheKey = 'art::' + (artistId || '') + '::' + (artistName || '').toLowerCase() + '::' + p;
+    if (discoverCache[cacheKey]) {
+      cb(null, discoverCache[cacheKey]);
+      return;
+    }
+    var url = '/api/games/karaoke/artist-tracks?page=' + p +
+      (artistId ? ('&artistId=' + encodeURIComponent(artistId)) : '') +
+      (artistName ? ('&name=' + encodeURIComponent(artistName)) : '');
+    fetch(url)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !Array.isArray(d.items)) {
+          cb(new Error('empty'), null);
+          return;
+        }
+        discoverCache[cacheKey] = d;
+        cb(null, d);
+      })
+      .catch(function (err) {
+        cb(err, null);
+      });
+  }
+
+  function setWaveTargetAccentForCurrent() {
+    var cur = waveTracks[waveIdx] || null;
+    if (cur && cur.artworkUrl) {
+      extractCoverAmbientColor(cur.artworkUrl, (cur.artist || '') + '::' + (cur.title || ''), function (pal) {
+        waveAnim.tr = pal.r;
+        waveAnim.tg = pal.g;
+        waveAnim.tb = pal.b;
+      });
+      return;
+    }
+    for (var i = 0; i < WAVE_MOOD_ITEMS.length; i++) {
+      if (WAVE_MOOD_ITEMS[i].id === waveVibe && WAVE_MOOD_ITEMS[i].accent) {
+        waveAnim.tr = WAVE_MOOD_ITEMS[i].accent[0];
+        waveAnim.tg = WAVE_MOOD_ITEMS[i].accent[1];
+        waveAnim.tb = WAVE_MOOD_ITEMS[i].accent[2];
+        return;
+      }
+    }
+    waveAnim.tr = 72; waveAnim.tg = 122; waveAnim.tb = 214;
+  }
+
+  function loadWavePage(reset) {
+    if (reset) {
+      waveTracks = [];
+      wavePage = 0;
+      waveIdx = 0;
+      waveHasMore = true;
+    }
+    if (waveLoading || !waveHasMore) return;
+    waveLoading = true;
+    var nextPage = wavePage + 1;
+    var mySeq = ++waveReqSeq;
+    updateWaveHeroDom(false);
+
+    var onLoaded = function (err, data) {
+      if (mySeq !== waveReqSeq) return;
+      waveLoading = false;
+      if (err || !data || !Array.isArray(data.items)) {
+        waveHasMore = false;
+        updateWaveHeroDom(false);
+        return;
+      }
+      wavePage = nextPage;
+      waveHasMore = Boolean(data.hasMore && data.items.length > 0);
+      var existing = {};
+      for (var i = 0; i < waveTracks.length; i++) {
+        existing[normalizePairKey(waveTracks[i].artist, waveTracks[i].title)] = true;
+      }
+      for (var j = 0; j < data.items.length; j++) {
+        var it = data.items[j];
+        var pk = normalizePairKey(it.artist, it.title);
+        if (!existing[pk]) {
+          existing[pk] = true;
+          waveTracks.push(it);
+        }
+      }
+      if (waveVibe !== 'artist_style' && waveTracks[waveIdx]) {
+        var cur = waveTracks[waveIdx];
+        if (cur.artist) {
+          waveArtistRef = {
+            name: cur.artist.split(',')[0].trim(),
+            artistId: cur.artistId || '',
+            artworkUrl: cur.artworkUrl || waveArtistRef.artworkUrl,
+          };
+        }
+      }
+      setWaveTargetAccentForCurrent();
+      updateWaveHeroDom(false);
+      updateMoodWheelArtistDom();
+    };
+
+    if (waveVibe === 'artist_style') {
+      fetchArtistTracksPage(waveArtistRef.artistId, waveArtistRef.name, nextPage, onLoaded);
+    } else {
+      fetchDiscoverVibe(waveVibe, nextPage, waveSeed, onLoaded);
+    }
+  }
+
+  function stepWaveTrack(delta, autoPlayNext) {
+    if (!waveTracks.length) {
+      loadWavePage(true);
+      return;
+    }
+    var wasPlaying = Boolean(autoPlayNext || (previewAudioEl && !previewAudioEl.paused && previewingTrackId));
+    var nextIdx = waveIdx + delta;
+    if (nextIdx < 0) nextIdx = 0;
+    if (nextIdx >= waveTracks.length) {
+      if (waveHasMore) {
+        loadWavePage(false);
+      }
+      nextIdx = Math.max(0, waveTracks.length - 1);
+    }
+    waveIdx = nextIdx;
+    waveAnim.burst = 0.65;
+    if (waveVibe !== 'artist_style' && waveTracks[waveIdx] && waveTracks[waveIdx].artist) {
+      var cur = waveTracks[waveIdx];
+      waveArtistRef = {
+        name: cur.artist.split(',')[0].trim(),
+        artistId: cur.artistId || '',
+        artworkUrl: cur.artworkUrl || waveArtistRef.artworkUrl,
+      };
+      updateMoodWheelArtistDom();
+    }
+    setWaveTargetAccentForCurrent();
+    updateWaveHeroDom(true);
+    if (waveHasMore && !waveLoading && waveIdx >= waveTracks.length - 4) {
+      loadWavePage(false);
+    }
+    if (wasPlaying && waveTracks[waveIdx]) {
+      playCatalogPreview(waveTracks[waveIdx]);
+    }
+  }
+
+  function shakeMyWave() {
+    API.sfx.pop();
+    stopCatalogPreview();
+    waveSeed = Math.floor(Math.random() * 900000) + 10000;
+    waveVibe = 'wave';
+    waveAnim.burst = 1.0;
+    loadWavePage(true);
+    syncMoodWheelActiveDom();
+    API.toast('Моя волна обновлена');
+  }
+
+  function selectWaveVibe(vibeId) {
+    if (vibeId === 'shake') {
+      shakeMyWave();
+      return;
+    }
+    API.sfx.click();
+    stopCatalogPreview();
+    waveVibe = vibeId;
+    waveAnim.burst = 0.85;
+    syncMoodWheelActiveDom();
+    loadWavePage(true);
+  }
+
+  function openArtistDrilldown(artistName, artistId, artworkUrl) {
+    var name = String(artistName || '').trim();
+    if (!name) return;
+    if (lastPhase === 'singing' && !stageMinimized) {
+      setStageMinimized(true);
+    }
+    activeArtist = {
+      name: name,
+      artistId: String(artistId || ''),
+      artworkUrl: String(artworkUrl || ''),
+      prevNav: activeNav,
+      items: [],
+      page: 0,
+      hasMore: true,
+      loading: false,
+    };
+    renderActiveNavPane();
+    loadMoreArtistTracks();
+  }
+
+  function loadMoreArtistTracks() {
+    if (!activeArtist || activeArtist.loading || !activeArtist.hasMore) return;
+    activeArtist.loading = true;
+    var snapArtist = activeArtist;
+    var nextPage = snapArtist.page + 1;
+    renderActiveNavPane();
+    fetchArtistTracksPage(snapArtist.artistId, snapArtist.name, nextPage, function (err, d) {
+      if (activeArtist !== snapArtist) return;
+      snapArtist.loading = false;
+      if (!err && d && Array.isArray(d.items)) {
+        snapArtist.page = nextPage;
+        snapArtist.hasMore = Boolean(d.hasMore && d.items.length > 0);
+        if (!snapArtist.artworkUrl && d.items[0] && d.items[0].artworkUrl) {
+          snapArtist.artworkUrl = d.items[0].artworkUrl;
+        }
+        snapArtist.items = snapArtist.items.concat(d.items);
+      } else {
+        snapArtist.hasMore = false;
+      }
+      renderActiveNavPane();
+    });
+  }
+
+  // ── 13. Shared HTML Builders (Track Rows, Voice FX, Server Selector, Sidebar, Mini-Player) ──
+  function buildTrackRowHtml(tr, opts) {
+    var o = opts || {};
+    var key = trackKeyOf(tr);
+    var pair = normalizePairKey(tr.artist, tr.title);
+    var isPlay = Boolean(previewingTrackId && previewingTrackId === key && previewAudioEl && !previewAudioEl.paused);
+    var liked = isTrackLiked(tr);
+    var inQ = isTrackInQueue(tr, o.queue || []);
+    var busy = Boolean(singLaunchBusyKey && singLaunchBusyKey === key);
+    var cached = tr.id ? resolvedFullByTrackId[tr.id] : null;
+    var hasFull = Boolean(tr.rutubeId || tr.youtubeId || (cached && (cached.rutubeId || cached.youtubeId)));
+    var hasMinus = Boolean(tr.rutubeMinusId || (cached && cached.rutubeMinusId));
+
+    return '<div class="gm-track-row' + (isPlay ? ' is-playing' : '') + '" data-gm-trow="' + API.esc(key) + '">' +
+      (o.rank ? '<span class="gm-rank' + (o.rank <= 3 ? ' top3' : '') + '">' + o.rank + '</span>' : '') +
+      '<button type="button" class="gm-art-btn' + (isPlay ? ' playing' : '') + '" data-gm-prev-key="' + API.esc(key) + '" title="Слушать 30с превью">' +
+        (tr.artworkUrl
+          ? '<img src="' + API.esc(tr.artworkUrl) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+          : '<span style="color:#5c5c68">' + ICONS.music + '</span>') +
+        '<span class="gm-art-ov">' + (isPlay ? ICONS.pause : ICONS.play) + '</span>' +
+      '</button>' +
+      '<div class="gm-row-info">' +
+        '<div class="gm-row-title-line">' +
+          '<span class="gm-row-title" title="' + API.esc(tr.title) + '">' + API.esc(tr.title) + '</span>' +
+          (tr.explicit ? '<span class="gm-e-badge" title="Explicit">E</span>' : '') +
+        '</div>' +
+        '<button type="button" class="gm-row-artist" data-gm-open-artist="' + API.esc(tr.artist) + '" data-gm-artist-id="' + API.esc(tr.artistId || '') + '" data-gm-artist-art="' + API.esc(tr.artworkUrl || '') + '">' +
+          API.esc(tr.artist || 'Неизвестный исполнитель') +
+          (o.addedByName ? (' · добавил(а) ' + API.esc(o.addedByName)) : '') +
+        '</button>' +
+      '</div>' +
+      '<div class="gm-row-tags">' +
+        (hasMinus ? '<span class="gm-tag hd">МИНУС</span>' : (hasFull ? '<span class="gm-tag hd">FULL</span>' : '')) +
+        (tr.lyricsCount > 0 ? '<span class="gm-tag lrc">LRC ' + tr.lyricsCount + '</span>' : '') +
+      '</div>' +
+      '<span class="gm-row-dur">' + fmtSec(tr.durationSec || 180) + '</span>' +
+      '<div class="gm-row-acts">' +
+        '<button type="button" class="gm-ico-btn' + (liked ? ' liked' : '') + '" data-gm-like-btn="' + API.esc(key) + '" data-gm-like-pair="' + API.esc(pair) + '" title="В избранное">' +
+          (liked ? ICONS.heartFill : ICONS.heart) +
+        '</button>' +
+        (o.queueId
+          ? (o.canRemove
+              ? '<button type="button" class="gm-ico-btn" data-gm-q-rem="' + API.esc(o.queueId) + '" title="Удалить из очереди">' + ICONS.trash + '</button>'
+              : '')
+          : '<button type="button" class="gm-ico-btn' + (inQ ? ' active' : '') + '" data-gm-q-add="' + API.esc(key) + '" data-gm-q-pair="' + API.esc(pair) + '" title="' + (inQ ? 'Уже в очереди' : 'Добавить в очередь комнаты') + '">' +
+              (inQ ? ICONS.check : ICONS.plus) +
+            '</button>') +
+        '<button type="button" class="gm-sing-sm" data-gm-sing-key="' + API.esc(key) + '"' + (o.queueId ? (' data-gm-sing-qid="' + API.esc(o.queueId) + '"') : '') + (singLaunchBusyKey ? ' disabled' : '') + '>' +
+          (busy ? 'Запуск…' : (isMeHost() ? 'Спеть' : 'В очередь')) +
+        '</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function bindTrackListInteractions(container, trackList) {
+    if (!container || !Array.isArray(trackList)) return;
+    var byKey = {};
+    for (var i = 0; i < trackList.length; i++) {
+      byKey[trackKeyOf(trackList[i])] = trackList[i];
+    }
+    container.querySelectorAll('[data-gm-prev-key]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var tr = byKey[btn.getAttribute('data-gm-prev-key') || ''];
+        if (tr) playCatalogPreview(tr);
+      });
+    });
+    container.querySelectorAll('[data-gm-open-artist]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openArtistDrilldown(
+          btn.getAttribute('data-gm-open-artist') || '',
+          btn.getAttribute('data-gm-artist-id') || '',
+          btn.getAttribute('data-gm-artist-art') || ''
+        );
+      });
+    });
+    container.querySelectorAll('[data-gm-like-btn]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var tr = byKey[btn.getAttribute('data-gm-like-btn') || ''];
+        if (tr) toggleTrackLike(tr);
+      });
+    });
+    container.querySelectorAll('[data-gm-q-add]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var tr = byKey[btn.getAttribute('data-gm-q-add') || ''];
+        if (tr) addTrackToRoomQueue(tr);
+      });
+    });
+    container.querySelectorAll('[data-gm-q-rem]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var qid = btn.getAttribute('data-gm-q-rem') || '';
+        if (qid) API.act('queue_remove', { queueId: qid });
+      });
+    });
+    container.querySelectorAll('[data-gm-sing-key]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var tr = byKey[btn.getAttribute('data-gm-sing-key') || ''];
+        var qid = btn.getAttribute('data-gm-sing-qid') || '';
+        if (tr) loadAndSingTrack(tr, qid, false);
       });
     });
   }
 
-  function updateUploadStatusDom() {
-    var stEl = document.getElementById('karUploadStatus');
-    if (stEl) stEl.textContent = uploadStatus || 'Перетащите .mp3 / .wav (до 15 МБ) — полный трек с живым Mid-Side Vocal Remover';
-    var tInp = document.getElementById('karUpTitle');
-    if (tInp && !tInp.value && uploadedTitle) tInp.value = uploadedTitle;
-    var aInp = document.getElementById('karUpArtist');
-    if (aInp && !aInp.value && uploadedArtist) aInp.value = uploadedArtist;
-    var useBtn = document.getElementById('karUseUploadBtn');
-    if (useBtn) useBtn.disabled = uploadBusy || !uploadedAudioUrl;
+  function buildVoiceFxHtml(includeMonitor) {
+    var activePreset = findVoiceFxPreset(rtc.voiceFx);
+    return '<div style="display:flex;flex-direction:column;gap:9px">' +
+      '<div class="gm-card-h">' +
+        '<span class="gm-card-title">Голосовые FX · <span data-kar-fx-cur="1" style="color:#ffdb4d">' + API.esc(rtc.rouletteActive ? ('AUTO: ' + activePreset.label) : activePreset.label) + '</span></span>' +
+        (includeMonitor
+          ? '<button type="button" class="gm-pill-btn' + (rtc.monitorOn ? ' active' : '') + '" data-kar-monitor-btn="1" style="padding:5px 10px;font-size:11.5px">' + ICONS.headphones + '<span>Слышать себя</span></button>'
+          : '') +
+      '</div>' +
+      '<div class="gm-pill-wrap">' +
+        VOICE_FX_PRESETS.map(function (fx) {
+          var isAct = rtc.voiceFx === fx.id;
+          return '<button type="button" class="gm-pill-btn' + (isAct ? ' active' : '') + (isAct && rtc.rouletteActive ? ' is-roulette' : '') + '" data-kar-fx="' + fx.id + '">' +
+            (ICONS[fx.icon] || ICONS.fxClean) +
+            '<span>' + fx.label + '</span>' +
+          '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="kar-at-bar' + (rtc.voiceFx === 'autotune' ? '' : ' hidden') + '" data-kar-at-bar="1">' +
+        '<span class="kar-at-lbl">Автотюн</span>' +
+        '<select class="kar-at-sel" data-kar-at-key="1" title="Тональность">' +
+          NOTE_NAMES.map(function (n, idx) {
+            return '<option value="' + idx + '"' + (rtc.atKeyRoot === idx ? ' selected' : '') + '>' + n + '</option>';
+          }).join('') +
+        '</select>' +
+        '<select class="kar-at-sel" data-kar-at-scale="1" title="Лад">' +
+          AUTOTUNE_SCALES.map(function (sc) {
+            return '<option value="' + sc.id + '"' + (rtc.atScale === sc.id ? ' selected' : '') + '>' + sc.label + '</option>';
+          }).join('') +
+        '</select>' +
+        '<div class="kar-at-seg">' +
+          AUTOTUNE_STRENGTHS.map(function (st) {
+            var act = Math.abs(st.val - rtc.atStrength) < 0.05;
+            return '<button type="button" class="kar-at-btn' + (act ? ' active' : '') + '" data-kar-at-str="' + st.val + '">' + st.label + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+    '</div>';
   }
 
-  function updateCustomLyricsStatusDom() {
-    var area = document.getElementById('karCustomLrcInput');
-    if (area && document.activeElement !== area) area.value = customLyricsDraft;
-    var ytArea = document.getElementById('karYtLrcInput');
-    if (ytArea && document.activeElement !== ytArea) ytArea.value = customLyricsDraft;
-    var btn = document.getElementById('karFetchLrcBtn');
-    if (btn) {
-      btn.disabled = customLyricsLoading;
-      btn.textContent = customLyricsLoading ? 'Ищем LRCLIB…' : 'Подтянуть субтитры LRCLIB';
-    }
-    var ytBtn = document.getElementById('karYtFetchLrcBtn');
-    if (ytBtn) {
-      ytBtn.disabled = customLyricsLoading;
-      ytBtn.textContent = customLyricsLoading ? 'Ищем…' : 'Субтитры LRCLIB';
-    }
+  function buildVoiceServerControlsHtml() {
+    var info = computeActiveRouteInfo();
+    var rttStr = info.rttMs !== null ? (info.rttMs + ' мс') : '—';
+    var pingCompMs = (rtc.autoSyncComp && info.rttMs) ? Math.min(180, Math.round(info.rttMs / 2)) : 0;
+    var autoSyncTxt = rtc.autoSyncComp
+      ? (pingCompMs > 0 ? ('Поправка ритма: +' + pingCompMs + ' мс') : 'Поправка ритма: ВКЛ')
+      : 'Поправка ритма: ВЫКЛ';
+
+    return '<div style="display:flex;flex-direction:column;gap:11px">' +
+      '<div class="gm-card-h">' +
+        '<span style="font-family:var(--mono);font-size:11.5px;color:#ffdb4d" data-kar-srv-readout="1">Маршрут: ' + API.esc(info.route || '—') + ' · Пинг: ' + API.esc(rttStr) + '</span>' +
+        '<button type="button" class="gm-pill-btn" data-kar-srv-reconnect="1" style="padding:5px 10px;font-size:11.5px">' + ICONS.refresh + '<span>Переподключить</span></button>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:6px">' +
+        '<span style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#6c6c78">Сервер голоса</span>' +
+        '<div class="gm-pill-wrap">' +
+          VOICE_SERVER_OPTIONS.map(function (opt) {
+            return '<button type="button" class="gm-pill-btn' + (rtc.serverProfile === opt.id ? ' active' : '') + '" data-kar-srv-opt="' + opt.id + '">' + opt.label + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:6px">' +
+        '<span style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#6c6c78">Буфер NetEQ (против робовойса)</span>' +
+        '<div class="gm-pill-wrap">' +
+          JITTER_PROFILE_OPTIONS.map(function (opt) {
+            return '<button type="button" class="gm-pill-btn' + (rtc.jitterProfile === opt.id ? ' active' : '') + '" data-kar-jit-opt="' + opt.id + '">' + opt.label + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+      '<div class="gm-card-h">' +
+        '<button type="button" class="gm-pill-btn' + (rtc.autoSyncComp ? ' active' : '') + '" data-kar-autosync-btn="1">' + autoSyncTxt + '</button>' +
+        '<span style="font-family:var(--mono);font-size:10.5px;color:#6c6c78">Binary WSS + NetEQ + Soft PLC</span>' +
+      '</div>' +
+    '</div>';
   }
 
   function bindCommonVoiceButtons(root) {
+    if (!root) return;
     root.querySelectorAll('[data-kar-mic-toggle]').forEach(function (btn) {
       if (btn.getAttribute('data-vbound')) return;
       btn.setAttribute('data-vbound', '1');
@@ -4023,7 +6215,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         updateMicRoutingGains();
         syncOutgoingTrackMode();
         API.sfx.click();
-        API.toast(rtc.reverbOn ? 'Концертное эхо (Hall Reverb) включено' : 'Концертное эхо выключено');
+        API.toast(rtc.reverbOn ? 'Концертное эхо включено' : 'Концертное эхо выключено');
         refreshVoiceUiBadges();
       });
     });
@@ -4034,7 +6226,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         rtc.monitorOn = !rtc.monitorOn;
         updateMicRoutingGains();
         API.sfx.click();
-        API.toast(rtc.monitorOn ? 'Мониторинг голоса включён (лучше в наушниках)' : 'Мониторинг выключен');
+        API.toast(rtc.monitorOn ? 'Самопрослушивание включено (лучше в наушниках)' : 'Самопрослушивание выключено');
         refreshVoiceUiBadges();
       });
     });
@@ -4046,7 +6238,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         updateMicRoutingGains();
         syncOutgoingTrackMode();
         API.sfx.click();
-        API.toast(rtc.autoGateOn ? 'Авто-гейт: микрофон открыт на ваших строках и припевах' : 'Открытый микрофон: эфир активен постоянно');
+        API.toast(rtc.autoGateOn ? 'Авто-гейт включён' : 'Открытый микрофон');
         refreshVoiceUiBadges();
       });
     });
@@ -4059,182 +6251,474 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         API.toast('Звук друзей включён');
       });
     });
+    root.querySelectorAll('[data-kar-fx]').forEach(function (btn) {
+      if (btn.getAttribute('data-vbound')) return;
+      btn.setAttribute('data-vbound', '1');
+      btn.addEventListener('click', function () {
+        API.sfx.click();
+        setVoiceFx(btn.getAttribute('data-kar-fx') || 'clean', {});
+      });
+    });
+    root.querySelectorAll('[data-kar-at-key]').forEach(function (sel) {
+      if (sel.getAttribute('data-vbound')) return;
+      sel.setAttribute('data-vbound', '1');
+      sel.addEventListener('change', function () {
+        setAutotuneParams({ keyRoot: parseInt(sel.value, 10) || 0 });
+      });
+    });
+    root.querySelectorAll('[data-kar-at-scale]').forEach(function (sel) {
+      if (sel.getAttribute('data-vbound')) return;
+      sel.setAttribute('data-vbound', '1');
+      sel.addEventListener('change', function () {
+        setAutotuneParams({ scale: sel.value || 'minor' });
+      });
+    });
+    root.querySelectorAll('[data-kar-at-str]').forEach(function (btn) {
+      if (btn.getAttribute('data-vbound')) return;
+      btn.setAttribute('data-vbound', '1');
+      btn.addEventListener('click', function () {
+        API.sfx.click();
+        setAutotuneParams({ retuneStrength: Number(btn.getAttribute('data-kar-at-str') || 0.85) });
+      });
+    });
+    root.querySelectorAll('[data-kar-srv-opt]').forEach(function (btn) {
+      if (btn.getAttribute('data-vbound')) return;
+      btn.setAttribute('data-vbound', '1');
+      btn.addEventListener('click', function () {
+        API.sfx.click();
+        reconnectVoiceWithProfile(btn.getAttribute('data-kar-srv-opt') || 'auto');
+      });
+    });
+    root.querySelectorAll('[data-kar-srv-reconnect]').forEach(function (btn) {
+      if (btn.getAttribute('data-vbound')) return;
+      btn.setAttribute('data-vbound', '1');
+      btn.addEventListener('click', function () {
+        API.sfx.click();
+        reconnectVoiceWithProfile(rtc.serverProfile);
+      });
+    });
+    root.querySelectorAll('[data-kar-jit-opt]').forEach(function (btn) {
+      if (btn.getAttribute('data-vbound')) return;
+      btn.setAttribute('data-vbound', '1');
+      btn.addEventListener('click', function () {
+        API.sfx.click();
+        setJitterProfile(btn.getAttribute('data-kar-jit-opt') || 'auto');
+      });
+    });
+    root.querySelectorAll('[data-kar-autosync-btn]').forEach(function (btn) {
+      if (btn.getAttribute('data-vbound')) return;
+      btn.setAttribute('data-vbound', '1');
+      btn.addEventListener('click', function () {
+        API.sfx.click();
+        toggleAutoSyncComp();
+      });
+    });
   }
 
-  function renderLobby(root, snap, ng, isHost) {
-    var lineCount = (ng.track && ng.track.lines && ng.track.lines.length) || 0;
+  // ── 14. GIGA MUSIC APP SHELL & ALL 6 NAVIGATION VIEWS ──
+  function buildSidebarHtml(snap, ng) {
+    var me = API.me();
+    var playersCount = (snap && snap.players && snap.players.length) || 1;
+    var qLen = (ng && ng.queue && ng.queue.length) || 0;
+    var info = computeActiveRouteInfo();
+    var dotCls = info.rttMs === null ? '' : (info.rttMs <= 70 ? ' good' : (info.rttMs <= 140 ? ' warn' : ' bad'));
+    var initial = String(me.name || 'G').trim().slice(0, 1).toUpperCase() || 'G';
 
-    root.innerHTML =
-      '<div class="kar-wrap">' +
-        '<div class="kar-lobby-grid">' +
-          /* LEFT COLUMN: Sticky VIP Vinyl Deck Console */
-          '<aside class="kar-deck-panel" id="karDeckPanel">' +
-            buildDeckHtml(snap, ng, isHost) +
-          '</aside>' +
+    var navItems = [
+      { id: 'search', label: 'Поиск', icon: ICONS.search },
+      { id: 'wave', label: 'Моя волна', icon: ICONS.waveNav },
+      { id: 'trends', label: 'Тренды и Чарты', icon: ICONS.trends },
+      { id: 'vibes', label: 'Подборки', icon: ICONS.vibes },
+      { id: 'queue', label: 'Коллекция', icon: ICONS.collection, badge: qLen > 0 ? String(qLen) : '' },
+      { id: 'studio', label: 'Режимы и Голос', icon: ICONS.studio },
+    ];
 
-          /* RIGHT COLUMN: Editorial KTV Touchbook Catalog */
-          '<section class="kar-book-panel">' +
-            '<div class="kar-book-head">' +
-              '<div class="kar-tabs">' +
-                '<button type="button" class="kar-tab' + (lobbyTab === 'search' ? ' active' : '') + '" data-kar-tab="search">Поиск треков</button>' +
-                '<button type="button" class="kar-tab' + (lobbyTab === 'upload' ? ' active' : '') + '" data-kar-tab="upload">Свой MP3/WAV</button>' +
-                '<button type="button" class="kar-tab' + (lobbyTab === 'youtube' ? ' active' : '') + '" data-kar-tab="youtube">YouTube</button>' +
-              '</div>' +
-              '<span class="kar-book-count" id="karBookCount"></span>' +
+    return '<aside class="gm-sidebar" id="gmSidebar">' +
+      '<div>' +
+        '<button type="button" class="gm-brand" id="gmBrandHome">' +
+          '<span class="gm-brand-sun">' + ICONS.sunburst + '</span>' +
+          '<span class="gm-brand-word">' +
+            '<span class="gm-brand-top">Giga</span>' +
+            '<span class="gm-brand-main">Music</span>' +
+          '</span>' +
+        '</button>' +
+        '<nav class="gm-nav">' +
+          navItems.map(function (it) {
+            var isAct = !activeArtist && activeNav === it.id;
+            return '<button type="button" class="gm-nav-item' + (isAct ? ' active' : '') + '" data-gm-nav="' + it.id + '">' +
+              '<span class="gm-nav-ico">' + it.icon + '</span>' +
+              '<span class="gm-nav-lbl">' + it.label + '</span>' +
+              (it.badge ? '<span class="gm-nav-badge" id="gmQueueBadge">' + it.badge + '</span>' : (it.id === 'queue' ? '<span class="gm-nav-badge hidden" id="gmQueueBadge">0</span>' : '')) +
+            '</button>';
+          }).join('') +
+        '</nav>' +
+      '</div>' +
+      '<div class="gm-user-box">' +
+        '<div class="gm-user-row">' +
+          '<span class="gm-user-av" id="gmSideUserAv" style="background:' + API.esc(me.color || '#ffdb4d') + '">' + API.esc(initial) + '</span>' +
+          '<div class="gm-user-info">' +
+            '<span class="gm-user-name" id="gmSideUserName">' + API.esc(me.name || 'Вокалист') + '</span>' +
+            '<div class="gm-user-sub">' +
+              '<span class="gm-plus-pill">Giga Plus</span>' +
+              '<span class="gm-room-cnt" id="gmSideRoomCnt">' + playersCount + ' в комнате</span>' +
             '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="gm-user-voice">' +
+          '<button type="button" class="gm-side-mic' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1" title="Микрофон">' +
+            '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
+          '</button>' +
+          '<button type="button" class="gm-side-srv" id="gmSideSrvBtn" title="Настройки сервера голоса и FX">' +
+            '<span class="kar-srv-dot' + dotCls + '" data-kar-srv-dot="1"></span>' +
+            '<span data-kar-voice-status="1">' + API.esc(computeVoiceStatusText()) + '</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+    '</aside>';
+  }
 
-            /* TAB 1: Search & Scannable Track List */
-            '<div id="karPaneSearch" class="' + (lobbyTab === 'search' ? '' : 'hidden') + '">' +
-              '<form class="kar-search-bar" id="karSearchForm">' +
-                '<span class="kar-search-icon">' + ICONS.search + '</span>' +
-                '<input class="kar-search-input" id="karSearchInput" placeholder="Поиск исполнителя или названия песни…" value="' + API.esc(searchQuery) + '" maxlength="90" autocomplete="off">' +
-                '<button type="submit" class="kar-search-submit">Найти</button>' +
-              '</form>' +
-              '<div class="kar-chips">' +
-                ARTIST_FILTERS.map(function (artist) {
-                  var active = searchQuery.toLowerCase() === artist.toLowerCase();
-                  return '<button type="button" class="kar-chip' + (active ? ' active' : '') + '" data-kar-chip="' + API.esc(artist) + '">' + API.esc(artist) + '</button>';
-                }).join('') +
-              '</div>' +
-              '<div id="karSearchResultsBox"></div>' +
-            '</div>' +
+  function buildMiniPlayerHtml(snap, ng, isHost) {
+    var isSingMin = Boolean(ng && ng.phase === 'singing' && stageMinimized && ng.track);
+    var isLobbyDeck = Boolean(ng && ng.phase === 'lobby' && ng.track);
+    if (!isSingMin && !isLobbyDeck) return '';
+    var tr = ng.track;
+    var pct = isSingMin ? Math.max(0, Math.min(100, (stageState.currentT / Math.max(1, stageState.durationSec)) * 100)) : 0;
 
-            /* TAB 2: Upload MP3/WAV */
-            '<div id="karPaneUpload" class="kar-pane-pad ' + (lobbyTab === 'upload' ? '' : 'hidden') + '">' +
-              '<div class="kar-dropzone" id="karDropzone">' +
-                '<input type="file" id="karFileInput" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm">' +
-                '<span style="color:var(--kar-brass,#f0c674)">' + ICONS.upload + '</span>' +
-                '<div style="font-weight:600;font-size:13.5px;color:var(--kar-ink,#faf6ef)">Загрузите .mp3 или .wav файл</div>' +
-                '<div id="karUploadStatus" style="font-size:12px;color:var(--kar-muted,#a89eb0)">' + API.esc(uploadStatus || 'Перетащите файл сюда или нажмите — работает живой Mid-Side Vocal Remover') + '</div>' +
-              '</div>' +
-              '<div class="p-grid-2">' +
-                '<input class="kar-field" id="karUpArtist" placeholder="Исполнитель" value="' + API.esc(uploadedArtist) + '" maxlength="70">' +
-                '<input class="kar-field" id="karUpTitle" placeholder="Название песни" value="' + API.esc(uploadedTitle) + '" maxlength="80">' +
-              '</div>' +
-              '<div class="p-between">' +
-                '<span class="kar-con-lbl">Субтитры (.lrc или обычный текст)</span>' +
-                '<button type="button" class="kar-con-chip" id="karFetchLrcBtn">Подтянуть субтитры LRCLIB</button>' +
-              '</div>' +
-              '<textarea class="kar-lrc-area" id="karCustomLrcInput" placeholder="[00:12.00] Первая строка песни…&#10;[00:16.50] Вторая строка песни…">' + API.esc(customLyricsDraft) + '</textarea>' +
-              '<div class="p-between">' +
-                '<span class="kar-mono-stat">Оригинал / Бэки / Минус переключаются в реальном времени</span>' +
-                '<button type="button" class="kar-btn-brass" id="karUseUploadBtn"' + (isHost && uploadedAudioUrl && !uploadBusy ? '' : ' disabled') + '>Поставить на пульт</button>' +
-              '</div>' +
-            '</div>' +
+    return '<div class="gm-mini-bar" id="gmMiniBarInner">' +
+      '<div class="gm-mini-prog"><div class="gm-mini-prog-fill" id="gmMiniBarFill" style="width:' + pct.toFixed(1) + '%"></div></div>' +
+      '<div class="gm-mini-l" id="gmMiniExpandHit">' +
+        '<div class="gm-mini-art">' +
+          (tr.artworkUrl ? '<img src="' + API.esc(tr.artworkUrl) + '" alt="" loading="lazy" decoding="async">' : '<div style="width:100%;height:100%;display:grid;place-items:center;color:#ffdb4d">' + ICONS.music + '</div>') +
+        '</div>' +
+        '<div style="min-width:0;display:flex;flex-direction:column;gap:2px">' +
+          '<div style="font-size:13.5px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + API.esc(tr.title) + '</div>' +
+          '<div style="font-size:12px;color:#8a8a96;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + API.esc(tr.artist) + ' · ' + API.esc(findDistModeLabel(ng.distributionMode)) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="gm-mini-r">' +
+        (isSingMin
+          ? '<button type="button" class="gm-st-btn" id="gmMiniPauseBtn" title="Пауза / Продолжить">' + (ng.isPaused ? ICONS.play : ICONS.pause) + '</button>' +
+            '<button type="button" class="gm-btn-yellow" id="gmMiniExpandBtn" style="height:36px;padding:0 16px;font-size:12px">' + ICONS.chevUp + '<span>На сцену</span></button>'
+          : (isHost
+              ? '<button type="button" class="gm-btn-yellow" id="gmMiniStartBtn" style="height:36px;padding:0 16px;font-size:12px">' + ICONS.mic + '<span>Спеть сейчас</span></button>'
+              : '<span style="font-family:var(--mono);font-size:11px;color:#ffdb4d">Ожидаем старт хоста</span>')) +
+      '</div>' +
+    '</div>';
+  }
 
-            /* TAB 3: Custom YouTube + LRCLIB */
-            '<div id="karPaneYoutube" class="kar-pane-pad ' + (lobbyTab === 'youtube' ? '' : 'hidden') + '">' +
-              '<div class="p-grid-2">' +
-                '<input class="kar-field" id="karYtUrlInput" placeholder="Ссылка YouTube (youtu.be/... или watch?v=...)" value="' + API.esc(ytUrlDraft) + '" maxlength="200">' +
-                '<div style="display:flex;gap:8px">' +
-                  '<input class="kar-field" id="karYtQueryInput" placeholder="Песня для субтитров LRCLIB" value="' + API.esc((ytArtistDraft && ytTitleDraft) ? (ytArtistDraft + ' — ' + ytTitleDraft) : ytTitleDraft) + '" maxlength="100">' +
-                  '<button type="button" class="kar-con-chip" id="karYtFetchLrcBtn">Субтитры LRCLIB</button>' +
-                '</div>' +
-              '</div>' +
-              '<textarea class="kar-lrc-area" id="karYtLrcInput" placeholder="Синхронные .lrc субтитры из LRCLIB или обычный текст…">' + API.esc(customLyricsDraft) + '</textarea>' +
-              '<div class="p-between">' +
-                '<div class="kar-nudge-group">' +
-                  '<span class="kar-nudge-lbl">Синхрон</span>' +
-                  '<button type="button" class="kar-nudge-btn" id="karYtOffMinus">-0.5</button>' +
-                  '<span class="kar-nudge-val" id="karYtOffVal">' + fmtOffset(ytOffsetDraft) + '</span>' +
-                  '<button type="button" class="kar-nudge-btn" id="karYtOffPlus">+0.5</button>' +
-                '</div>' +
-                '<button type="button" class="kar-btn-brass" id="karUseYtBtn"' + (isHost ? '' : ' disabled') + '>' + ICONS.link + '<span>Привязать YouTube</span></button>' +
-              '</div>' +
-            '</div>' +
+  function renderMiniPlayer(snap, ng, isHost) {
+    var box = document.getElementById('gmMiniPlayer');
+    var mainEl = document.getElementById('gmMainCol');
+    if (!box) return;
+    var html = buildMiniPlayerHtml(snap, ng, isHost);
+    box.innerHTML = html;
+    if (mainEl) mainEl.classList.toggle('has-mini', Boolean(html));
+    var expHit = box.querySelector('#gmMiniExpandHit');
+    var expBtn = box.querySelector('#gmMiniExpandBtn');
+    if (expBtn) expBtn.addEventListener('click', function () { API.sfx.click(); setStageMinimized(false); });
+    if (expHit && ng && ng.phase === 'singing' && stageMinimized) {
+      expHit.addEventListener('click', function () { API.sfx.click(); setStageMinimized(false); });
+    }
+    var pBtn = box.querySelector('#gmMiniPauseBtn');
+    if (pBtn) pBtn.addEventListener('click', function () { API.sfx.click(); toggleGlobalPause(); });
+    var stBtn = box.querySelector('#gmMiniStartBtn');
+    if (stBtn) stBtn.addEventListener('click', function () {
+      stopCatalogPreview();
+      stageMinimized = false;
+      API.sfx.reveal();
+      API.act('start_singing', {});
+    });
+  }
 
-            /* Compact Expandable Hairline Roles Drawer */
-            '<details class="kar-roles-drawer" id="karRolesDrawer">' +
-              '<summary class="kar-roles-sum">' +
-                '<span class="kar-roles-sum-l">' +
-                  ICONS.sliders +
-                  '<span>Распределение строк</span>' +
-                  '<span class="kar-mono-stat" id="karRolesCount">' + (lineCount ? ('· ' + lineCount + ' строк') : '') + '</span>' +
+  function syncMoodWheelActiveDom() {
+    document.querySelectorAll('[data-gm-mood]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-gm-mood') === waveVibe);
+    });
+  }
+
+  function updateMoodWheelArtistDom() {
+    var nameEl = document.getElementById('gmMoodArtistName');
+    if (nameEl) nameEl.textContent = waveArtistRef.name || 'Каста';
+    var imgEl = document.getElementById('gmMoodArtistImg');
+    if (imgEl && waveArtistRef.artworkUrl) {
+      imgEl.src = waveArtistRef.artworkUrl;
+    }
+  }
+
+  function buildWaveCaptionText(cur, ng) {
+    var modeLbl = findDistModeLabel(ng ? ng.distributionMode : 'roles');
+    var qCount = (ng && ng.queue && ng.queue.length) || 0;
+    if (waveLoading && !cur) return 'Настраиваем вашу волну…';
+    if (!cur) return 'Выберите настроение слева · Режим: ' + modeLbl;
+    return '«' + cur.title + '» — ' + cur.artist + ' · Режим: ' + modeLbl + ' · В очереди: ' + qCount;
+  }
+
+  function updateWaveHeroDom(animateSwap) {
+    if (activeNav !== 'wave' || activeArtist) return;
+    var cur = waveTracks[waveIdx] || null;
+    var snap = API.getSnap();
+    var ng = snap && snap.game ? normGame(snap.game) : normGame({});
+
+    var covWrap = document.getElementById('gmWaveCoverWrap');
+    if (covWrap) {
+      if (animateSwap) {
+        covWrap.classList.add('swapping');
+        setTimeout(function () { covWrap.classList.remove('swapping'); }, 150);
+      }
+      covWrap.innerHTML = (cur && cur.artworkUrl)
+        ? '<img src="' + API.esc(cur.artworkUrl) + '" alt="" decoding="async">'
+        : '<div class="gm-wave-cover-ph">' + ICONS.music + '</div>';
+    }
+    var pillTxt = document.getElementById('gmWavePillTxt');
+    if (pillTxt) {
+      if (cur) {
+        pillTxt.innerHTML =
+          '<span class="gm-wp-artist" id="gmWavePillArtist">' + API.esc(cur.artist) + '</span>' +
+          '<span class="gm-wp-sep">—</span>' +
+          '<span class="gm-wp-title">' + API.esc(cur.title) + '</span>' +
+          (cur.explicit ? '<span class="gm-e-badge">E</span>' : '');
+        var aEl = pillTxt.querySelector('#gmWavePillArtist');
+        if (aEl) {
+          aEl.addEventListener('click', function (e) {
+            e.stopPropagation();
+            openArtistDrilldown(cur.artist, cur.artistId || '', cur.artworkUrl || '');
+          });
+        }
+      } else {
+        pillTxt.innerHTML = '<span class="gm-wp-title">' + (waveLoading ? 'Подбираем треки…' : 'Моя волна готова') + '</span>';
+      }
+    }
+    var capEl = document.getElementById('gmWaveCaption');
+    if (capEl) capEl.textContent = buildWaveCaptionText(cur, ng);
+
+    var modeEl = document.getElementById('gmWaveModeLabel');
+    if (modeEl) modeEl.textContent = findDistModeLabel(ng.distributionMode);
+
+    var prevBtn = document.getElementById('gmWavePrevBtn');
+    if (prevBtn) prevBtn.disabled = waveIdx <= 0;
+
+    var qBtn = document.getElementById('gmWaveQueueBtn');
+    if (qBtn && cur) {
+      var inQ = isTrackInQueue(cur, ng.queue);
+      qBtn.classList.toggle('active', inQ);
+      qBtn.innerHTML = inQ ? ICONS.check : ICONS.plus;
+    }
+
+    syncLikeButtonsDom();
+    syncPreviewButtonsDom();
+    syncSingButtonsBusyDom();
+  }
+
+  function renderWavePane(vp, snap, ng, isHost) {
+    var cur = waveTracks[waveIdx] || null;
+    vp.innerHTML =
+      '<div class="gm-wave-layout">' +
+        /* LEFT COLUMN: Vertical Scrollable Yandex Music Mood Wheel */
+        '<div class="gm-mood-wheel" id="gmMoodWheel">' +
+          WAVE_MOOD_ITEMS.map(function (m) {
+            var isAct = !m.isShake && waveVibe === m.id;
+            if (m.isArtist) {
+              return '<button type="button" class="gm-mood-item' + (isAct ? ' active' : '') + '" data-gm-mood="artist_style">' +
+                '<span class="gm-mood-artist-av">' +
+                  (waveArtistRef.artworkUrl
+                    ? '<img id="gmMoodArtistImg" src="' + API.esc(waveArtistRef.artworkUrl) + '" alt="" loading="lazy" decoding="async">'
+                    : '<span style="color:#8a8a96">' + ICONS.music + '</span>') +
                 '</span>' +
-                '<span style="display:inline-flex;align-items:center;gap:10px">' +
-                  (isHost
-                    ? '<button type="button" class="kar-con-chip" id="karShuffleRolesBtn" style="padding:4px 9px;font-size:11px">' + ICONS.shuffle + '<span>Перетасовать</span></button>'
-                    : '') +
-                  ICONS.chevron +
+                '<span class="gm-mood-txt">' +
+                  '<span class="gm-mood-sub">В стиле артиста</span>' +
+                  '<span class="gm-mood-title" id="gmMoodArtistName">' + API.esc(waveArtistRef.name || 'Каста') + '</span>' +
                 '</span>' +
-              '</summary>' +
-              '<div class="kar-roles-body" id="karLobbyLinesPreview">' +
-                buildAssignedLinesPreviewHtml(snap, ng) +
+              '</button>';
+            }
+            return '<button type="button" class="gm-mood-item' + (m.isShake ? ' is-shake' : '') + (isAct ? ' active' : '') + '" data-gm-mood="' + m.id + '">' +
+              '<span class="gm-mood-glyph">' + (MOOD_GLYPHS[m.id] || MOOD_GLYPHS.karaoke_ru) + '</span>' +
+              '<span class="gm-mood-txt"><span class="gm-mood-title">' + API.esc(m.label) + '</span></span>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+
+        /* RIGHT COLUMN: 1:1 Yandex Music «Моя волна» Hero Center Stage */
+        '<div class="gm-wave-hero">' +
+          '<div class="gm-wave-topr">' +
+            '<button type="button" class="gm-mode-pill" id="gmWaveModeCycle" title="' + (isHost ? 'Сменить режим караоке' : 'Текущий режим караоке') + '">' +
+              '<span class="gm-mode-pill-dot"></span>' +
+              '<span id="gmWaveModeLabel">' + API.esc(findDistModeLabel(ng.distributionMode)) + '</span>' +
+            '</button>' +
+            '<div class="gm-badge-2026" aria-hidden="true"><span>20</span><span>26</span></div>' +
+          '</div>' +
+
+          '<canvas class="gm-wave-canvas" id="gmWaveCanvas" width="320" height="320"></canvas>' +
+
+          '<div class="gm-wave-fg">' +
+            '<h1 class="gm-wave-h1">Моя волна</h1>' +
+            '<div class="gm-wave-cover-wrap" id="gmWaveCoverWrap" title="Слушать превью">' +
+              ((cur && cur.artworkUrl)
+                ? '<img src="' + API.esc(cur.artworkUrl) + '" alt="" decoding="async">'
+                : '<div class="gm-wave-cover-ph">' + ICONS.music + '</div>') +
+            '</div>' +
+
+            /* Signature Glass Track Pill Row (Exact Screenshot 2!) */
+            '<div class="gm-wave-pill-row">' +
+              '<button type="button" class="gm-circ-btn' + (previewMuted ? '' : ' active') + '" id="gmWaveMuteBtn" title="Звук превью">' +
+                (previewMuted ? ICONS.volumeOff : ICONS.volume) +
+              '</button>' +
+              '<button type="button" class="gm-circ-btn" id="gmWaveSkipBadBtn" title="Пропустить трек">' +
+                ICONS.skipBad +
+              '</button>' +
+              '<div class="gm-wave-pill" id="gmWavePill" title="Нажмите, чтобы добавить в очередь">' +
+                '<div class="gm-wave-pill-prog" id="gmWavePillProg"></div>' +
+                '<div class="gm-wave-pill-txt" id="gmWavePillTxt"></div>' +
               '</div>' +
-            '</details>' +
-          '</section>' +
+              '<button type="button" class="gm-circ-btn" id="gmWaveLikeBtn" title="Нравится">' +
+                ICONS.heart +
+              '</button>' +
+              '<button type="button" class="gm-circ-btn" id="gmWaveQueueBtn" title="Добавить в очередь комнаты">' +
+                ICONS.plus +
+              '</button>' +
+            '</div>' +
+
+            /* Signature Big Yellow Play/Pause & Prev/Next Transport */
+            '<div class="gm-wave-transport">' +
+              '<button type="button" class="gm-skip-btn" id="gmWavePrevBtn" title="Предыдущий трек">' + ICONS.prev + '</button>' +
+              '<button type="button" class="gm-play-big" id="gmWavePlayBtn" title="Слушать 30с превью">' + ICONS.playBig + '</button>' +
+              '<button type="button" class="gm-skip-btn" id="gmWaveNextBtn" title="Следующий трек">' + ICONS.next + '</button>' +
+            '</div>' +
+
+            /* 1-Click Launch Karaoke Stage CTA */
+            '<div class="gm-wave-actions">' +
+              '<button type="button" class="gm-btn-sing" id="gmWaveSingBtn">' +
+                ICONS.mic + '<span>' + (isHost ? 'Спеть сейчас' : 'В очередь') + '</span>' +
+              '</button>' +
+            '</div>' +
+
+            '<div class="gm-wave-caption" id="gmWaveCaption">' + API.esc(buildWaveCaptionText(cur, ng)) + '</div>' +
+          '</div>' +
         '</div>' +
       '</div>';
 
-    bindLobbyEvents(root, snap, ng, isHost);
-    updateSearchResultsDom();
-    if (!searchAutoLoaded && !searchResults.length) {
-      searchAutoLoaded = true;
-      runTrackSearch('Король и Шут');
+    vp.querySelectorAll('[data-gm-mood]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        selectWaveVibe(btn.getAttribute('data-gm-mood') || 'wave');
+      });
+    });
+    var modeBtn = vp.querySelector('#gmWaveModeCycle');
+    if (modeBtn) {
+      modeBtn.addEventListener('click', function () {
+        if (!isMeHost()) {
+          switchNav('studio');
+          return;
+        }
+        var curSnap = API.getSnap();
+        var curNg = curSnap && curSnap.game ? normGame(curSnap.game) : ng;
+        var idx = 0;
+        for (var i = 0; i < DIST_MODES.length; i++) {
+          if (DIST_MODES[i].id === curNg.distributionMode) { idx = i; break; }
+        }
+        var nextMode = DIST_MODES[(idx + 1) % DIST_MODES.length];
+        API.sfx.click();
+        API.act('set_config', { distributionMode: nextMode.id });
+        API.toast('Режим караоке: ' + nextMode.label);
+      });
+    }
+    var covEl = vp.querySelector('#gmWaveCoverWrap');
+    if (covEl) covEl.addEventListener('click', function () { if (waveTracks[waveIdx]) playCatalogPreview(waveTracks[waveIdx]); });
+    var muteBtn = vp.querySelector('#gmWaveMuteBtn');
+    if (muteBtn) muteBtn.addEventListener('click', function () {
+      previewMuted = !previewMuted;
+      if (previewAudioEl) previewAudioEl.muted = previewMuted;
+      muteBtn.classList.toggle('active', !previewMuted);
+      muteBtn.innerHTML = previewMuted ? ICONS.volumeOff : ICONS.volume;
+    });
+    var skipBad = vp.querySelector('#gmWaveSkipBadBtn');
+    if (skipBad) skipBad.addEventListener('click', function () { API.sfx.click(); stepWaveTrack(1, false); });
+    var prevBtn = vp.querySelector('#gmWavePrevBtn');
+    if (prevBtn) prevBtn.addEventListener('click', function () { API.sfx.click(); stepWaveTrack(-1, false); });
+    var nextBtn = vp.querySelector('#gmWaveNextBtn');
+    if (nextBtn) nextBtn.addEventListener('click', function () { API.sfx.click(); stepWaveTrack(1, false); });
+    var playBtn = vp.querySelector('#gmWavePlayBtn');
+    if (playBtn) playBtn.addEventListener('click', function () {
+      if (waveTracks[waveIdx]) playCatalogPreview(waveTracks[waveIdx]);
+      else loadWavePage(true);
+    });
+    var likeBtn = vp.querySelector('#gmWaveLikeBtn');
+    if (likeBtn) likeBtn.addEventListener('click', function () {
+      if (waveTracks[waveIdx]) toggleTrackLike(waveTracks[waveIdx]);
+    });
+    var qBtn = vp.querySelector('#gmWaveQueueBtn');
+    if (qBtn) qBtn.addEventListener('click', function () {
+      if (waveTracks[waveIdx]) addTrackToRoomQueue(waveTracks[waveIdx]);
+    });
+    var pill = vp.querySelector('#gmWavePill');
+    if (pill) pill.addEventListener('click', function () {
+      if (waveTracks[waveIdx]) addTrackToRoomQueue(waveTracks[waveIdx]);
+    });
+    var singBtn = vp.querySelector('#gmWaveSingBtn');
+    if (singBtn) singBtn.addEventListener('click', function () {
+      if (waveTracks[waveIdx]) loadAndSingTrack(waveTracks[waveIdx], '', false);
+    });
+
+    updateWaveHeroDom(false);
+    ensureWaveAnimRunning();
+    if (!waveTracks.length && !waveLoading) {
+      loadWavePage(true);
     }
   }
 
-  function patchLobbyInPlace(root, snap, ng, isHost) {
-    var deckEl = root.querySelector('#karDeckPanel');
-    if (deckEl) {
-      deckEl.innerHTML = buildDeckHtml(snap, ng, isHost);
-      bindDeckEvents(deckEl, snap, ng, isHost);
-    }
-    var linesEl = root.querySelector('#karLobbyLinesPreview');
-    if (linesEl) linesEl.innerHTML = buildAssignedLinesPreviewHtml(snap, ng);
-    var cntEl = root.querySelector('#karRolesCount');
-    var lineCount = (ng.track && ng.track.lines && ng.track.lines.length) || 0;
-    if (cntEl) cntEl.textContent = lineCount ? ('· ' + lineCount + ' строк') : '';
-    updateSearchResultsDom();
+  function extractRutubeIdClient(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    var s = raw.trim();
+    if (/^[0-9a-f]{32}$/i.test(s)) return s.toLowerCase();
+    var m = s.match(/rutube\.ru\/(?:video|play\/embed)\/([0-9a-f]{32})/i);
+    return m ? m[1].toLowerCase() : '';
   }
 
-  function bindLobbyEvents(root, snap, ng, isHost) {
-    bindDeckEvents(root.querySelector('#karDeckPanel'), snap, ng, isHost);
+  function buildUploadFormHtml(isHost) {
+    return '<div class="gm-studio-card">' +
+      '<div class="gm-dropzone" id="karDropzone">' +
+        '<input type="file" id="karFileInput" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm">' +
+        '<span style="color:#ffdb4d">' + ICONS.upload + '</span>' +
+        '<div style="font-weight:700;font-size:14px;color:#ffffff">Загрузите .mp3 или .wav (до 15 МБ)</div>' +
+        '<div id="karUploadStatus" style="font-size:12px;color:#8a8a96">' + API.esc(uploadStatus || 'Перетащите файл сюда или нажмите — работает живой Mid-Side Vocal Remover') + '</div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+        '<input class="gm-field" id="karUpArtist" placeholder="Исполнитель" value="' + API.esc(uploadedArtist) + '" maxlength="70">' +
+        '<input class="gm-field" id="karUpTitle" placeholder="Название песни" value="' + API.esc(uploadedTitle) + '" maxlength="80">' +
+      '</div>' +
+      '<div class="gm-card-h">' +
+        '<span style="font-size:12px;color:#8a8a96">Субтитры (.lrc или обычный текст)</span>' +
+        '<button type="button" class="gm-pill-btn" id="karFetchLrcBtn">Подтянуть субтитры LRCLIB</button>' +
+      '</div>' +
+      '<textarea class="gm-lrc-area" id="karCustomLrcInput" placeholder="[00:12.00] Первая строка песни…">' + API.esc(customLyricsDraft) + '</textarea>' +
+      '<div class="gm-card-h">' +
+        '<span style="font-family:var(--mono);font-size:11px;color:#8a8a96">Оригинал / Бэки / Минус в реальном времени</span>' +
+        '<button type="button" class="gm-btn-yellow" id="karUseUploadBtn"' + (isHost && uploadedAudioUrl && !uploadBusy ? '' : ' disabled') + '>' + ICONS.mic + '<span>Поставить и спеть</span></button>' +
+      '</div>' +
+    '</div>';
+  }
 
-    // Editorial underline tabs
-    root.querySelectorAll('[data-kar-tab]').forEach(function (tabBtn) {
-      tabBtn.addEventListener('click', function () {
-        API.sfx.click();
-        lobbyTab = tabBtn.getAttribute('data-kar-tab') || 'search';
-        root.querySelectorAll('[data-kar-tab]').forEach(function (b) {
-          b.classList.toggle('active', b.getAttribute('data-kar-tab') === lobbyTab);
-        });
-        var pS = root.querySelector('#karPaneSearch');
-        var pU = root.querySelector('#karPaneUpload');
-        var pY = root.querySelector('#karPaneYoutube');
-        if (pS) pS.classList.toggle('hidden', lobbyTab !== 'search');
-        if (pU) pU.classList.toggle('hidden', lobbyTab !== 'upload');
-        if (pY) pY.classList.toggle('hidden', lobbyTab !== 'youtube');
-      });
-    });
+  function buildLinkFormHtml(isHost) {
+    return '<div class="gm-studio-card">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+        '<input class="gm-field" id="karYtUrlInput" placeholder="Ссылка YouTube или Rutube" value="' + API.esc(ytUrlDraft) + '" maxlength="200">' +
+        '<div style="display:flex;gap:8px">' +
+          '<input class="gm-field" id="karYtQueryInput" placeholder="Песня для субтитров LRCLIB" value="' + API.esc((ytArtistDraft && ytTitleDraft) ? (ytArtistDraft + ' — ' + ytTitleDraft) : ytTitleDraft) + '" maxlength="100">' +
+          '<button type="button" class="gm-pill-btn" id="karYtFetchLrcBtn">LRCLIB</button>' +
+        '</div>' +
+      '</div>' +
+      '<textarea class="gm-lrc-area" id="karYtLrcInput" placeholder="Синхронные .lrc субтитры из LRCLIB или обычный текст…">' + API.esc(customLyricsDraft) + '</textarea>' +
+      '<div class="gm-card-h">' +
+        '<div class="gm-nudge-group">' +
+          '<span style="font-family:var(--mono);font-size:10px;color:#8a8a96;padding:0 5px">СДВИГ</span>' +
+          '<button type="button" class="gm-nudge-btn" id="karYtOffMinus">-0.5</button>' +
+          '<span class="gm-nudge-val" id="karYtOffVal">' + fmtOffset(ytOffsetDraft) + '</span>' +
+          '<button type="button" class="gm-nudge-btn" id="karYtOffPlus">+0.5</button>' +
+        '</div>' +
+        '<button type="button" class="gm-btn-yellow" id="karUseYtBtn"' + (isHost ? '' : ' disabled') + '>' + ICONS.link + '<span>Запустить трек</span></button>' +
+      '</div>' +
+    '</div>';
+  }
 
-    // Search form & monochrome artist quick-filters
-    var sForm = root.querySelector('#karSearchForm');
-    var sInp = root.querySelector('#karSearchInput');
-    if (sInp) {
-      sInp.addEventListener('input', function () { searchQuery = sInp.value; });
-    }
-    if (sForm && sInp) {
-      sForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        API.sfx.click();
-        root.querySelectorAll('[data-kar-chip]').forEach(function (c) {
-          c.classList.toggle('active', (c.getAttribute('data-kar-chip') || '').toLowerCase() === sInp.value.trim().toLowerCase());
-        });
-        runTrackSearch(sInp.value);
-      });
-    }
-    root.querySelectorAll('[data-kar-chip]').forEach(function (chip) {
-      chip.addEventListener('click', function () {
-        var q = chip.getAttribute('data-kar-chip') || '';
-        API.sfx.click();
-        if (sInp) sInp.value = q;
-        root.querySelectorAll('[data-kar-chip]').forEach(function (c) { c.classList.toggle('active', c === chip); });
-        runTrackSearch(q);
-      });
-    });
-
-    // File Upload Drag & Drop
+  function bindUploadAndLinkForms(root, isHost) {
     var dz = root.querySelector('#karDropzone');
     var fInp = root.querySelector('#karFileInput');
     if (dz) {
@@ -4253,131 +6737,844 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         if (f) handleAudioFileUpload(f);
       });
     }
-
-    var upArtist = root.querySelector('#karUpArtist');
-    var upTitle = root.querySelector('#karUpTitle');
-    var lrcArea = root.querySelector('#karCustomLrcInput');
-    if (upArtist) upArtist.addEventListener('input', function () { uploadedArtist = upArtist.value; });
-    if (upTitle) upTitle.addEventListener('input', function () { uploadedTitle = upTitle.value; });
-    if (lrcArea) lrcArea.addEventListener('input', function () { customLyricsDraft = lrcArea.value; });
-
-    var fetchLrcBtn = root.querySelector('#karFetchLrcBtn');
-    if (fetchLrcBtn) {
-      fetchLrcBtn.addEventListener('click', function () {
-        API.sfx.click();
-        var q = ((upArtist && upArtist.value) ? (upArtist.value + ' ') : '') + ((upTitle && upTitle.value) || '');
-        fetchLyricsMatchForCustom(q);
+    var upA = root.querySelector('#karUpArtist');
+    var upT = root.querySelector('#karUpTitle');
+    var lrcA = root.querySelector('#karCustomLrcInput');
+    if (upA) upA.addEventListener('input', function () { uploadedArtist = upA.value; });
+    if (upT) upT.addEventListener('input', function () { uploadedTitle = upT.value; });
+    if (lrcA) lrcA.addEventListener('input', function () { customLyricsDraft = lrcA.value; });
+    var fetchBtn = root.querySelector('#karFetchLrcBtn');
+    if (fetchBtn) fetchBtn.addEventListener('click', function () {
+      API.sfx.click();
+      fetchLyricsMatchForCustom(((upA && upA.value) ? (upA.value + ' ') : '') + ((upT && upT.value) || ''));
+    });
+    var useUp = root.querySelector('#karUseUploadBtn');
+    if (useUp) useUp.addEventListener('click', function () {
+      if (!isHost || !uploadedAudioUrl) return;
+      var lines = parseLrcOrPlainText(customLyricsDraft, uploadedDuration);
+      var tr = {
+        id: 'upload-' + (uploadedMediaId || Date.now()),
+        title: (uploadedTitle || 'Загруженный трек').trim(),
+        artist: (uploadedArtist || 'Свой файл').trim(),
+        artworkUrl: '',
+        audioUrl: uploadedAudioUrl,
+        previewUrl: '',
+        audioSource: 'uploaded',
+        durationSec: uploadedDuration,
+        hasSynced: lines.length > 0,
+        lines: lines,
+      };
+      stopCatalogPreview();
+      stageMinimized = false;
+      API.sfx.reveal();
+      API.act('select_track', buildSelectTrackPayload(tr, 0)).then(function () {
+        API.act('start_singing', {});
       });
-    }
+    });
 
-    var useUpBtn = root.querySelector('#karUseUploadBtn');
-    if (useUpBtn) {
-      useUpBtn.addEventListener('click', function () {
-        if (!isHost || !uploadedAudioUrl) return;
-        var curSnap = API.getSnap();
-        var curTrack = curSnap && curSnap.game && curSnap.game.track;
-        var lines = parseLrcOrPlainText(customLyricsDraft, uploadedDuration);
-        API.sfx.pop();
-        if (curTrack && !lines.length && !uploadedTitle) {
-          API.act('set_audio_source', { audioSource: 'uploaded', audioUrl: uploadedAudioUrl, lyricsOffsetSec: 0 });
-          return;
-        }
-        var tr = {
-          id: 'upload-' + (uploadedMediaId || Date.now()),
-          title: (uploadedTitle || (curTrack ? curTrack.title : 'Загруженный трек')).trim(),
-          artist: (uploadedArtist || (curTrack ? curTrack.artist : 'Свой файл')).trim(),
-          artworkUrl: curTrack ? (curTrack.artworkUrl || '') : '',
-          audioUrl: uploadedAudioUrl,
-          previewUrl: '',
-          audioSource: 'uploaded',
-          durationSec: uploadedDuration,
-          hasSynced: lines.length > 0,
-          lines: lines.length ? lines : (curTrack ? (curTrack.lines || []) : []),
-        };
-        API.act('select_track', buildSelectTrackPayload(tr, 0));
-      });
-    }
-
-    // YouTube tab controls
-    var ytUrlInp = root.querySelector('#karYtUrlInput');
-    var ytQInp = root.querySelector('#karYtQueryInput');
-    var ytLrcInp = root.querySelector('#karYtLrcInput');
-    if (ytUrlInp) ytUrlInp.addEventListener('input', function () { ytUrlDraft = ytUrlInp.value; });
-    if (ytQInp) ytQInp.addEventListener('input', function () { ytTitleDraft = ytQInp.value; });
-    if (ytLrcInp) ytLrcInp.addEventListener('input', function () { customLyricsDraft = ytLrcInp.value; });
-
-    var ytFetchBtn = root.querySelector('#karYtFetchLrcBtn');
-    if (ytFetchBtn) {
-      ytFetchBtn.addEventListener('click', function () {
-        API.sfx.click();
-        fetchLyricsMatchForCustom(ytQInp ? ytQInp.value : ytTitleDraft);
-      });
-    }
-    var offValEl = root.querySelector('#karYtOffVal');
+    var ytUrl = root.querySelector('#karYtUrlInput');
+    var ytQ = root.querySelector('#karYtQueryInput');
+    var ytLrc = root.querySelector('#karYtLrcInput');
+    if (ytUrl) ytUrl.addEventListener('input', function () { ytUrlDraft = ytUrl.value; });
+    if (ytQ) ytQ.addEventListener('input', function () { ytTitleDraft = ytQ.value; });
+    if (ytLrc) ytLrc.addEventListener('input', function () { customLyricsDraft = ytLrc.value; });
+    var ytF = root.querySelector('#karYtFetchLrcBtn');
+    if (ytF) ytF.addEventListener('click', function () {
+      API.sfx.click();
+      fetchLyricsMatchForCustom(ytQ ? ytQ.value : ytTitleDraft);
+    });
+    var offV = root.querySelector('#karYtOffVal');
     var offM = root.querySelector('#karYtOffMinus');
     var offP = root.querySelector('#karYtOffPlus');
     if (offM) offM.addEventListener('click', function () {
       ytOffsetDraft = Number((ytOffsetDraft - 0.5).toFixed(1));
-      if (offValEl) offValEl.textContent = fmtOffset(ytOffsetDraft);
+      if (offV) offV.textContent = fmtOffset(ytOffsetDraft);
     });
     if (offP) offP.addEventListener('click', function () {
       ytOffsetDraft = Number((ytOffsetDraft + 0.5).toFixed(1));
-      if (offValEl) offValEl.textContent = fmtOffset(ytOffsetDraft);
+      if (offV) offV.textContent = fmtOffset(ytOffsetDraft);
     });
-
-    var useYtBtn = root.querySelector('#karUseYtBtn');
-    if (useYtBtn) {
-      useYtBtn.addEventListener('click', function () {
-        if (!isHost) return;
-        var yid = extractYoutubeId(ytUrlInp ? ytUrlInp.value : ytUrlDraft);
-        if (!yid) {
-          API.sfx.buzz();
-          API.toast('Вставьте корректную ссылку на YouTube (youtube.com/watch?v=... или youtu.be/...).');
-          return;
-        }
-        var curSnap = API.getSnap();
-        var curTrack = curSnap && curSnap.game && curSnap.game.track;
-        var rawQ = (ytQInp ? ytQInp.value : ytTitleDraft).trim();
-        var lines = parseLrcOrPlainText(ytLrcInp ? ytLrcInp.value : customLyricsDraft, 210);
-        API.sfx.pop();
-        if (curTrack && !lines.length && !rawQ) {
-          API.act('set_audio_source', { audioSource: 'youtube', youtubeId: yid, lyricsOffsetSec: ytOffsetDraft });
-          return;
-        }
-        var finalLines = lines.length ? lines : (curTrack ? (curTrack.lines || []) : []);
-        var dur = finalLines.length ? Math.max(60, Math.ceil(finalLines[finalLines.length - 1].endSec + 6)) : 210;
-        var tr = {
-          id: 'yt-' + yid,
-          title: rawQ || (curTrack ? curTrack.title : 'YouTube Karaoke'),
-          artist: curTrack && !rawQ ? curTrack.artist : 'YouTube + LRCLIB',
-          artworkUrl: 'https://i.ytimg.com/vi/' + yid + '/hqdefault.jpg',
-          audioUrl: '',
-          previewUrl: '',
-          youtubeId: yid,
-          audioSource: 'youtube',
-          durationSec: dur,
-          hasSynced: finalLines.length > 0,
-          lines: finalLines,
-        };
-        API.act('select_track', buildSelectTrackPayload(tr, ytOffsetDraft));
+    var useYt = root.querySelector('#karUseYtBtn');
+    if (useYt) useYt.addEventListener('click', function () {
+      if (!isHost) return;
+      var rawLink = ytUrl ? ytUrl.value : ytUrlDraft;
+      var yid = extractYoutubeId(rawLink);
+      var rid = extractRutubeIdClient(rawLink);
+      if (!yid && !rid) {
+        API.sfx.buzz();
+        API.toast('Вставьте корректную ссылку YouTube или Rutube');
+        return;
+      }
+      var rawQ = (ytQ ? ytQ.value : ytTitleDraft).trim();
+      var lines = parseLrcOrPlainText(ytLrc ? ytLrc.value : customLyricsDraft, 210);
+      var dur = lines.length ? Math.max(60, Math.ceil(lines[lines.length - 1].endSec + 6)) : 210;
+      var tr = {
+        id: (rid ? 'rt-' + rid : 'yt-' + yid),
+        title: rawQ || (rid ? 'Rutube Караоке' : 'YouTube Караоке'),
+        artist: rid ? 'Rutube + LRCLIB' : 'YouTube + LRCLIB',
+        artworkUrl: yid ? ('https://i.ytimg.com/vi/' + yid + '/hqdefault.jpg') : '',
+        audioUrl: '',
+        previewUrl: '',
+        rutubeId: rid || '',
+        youtubeId: yid || '',
+        audioSource: rid ? 'rutube' : 'youtube',
+        durationSec: dur,
+        hasSynced: lines.length > 0,
+        lines: lines,
+      };
+      stopCatalogPreview();
+      stageMinimized = false;
+      API.sfx.reveal();
+      API.act('select_track', buildSelectTrackPayload(tr, ytOffsetDraft)).then(function () {
+        API.act('start_singing', {});
       });
+    });
+  }
+
+  function updateSearchResultsDom() {
+    var box = document.getElementById('gmSearchResultsBox');
+    if (!box) return;
+    var snap = API.getSnap();
+    var ng = snap && snap.game ? normGame(snap.game) : normGame({});
+    if (searchLoading) {
+      box.innerHTML = '<div class="gm-empty">Ищем треки в Яндекс Музыке, Deezer и LRCLIB…</div>';
+      return;
     }
+    if (!searchResults.length) {
+      box.innerHTML = '<div class="gm-empty">' + API.esc(searchError || 'Начните вводить название песни или артиста.') + '</div>';
+      return;
+    }
+    box.innerHTML = '<div class="gm-track-list">' +
+      searchResults.map(function (tr) { return buildTrackRowHtml(tr, { queue: ng.queue }); }).join('') +
+    '</div>';
+    bindTrackListInteractions(box, searchResults);
+  }
 
-    // Shuffle button inside summary without toggling drawer
-    var shufBtn = root.querySelector('#karShuffleRolesBtn');
-    if (shufBtn) {
-      shufBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!isHost) return;
-        if (API.sfx.diceRattle) API.sfx.diceRattle();
-        else API.sfx.pop();
-        API.act('reroll_assignments', {});
-      });
+  function updateUploadStatusDom() {
+    var stEl = document.getElementById('karUploadStatus');
+    if (stEl) stEl.textContent = uploadStatus || 'Перетащите файл сюда или нажмите — работает живой Mid-Side Vocal Remover';
+    var tInp = document.getElementById('karUpTitle');
+    if (tInp && !tInp.value && uploadedTitle) tInp.value = uploadedTitle;
+    var aInp = document.getElementById('karUpArtist');
+    if (aInp && !aInp.value && uploadedArtist) aInp.value = uploadedArtist;
+    var useBtn = document.getElementById('karUseUploadBtn');
+    if (useBtn) useBtn.disabled = uploadBusy || !uploadedAudioUrl || !isMeHost();
+  }
+
+  function updateCustomLyricsStatusDom() {
+    var area = document.getElementById('karCustomLrcInput');
+    if (area && document.activeElement !== area) area.value = customLyricsDraft;
+    var ytArea = document.getElementById('karYtLrcInput');
+    if (ytArea && document.activeElement !== ytArea) ytArea.value = customLyricsDraft;
+    var btn = document.getElementById('karFetchLrcBtn');
+    if (btn) {
+      btn.disabled = customLyricsLoading;
+      btn.textContent = customLyricsLoading ? 'Ищем LRCLIB…' : 'Подтянуть субтитры LRCLIB';
+    }
+    var ytBtn = document.getElementById('karYtFetchLrcBtn');
+    if (ytBtn) {
+      ytBtn.disabled = customLyricsLoading;
+      ytBtn.textContent = customLyricsLoading ? 'Ищем…' : 'LRCLIB';
     }
   }
 
-  // ── 11. CINEMA LIVE SINGING STAGE (Rutube + YouTube + WebAudio DSP + Exact Word Sweep) ──
+  function renderSearchPane(vp, snap, ng, isHost) {
+    vp.innerHTML =
+      '<div class="gm-page-head">' +
+        '<div><h1 class="gm-page-title">Поиск</h1><div class="gm-page-sub">Яндекс Музыка, Deezer, iTunes, LRCLIB, YouTube/Rutube и свой MP3</div></div>' +
+        '<div class="gm-subtabs">' +
+          '<button type="button" class="gm-subtab' + (searchSubTab === 'catalog' ? ' active' : '') + '" data-gm-stab="catalog">Каталог</button>' +
+          '<button type="button" class="gm-subtab' + (searchSubTab === 'youtube' ? ' active' : '') + '" data-gm-stab="youtube">Ссылка YouTube / Rutube</button>' +
+          '<button type="button" class="gm-subtab' + (searchSubTab === 'upload' ? ' active' : '') + '" data-gm-stab="upload">Свой MP3 / WAV</button>' +
+        '</div>' +
+      '</div>' +
+      (searchSubTab === 'catalog'
+        ? '<form class="gm-search-box" id="gmSearchForm">' +
+            '<span style="color:#8a8a96">' + ICONS.search + '</span>' +
+            '<input class="gm-search-inp" id="gmSearchInput" placeholder="Трек, исполнитель или строчка из песни…" value="' + API.esc(searchQuery) + '" maxlength="90" autocomplete="off">' +
+            '<button type="submit" class="gm-btn-yellow" style="height:34px;padding:0 16px;font-size:12px">Найти</button>' +
+          '</form>' +
+          '<div class="gm-chips-row">' +
+            ARTIST_FILTERS.map(function (art) {
+              var act = searchQuery.toLowerCase() === art.toLowerCase();
+              return '<button type="button" class="gm-chip' + (act ? ' active' : '') + '" data-gm-chip="' + API.esc(art) + '">' + API.esc(art) + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div id="gmSearchResultsBox"></div>'
+        : (searchSubTab === 'upload' ? buildUploadFormHtml(isHost) : buildLinkFormHtml(isHost)));
+
+    vp.querySelectorAll('[data-gm-stab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        API.sfx.click();
+        searchSubTab = btn.getAttribute('data-gm-stab') || 'catalog';
+        renderActiveNavPane();
+      });
+    });
+
+    if (searchSubTab === 'catalog') {
+      var sInp = vp.querySelector('#gmSearchInput');
+      var sForm = vp.querySelector('#gmSearchForm');
+      if (sInp) {
+        sInp.addEventListener('input', function () {
+          searchQuery = sInp.value;
+          if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+          var qTrim = searchQuery.trim();
+          if (qTrim.length >= 2) {
+            searchDebounceTimer = setTimeout(function () { runTrackSearch(qTrim); }, 220);
+          }
+        });
+      }
+      if (sForm && sInp) {
+        sForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+          runTrackSearch(sInp.value);
+        });
+      }
+      vp.querySelectorAll('[data-gm-chip]').forEach(function (ch) {
+        ch.addEventListener('click', function () {
+          var q = ch.getAttribute('data-gm-chip') || '';
+          API.sfx.click();
+          if (sInp) sInp.value = q;
+          vp.querySelectorAll('[data-gm-chip]').forEach(function (c) { c.classList.toggle('active', c === ch); });
+          runTrackSearch(q);
+        });
+      });
+      updateSearchResultsDom();
+      if (!searchResults.length && !searchLoading) {
+        runTrackSearch(searchQuery || 'Король и Шут');
+      }
+    } else {
+      bindUploadAndLinkForms(vp, isHost);
+    }
+  }
+
+  var trendsState = { chartItems: [], chartPage: 0, chartHasMore: true, chartLoading: false, worldItems: [], worldLoading: false };
+
+  function loadTrendsChartPage() {
+    if (trendsState.chartLoading || !trendsState.chartHasMore) return;
+    trendsState.chartLoading = true;
+    var nextP = trendsState.chartPage + 1;
+    if (activeNav === 'trends') renderActiveNavPane();
+    fetchDiscoverVibe('chart', nextP, 0, function (err, d) {
+      trendsState.chartLoading = false;
+      if (!err && d && Array.isArray(d.items)) {
+        trendsState.chartPage = nextP;
+        trendsState.chartHasMore = Boolean(d.hasMore && d.items.length > 0);
+        trendsState.chartItems = trendsState.chartItems.concat(d.items);
+      } else {
+        trendsState.chartHasMore = false;
+      }
+      if (activeNav === 'trends') renderActiveNavPane();
+    });
+  }
+
+  function loadTrendsWorld() {
+    if (trendsState.worldLoading || trendsState.worldItems.length) return;
+    trendsState.worldLoading = true;
+    fetchDiscoverVibe('world', 1, 0, function (err, d) {
+      trendsState.worldLoading = false;
+      if (!err && d && Array.isArray(d.items)) {
+        trendsState.worldItems = d.items;
+      }
+      if (activeNav === 'trends') renderActiveNavPane();
+    });
+  }
+
+  function renderTrendsPane(vp, snap, ng) {
+    if (!trendsState.chartItems.length && !trendsState.chartLoading) loadTrendsChartPage();
+    if (!trendsState.worldItems.length && !trendsState.worldLoading) loadTrendsWorld();
+
+    var worldHtml = trendsState.worldItems.length
+      ? '<div class="gm-sec-head"><h2 class="gm-sec-h2">Мировые хиты</h2></div>' +
+        '<div class="gm-hscroll" id="gmWorldCarousel">' +
+          trendsState.worldItems.slice(0, 16).map(function (tr) {
+            var k = trackKeyOf(tr);
+            var isPlay = Boolean(previewingTrackId === k && previewAudioEl && !previewAudioEl.paused);
+            return '<div class="gm-sq-card">' +
+              '<div class="gm-sq-art" data-gm-sing-key="' + API.esc(k) + '">' +
+                (tr.artworkUrl ? '<img src="' + API.esc(tr.artworkUrl) + '" alt="" loading="lazy" decoding="async">' : '<div style="width:100%;height:100%;display:grid;place-items:center;color:#ffdb4d">' + ICONS.music + '</div>') +
+                '<button type="button" class="gm-sq-play' + (isPlay ? ' playing' : '') + '" data-gm-prev-key="' + API.esc(k) + '" title="Превью">' + (isPlay ? ICONS.pause : ICONS.play) + '</button>' +
+              '</div>' +
+              '<div style="font-size:13px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + API.esc(tr.title) + '">' + API.esc(tr.title) + '</div>' +
+              '<button type="button" class="gm-row-artist" data-gm-open-artist="' + API.esc(tr.artist) + '" data-gm-artist-id="' + API.esc(tr.artistId || '') + '" data-gm-artist-art="' + API.esc(tr.artworkUrl || '') + '">' + API.esc(tr.artist) + '</button>' +
+            '</div>';
+          }).join('') +
+        '</div>'
+      : '';
+
+    vp.innerHTML =
+      '<div class="gm-page-head">' +
+        '<div><h1 class="gm-page-title">Тренды и Чарты</h1><div class="gm-page-sub">Чарт РФ Топ-100 Яндекс Музыки и мировые караоке-хиты</div></div>' +
+      '</div>' +
+      worldHtml +
+      '<div class="gm-sec-head"><h2 class="gm-sec-h2">Чарт РФ · Топ-100</h2></div>' +
+      (trendsState.chartItems.length
+        ? '<div class="gm-track-list" id="gmChartList">' +
+            trendsState.chartItems.map(function (tr, idx) {
+              return buildTrackRowHtml(tr, { rank: tr.chartPos || (idx + 1), queue: ng.queue });
+            }).join('') +
+          '</div>' +
+          (trendsState.chartHasMore
+            ? '<div class="gm-load-more-wrap"><button type="button" class="gm-btn-ghost" id="gmChartMoreBtn"' + (trendsState.chartLoading ? ' disabled' : '') + '>' + (trendsState.chartLoading ? 'Загружаем…' : 'Загрузить ещё') + '</button></div>'
+            : '')
+        : '<div class="gm-empty">' + (trendsState.chartLoading ? 'Загружаем Чарт РФ…' : 'Чарт временно недоступен') + '</div>');
+
+    if (trendsState.worldItems.length) {
+      bindTrackListInteractions(vp.querySelector('#gmWorldCarousel'), trendsState.worldItems);
+    }
+    if (trendsState.chartItems.length) {
+      bindTrackListInteractions(vp.querySelector('#gmChartList'), trendsState.chartItems);
+    }
+    var moreBtn = vp.querySelector('#gmChartMoreBtn');
+    if (moreBtn) moreBtn.addEventListener('click', loadTrendsChartPage);
+  }
+
+  var vibeListState = {}; // vibeId -> { items, page, hasMore, loading }
+
+  function loadVibeTracksPage(vibeId) {
+    var st = vibeListState[vibeId];
+    if (!st) {
+      st = { items: [], page: 0, hasMore: true, loading: false };
+      vibeListState[vibeId] = st;
+    }
+    if (st.loading || !st.hasMore) return;
+    st.loading = true;
+    var nextP = st.page + 1;
+    if (activeNav === 'vibes' && selectedVibeId === vibeId) renderActiveNavPane();
+    fetchDiscoverVibe(vibeId, nextP, 0, function (err, d) {
+      st.loading = false;
+      if (!err && d && Array.isArray(d.items)) {
+        st.page = nextP;
+        st.hasMore = Boolean(d.hasMore && d.items.length > 0);
+        st.items = st.items.concat(d.items);
+      } else {
+        st.hasMore = false;
+      }
+      if (activeNav === 'vibes' && selectedVibeId === vibeId) renderActiveNavPane();
+    });
+  }
+
+  function renderVibesPane(vp, snap, ng) {
+    if (!selectedVibeId) {
+      vp.innerHTML =
+        '<div class="gm-page-head">' +
+          '<div><h1 class="gm-page-title">Подборки</h1><div class="gm-page-sub">Редакционные плейлисты Giga Music под любой вечер</div></div>' +
+        '</div>' +
+        '<div class="gm-vibe-grid">' +
+          EDITORIAL_VIBES.map(function (v) {
+            return '<button type="button" class="gm-vibe-card" data-gm-open-vibe="' + v.id + '">' +
+              '<span class="gm-vibe-glow" style="background:' + v.accent + '"></span>' +
+              '<span class="gm-mood-glyph">' + (MOOD_GLYPHS[v.id] || MOOD_GLYPHS.karaoke_ru) + '</span>' +
+              '<div>' +
+                '<div class="gm-vibe-card-title">' + API.esc(v.label) + '</div>' +
+                '<div class="gm-vibe-card-sub">' + API.esc(v.subtitle) + '</div>' +
+              '</div>' +
+            '</button>';
+          }).join('') +
+        '</div>';
+      vp.querySelectorAll('[data-gm-open-vibe]').forEach(function (card) {
+        card.addEventListener('click', function () {
+          API.sfx.click();
+          selectedVibeId = card.getAttribute('data-gm-open-vibe') || '';
+          renderActiveNavPane();
+        });
+      });
+      return;
+    }
+
+    var meta = EDITORIAL_VIBES[0];
+    for (var i = 0; i < EDITORIAL_VIBES.length; i++) {
+      if (EDITORIAL_VIBES[i].id === selectedVibeId) { meta = EDITORIAL_VIBES[i]; break; }
+    }
+    var st = vibeListState[selectedVibeId];
+    if (!st || (!st.items.length && !st.loading)) {
+      loadVibeTracksPage(selectedVibeId);
+      st = vibeListState[selectedVibeId];
+    }
+
+    vp.innerHTML =
+      '<div class="gm-page-head">' +
+        '<div style="display:flex;align-items:center;gap:14px">' +
+          '<button type="button" class="gm-btn-ghost" id="gmVibeBack">' + ICONS.back + '<span>Подборки</span></button>' +
+          '<div><h1 class="gm-page-title">' + API.esc(meta.label) + '</h1><div class="gm-page-sub">' + API.esc(meta.subtitle) + '</div></div>' +
+        '</div>' +
+        '<button type="button" class="gm-btn-yellow" id="gmVibeToWave">' + ICONS.waveNav + '<span>Запустить волну</span></button>' +
+      '</div>' +
+      (st && st.items.length
+        ? '<div class="gm-track-list" id="gmVibeList">' +
+            st.items.map(function (tr) { return buildTrackRowHtml(tr, { queue: ng.queue }); }).join('') +
+          '</div>' +
+          (st.hasMore
+            ? '<div class="gm-load-more-wrap"><button type="button" class="gm-btn-ghost" id="gmVibeMoreBtn"' + (st.loading ? ' disabled' : '') + '>' + (st.loading ? 'Загружаем…' : 'Загрузить ещё') + '</button></div>'
+            : '')
+        : '<div class="gm-empty">' + (st && st.loading ? 'Загружаем подборку…' : 'Треки не найдены') + '</div>');
+
+    var backBtn = vp.querySelector('#gmVibeBack');
+    if (backBtn) backBtn.addEventListener('click', function () { selectedVibeId = ''; renderActiveNavPane(); });
+    var toWave = vp.querySelector('#gmVibeToWave');
+    if (toWave) toWave.addEventListener('click', function () {
+      var targetV = selectedVibeId;
+      selectedVibeId = '';
+      activeNav = 'wave';
+      syncSidebarActiveDom();
+      selectWaveVibe(targetV);
+      renderActiveNavPane();
+    });
+    if (st && st.items.length) bindTrackListInteractions(vp.querySelector('#gmVibeList'), st.items);
+    var moreBtn = vp.querySelector('#gmVibeMoreBtn');
+    if (moreBtn) moreBtn.addEventListener('click', function () { loadVibeTracksPage(selectedVibeId); });
+  }
+
+  function renderQueuePane(vp, snap, ng, isHost) {
+    var q = ng.queue || [];
+    var meId = API.me().playerId;
+    vp.innerHTML =
+      '<div class="gm-page-head">' +
+        '<div><h1 class="gm-page-title">Коллекция</h1><div class="gm-page-sub">Синхронизированная очередь комнаты, избранное и ваши файлы</div></div>' +
+        '<div class="gm-subtabs">' +
+          '<button type="button" class="gm-subtab' + (queueSubTab === 'room' ? ' active' : '') + '" data-gm-qtab="room">Очередь вечера (' + q.length + ')</button>' +
+          '<button type="button" class="gm-subtab' + (queueSubTab === 'liked' ? ' active' : '') + '" data-gm-qtab="liked">Избранное (' + likedTracks.length + ')</button>' +
+          '<button type="button" class="gm-subtab' + (queueSubTab === 'upload' ? ' active' : '') + '" data-gm-qtab="upload">Мои загрузки MP3</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="gmQueueBody"></div>';
+
+    vp.querySelectorAll('[data-gm-qtab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        API.sfx.click();
+        queueSubTab = btn.getAttribute('data-gm-qtab') || 'room';
+        renderActiveNavPane();
+      });
+    });
+
+    var body = vp.querySelector('#gmQueueBody');
+    if (!body) return;
+
+    if (queueSubTab === 'room') {
+      body.innerHTML =
+        (isHost && q.length
+          ? '<div style="display:flex;justify-content:flex-end;gap:10px;margin-bottom:12px">' +
+              '<button type="button" class="gm-btn-ghost" id="gmQueueClearBtn">' + ICONS.trash + '<span>Очистить очередь</span></button>' +
+              '<button type="button" class="gm-btn-yellow" id="gmQueuePlayFirstBtn">' + ICONS.mic + '<span>Спеть первый трек</span></button>' +
+            '</div>'
+          : '') +
+        (q.length
+          ? '<div class="gm-track-list" id="gmQueueList">' +
+              q.map(function (item, idx) {
+                return buildTrackRowHtml(item, {
+                  rank: idx + 1,
+                  queue: q,
+                  queueId: item.queueId,
+                  addedByName: item.addedByName,
+                  canRemove: isHost || item.addedById === meId,
+                });
+              }).join('') +
+            '</div>'
+          : '<div class="gm-empty">Очередь пуста. Нажмите «+» на любом треке в «Моей волне», «Чарте» или «Поиске» — вся комната сразу его увидит!</div>');
+      if (q.length) bindTrackListInteractions(body.querySelector('#gmQueueList'), q);
+      var clrBtn = body.querySelector('#gmQueueClearBtn');
+      if (clrBtn) clrBtn.addEventListener('click', function () { API.sfx.click(); API.act('queue_clear', {}); });
+      var pFirst = body.querySelector('#gmQueuePlayFirstBtn');
+      if (pFirst && q[0]) pFirst.addEventListener('click', function () { loadAndSingTrack(q[0], q[0].queueId, false); });
+    } else if (queueSubTab === 'liked') {
+      body.innerHTML = likedTracks.length
+        ? '<div class="gm-track-list" id="gmLikedList">' +
+            likedTracks.map(function (tr) { return buildTrackRowHtml(tr, { queue: q }); }).join('') +
+          '</div>'
+        : '<div class="gm-empty">Пока нет избранных треков — нажмите на сердце на любимых песнях.</div>';
+      if (likedTracks.length) bindTrackListInteractions(body.querySelector('#gmLikedList'), likedTracks);
+    } else {
+      body.innerHTML = buildUploadFormHtml(isHost);
+      bindUploadAndLinkForms(body, isHost);
+    }
+  }
+
+  function renderArtistPane(vp, snap, ng) {
+    var art = activeArtist;
+    if (!art) return;
+    vp.innerHTML =
+      '<div style="margin-bottom:14px">' +
+        '<button type="button" class="gm-btn-ghost" id="gmArtistBackBtn">' + ICONS.back + '<span>Назад</span></button>' +
+      '</div>' +
+      '<div class="gm-artist-hero">' +
+        '<div class="gm-artist-pic">' +
+          (art.artworkUrl ? '<img src="' + API.esc(art.artworkUrl) + '" alt="" decoding="async">' : '<div style="width:100%;height:100%;display:grid;place-items:center;color:#ffdb4d">' + ICONS.music + '</div>') +
+        '</div>' +
+        '<div style="flex:1;min-width:200px">' +
+          '<div style="font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:#8a8a96">Исполнитель</div>' +
+          '<h1 class="gm-page-title" style="margin-top:4px">' + API.esc(art.name) + '</h1>' +
+        '</div>' +
+        '<button type="button" class="gm-btn-yellow" id="gmArtistWaveBtn">' + ICONS.waveNav + '<span>Волна по артисту</span></button>' +
+      '</div>' +
+      (art.items.length
+        ? '<div class="gm-track-list" id="gmArtistList">' +
+            art.items.map(function (tr, idx) { return buildTrackRowHtml(tr, { rank: idx + 1, queue: ng.queue }); }).join('') +
+          '</div>' +
+          (art.hasMore
+            ? '<div class="gm-load-more-wrap"><button type="button" class="gm-btn-ghost" id="gmArtistMoreBtn"' + (art.loading ? ' disabled' : '') + '>' + (art.loading ? 'Загружаем…' : 'Загрузить ещё') + '</button></div>'
+            : '')
+        : '<div class="gm-empty">' + (art.loading ? 'Загружаем треки артиста…' : 'Треки артиста не найдены') + '</div>');
+
+    var back = vp.querySelector('#gmArtistBackBtn');
+    if (back) back.addEventListener('click', function () {
+      activeArtist = null;
+      syncSidebarActiveDom();
+      renderActiveNavPane();
+    });
+    var wBtn = vp.querySelector('#gmArtistWaveBtn');
+    if (wBtn) wBtn.addEventListener('click', function () {
+      waveArtistRef = { name: art.name, artistId: art.artistId || '', artworkUrl: art.artworkUrl || '' };
+      activeArtist = null;
+      activeNav = 'wave';
+      syncSidebarActiveDom();
+      selectWaveVibe('artist_style');
+      renderActiveNavPane();
+    });
+    if (art.items.length) bindTrackListInteractions(vp.querySelector('#gmArtistList'), art.items);
+    var mBtn = vp.querySelector('#gmArtistMoreBtn');
+    if (mBtn) mBtn.addEventListener('click', loadMoreArtistTracks);
+  }
+
+  function renderStudioPane(vp, snap, ng, isHost) {
+    var tr = ng.track;
+    var meta = getTrackMediaMeta(tr);
+    var rtAvail = Boolean(meta.rutubeId || meta.rutubeMinusId);
+    var ytAvail = Boolean(meta.youtubeId || meta.youtubeMinusId);
+    var pvAvail = Boolean(tr && tr.previewUrl);
+
+    var rolesHtml = (tr && tr.lines && tr.lines.length)
+      ? '<div class="gm-roles-list">' +
+          tr.lines.map(function (ln) {
+            var isCh = ln.isChorus || ln.singerId === 'ALL';
+            var pl = !isCh ? findPlayer(snap, ln.singerId) : null;
+            var dotCol = isCh ? '#ffdb4d' : (pl ? pl.color : '#8a8a96');
+            var who = isCh ? 'Все вместе' : (pl ? pl.name : 'Соло');
+            var fxLbl = ln.fxTag ? (ln.challenge || ('FX: ' + findVoiceFxPreset(ln.fxTag).badge)) : ln.challenge;
+            return '<div class="gm-role-row' + (isCh ? ' chorus' : '') + '">' +
+              '<span style="font-family:var(--mono);font-size:10.5px;color:#6c6c78;min-width:34px">' + fmtSec(ln.startSec) + '</span>' +
+              '<span style="display:inline-flex;align-items:center;gap:6px;min-width:96px;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700">' +
+                '<span class="gm-singer-dot" style="background:' + API.esc(dotCol) + '"></span>' +
+                API.esc(who) +
+              '</span>' +
+              '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b4b4c0">' + API.esc(ln.text) + '</span>' +
+              (fxLbl ? '<span class="gm-ltag-fx">' + API.esc(fxLbl) + '</span>' : '') +
+            '</div>';
+          }).join('') +
+        '</div>'
+      : '<div style="font-size:12.5px;color:#8a8a96">Выберите трек в «Моей волне» или «Поиске», чтобы увидеть схему распределения строк.</div>';
+
+    vp.innerHTML =
+      '<div class="gm-page-head">' +
+        '<div><h1 class="gm-page-title">Режимы и Голос</h1><div class="gm-page-sub">Режимы вечеринки, Real-Time Auto-Tune, 9 Voice FX и Discord-сервер голоса</div></div>' +
+      '</div>' +
+      '<div class="gm-studio-grid">' +
+        /* Card 1: Karaoke Modes & Vocal Track Settings */
+        '<div class="gm-studio-card">' +
+          '<div class="gm-card-h">' +
+            '<span class="gm-card-title">Режим караоке</span>' +
+            (isHost && tr && tr.lines && tr.lines.length
+              ? '<button type="button" class="gm-pill-btn" id="gmStudioRerollBtn" style="padding:5px 10px;font-size:11.5px">' + ICONS.shuffle + '<span>Перемешать роли</span></button>'
+              : '') +
+          '</div>' +
+          '<div class="gm-pill-wrap">' +
+            DIST_MODES.map(function (m) {
+              return '<button type="button" class="gm-pill-btn' + (ng.distributionMode === m.id ? ' active' : '') + '" data-kar-dist="' + m.id + '"' + (isHost ? '' : ' disabled') + '>' + m.label + '</button>';
+            }).join('') +
+          '</div>' +
+
+          '<div class="gm-card-h" style="margin-top:4px">' +
+            '<span class="gm-card-title">Вокальная дорожка</span>' +
+            '<button type="button" class="gm-pill-btn' + (ng.expressMode ? ' active' : '') + '" id="gmExpressToggle"' + (isHost ? '' : ' disabled') + '>' +
+              (ng.expressMode ? 'Экспресс 30с' : 'Полный трек') +
+            '</button>' +
+          '</div>' +
+          '<div class="gm-pill-wrap">' +
+            VOCAL_MODES.map(function (m) {
+              return '<button type="button" class="gm-pill-btn' + (ng.vocalMode === m.id ? ' active' : '') + '" data-kar-vocal="' + m.id + '"' + (isHost ? '' : ' disabled') + '>' + m.label + '</button>';
+            }).join('') +
+          '</div>' +
+
+          (tr && tr.audioSource !== 'uploaded'
+            ? '<div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.06)">' +
+                '<span style="font-family:var(--mono);font-size:10px;text-transform:uppercase;color:#6c6c78">Источник текущего трека: ' + API.esc(tr.title) + '</span>' +
+                '<div class="gm-pill-wrap">' +
+                  '<button type="button" class="gm-pill-btn' + (tr.audioSource === 'rutube' ? ' active' : '') + '" data-kar-src="rutube"' + ((isHost && rtAvail) ? '' : ' disabled') + '>Rutube · Полный</button>' +
+                  '<button type="button" class="gm-pill-btn' + (tr.audioSource === 'youtube' ? ' active' : '') + '" data-kar-src="youtube"' + ((isHost && ytAvail) ? '' : ' disabled') + '>YouTube</button>' +
+                  '<button type="button" class="gm-pill-btn' + (tr.audioSource === 'preview' ? ' active' : '') + '" data-kar-src="preview"' + ((isHost && pvAvail) ? '' : ' disabled') + '>30с Превью</button>' +
+                '</div>' +
+              '</div>'
+            : '') +
+        '</div>' +
+
+        /* Card 2: Microphone, Auto-Tune & 9 Voice FX */
+        '<div class="gm-studio-card">' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="kar-mic-toggle' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1" style="flex:1">' +
+              '<span class="kar-mic-left">' +
+                '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
+                '<span data-kar-mic-lbl="1">' + (!rtc.micEnabled ? 'Включить микрофон' : (rtc.micMuted ? 'Микрофон на паузе' : 'В эфире')) + '</span>' +
+              '</span>' +
+              '<span class="kar-mic-meter"><span class="kar-mic-meter-fill" data-kar-mic-fill="1"></span></span>' +
+            '</button>' +
+            '<button type="button" class="gm-pill-btn' + (rtc.micEnabled && rtc.micMuted ? ' active' : '') + '" data-kar-mute-btn="1"' + (rtc.micEnabled ? '' : ' disabled') + '>' + (rtc.micMuted ? 'Вкл. голос' : 'Мьют') + '</button>' +
+            '<button type="button" class="gm-pill-btn' + (rtc.reverbOn || rtc.voiceFx === 'concert' ? ' active' : '') + '" data-kar-reverb-btn="1">' + ICONS.wave + '<span>Эхо</span></button>' +
+            '<button type="button" class="gm-pill-btn' + (rtc.autoGateOn ? ' active' : '') + '" data-kar-gate-btn="1">' + (rtc.autoGateOn ? 'Авто-гейт: ВКЛ' : 'Авто-гейт') + '</button>' +
+          '</div>' +
+          '<button type="button" class="gm-btn-yellow" data-kar-unlock-voice="1" style="display:' + (rtc.autoplayBlocked ? 'inline-flex' : 'none') + ';width:100%">' + ICONS.volume + '<span>Включить звук друзей</span></button>' +
+          buildVoiceFxHtml(true) +
+        '</div>' +
+
+        /* Card 3: Discord-Grade Voice Server & NetEQ */
+        '<div class="gm-studio-card">' +
+          '<div class="gm-card-h"><span class="gm-card-title">Сервер голоса и Синхрон</span></div>' +
+          buildVoiceServerControlsHtml() +
+        '</div>' +
+
+        /* Card 4: Roles Schedule Preview */
+        '<div class="gm-studio-card">' +
+          '<div class="gm-card-h">' +
+            '<span class="gm-card-title">Схема ролей' + (tr && tr.lines.length ? (' · ' + tr.lines.length + ' строк') : '') + '</span>' +
+          '</div>' +
+          rolesHtml +
+        '</div>' +
+      '</div>';
+
+    bindCommonVoiceButtons(vp);
+    refreshVoiceUiBadges();
+
+    vp.querySelectorAll('[data-kar-dist]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!isHost) return;
+        API.sfx.click();
+        API.act('set_config', { distributionMode: btn.getAttribute('data-kar-dist') });
+      });
+    });
+    vp.querySelectorAll('[data-kar-vocal]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var vm = btn.getAttribute('data-kar-vocal') || 'plus';
+        applyVocalModeDsp(vm, false);
+        API.sfx.click();
+        if (isHost) API.act('set_config', { vocalMode: vm });
+      });
+    });
+    var expBtn = vp.querySelector('#gmExpressToggle');
+    if (expBtn) expBtn.addEventListener('click', function () {
+      if (!isHost) return;
+      API.sfx.click();
+      API.act('set_config', { expressMode: !ng.expressMode });
+    });
+    var reroll = vp.querySelector('#gmStudioRerollBtn');
+    if (reroll) reroll.addEventListener('click', function () {
+      if (!isHost) return;
+      API.sfx.pop();
+      API.act('reroll_assignments', {});
+    });
+    vp.querySelectorAll('[data-kar-src]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!isHost || !tr) return;
+        var src = btn.getAttribute('data-kar-src');
+        if (src === tr.audioSource) return;
+        API.sfx.click();
+        API.act('set_audio_source', {
+          audioSource: src,
+          rutubeId: meta.rutubeId || undefined,
+          rutubeMinusId: meta.rutubeMinusId || undefined,
+          youtubeId: meta.youtubeId || undefined,
+          youtubeMinusId: meta.youtubeMinusId || undefined,
+          durationSec: (src === 'rutube' ? meta.rutubeDurationSec : meta.youtubeDurationSec) || tr.durationSec || 180,
+          lyricsOffsetSec: 0,
+        });
+      });
+    });
+  }
+
+  function syncSidebarActiveDom() {
+    document.querySelectorAll('[data-gm-nav]').forEach(function (btn) {
+      btn.classList.toggle('active', !activeArtist && btn.getAttribute('data-gm-nav') === activeNav);
+    });
+  }
+
+  function switchNav(nextNav) {
+    if (nextNav === activeNav && !activeArtist) return;
+    API.sfx.click();
+    activeArtist = null;
+    if (nextNav !== 'vibes') selectedVibeId = '';
+    activeNav = nextNav;
+    syncSidebarActiveDom();
+    renderActiveNavPane();
+  }
+
+  function renderActiveNavPane() {
+    var vp = document.getElementById('gmMainViewport');
+    if (!vp) return;
+    var snap = API.getSnap();
+    if (!snap || !snap.game) return;
+    var ng = normGame(snap.game);
+    var isHost = snap.hostId === API.me().playerId;
+
+    if (ng.phase === 'voting') {
+      stopWaveAnim();
+      renderVoting(vp, snap, ng, isHost);
+      return;
+    }
+    if (ng.phase === 'results') {
+      stopWaveAnim();
+      renderResults(vp, snap, ng, isHost);
+      return;
+    }
+
+    if (activeArtist) {
+      stopWaveAnim();
+      renderArtistPane(vp, snap, ng);
+      return;
+    }
+    if (activeNav === 'wave') {
+      renderWavePane(vp, snap, ng, isHost);
+    } else {
+      stopWaveAnim();
+      if (activeNav === 'search') renderSearchPane(vp, snap, ng, isHost);
+      else if (activeNav === 'trends') renderTrendsPane(vp, snap, ng);
+      else if (activeNav === 'vibes') renderVibesPane(vp, snap, ng);
+      else if (activeNav === 'queue') renderQueuePane(vp, snap, ng, isHost);
+      else if (activeNav === 'studio') renderStudioPane(vp, snap, ng, isHost);
+    }
+  }
+
+  function mountGigaShell(root, snap, ng, isHost) {
+    root.innerHTML =
+      '<div class="gm-shell" id="gmAppShell">' +
+        buildSidebarHtml(snap, ng) +
+        '<main class="gm-main" id="gmMainCol">' +
+          '<div class="gm-viewport" id="gmMainViewport"></div>' +
+        '</main>' +
+        '<div id="gmMiniPlayer"></div>' +
+      '</div>';
+
+    var sb = root.querySelector('#gmSidebar');
+    if (sb) {
+      bindCommonVoiceButtons(sb);
+      sb.querySelectorAll('[data-gm-nav]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          switchNav(btn.getAttribute('data-gm-nav') || 'wave');
+        });
+      });
+      var brand = sb.querySelector('#gmBrandHome');
+      if (brand) brand.addEventListener('click', function () { switchNav('wave'); });
+      var srvBtn = sb.querySelector('#gmSideSrvBtn');
+      if (srvBtn) srvBtn.addEventListener('click', function () { switchNav('studio'); });
+    }
+
+    renderActiveNavPane();
+    renderMiniPlayer(snap, ng, isHost);
+    refreshVoiceUiBadges();
+  }
+
+  function syncSidebarProfileDom(snap) {
+    var me = API.me();
+    var pName = (me && me.name) || 'Вокалист';
+    var pCol = (me && me.color) || '#ffdb4d';
+    if (snap && Array.isArray(snap.players) && me && me.playerId) {
+      for (var i = 0; i < snap.players.length; i++) {
+        if (snap.players[i].playerId === me.playerId) {
+          if (snap.players[i].name) pName = snap.players[i].name;
+          if (snap.players[i].color) pCol = snap.players[i].color;
+          break;
+        }
+      }
+    }
+    var nEl = document.getElementById('gmSideUserName');
+    if (nEl && nEl.textContent !== pName) nEl.textContent = pName;
+    var aEl = document.getElementById('gmSideUserAv');
+    if (aEl) {
+      var init = String(pName).trim().slice(0, 1).toUpperCase() || 'G';
+      if (aEl.textContent !== init) aEl.textContent = init;
+      aEl.style.background = pCol;
+    }
+    var cntEl = document.getElementById('gmSideRoomCnt');
+    if (cntEl && snap) cntEl.textContent = ((snap.players && snap.players.length) || 1) + ' в комнате';
+  }
+
+  function syncBodyStageOpenClass(isOpen) {
+    if (document.body) document.body.classList.toggle('gm-stage-open', Boolean(isOpen));
+  }
+
+  function patchGigaShellInPlace(snap, ng, isHost) {
+    syncSidebarProfileDom(snap);
+    var qBadge = document.getElementById('gmQueueBadge');
+    var qLen = (ng.queue && ng.queue.length) || 0;
+    if (qBadge) {
+      qBadge.textContent = String(qLen);
+      qBadge.classList.toggle('hidden', qLen === 0);
+    }
+    renderMiniPlayer(snap, ng, isHost);
+
+    if (ng.phase === 'voting' || ng.phase === 'results') {
+      renderActiveNavPane();
+      return;
+    }
+    if (activeNav === 'wave' && !activeArtist) {
+      updateWaveHeroDom(false);
+    } else if (activeNav === 'queue' && queueSubTab === 'room') {
+      renderActiveNavPane();
+    } else if (activeNav === 'studio') {
+      renderActiveNavPane();
+    } else {
+      syncQueueButtonsDom(ng.queue);
+      syncSingButtonsBusyDom();
+    }
+  }
+
+  function refreshLobbyDeckFromSnap() {
+    var snap = API.getSnap();
+    if (!snap || !snap.game) return;
+    var ng = normGame(snap.game);
+    var isHost = snap.hostId === API.me().playerId;
+    renderMiniPlayer(snap, ng, isHost);
+    if (activeNav === 'studio' && !activeArtist) {
+      renderActiveNavPane();
+    }
+  }
+
+  // ── 15. FULLSCREEN LYRICS / SINGING STAGE (EXACT 1:1 SCREENSHOT 1!) ──
+  function syncStageCoverVideoDom(forceVideo) {
+    var box = document.getElementById('karStageCoverBox');
+    if (!box) return;
+    var show = Boolean(stageShowVideo || forceVideo);
+    box.classList.toggle('show-video', show);
+    var tBtn = document.getElementById('karToggleVideoBtn');
+    if (tBtn) {
+      tBtn.classList.toggle('active', show);
+      tBtn.textContent = show ? 'Обложка' : 'Видео';
+    }
+  }
+
+  function setStageMinimized(min) {
+    stageMinimized = Boolean(min);
+    var ov = document.getElementById('karStageOverlay');
+    if (ov) {
+      ov.classList.toggle('minimized', stageMinimized);
+      if (stageMinimized) ov.classList.remove('drawer-open');
+    }
+    syncBodyStageOpenClass(!stageMinimized);
+    var snap = API.getSnap();
+    if (snap && snap.game) {
+      var ng = normGame(snap.game);
+      renderMiniPlayer(snap, ng, snap.hostId === API.me().playerId);
+    }
+    if (stageMinimized) {
+      stageDrawerOpen = false;
+      var drw = document.getElementById('gmStageDrawer');
+      var cap = document.getElementById('gmStageCapsule');
+      if (drw) drw.classList.add('hidden');
+      if (cap) cap.classList.remove('open');
+      ensureWaveAnimRunning();
+    } else {
+      stopWaveAnim();
+      requestAnimationFrame(function () { repositionPrompterRail(true); });
+    }
+  }
+
   function stopSingingLoop(stopMedia) {
     if (stageState.rafId) {
       cancelAnimationFrame(stageState.rafId);
@@ -4395,6 +7592,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.localPaused = false;
     stageState.globalPaused = false;
     stageState.appliedSyncRev = -1;
+    restoreManualVoiceFxIfRoulette();
     if (stopMedia) {
       stageState.suppressSyncUntilMs = Date.now() + 900;
       if (dsp.audioEl) {
@@ -4421,6 +7619,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       stageState.rtLastPerf = 0;
       stageState.rtAdPlaying = false;
       stageState.rtPendingSeekSec = 0;
+      var ov = document.getElementById('karStageOverlay');
+      if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
     }
   }
 
@@ -4463,10 +7663,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function updatePauseUiDom(ng) {
     var pauseBtn = document.getElementById('karPauseBtn');
     if (pauseBtn) {
-      pauseBtn.classList.toggle('active', Boolean(ng && ng.isPaused));
-      pauseBtn.innerHTML = (ng && ng.isPaused)
-        ? (ICONS.play + '<span>Продолжить</span>')
-        : (ICONS.pause + '<span>Пауза</span>');
+      pauseBtn.innerHTML = (ng && ng.isPaused) ? ICONS.play : ICONS.pause;
+      pauseBtn.title = (ng && ng.isPaused) ? 'Продолжить для всех' : 'Пауза для всех';
+    }
+    var miniPause = document.getElementById('gmMiniPauseBtn');
+    if (miniPause) {
+      miniPause.innerHTML = (ng && ng.isPaused) ? ICONS.play : ICONS.pause;
     }
     var banner = document.getElementById('karPauseBanner');
     if (banner) {
@@ -4474,9 +7676,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         var who = ng.pausedByName || 'Игрок';
         var label = ng.pausedReason === 'ad'
           ? ('Реклама Rutube · ' + who)
-          : (ng.pausedReason === 'buffering'
-            ? ('Ждём буферизацию · ' + who)
-            : ('На паузе · ' + who));
+          : (ng.pausedReason === 'buffering' ? ('Буферизация · ' + who) : ('На паузе · ' + who));
         var txtEl = document.getElementById('karPauseText');
         if (txtEl) txtEl.textContent = label;
         banner.classList.remove('hidden');
@@ -4511,19 +7711,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           }
         } catch (e) {}
       }
-      if (tr && tr.audioSource === 'rutube' && stageState.rtReady) {
-        sendRutubeCmd('player:pause', {});
-      }
+      if (tr && tr.audioSource === 'rutube' && stageState.rtReady) sendRutubeCmd('player:pause', {});
       if (tr && tr.audioSource === 'youtube' && stageState.ytPlayer && stageState.ytReady) {
         try { stageState.ytPlayer.pauseVideo(); } catch (e) {}
       }
-      var tcEl = document.getElementById('karStageTc');
-      if (tcEl) tcEl.textContent = fmtSec(frozenSec) + ' / ' + fmtSec(stageState.durationSec);
+      var elEl = document.getElementById('karStageElapsed');
+      if (elEl) elEl.textContent = fmtSec(frozenSec);
+      var pct = Math.max(0, Math.min(100, (frozenSec / Math.max(1, stageState.durationSec)) * 100));
       var barFill = document.getElementById('karStageBarFill');
-      if (barFill) {
-        var pct = Math.max(0, Math.min(100, (frozenSec / Math.max(1, stageState.durationSec)) * 100));
-        barFill.style.width = pct.toFixed(2) + '%';
-      }
+      if (barFill) barFill.style.width = pct.toFixed(2) + '%';
+      var miniFill = document.getElementById('gmMiniBarFill');
+      if (miniFill) miniFill.style.width = pct.toFixed(2) + '%';
       return;
     }
 
@@ -4533,9 +7731,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.currentT = targetSec;
     stageState.playStartPerfMs = performance.now() - targetSec * 1000;
 
-    if (!stageState.audioStarted && stageState.startedAtMs && stageState.startedAtMs - serverNow > 60) {
-      return;
-    }
+    if (!stageState.audioStarted && stageState.startedAtMs && stageState.startedAtMs - serverNow > 60) return;
     if (!stageState.audioStarted) {
       launchActualMediaPlayback(ng, targetSec, false);
       return;
@@ -4600,12 +7796,18 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function buildSingersDockHtml(snap) {
     var players = (snap && snap.players) || [];
+    var meId = API.me().playerId;
     return players.map(function (p) {
-      return '<div class="kar-singer-chip" data-kar-singer="' + API.esc(p.playerId) + '">' +
-        '<span class="kar-av-ring" data-kar-ring="' + API.esc(p.playerId) + '" style="background:' + API.esc(p.color) + ';--ring-col:' + API.esc(p.color) + '">' +
-          API.esc(p.avatar) +
+      var fxId = p.playerId === meId ? rtc.voiceFx : (rtc.peerMeta[p.playerId] ? rtc.peerMeta[p.playerId].fx : 'clean');
+      var pr = findVoiceFxPreset(fxId);
+      var hasFx = Boolean(pr && pr.badge);
+      var init = String(p.name || 'G').trim().slice(0, 1).toUpperCase() || 'G';
+      return '<div class="gm-singer-chip" data-kar-singer="' + API.esc(p.playerId) + '">' +
+        '<span class="kar-av-ring" data-kar-ring="' + API.esc(p.playerId) + '" style="background:' + API.esc(p.color || '#ffdb4d') + ';--ring-col:' + API.esc(p.color || '#ffdb4d') + '">' +
+          API.esc(init) +
         '</span>' +
-        '<span class="kar-singer-name">' + API.esc(p.name) + '</span>' +
+        '<span style="font-size:12px;font-weight:700;color:#ffffff;max-width:105px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + API.esc(p.name) + '</span>' +
+        '<span class="kar-peer-fx' + (hasFx ? '' : ' hidden') + '" data-kar-peer-fx="' + API.esc(p.playerId) + '">' + API.esc(hasFx ? pr.badge : '') + '</span>' +
       '</div>';
     }).join('');
   }
@@ -4627,12 +7829,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (!tr || tr.audioSource !== 'youtube') return;
     var meta = getTrackMediaMeta(tr);
     var desiredYt = pickActiveYoutubeVideoId(tr, stageState.vocalMode);
-    var srcPill = document.getElementById('karStageSrcPill');
-    if (srcPill) {
-      srcPill.textContent = (stageState.vocalMode === 'minus' && meta.youtubeMinusId)
-        ? 'YouTube · Студийный минус'
-        : (stageState.vocalMode === 'backing' ? 'YouTube · С бэками' : 'YouTube · Полный трек');
-    }
     if (stageState.ytPlayer && stageState.ytReady && desiredYt && desiredYt !== stageState.ytVideoId) {
       var resumeSec = Math.max(0, stageState.currentT || 0);
       stageState.ytVideoId = desiredYt;
@@ -4640,17 +7836,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         stageState.ytPlayer.loadVideoById({ videoId: desiredYt, startSeconds: resumeSec });
         stageState.ytPlayer.setVolume(Math.round(computeEffectiveIframeVolume(Boolean(meta.youtubeMinusId)) * 100));
       } catch (e) {}
-      if (showToast) {
-        API.toast(stageState.vocalMode === 'minus'
-          ? ('YouTube минус · переход с ' + fmtSec(resumeSec))
-          : ('Оригинал YouTube · переход с ' + fmtSec(resumeSec)));
-      }
+      if (showToast) API.toast(stageState.vocalMode === 'minus' ? 'YouTube минус подключён' : 'Оригинал YouTube');
       return;
     }
     setTrackMasterVolume(stageState.trackVolume);
-    if (showToast) {
-      API.toast(stageState.vocalMode === 'backing' ? 'С бэками · YouTube приглушён до 55%' : 'Дорожка: ' + (stageState.vocalMode === 'minus' ? 'Минус' : 'Оригинал'));
-    }
+    if (showToast) API.toast('Дорожка: ' + (stageState.vocalMode === 'backing' ? 'С бэками' : (stageState.vocalMode === 'minus' ? 'Минус' : 'Оригинал')));
   }
 
   function syncStageRutubeVocalMode(ng, showToast) {
@@ -4659,13 +7849,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var meta = getTrackMediaMeta(tr);
     var desiredVid = pickActiveRutubeVideoId(tr, stageState.vocalMode);
     var ifr = document.getElementById('karRutubeIframe');
-    var srcPill = document.getElementById('karStageSrcPill');
-    if (srcPill) {
-      srcPill.textContent = (stageState.vocalMode === 'minus' && meta.rutubeMinusId)
-        ? 'Rutube · Студийный минус'
-        : (stageState.vocalMode === 'backing' ? 'Rutube · С бэками' : 'Rutube · Полный трек');
-    }
-
     if (ifr && desiredVid && desiredVid !== stageState.rtVideoId) {
       var resumeSec = Math.max(0, stageState.currentT || 0);
       stageState.rtPendingSeekSec = resumeSec;
@@ -4677,23 +7860,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       stageState.rtVideoId = desiredVid;
       ifr.src = 'https://rutube.ru/play/embed/' + encodeURIComponent(desiredVid) + '/';
       updatePipHintDom();
-      if (showToast) {
-        API.toast(stageState.vocalMode === 'minus'
-          ? ('Студийный минус · переход с ' + fmtSec(resumeSec))
-          : ('Оригинальная дорожка · переход с ' + fmtSec(resumeSec)));
-      }
+      if (showToast) API.toast(stageState.vocalMode === 'minus' ? 'Студийный минус Rutube' : 'Оригинал Rutube');
       return;
     }
-
     applyRutubeVolume(Boolean(meta.rutubeMinusId));
     if (showToast) {
-      if (stageState.vocalMode === 'backing') {
-        API.toast('С бэками · трек приглушён до 55%');
-      } else if (stageState.vocalMode === 'minus' && !meta.rutubeMinusId) {
-        API.toast('Отдельного минуса нет · оригинал приглушён');
-      } else {
-        API.toast('Оригинальная дорожка · 100%');
-      }
+      API.toast(stageState.vocalMode === 'backing' ? 'С бэками (55%)' : (stageState.vocalMode === 'minus' && !meta.rutubeMinusId ? 'Приглушённый оригинал' : 'Оригинал 100%'));
     }
   }
 
@@ -4714,12 +7886,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       stageState.rtPendingSeekSec = seekPos > 0.5 ? seekPos : 0;
       if (stageState.rtReady && stageState.rtVideoId === vid) {
         applyRutubeVolume();
-        if (seekPos > 0.5) {
-          sendRutubeCmd('player:setCurrentTime', { time: seekPos });
-          stageState.rtPendingSeekSec = 0;
-        } else {
-          sendRutubeCmd('player:setCurrentTime', { time: 0 });
-        }
+        sendRutubeCmd('player:setCurrentTime', { time: seekPos > 0.5 ? seekPos : 0 });
+        stageState.rtPendingSeekSec = 0;
         sendRutubeCmd('player:play', {});
       } else if (ifr && stageState.rtVideoId !== vid) {
         stageState.rtReady = false;
@@ -4759,14 +7927,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         stageState.ytReady = false;
         stageState.ytPlayer = new window.YT.Player('karYtStageHost', {
           videoId: activeYtId,
-          playerVars: {
-            autoplay: 1,
-            controls: 1,
-            modestbranding: 1,
-            rel: 0,
-            playsinline: 1,
-            start: Math.floor(seekPos),
-          },
+          playerVars: { autoplay: 1, controls: 1, modestbranding: 1, rel: 0, playsinline: 1, start: Math.floor(seekPos) },
           events: {
             onReady: function (ev) {
               stageState.ytReady = true;
@@ -4791,7 +7952,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
               var curSnap = API.getSnap();
               var curNg = curSnap && curSnap.game ? normGame(curSnap.game) : null;
               if (!curNg || curNg.phase !== 'singing' || !curNg.track || curNg.track.audioSource !== 'youtube') return;
-
               if (ytSt === 3) {
                 if (stageState.ytBufTimer) clearTimeout(stageState.ytBufTimer);
                 stageState.ytBufTimer = setTimeout(function () {
@@ -4802,15 +7962,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
                   var curState = -1;
                   try { curState = stageState.ytPlayer && stageState.ytPlayer.getPlayerState ? stageState.ytPlayer.getPlayerState() : -1; } catch (e) {}
                   if (curState === 3) {
-                    API.act('pause_track', {
-                      positionSec: Number(currentPlaybackSec().toFixed(2)),
-                      reason: 'buffering',
-                    });
+                    API.act('pause_track', { positionSec: Number(currentPlaybackSec().toFixed(2)), reason: 'buffering' });
                   }
                 }, 1400);
                 return;
               }
-
               if (ytSt === 1) {
                 if (curNg.isPaused && curNg.pausedReason === 'buffering' && curNg.pausedById === API.me().playerId) {
                   API.act('resume_track', { onlyIfMyReason: 'buffering' });
@@ -4819,14 +7975,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
                 }
                 return;
               }
-
-              if (ytSt === 2) {
-                if (Date.now() >= stageState.suppressSyncUntilMs && stageState.audioStarted && !curNg.isPaused) {
-                  API.act('pause_track', {
-                    positionSec: Number(currentPlaybackSec().toFixed(2)),
-                    reason: 'user',
-                  });
-                }
+              if (ytSt === 2 && Date.now() >= stageState.suppressSyncUntilMs && stageState.audioStarted && !curNg.isPaused) {
+                API.act('pause_track', { positionSec: Number(currentPlaybackSec().toFixed(2)), reason: 'user' });
               }
             },
           },
@@ -4841,7 +7991,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       ensureVocalRemoverGraph();
       applyVocalModeDsp(stageState.vocalMode, true);
       setTrackMasterVolume(stageState.trackVolume);
-
       if (dsp.currentSrc !== src) {
         el.removeAttribute('data-fb-tried');
         el.src = src;
@@ -4851,11 +8000,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
         try {
           el.playbackRate = 1.0;
-          if (seekPos > 0.4 && isFinite(el.duration) && seekPos < el.duration - 0.5) {
-            el.currentTime = seekPos;
-          } else if (seekPos <= 0.4) {
-            el.currentTime = 0;
-          }
+          if (seekPos > 0.4 && isFinite(el.duration) && seekPos < el.duration - 0.5) el.currentTime = seekPos;
+          else if (seekPos <= 0.4) el.currentTime = 0;
         } catch (e) {}
         var p = el.play();
         if (p && typeof p.catch === 'function') {
@@ -4868,7 +8014,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           });
         }
       };
-
       if (el.readyState >= 1) {
         if (isFinite(el.duration) && el.duration > 2 && tr.audioSource !== 'preview') stageState.durationSec = el.duration;
         seekAndPlay();
@@ -4885,7 +8030,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   function startSingingMedia(ng, forceUnlock) {
     var tr = ng.track;
     if (!tr) return;
-
     stageState.durationSec = ng.effectiveDurationSec || tr.durationSec || 30;
     stageState.syncOffsetSec = ng.offsetSec || 0;
     stageState.vocalMode = ng.vocalMode || stageState.vocalMode || 'plus';
@@ -4916,16 +8060,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     updatePauseUiDom(ng);
 
     var snapForRail = API.getSnap();
-    if (snapForRail) {
-      ensurePrompterRailBuilt(snapForRail, ng, false);
-    }
+    if (snapForRail) ensurePrompterRailBuilt(snapForRail, ng, false);
     var initLines = (tr && tr.lines) || [];
     syncPrompterRailState(-1, initLines.length ? 0 : -1, initLines, true);
 
     var unlockOv = document.getElementById('karUnlockOv');
     if (unlockOv) unlockOv.classList.add('hidden');
 
-    // Preload HTML5 audio source during 3-2-1 lead-in
     if (tr.audioUrl && tr.audioSource !== 'youtube' && tr.audioSource !== 'rutube') {
       var preSrc = resolveProxiedAudioUrl(tr.audioUrl);
       var preEl = ensurePersistentAudioEl();
@@ -4944,8 +8085,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var serverNow = Date.now() + serverClockOffsetMs;
       var leadRemainingMs = stageState.startedAtMs - serverNow;
       if (leadRemainingMs <= 60 || forceUnlock) {
-        var elapsed = Math.max(0, (serverNow - stageState.startedAtMs) / 1000);
-        launchActualMediaPlayback(ng, elapsed, forceUnlock);
+        launchActualMediaPlayback(ng, Math.max(0, (serverNow - stageState.startedAtMs) / 1000), forceUnlock);
       }
     }
 
@@ -4963,11 +8103,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     fetch('/api/games/karaoke/rooms/' + encodeURIComponent(roomId) + '/action', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        playerId: API.me().playerId,
-        action: 'report_energy',
-        payload: { energy: energyInt },
-      }),
+      body: JSON.stringify({ playerId: API.me().playerId, action: 'report_energy', payload: { energy: energyInt } }),
     }).catch(function () {});
   }
 
@@ -4978,17 +8114,19 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var tr = ng && ng.track;
     var lines = (tr && tr.lines) || [];
     var meId = API.me().playerId || '';
-    var plSig = ((snap && snap.players) || []).map(function (p) {
-      return p.playerId + ':' + p.name + ':' + p.color;
-    }).join('|');
-    return (tr ? tr.id : '') + '::' + lines.length + '::' + (ng ? ng.assignmentSeed : 0) + '::' + meId + '::' + plSig;
+    var plSig = ((snap && snap.players) || []).map(function (p) { return p.playerId + ':' + p.name + ':' + p.color; }).join('|');
+    return (tr ? tr.id : '') + '::' + lines.length + '::' + (ng ? ng.assignmentSeed : 0) + '::' + (ng ? ng.distributionMode : '') + '::' + meId + '::' + plSig;
+  }
+
+  function stripLeadingSymbols(text) {
+    return String(text || '').replace(/^[^A-Za-zА-Яа-яЁё0-9]+/, '').trim();
   }
 
   function buildPrompterRailHtml(snap, ng, meId) {
     var tr = ng && ng.track;
     var lines = (tr && tr.lines) || [];
     if (!lines.length) {
-      return '<div class="kar-prompter-empty">Субтитры для трека не найдены — пойте свободно</div>';
+      return '<div class="gm-prompter-empty">Текст для этой песни не найден — пойте свободно</div>';
     }
     var out = [];
     var prevSingerKey = '';
@@ -4997,41 +8135,38 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var isCh = Boolean(ln.isChorus || ln.singerId === 'ALL');
       var singerKey = isCh ? 'ALL' : String(ln.singerId || '');
       var isMine = Boolean(!isCh && ln.singerId === meId);
-      var showTag = (i === 0 || singerKey !== prevSingerKey || Boolean(ln.challenge));
+      var showTag = (i === 0 || singerKey !== prevSingerKey || Boolean(ln.challenge) || Boolean(ln.fxTag));
       prevSingerKey = singerKey;
 
       var tagHtml = '';
       if (showTag) {
         var pl = !isCh ? findPlayer(snap, ln.singerId) : null;
-        var dotCol = isCh ? '#f0c674' : (pl && pl.color ? pl.color : '#a89eb0');
-        var tagCls = 'kar-line-tag' + (isCh ? ' chorus' : (isMine ? ' mine' : ''));
-        var tagLbl = isCh ? 'Хор' : (isMine ? 'Ваш выход' : (pl ? pl.name : 'Вокал'));
-        var chalHtml = ln.challenge ? ('<span class="kar-line-chal">· ' + API.esc(ln.challenge) + '</span>') : '';
+        var dotCol = isCh ? '#ffdb4d' : (pl && pl.color ? pl.color : '#a0a0ae');
+        var tagCls = 'gm-ltag' + (isCh ? ' chorus' : (isMine ? ' mine' : ''));
+        var tagLbl = isCh ? 'Все вместе' : (isMine ? 'Твой выход' : (pl ? pl.name : 'Вокал'));
+        var fxTxt = ln.fxTag ? (ln.challenge || ('FX: ' + findVoiceFxPreset(ln.fxTag).badge)) : stripLeadingSymbols(ln.challenge);
         tagHtml = '<div class="' + tagCls + '">' +
-          '<span class="kar-singer-dot" style="background:' + API.esc(dotCol) + '"></span>' +
+          '<span class="gm-singer-dot" style="background:' + API.esc(dotCol) + '"></span>' +
           '<span>' + API.esc(tagLbl) + '</span>' +
-          chalHtml +
+          (fxTxt ? '<span class="gm-ltag-fx">' + API.esc(fxTxt) + '</span>' : '') +
         '</div>';
       }
 
       out.push(
-        '<div class="kar-line-row is-far" data-line-idx="' + i + '">' +
+        '<div class="gm-lrow is-far" data-line-idx="' + i + '" data-mine="' + (isMine || isCh ? '1' : '0') + '">' +
           tagHtml +
-          '<div class="kar-line-text">' + buildWordSpansHtml(ln.text) + '</div>' +
+          '<div class="gm-ltext">' + buildWordSpansHtml(ln.text) + '</div>' +
         '</div>'
       );
     }
-    out.push('<div class="kar-prompter-finale" id="karPrompterFinale">Финал композиции</div>');
+    out.push('<div class="gm-prompter-finale" id="karPrompterFinale">Финал композиции</div>');
     return out.join('');
   }
 
   function indexPrompterRows() {
     var rail = document.getElementById('karPrompterRail');
-    if (!rail) {
-      stageState.prompterRows = [];
-      return;
-    }
-    var nodeList = rail.querySelectorAll('.kar-line-row');
+    if (!rail) { stageState.prompterRows = []; return; }
+    var nodeList = rail.querySelectorAll('.gm-lrow');
     var arr = [];
     for (var i = 0; i < nodeList.length; i++) {
       nodeList[i]._karWordState = 'clean';
@@ -5045,12 +8180,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (!rail) return false;
     var sig = computePrompterRailSig(snap, ng);
     var lineLen = (ng && ng.track && ng.track.lines && ng.track.lines.length) || 0;
-    if (
-      !forceRebuild &&
-      stageState.prompterRailSig === sig &&
-      stageState.prompterRows &&
-      (stageState.prompterRows.length === lineLen)
-    ) {
+    if (!forceRebuild && stageState.prompterRailSig === sig && stageState.prompterRows && stageState.prompterRows.length === lineLen) {
       return false;
     }
     stageState.prompterRailSig = sig;
@@ -5086,7 +8216,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var prompter = document.getElementById('karPrompter');
     var rail = document.getElementById('karPrompterRail');
     if (!prompter || !rail) return;
-    var containerH = prompter.clientHeight || 280;
+    var containerH = prompter.clientHeight || 420;
     var rows = stageState.prompterRows || [];
     var targetEl = null;
     if (stageState.prompterFocusIdx >= 0 && stageState.prompterFocusIdx < rows.length) {
@@ -5098,7 +8228,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       rail.style.transform = 'translate3d(0,0,0)';
       return;
     }
-    var focalRatio = stageState.prompterFocalRatio || 0.32;
+    var focalRatio = stageState.prompterFocalRatio || 0.34;
     var offsetY = Math.round(containerH * focalRatio - targetEl.offsetTop);
     if (instant) {
       rail.classList.add('no-anim');
@@ -5128,23 +8258,24 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       for (var i = 0; i < rows.length; i++) {
         var row = rows[i];
         var diff = i - activeIdx;
+        var mineCls = row.getAttribute('data-mine') === '1' ? ' is-mine' : '';
         if (diff < 0) {
-          row.className = 'kar-line-row is-past';
+          row.className = 'gm-lrow is-past';
           applyRowWordState(row, 'done');
         } else if (diff === 0) {
-          row.className = 'kar-line-row is-active';
+          row.className = 'gm-lrow is-active' + mineCls;
           applyRowWordState(row, 'active');
         } else if (diff === 1) {
-          row.className = 'kar-line-row is-next-1';
+          row.className = 'gm-lrow is-next-1';
           applyRowWordState(row, 'clean');
         } else if (diff === 2) {
-          row.className = 'kar-line-row is-next-2';
+          row.className = 'gm-lrow is-next-2';
           applyRowWordState(row, 'clean');
         } else if (diff === 3) {
-          row.className = 'kar-line-row is-next-3';
+          row.className = 'gm-lrow is-next-3';
           applyRowWordState(row, 'clean');
         } else {
-          row.className = 'kar-line-row is-far';
+          row.className = 'gm-lrow is-far';
           applyRowWordState(row, 'clean');
         }
       }
@@ -5152,41 +8283,30 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       cachedWordRanges = lines[activeIdx] ? computeWordRanges(lines[activeIdx].text) : [];
       cachedActiveWordSpans = activeRowEl ? activeRowEl.querySelectorAll('.kar-word') : null;
       stageState.prompterFocusIdx = activeIdx;
-      stageState.prompterFocalRatio = 0.32;
+      stageState.prompterFocalRatio = 0.34;
     } else if (nextIdx >= 0) {
       for (var j = 0; j < rows.length; j++) {
         var rj = rows[j];
         var dj = j - nextIdx;
-        if (dj < 0) {
-          rj.className = 'kar-line-row is-past';
-          applyRowWordState(rj, 'done');
-        } else if (dj === 0) {
-          rj.className = 'kar-line-row is-next-1';
-          applyRowWordState(rj, 'clean');
-        } else if (dj === 1) {
-          rj.className = 'kar-line-row is-next-2';
-          applyRowWordState(rj, 'clean');
-        } else if (dj === 2) {
-          rj.className = 'kar-line-row is-next-3';
-          applyRowWordState(rj, 'clean');
-        } else {
-          rj.className = 'kar-line-row is-far';
-          applyRowWordState(rj, 'clean');
-        }
+        if (dj < 0) { rj.className = 'gm-lrow is-past'; applyRowWordState(rj, 'done'); }
+        else if (dj === 0) { rj.className = 'gm-lrow is-next-1'; applyRowWordState(rj, 'clean'); }
+        else if (dj === 1) { rj.className = 'gm-lrow is-next-2'; applyRowWordState(rj, 'clean'); }
+        else if (dj === 2) { rj.className = 'gm-lrow is-next-3'; applyRowWordState(rj, 'clean'); }
+        else { rj.className = 'gm-lrow is-far'; applyRowWordState(rj, 'clean'); }
       }
       cachedWordRanges = [];
       cachedActiveWordSpans = null;
       stageState.prompterFocusIdx = nextIdx;
-      stageState.prompterFocalRatio = 0.30;
+      stageState.prompterFocalRatio = 0.32;
     } else {
       for (var k = 0; k < rows.length; k++) {
-        rows[k].className = 'kar-line-row is-past';
+        rows[k].className = 'gm-lrow is-past';
         applyRowWordState(rows[k], 'done');
       }
       cachedWordRanges = [];
       cachedActiveWordSpans = null;
       stageState.prompterFocusIdx = -2;
-      stageState.prompterFocalRatio = 0.38;
+      stageState.prompterFocalRatio = 0.40;
     }
 
     repositionPrompterRail(Boolean(instant));
@@ -5195,13 +8315,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   if (!window.__karPrompterResizeBound) {
     window.__karPrompterResizeBound = true;
     window.addEventListener('resize', function () {
-      if (document.getElementById('karPrompterRail')) {
+      if (document.getElementById('karPrompterRail') && !stageMinimized) {
         repositionPrompterRail(true);
       }
     });
   }
 
-  function singingStageFrame(nowMs) {
+  function singingStageFrame() {
     stageState.rafId = 0;
     var snap = API.getSnap();
     if (!snap || !snap.game || snap.game.phase !== 'singing') return;
@@ -5211,46 +8331,40 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var lines = (tr && tr.lines) || [];
 
     var railRebuilt = ensurePrompterRailBuilt(snap, ng, false);
-
     if (ng.syncRev !== stageState.appliedSyncRev || Boolean(ng.isPaused) !== stageState.globalPaused) {
       applyGlobalPlaybackSync(ng);
     }
 
-    // 1) Synchronized 3-2-1 Lead-In Countdown before startedAtMs (skipped when globally paused!)
+    // 1) Synchronized 3-2-1 Lead-In Countdown
     var serverNow = Date.now() + serverClockOffsetMs;
     var leadMs = stageState.startedAtMs ? (stageState.startedAtMs - serverNow) : 0;
+    var cdOv = document.getElementById('karStageCountdown');
     if (!stageState.globalPaused && leadMs > 60 && !stageState.audioStarted) {
       var cdNum = Math.ceil(leadMs / 1000);
       if (cdNum !== stageState.lastCountdownNum) {
         stageState.lastCountdownNum = cdNum;
         API.sfx.tick();
       }
+      if (cdOv) {
+        cdOv.textContent = String(cdNum);
+        cdOv.classList.remove('hidden');
+      }
       if (lines.length && (railRebuilt || stageState.prompterFocusIdx === -1)) {
         syncPrompterRailState(-1, 0, lines, true);
       }
-      var spotCd = document.getElementById('karSpotlightPill');
-      if (spotCd) {
-        spotCd.className = 'kar-singer-cue chorus';
-        spotCd.innerHTML = 'Приготовьтесь · Старт через ' + cdNum + '…';
-      }
-      var cdBar = document.getElementById('karIntroBar');
-      var cdFill = document.getElementById('karIntroBarFill');
-      if (cdBar && cdFill) {
-        cdBar.classList.remove('hidden');
-        cdFill.style.width = Math.max(0, Math.min(100, (1 - leadMs / 3200) * 100)).toFixed(1) + '%';
-      }
+      var spotCd = document.getElementById('karSpotlightTxt');
+      if (spotCd) spotCd.textContent = 'Старт через ' + cdNum + '…';
       sampleVoiceLevels();
-      drawStageVisualizer(document.getElementById('karStageCanvas'), nowMs, '#f0c674', true);
       stageState.rafId = requestAnimationFrame(singingStageFrame);
       return;
     }
+    if (cdOv && !cdOv.classList.contains('hidden')) cdOv.classList.add('hidden');
 
     if (!stageState.globalPaused && !stageState.audioStarted) {
-      var startElapsed = Math.max(0, (serverNow - (stageState.startedAtMs || serverNow)) / 1000);
-      launchActualMediaPlayback(ng, startElapsed, false);
+      launchActualMediaPlayback(ng, Math.max(0, (serverNow - (stageState.startedAtMs || serverNow)) / 1000), false);
     }
 
-    // 2) Master Playback Clock + Drift Sync (Global Pause Hold / Rutube / YouTube / HTML5 Audio)
+    // 2) Master Playback Clock + Drift Sync
     var rawT = 0;
     if (stageState.globalPaused) {
       rawT = stageState.pausedAtSec;
@@ -5262,11 +8376,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         } else if (stageState.rtPlaying && stageState.rtLastPerf > 0) {
           rawT = stageState.rtLastTime + Math.min(0.45, (performance.now() - stageState.rtLastPerf) / 1000);
           if (
-            stageState.rtReady &&
-            rawT > 0.2 &&
-            Math.abs(expectedSec - rawT) > 1.8 &&
-            (Date.now() - stageState.lastIframeResyncMs) >= 4000 &&
-            expectedSec < stageState.durationSec - 1
+            stageState.rtReady && rawT > 0.2 && Math.abs(expectedSec - rawT) > 1.8 &&
+            (Date.now() - stageState.lastIframeResyncMs) >= 4000 && expectedSec < stageState.durationSec - 1
           ) {
             stageState.lastIframeResyncMs = Date.now();
             stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
@@ -5278,7 +8389,6 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         } else if (stageState.rtLastTime > 0) {
           rawT = stageState.rtLastTime;
         } else {
-          // Hold cleanly at 0.00 until Rutube audio actually begins (never run ahead!)
           rawT = 0;
         }
         updatePipHintDom();
@@ -5289,10 +8399,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var ytDur = stageState.ytPlayer.getDuration ? stageState.ytPlayer.getDuration() : 0;
           if (isFinite(ytDur) && ytDur > 3) stageState.durationSec = ytDur;
           if (
-            rawT > 0.2 &&
-            Math.abs(expectedSec - rawT) > 1.8 &&
-            (Date.now() - stageState.lastIframeResyncMs) >= 4000 &&
-            expectedSec < stageState.durationSec - 1
+            rawT > 0.2 && Math.abs(expectedSec - rawT) > 1.8 &&
+            (Date.now() - stageState.lastIframeResyncMs) >= 4000 && expectedSec < stageState.durationSec - 1
           ) {
             stageState.lastIframeResyncMs = Date.now();
             stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
@@ -5311,16 +8419,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var audioDrift = expectedSec - rawT;
           if (Math.abs(audioDrift) > 0.9 && isFinite(dsp.audioEl.duration) && expectedSec < dsp.audioEl.duration - 0.5) {
             stageState.suppressSyncUntilMs = Math.max(stageState.suppressSyncUntilMs, Date.now() + 900);
-            try {
-              dsp.audioEl.currentTime = expectedSec;
-              dsp.audioEl.playbackRate = 1.0;
-              rawT = expectedSec;
-            } catch (e) {}
+            try { dsp.audioEl.currentTime = expectedSec; dsp.audioEl.playbackRate = 1.0; rawT = expectedSec; } catch (e) {}
           } else if (Math.abs(audioDrift) > 0.16) {
             var targetRate = audioDrift > 0 ? 1.04 : 0.96;
-            if (Math.abs(dsp.audioEl.playbackRate - targetRate) > 0.005) {
-              dsp.audioEl.playbackRate = targetRate;
-            }
+            if (Math.abs(dsp.audioEl.playbackRate - targetRate) > 0.005) dsp.audioEl.playbackRate = targetRate;
           } else if (Math.abs(dsp.audioEl.playbackRate - 1.0) > 0.005) {
             dsp.audioEl.playbackRate = 1.0;
           }
@@ -5329,19 +8431,30 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         rawT = Math.max(0, expectedSec || ((performance.now() - stageState.playStartPerfMs) / 1000));
       }
     }
-    stageState.currentT = rawT;
-    var lyricT = rawT + stageState.syncOffsetSec;
 
-    // 3) Update Timecode & Hairline Gold Progress Bar
-    var tcEl = document.getElementById('karStageTc');
-    if (tcEl) tcEl.textContent = fmtSec(rawT) + ' / ' + fmtSec(stageState.durationSec);
-    var barFill = document.getElementById('karStageBarFill');
-    if (barFill) {
-      var pct = Math.max(0, Math.min(100, (rawT / Math.max(1, stageState.durationSec)) * 100));
-      barFill.style.width = pct.toFixed(2) + '%';
+    stageState.currentT = rawT;
+    var measuredRtt = getEffectiveRttMs();
+    var pingCompSec = (rtc.autoSyncComp && typeof measuredRtt === 'number' && measuredRtt > 0)
+      ? Math.max(0, Math.min(0.18, measuredRtt / 2000))
+      : 0;
+    var lyricT = rawT + stageState.syncOffsetSec + pingCompSec;
+
+    // 3) Razor-Thin Progress Bar + Timecodes + Mini-Player Bar
+    var pct = Math.max(0, Math.min(100, (rawT / Math.max(1, stageState.durationSec)) * 100));
+    var pctStr = pct.toFixed(2) + '%';
+    var miniFill = document.getElementById('gmMiniBarFill');
+    if (miniFill) miniFill.style.width = pctStr;
+
+    if (!stageMinimized) {
+      var barFill = document.getElementById('karStageBarFill');
+      if (barFill) barFill.style.width = pctStr;
+      var elEl = document.getElementById('karStageElapsed');
+      if (elEl) elEl.textContent = fmtSec(rawT);
+      var totEl = document.getElementById('karStageTotal');
+      if (totEl) totEl.textContent = fmtSec(stageState.durationSec);
     }
 
-    // 4) Strict Non-Overlapping Active & Next Line Selection (ZERO +0.15 bleed!)
+    // 4) Strict Non-Overlapping Active & Next Line Selection
     var activeIdx = -1;
     var nextIdx = -1;
     for (var i = 0; i < lines.length; i++) {
@@ -5349,11 +8462,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var nextStart = (i + 1 < lines.length) ? lines[i + 1].startSec : Infinity;
       var lineEnd = Math.min(lines[i].endSec, nextStart - 0.01);
       if (lyricT >= lineStart && lyricT < nextStart) {
-        if (lyricT <= lineEnd) {
-          activeIdx = i;
-        } else {
-          nextIdx = i + 1 < lines.length ? i + 1 : -1;
-        }
+        if (lyricT <= lineEnd) activeIdx = i;
+        else nextIdx = i + 1 < lines.length ? i + 1 : -1;
         break;
       }
       if (lyricT < lineStart) {
@@ -5365,7 +8475,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var activeLine = activeIdx >= 0 ? lines[activeIdx] : null;
     var nextLine = nextIdx >= 0 ? lines[nextIdx] : null;
 
-    // 5) Spotlight Singer + Auto-Gate + Chaos Challenge Badge + Smooth Multi-Line Reel
+    // 5) Auto-Gate & FX-Roulette Live Auto-FX Switcher
     var isChorus = Boolean(activeLine && (activeLine.isChorus || activeLine.singerId === 'ALL'));
     var activeSinger = activeLine && !isChorus ? findPlayer(snap, activeLine.singerId) : null;
     var isMyTurn = Boolean(activeLine && (isChorus || activeLine.singerId === meId));
@@ -5377,133 +8487,134 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       updateMicRoutingGains();
     }
 
-    var renderKey = activeIdx + ':' + nextIdx + ':' + (activeLine ? activeLine.singerId : '') + ':' + (nextLine ? nextLine.singerId : '') + ':' + (stageState.rtAdPlaying ? 'ad' : 'ok');
-    if (stageState.activeLineRenderKey !== renderKey) {
-      stageState.activeLineRenderKey = renderKey;
-      stageState.activeLineIdx = activeIdx;
-      stageState.lastIntroSec = -1;
-
-      var spotEl = document.getElementById('karSpotlightPill');
-      if (spotEl) {
-        spotEl.className = 'kar-singer-cue';
-        if (activeLine && !isChorus && activeLine.singerId === meId) spotEl.classList.add('my-turn');
-        if (isChorus) spotEl.classList.add('chorus');
-        if (stageState.rtAdPlaying) {
-          spotEl.classList.add('chorus');
-          spotEl.innerHTML = 'Реклама Rutube · старт сразу после';
-        } else if (!lines.length) {
-          spotEl.innerHTML = 'Свободное исполнение';
-        } else if (!activeLine && nextLine) {
-          var firstWait = Math.max(0, Math.ceil(nextLine.startSec - lyricT));
-          var nChInit = Boolean(nextLine.isChorus || nextLine.singerId === 'ALL');
-          var nextPl = !nChInit ? findPlayer(snap, nextLine.singerId) : null;
-          stageState.lastIntroSec = firstWait;
-          spotEl.innerHTML = (nextIdx === 0 ? 'Вступление' : 'Проигрыш') +
-            (firstWait > 0 ? (' · ' + firstWait + '…') : '') +
-            (nChInit ? ' · Хор' : (nextPl ? (' · ' + (nextIdx === 0 ? 'Первый: ' : 'Далее: ') + API.esc(nextPl.name)) : ''));
-        } else if (isChorus) {
-          spotEl.innerHTML = 'Поём хором';
-        } else if (activeSinger) {
-          spotEl.innerHTML = '<span class="kar-singer-dot" style="background:' + API.esc(activeSinger.color || '#f0c674') + '"></span>' +
-            '<span>Сейчас поёт · ' + API.esc(activeSinger.name) + '</span>' +
-            (activeSinger.playerId === meId ? '<span class="kar-cue-tag">Ваш выход</span>' : '');
-        } else {
-          spotEl.classList.add('chorus');
-          spotEl.innerHTML = 'Финал композиции';
-        }
-      }
-
-      var chEl = document.getElementById('karChaosBadge');
-      if (chEl) {
-        if (activeLine && activeLine.challenge) {
-          chEl.textContent = activeLine.challenge;
-          chEl.classList.remove('hidden');
-        } else {
-          chEl.classList.add('hidden');
-        }
-      }
-
-      syncPrompterRailState(activeIdx, nextIdx, lines, railRebuilt);
-
-      document.querySelectorAll('[data-kar-singer]').forEach(function (chip) {
-        var pid = chip.getAttribute('data-kar-singer');
-        var lit = Boolean(activeLine && (isChorus || activeLine.singerId === pid));
-        chip.classList.toggle('singing', lit);
-      });
-    }
-
-    // 6) Exact 60 FPS Progressive Word Sweep Starting Strictly at 0.0% of Word #1!
-    var introBar = document.getElementById('karIntroBar');
-    var introFill = document.getElementById('karIntroBarFill');
-    if (activeLine && cachedWordRanges.length && cachedActiveWordSpans && cachedActiveWordSpans.length) {
-      if (introBar) introBar.classList.add('hidden');
-      var effEnd = Math.min(activeLine.endSec, nextLine ? (nextLine.startSec - 0.04) : activeLine.endSec);
-      var lineDur = Math.max(0.45, effEnd - activeLine.startSec);
-      var attackMargin = Math.min(0.06, lineDur * 0.06);
-      var sweepSpan = Math.max(0.35, lineDur - attackMargin);
-      var clamped = Math.max(0, Math.min(1, (lyricT - activeLine.startSec - attackMargin) / sweepSpan));
-
-      for (var wi = 0; wi < cachedActiveWordSpans.length; wi++) {
-        var rng = cachedWordRanges[wi];
-        var spEl = cachedActiveWordSpans[wi];
-        if (!rng) continue;
-        if (clamped >= rng.e) {
-          if (spEl.className !== 'kar-word done') spEl.className = 'kar-word done';
-          spEl.style.setProperty('--wfill', '100%');
-        } else if (clamped > rng.s) {
-          var wPct = Math.max(0, Math.min(100, ((clamped - rng.s) / Math.max(0.005, rng.e - rng.s)) * 100));
-          if (spEl.className !== 'kar-word sweeping') spEl.className = 'kar-word sweeping';
-          spEl.style.setProperty('--wfill', wPct.toFixed(2) + '%');
-        } else {
-          if (spEl.className !== 'kar-word') spEl.className = 'kar-word';
-          spEl.style.setProperty('--wfill', '0%');
-        }
-      }
-    } else if (!activeLine && nextLine && !stageState.rtAdPlaying) {
-      var dtWait = nextLine.startSec - lyricT;
-      var secLeft = Math.max(0, Math.ceil(dtWait));
-      if (secLeft !== stageState.lastIntroSec) {
-        stageState.lastIntroSec = secLeft;
-        var spotWait = document.getElementById('karSpotlightPill');
-        if (spotWait) {
-          var nChW = Boolean(nextLine.isChorus || nextLine.singerId === 'ALL');
-          var nPlW = !nChW ? findPlayer(snap, nextLine.singerId) : null;
-          spotWait.className = 'kar-singer-cue';
-          if (dtWait <= 2.2) {
-            if (nChW) spotWait.classList.add('chorus');
-            else if (nPlW && nPlW.playerId === meId) spotWait.classList.add('my-turn');
+    if (ng.distributionMode === 'fx_roulette') {
+      if (activeLine && (activeLine.assignedTo === meId || activeLine.singerId === meId || activeLine.assignedTo === 'ALL' || isChorus)) {
+        var effectiveFx = activeLine.fxTag || '';
+        if (!effectiveFx) {
+          for (var fi = activeIdx - 1; fi >= 0; fi--) {
+            if (lines[fi].singerId !== activeLine.singerId) break;
+            if (lines[fi].fxTag) { effectiveFx = lines[fi].fxTag; break; }
           }
-          spotWait.innerHTML = (nextIdx === 0 ? 'Вступление' : 'Проигрыш') +
-            (secLeft > 0 ? (' · ' + secLeft + '…') : '') +
-            (nChW ? ' · Хор' : (nPlW ? (' · ' + (nextIdx === 0 ? 'Первый: ' : 'Далее: ') + API.esc(nPlW.name)) : ''));
+        }
+        if (effectiveFx) {
+          if (!rtc.rouletteActive) {
+            rtc.manualVoiceFx = rtc.voiceFx;
+            rtc.rouletteActive = true;
+          }
+          if (rtc.voiceFx !== effectiveFx) {
+            setVoiceFx(effectiveFx, { autoRoulette: true, silent: true });
+          }
         }
       }
-      if (introBar && introFill) {
-        if (dtWait > 0 && dtWait <= 6.5) {
-          introBar.classList.remove('hidden');
-          introFill.style.width = Math.max(0, Math.min(100, (1 - dtWait / 6.5) * 100)).toFixed(1) + '%';
-        } else {
-          introBar.classList.add('hidden');
+    } else if (rtc.rouletteActive) {
+      restoreManualVoiceFxIfRoulette();
+    }
+
+    // 6) Prompter Scroll & 60 FPS Word Sweep (skipped while minimized!)
+    if (!stageMinimized) {
+      var renderKey = activeIdx + ':' + nextIdx + ':' + (activeLine ? activeLine.singerId : '') + ':' + (stageState.rtAdPlaying ? 'ad' : 'ok');
+      if (stageState.activeLineRenderKey !== renderKey) {
+        stageState.activeLineRenderKey = renderKey;
+        stageState.activeLineIdx = activeIdx;
+        stageState.lastIntroSec = -1;
+
+        var ctxPill = document.getElementById('karStageCtxPill');
+        var spotTxt = document.getElementById('karSpotlightTxt');
+        if (ctxPill && spotTxt) {
+          ctxPill.className = 'gm-stage-ctx';
+          if (activeLine && !isChorus && activeLine.singerId === meId) ctxPill.classList.add('my-turn');
+          if (isChorus) ctxPill.classList.add('chorus');
+          if (stageState.rtAdPlaying) {
+            spotTxt.textContent = 'Реклама Rutube';
+          } else if (!lines.length) {
+            spotTxt.textContent = 'Свободное пение';
+          } else if (!activeLine && nextLine) {
+            var wSec = Math.max(0, Math.ceil(nextLine.startSec - lyricT));
+            stageState.lastIntroSec = wSec;
+            spotTxt.textContent = (nextIdx === 0 ? 'Вступление' : 'Проигрыш') + (wSec > 0 ? (' · ' + wSec + 'с') : '');
+          } else if (isChorus) {
+            spotTxt.textContent = 'Поём хором';
+          } else if (activeSinger) {
+            spotTxt.textContent = activeSinger.playerId === meId ? 'Твой выход' : ('Поёт · ' + activeSinger.name);
+          } else {
+            spotTxt.textContent = 'Финал';
+          }
         }
+
+        var fxTagEl = document.getElementById('karStageFxTag');
+        if (fxTagEl) {
+          var badgeTxt = activeLine
+            ? (activeLine.fxTag ? (activeLine.challenge || ('FX: ' + findVoiceFxPreset(activeLine.fxTag).badge)) : stripLeadingSymbols(activeLine.challenge))
+            : '';
+          if (badgeTxt) {
+            fxTagEl.textContent = badgeTxt;
+            fxTagEl.classList.remove('hidden');
+          } else {
+            fxTagEl.classList.add('hidden');
+          }
+        }
+
+        syncPrompterRailState(activeIdx, nextIdx, lines, railRebuilt);
+
+        document.querySelectorAll('[data-kar-singer]').forEach(function (chip) {
+          var pid = chip.getAttribute('data-kar-singer');
+          chip.classList.toggle('singing', Boolean(activeLine && (isChorus || activeLine.singerId === pid)));
+        });
       }
-    } else if (introBar) {
-      introBar.classList.add('hidden');
+
+      var introBar = document.getElementById('karIntroBar');
+      var introFill = document.getElementById('karIntroBarFill');
+      if (activeLine && cachedWordRanges.length && cachedActiveWordSpans && cachedActiveWordSpans.length) {
+        if (introBar) introBar.classList.add('hidden');
+        var effEnd = Math.min(activeLine.endSec, nextLine ? (nextLine.startSec - 0.04) : activeLine.endSec);
+        var lineDur = Math.max(0.45, effEnd - activeLine.startSec);
+        var attackMargin = Math.min(0.06, lineDur * 0.06);
+        var sweepSpan = Math.max(0.35, lineDur - attackMargin);
+        var clamped = Math.max(0, Math.min(1, (lyricT - activeLine.startSec - attackMargin) / sweepSpan));
+        for (var wi = 0; wi < cachedActiveWordSpans.length; wi++) {
+          var rng = cachedWordRanges[wi];
+          var spEl = cachedActiveWordSpans[wi];
+          if (!rng) continue;
+          if (clamped >= rng.e) {
+            if (spEl.className !== 'kar-word done') spEl.className = 'kar-word done';
+            spEl.style.setProperty('--wfill', '100%');
+          } else if (clamped > rng.s) {
+            var wPct = Math.max(0, Math.min(100, ((clamped - rng.s) / Math.max(0.005, rng.e - rng.s)) * 100));
+            if (spEl.className !== 'kar-word sweeping') spEl.className = 'kar-word sweeping';
+            spEl.style.setProperty('--wfill', wPct.toFixed(2) + '%');
+          } else {
+            if (spEl.className !== 'kar-word') spEl.className = 'kar-word';
+            spEl.style.setProperty('--wfill', '0%');
+          }
+        }
+      } else if (!activeLine && nextLine && !stageState.rtAdPlaying) {
+        var dtWait = nextLine.startSec - lyricT;
+        if (introBar && introFill) {
+          if (dtWait > 0 && dtWait <= 6.5) {
+            introBar.classList.remove('hidden');
+            introFill.style.width = Math.max(0, Math.min(100, (1 - dtWait / 6.5) * 100)).toFixed(1) + '%';
+          } else {
+            introBar.classList.add('hidden');
+          }
+        }
+      } else if (introBar) {
+        introBar.classList.add('hidden');
+      }
+
+      if (nextLine && stageState.prompterRows && stageState.prompterRows[nextIdx]) {
+        var dtNext = nextLine.startSec - lyricT;
+        stageState.prompterRows[nextIdx].classList.toggle('is-soon', dtNext > 0 && dtNext <= 2.2);
+      }
     }
 
-    if (nextLine && stageState.prompterRows && stageState.prompterRows[nextIdx]) {
-      var dtNext = nextLine.startSec - lyricT;
-      stageState.prompterRows[nextIdx].classList.toggle('is-soon', dtNext > 0 && dtNext <= 2.2);
-    }
-
-    // 7) Voice Levels, Pitch/Drive Meter & Velvet Canvas Visualizer
+    // 7) Voice Levels, Energy Telemetry & Live Rings
     sampleVoiceLevels();
     var liveEnMap = ng.liveEnergy || {};
     document.querySelectorAll('[data-kar-ring]').forEach(function (ring) {
       var pid = ring.getAttribute('data-kar-ring');
       var rtcLv = rtc.remoteLevels[pid] || 0;
       var srvLv = liveEnMap[pid] ? (Number(liveEnMap[pid].level || 0) / 100) : 0;
-      var lv = Math.max(rtcLv, srvLv);
-      ring.style.setProperty('--vlvl', lv.toFixed(3));
+      ring.style.setProperty('--vlvl', Math.max(rtcLv, srvLv).toFixed(3));
     });
     document.querySelectorAll('[data-kar-mic-fill]').forEach(function (f) {
       f.style.width = Math.round(rtc.localLevel * 100) + '%';
@@ -5511,9 +8622,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
     if (rtc.micEnabled && !rtc.micMuted) {
       var instantEnergy = Math.min(100, Math.round(rtc.localLevel * 115));
-      if (instantEnergy >= 8) {
-        postVocalEnergyThrottled(instantEnergy);
-      }
+      if (instantEnergy >= 8) postVocalEnergyThrottled(instantEnergy);
       if (isMyTurn) {
         stageState.energySamples += 1;
         stageState.energySum += Math.min(1, rtc.localLevel * 1.45);
@@ -5521,24 +8630,146 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       }
     }
 
-    var enFill = document.getElementById('karMyEnergyFill');
-    if (enFill) enFill.style.width = Math.round(rtc.localLevel * 100) + '%';
     var noteEl = document.getElementById('karMyNoteVal');
     if (noteEl) noteEl.textContent = rtc.micEnabled ? stageState.lastNote : '—';
     var scoreEl = document.getElementById('karMyEnergyScore');
     if (scoreEl) scoreEl.textContent = stageState.energyScore + '%';
 
-    var cv = document.getElementById('karStageCanvas');
-    drawStageVisualizer(cv, nowMs, activeSinger ? activeSinger.color : '#e11d48', isChorus);
-
     stageState.rafId = requestAnimationFrame(singingStageFrame);
   }
 
+  function renderStageDrawerBody(snap, ng, isHost) {
+    var body = document.getElementById('gmStageDrawerBody');
+    if (!body) return;
+    var q = ng.queue || [];
+    var meId = API.me().playerId;
+
+    if (stageDrawerTab === 'voice') {
+      body.innerHTML =
+        '<div style="display:flex;flex-direction:column;gap:12px">' +
+          '<div class="gm-singers-row" id="karSingersDock">' + buildSingersDockHtml(snap) + '</div>' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="kar-mic-toggle' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1">' +
+              '<span class="kar-mic-left">' +
+                '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
+                '<span data-kar-mic-lbl="1">' + (!rtc.micEnabled ? 'Включить микрофон' : (rtc.micMuted ? 'Микрофон на паузе' : 'В эфире')) + '</span>' +
+              '</span>' +
+              '<span class="kar-mic-meter"><span class="kar-mic-meter-fill" data-kar-mic-fill="1"></span></span>' +
+            '</button>' +
+            '<button type="button" class="gm-pill-btn' + (rtc.micEnabled && rtc.micMuted ? ' active' : '') + '" data-kar-mute-btn="1"' + (rtc.micEnabled ? '' : ' disabled') + '>' + (rtc.micMuted ? 'Вкл. голос' : 'Мьют') + '</button>' +
+            '<button type="button" class="gm-pill-btn' + (rtc.reverbOn || rtc.voiceFx === 'concert' ? ' active' : '') + '" data-kar-reverb-btn="1">' + ICONS.wave + '<span>Эхо</span></button>' +
+            '<button type="button" class="gm-pill-btn' + (rtc.monitorOn ? ' active' : '') + '" data-kar-monitor-btn="1">' + ICONS.headphones + '<span>Слышать себя</span></button>' +
+            '<button type="button" class="gm-pill-btn' + (rtc.autoGateOn ? ' active' : '') + '" data-kar-gate-btn="1">' + (rtc.autoGateOn ? 'Авто-гейт: ВКЛ' : 'Авто-гейт') + '</button>' +
+            '<button type="button" class="gm-btn-yellow" data-kar-unlock-voice="1" style="display:' + (rtc.autoplayBlocked ? 'inline-flex' : 'none') + ';height:32px;padding:0 12px;font-size:11.5px">' + ICONS.volume + '<span>Звук друзей</span></button>' +
+            '<span style="font-family:var(--mono);font-size:11px;color:#8a8a96;margin-left:auto">Нота <b id="karMyNoteVal" style="color:#ffffff">' + API.esc(rtc.micEnabled ? stageState.lastNote : '—') + '</b> · Драйв <b id="karMyEnergyScore" style="color:#ffdb4d">' + stageState.energyScore + '%</b></span>' +
+          '</div>' +
+          buildVoiceFxHtml(false) +
+        '</div>';
+      bindCommonVoiceButtons(body);
+      refreshVoiceUiBadges();
+      return;
+    }
+
+    if (stageDrawerTab === 'server') {
+      body.innerHTML =
+        '<div style="display:flex;flex-direction:column;gap:14px">' +
+          buildVoiceServerControlsHtml() +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08)">' +
+            '<div class="gm-nudge-group">' +
+              '<span style="font-family:var(--mono);font-size:10px;color:#8a8a96;padding:0 5px">ТЕКСТ</span>' +
+              '<button type="button" class="gm-nudge-btn" data-kar-off="-0.5">-0.5</button>' +
+              '<button type="button" class="gm-nudge-btn" data-kar-off="-0.2">-0.2</button>' +
+              '<span class="gm-nudge-val" id="karLiveOffVal" title="Сбросить в 0.0с">' + fmtOffset(stageState.syncOffsetSec) + '</span>' +
+              '<button type="button" class="gm-nudge-btn" data-kar-off="0.2">+0.2</button>' +
+              '<button type="button" class="gm-nudge-btn" data-kar-off="0.5">+0.5</button>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">' +
+              '<label class="gm-slider-wrap"><span>Музыка</span><input type="range" class="gm-slider" id="karTrackVol" min="0" max="100" value="' + Math.round(stageState.trackVolume * 100) + '"><span id="karTrackVolVal">' + Math.round(stageState.trackVolume * 100) + '%</span></label>' +
+              '<label class="gm-slider-wrap"><span>Голоса</span><input type="range" class="gm-slider" id="karVoicesVol" min="0" max="100" value="' + Math.round(stageState.voicesVolume * 100) + '"><span id="karVoicesVolVal">' + Math.round(stageState.voicesVolume * 100) + '%</span></label>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      bindCommonVoiceButtons(body);
+      refreshVoiceUiBadges();
+
+      var syncValEl = body.querySelector('#karLiveOffVal');
+      var applyOffset = function (nextOff) {
+        stageState.syncOffsetSec = Number(Math.max(-10, Math.min(60, nextOff)).toFixed(1));
+        if (syncValEl) syncValEl.textContent = fmtOffset(stageState.syncOffsetSec);
+        if (isHost) API.act('set_config', { lyricsOffsetSec: stageState.syncOffsetSec });
+      };
+      body.querySelectorAll('[data-kar-off]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          API.sfx.click();
+          applyOffset(stageState.syncOffsetSec + Number(btn.getAttribute('data-kar-off') || 0));
+        });
+      });
+      if (syncValEl) syncValEl.addEventListener('click', function () { API.sfx.click(); applyOffset(0); });
+
+      var tVol = body.querySelector('#karTrackVol');
+      var tVolVal = body.querySelector('#karTrackVolVal');
+      if (tVol) tVol.addEventListener('input', function () {
+        var v = Number(tVol.value);
+        setTrackMasterVolume(v / 100);
+        if (tVolVal) tVolVal.textContent = Math.round(v) + '%';
+      });
+      var vVol = body.querySelector('#karVoicesVol');
+      var vVolVal = body.querySelector('#karVoicesVolVal');
+      if (vVol) vVol.addEventListener('input', function () {
+        var v = Number(vVol.value);
+        setRemoteVoicesVolume(v / 100);
+        if (vVolVal) vVolVal.textContent = Math.round(v) + '%';
+      });
+      return;
+    }
+
+    // Tab 3: Queue & Round Controls
+    body.innerHTML =
+      '<div style="display:flex;flex-direction:column;gap:12px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+          '<span style="font-size:13px;font-weight:700;color:#ffffff">Очередь вечера (' + q.length + ')</span>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            (isHost
+              ? '<button type="button" class="gm-pill-btn" id="gmDrwRestartBtn">' + ICONS.repeat + '<span>Сначала</span></button>' +
+                '<button type="button" class="gm-btn-yellow" id="gmDrwVoteBtn" style="height:34px;padding:0 14px;font-size:12px">' + ICONS.trophy + '<span>Завершить и голосовать</span></button>'
+              : '<span style="font-size:12px;color:#8a8a96">Управление раундом у хоста</span>') +
+          '</div>' +
+        '</div>' +
+        (q.length
+          ? '<div class="gm-track-list" id="gmDrwQueueList">' +
+              q.map(function (item, idx) {
+                return buildTrackRowHtml(item, {
+                  rank: idx + 1,
+                  queue: q,
+                  queueId: item.queueId,
+                  addedByName: item.addedByName,
+                  canRemove: isHost || item.addedById === meId,
+                });
+              }).join('') +
+            '</div>'
+          : '<div style="font-size:12.5px;color:#8a8a96;padding:10px 0">Очередь пуста — сверните сцену кнопкой «v» сверху, чтобы добавить следующие песни!</div>') +
+      '</div>';
+
+    if (q.length) bindTrackListInteractions(body.querySelector('#gmDrwQueueList'), q);
+    var rBtn = body.querySelector('#gmDrwRestartBtn');
+    if (rBtn) rBtn.addEventListener('click', function () { API.sfx.click(); API.act('sing_again', {}); });
+    var vBtn = body.querySelector('#gmDrwVoteBtn');
+    if (vBtn) vBtn.addEventListener('click', function () {
+      API.sfx.pop();
+      stopSingingLoop(true);
+      API.act('stop_to_vote', {});
+    });
+  }
+
   function mountSingingStage(root, snap, ng, isHost) {
+    stopCatalogPreview();
+    stopWaveAnim();
     var tr = ng.track || normTrack({});
     var meta = getTrackMediaMeta(tr);
     var isRt = Boolean(tr.audioSource === 'rutube' && (meta.rutubeId || meta.rutubeMinusId));
     var isYt = Boolean(tr.audioSource === 'youtube' && (meta.youtubeId || meta.youtubeMinusId));
+
+    stageShowVideo = false;
     stageState.activeLineRenderKey = '';
     stageState.syncOffsetSec = ng.offsetSec || 0;
     stageState.vocalMode = ng.vocalMode || 'plus';
@@ -5550,209 +8781,261 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     stageState.rtPendingSeekSec = 0;
     stageState.rtVideoId = isRt ? pickActiveRutubeVideoId(tr, stageState.vocalMode) : '';
 
-    var stageSrcText = isRt
-      ? ((stageState.vocalMode === 'minus' && meta.rutubeMinusId) ? 'Rutube · Студийный минус' : 'Rutube · Полный трек')
-      : (isYt ? 'YouTube · Полный трек' : (tr.audioSource === 'uploaded' ? 'Студия · Vocal Remover' : 'Превью · Vocal Remover'));
-
-    var pipHtml = '';
+    var videoLayerHtml = '';
     if (isRt && stageState.rtVideoId) {
-      pipHtml =
-        '<div class="kar-pip-frame">' +
-          '<div class="kar-pip-box">' +
-            '<iframe id="karRutubeIframe" src="https://rutube.ru/play/embed/' + encodeURIComponent(stageState.rtVideoId) + '/" allow="autoplay; encrypted-media; clipboard-write; fullscreen" allowfullscreen></iframe>' +
-          '</div>' +
-          '<div class="kar-pip-hint hidden" id="karPipHint"></div>' +
-        '</div>';
+      videoLayerHtml =
+        '<div class="gm-stage-video-layer">' +
+          '<iframe id="karRutubeIframe" src="https://rutube.ru/play/embed/' + encodeURIComponent(stageState.rtVideoId) + '/" allow="autoplay; encrypted-media; clipboard-write; fullscreen" allowfullscreen></iframe>' +
+        '</div>' +
+        '<button type="button" class="gm-video-toggle" id="karToggleVideoBtn">Видео</button>' +
+        '<div class="gm-pip-hint hidden" id="karPipHint"></div>';
     } else if (isYt) {
-      pipHtml =
-        '<div class="kar-pip-frame">' +
-          '<div class="kar-pip-box"><div id="karYtStageHost"></div></div>' +
-          '<div class="kar-pip-hint hidden" id="karPipHint"></div>' +
-        '</div>';
+      videoLayerHtml =
+        '<div class="gm-stage-video-layer"><div id="karYtStageHost"></div></div>' +
+        '<button type="button" class="gm-video-toggle" id="karToggleVideoBtn">Видео</button>' +
+        '<div class="gm-pip-hint hidden" id="karPipHint"></div>';
     }
 
-    var hasStudioMinus = Boolean((isRt && meta.rutubeMinusId) || (isYt && meta.youtubeMinusId));
+    var oldOv = document.getElementById('karStageOverlay');
+    if (oldOv && oldOv.parentNode) oldOv.parentNode.removeChild(oldOv);
 
-    root.innerHTML =
-      '<div class="kar-wrap">' +
-        /* Full-Bleed Dark Velvet Cinema Stage */
-        '<div class="kar-stage-theater" id="karStageTheater">' +
-          '<canvas class="kar-stage-canvas" id="karStageCanvas"></canvas>' +
-          pipHtml +
-          '<div class="kar-unlock-ov hidden" id="karUnlockOv">' +
-            '<div style="color:var(--kar-brass,#f0c674)">' + ICONS.volume + '</div>' +
-            '<div style="font-family:var(--display);font-size:17px;font-weight:700;color:var(--kar-ink,#faf6ef)">Браузер запросил подтверждение звука</div>' +
-            '<button type="button" class="kar-stage-cta" id="karUnlockAudioBtn" style="width:auto;padding:12px 26px">' + ICONS.play + '<span>Включить звук сцены</span></button>' +
-          '</div>' +
+    var ov = document.createElement('div');
+    ov.id = 'karStageOverlay';
+    ov.className = 'gm-stage-overlay' + (stageMinimized ? ' minimized' : '');
+    var qCount = (ng.queue && ng.queue.length) || 0;
+    var pCount = (snap.players && snap.players.length) || 1;
+    var activePreset = findVoiceFxPreset(rtc.voiceFx);
 
-          '<div class="kar-stage-content">' +
-            '<div>' +
-              '<div class="kar-stage-bar">' +
-                '<div class="kar-stage-id">' +
-                  '<span class="kar-onair"><span class="kar-pulse-dot ruby"></span>ON AIR</span>' +
-                  '<span class="kar-stage-song">' + API.esc(tr.artist + ' — ' + tr.title) + '</span>' +
-                  '<span class="kar-stage-src-pill" id="karStageSrcPill">' + API.esc(stageSrcText) + '</span>' +
-                '</div>' +
-                '<div class="kar-stage-acts">' +
-                  '<span class="kar-stage-tc" id="karStageTc">0:00 / ' + fmtSec(ng.effectiveDurationSec || tr.durationSec) + '</span>' +
-                  '<button type="button" class="kar-con-chip' + (ng.isPaused ? ' active' : '') + '" id="karPauseBtn">' +
-                    (ng.isPaused ? (ICONS.play + '<span>Продолжить</span>') : (ICONS.pause + '<span>Пауза</span>')) +
-                  '</button>' +
-                  (isHost
-                    ? '<button type="button" class="kar-con-chip" id="karRestartSongBtn">' + ICONS.repeat + '<span>Сначала</span></button>' +
-                      '<button type="button" class="kar-btn-brass" id="karFinishSingingBtn" style="padding:6px 12px;font-size:11.5px">' + ICONS.trophy + '<span>К голосованию</span></button>'
-                    : '') +
-                '</div>' +
-              '</div>' +
-              '<div class="kar-progress-track" id="karProgressBar" title="Нажмите для синхронной перемотки"><div class="kar-progress-fill" id="karStageBarFill"></div></div>' +
-            '</div>' +
+    ov.innerHTML =
+      '<div class="kar-unlock-ov hidden" id="karUnlockOv">' +
+        '<div style="color:#ffdb4d">' + ICONS.volume + '</div>' +
+        '<div style="font-family:var(--display);font-size:18px;font-weight:800;color:#ffffff">Нажмите, чтобы включить звук сцены</div>' +
+        '<button type="button" class="gm-btn-yellow" id="karUnlockAudioBtn">' + ICONS.play + '<span>Включить звук</span></button>' +
+      '</div>' +
 
-            '<div class="kar-stage-main">' +
-              '<div class="kar-spot-area">' +
-                '<div class="kar-singer-cue" id="karSpotlightPill">Настраиваем сцену…</div>' +
-                '<div class="kar-chaos-badge hidden" id="karChaosBadge"></div>' +
-              '</div>' +
-
-              '<div class="kar-pause-banner' + (ng.isPaused ? '' : ' hidden') + '" id="karPauseBanner">' +
-                '<span class="kar-pause-info">' + ICONS.pause + '<span id="karPauseText">На паузе</span></span>' +
-                '<button type="button" class="kar-btn-brass" id="karResumeAllBtn" style="padding:5px 12px;font-size:11.5px">' + ICONS.play + '<span>Продолжить для всех</span></button>' +
-              '</div>' +
-
-              '<div class="kar-prompter" id="karPrompter">' +
-                '<div class="kar-intro-bar hidden" id="karIntroBar"><div class="kar-intro-bar-fill" id="karIntroBarFill"></div></div>' +
-                '<div class="kar-prompter-rail" id="karPrompterRail">' +
-                  buildPrompterRailHtml(snap, ng, API.me().playerId) +
-                '</div>' +
-              '</div>' +
-
-              '<div class="kar-singers-dock" id="karSingersDock">' +
-                buildSingersDockHtml(snap) +
-              '</div>' +
-            '</div>' +
-          '</div>' +
+      /* Top Minimal Bar (Mode & Turn Pill Left, Collapse v Button Right — Screenshot 1!) */
+      '<div class="gm-stage-top">' +
+        '<div class="gm-stage-ctx" id="karStageCtxPill">' +
+          '<span class="gm-stage-ctx-mode">' + API.esc(findDistModeLabel(ng.distributionMode)) + '</span>' +
+          '<span class="gm-stage-ctx-sep">·</span>' +
+          '<span id="karSpotlightTxt" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Подготовка…</span>' +
+          '<span class="gm-stage-fx-tag hidden" id="karStageFxTag"></span>' +
         '</div>' +
+        '<div class="gm-stage-topr">' +
+          '<button type="button" class="gm-stage-close" id="karStageChatBtn" title="Чат и игроки комнаты">' + ICONS.chat + '</button>' +
+          '<button type="button" class="gm-stage-close" id="karStageCollapseBtn" title="Свернуть к каталогу Giga Music">' + ICONS.chevDown + '</button>' +
+        '</div>' +
+      '</div>' +
 
-        /* ONE Slim Brushed-Metal Studio Mixer Console */
-        '<div class="kar-mixer" id="karControlDeck">' +
-          /* Row 1: Track Vocal Mode | Fine Sync Nudge | Sliders */
-          '<div class="kar-mixer-row">' +
-            '<div class="kar-mixer-seg">' +
-              VOCAL_MODES.map(function (m) {
-                var extraDot = (m.id === 'minus' && hasStudioMinus)
-                  ? '<span class="kar-pulse-dot ready" title="Студийный минус доступен"></span>'
-                  : '';
-                return '<button type="button" class="' + (stageState.vocalMode === m.id ? 'active' : '') + '" data-kar-live-vocal="' + m.id + '">' + m.shortLabel + extraDot + '</button>';
-              }).join('') +
+      /* Global Sync Pause Pill (ONLY visible when paused!) */
+      '<div class="gm-pause-banner' + (ng.isPaused ? '' : ' hidden') + '" id="karPauseBanner">' +
+        '<span id="karPauseText">На паузе</span>' +
+        '<button type="button" class="gm-btn-yellow" id="karResumeAllBtn" style="height:28px;padding:0 12px;font-size:11.5px">' + ICONS.play + '<span>Продолжить</span></button>' +
+      '</div>' +
+
+      /* Two-Column Centered Fullscreen Stage (Exact Screenshot 1!) */
+      '<div class="gm-stage-body">' +
+        '<div class="gm-stage-grid">' +
+          /* LEFT COLUMN: Large Square Cover + Centered Title/Artist + Razor-Thin Seek Bar */
+          '<div class="gm-stage-left">' +
+            '<div class="gm-stage-cover" id="karStageCoverBox">' +
+              (tr.artworkUrl
+                ? '<img class="gm-stage-cover-img" src="' + API.esc(tr.artworkUrl) + '" alt="" decoding="async" referrerpolicy="no-referrer">'
+                : '<div class="gm-stage-cover-img" style="display:grid;place-items:center;color:#ffdb4d;background:rgba(0,0,0,0.45)">' + ICONS.music + '</div>') +
+              videoLayerHtml +
+              '<div class="gm-countdown-ov hidden" id="karStageCountdown">3</div>' +
             '</div>' +
 
-            '<div class="kar-nudge-group">' +
-              '<span class="kar-nudge-lbl">Синхрон</span>' +
-              '<button type="button" class="kar-nudge-btn" data-kar-off="-0.5">-0.5</button>' +
-              '<button type="button" class="kar-nudge-btn" data-kar-off="-0.2">-0.2</button>' +
-              '<span class="kar-nudge-val" id="karLiveOffVal" title="Нажмите для сброса в 0.0с">' + fmtOffset(stageState.syncOffsetSec) + '</span>' +
-              '<button type="button" class="kar-nudge-btn" data-kar-off="0.2">+0.2</button>' +
-              '<button type="button" class="kar-nudge-btn" data-kar-off="0.5">+0.5</button>' +
+            '<div class="gm-stage-meta">' +
+              '<div class="gm-stage-title"><span>' + API.esc(tr.title) + '</span><span class="gm-e-badge" title="Giga Music">E</span></div>' +
+              '<button type="button" class="gm-stage-artist" id="karStageArtistBtn">' + API.esc(tr.artist) + '</button>' +
             '</div>' +
 
-            '<div class="kar-sliders">' +
-              '<label class="kar-slider-wrap" title="Громкость трека"><span>Трек</span><input type="range" class="kar-slider" id="karTrackVol" min="0" max="100" value="' + Math.round(stageState.trackVolume * 100) + '"><span class="kar-slider-val" id="karTrackVolVal">' + Math.round(stageState.trackVolume * 100) + '%</span></label>' +
-              '<label class="kar-slider-wrap" title="Громкость голосов"><span>Голоса</span><input type="range" class="kar-slider" id="karVoicesVol" min="0" max="100" value="' + Math.round(stageState.voicesVolume * 100) + '"><span class="kar-slider-val" id="karVoicesVolVal">' + Math.round(stageState.voicesVolume * 100) + '%</span></label>' +
+            '<div class="gm-seek-hit" id="karProgressBar" title="Нажмите для синхронной перемотки">' +
+              '<div class="gm-seek-track"><div class="gm-seek-fill" id="karStageBarFill"></div></div>' +
             '</div>' +
-          '</div>' +
-
-          /* Row 2: WebRTC Mic Console | Analog Pitch & Drive Meter | Subtle Hype */
-          '<div class="kar-mixer-row">' +
-            '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">' +
-              '<button type="button" class="kar-mic-toggle' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1" style="flex:0 1 auto">' +
-                '<span class="kar-mic-left">' +
-                  '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
-                  '<span data-kar-mic-lbl="1">' + (!rtc.micEnabled ? 'Включить микрофон' : (rtc.micMuted ? 'Микрофон на паузе' : 'В эфире (WebRTC)')) + '</span>' +
-                '</span>' +
-                '<span class="kar-mic-meter"><span class="kar-mic-meter-fill" data-kar-mic-fill="1"></span></span>' +
-              '</button>' +
-              '<button type="button" class="kar-con-chip' + (rtc.micEnabled && rtc.micMuted ? ' active' : '') + '" data-kar-mute-btn="1"' + (rtc.micEnabled ? '' : ' disabled') + '>' + (rtc.micMuted ? 'Вкл. голос' : 'Мьют') + '</button>' +
-              '<button type="button" class="kar-con-chip' + (rtc.reverbOn ? ' active' : '') + '" data-kar-reverb-btn="1">' + ICONS.wave + '<span>Эхо</span></button>' +
-              '<button type="button" class="kar-con-chip' + (rtc.monitorOn ? ' active' : '') + '" data-kar-monitor-btn="1" title="Самопрослушивание (в наушниках)">' + ICONS.headphones + '<span>Монитор</span></button>' +
-              '<button type="button" class="kar-con-chip' + (rtc.autoGateOn ? ' active' : '') + '" data-kar-gate-btn="1">' + (rtc.autoGateOn ? 'Авто-гейт: ВКЛ' : 'Авто-гейт') + '</button>' +
-              '<button type="button" class="kar-con-chip active" data-kar-unlock-voice="1" style="display:' + (rtc.autoplayBlocked ? 'inline-flex' : 'none') + '">' + ICONS.volume + '<span>Звук друзей</span></button>' +
-              '<span class="kar-mono-stat" data-kar-voice-status="1" style="font-size:10.5px">' + API.esc(computeVoiceStatusText()) + '</span>' +
+            '<div class="gm-stage-times">' +
+              '<span id="karStageElapsed">0:00</span>' +
+              '<span id="karStageTotal">' + fmtSec(ng.effectiveDurationSec || tr.durationSec) + '</span>' +
             '</div>' +
 
-            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
-              '<div class="kar-analog-meter">' +
-                '<span>Нота <b style="color:var(--kar-ink,#faf6ef)" id="karMyNoteVal">—</b></span>' +
-                '<div class="kar-energy-track"><div class="kar-energy-fill" id="karMyEnergyFill"></div></div>' +
-                '<span>Драйв <b style="color:var(--kar-brass,#f0c674)" id="karMyEnergyScore">0%</b></span>' +
-              '</div>' +
-              '<div class="kar-hype-strip">' +
-                CHEER_EMOJIS.map(function (em) {
-                  return '<button type="button" class="kar-cheer-btn" data-kar-cheer="' + em + '" title="Реакция зала">' + em + '</button>';
+            '<div class="gm-stage-ctrl">' +
+              (isHost ? '<button type="button" class="gm-st-btn" id="karRestartSongBtn" title="Сначала">' + ICONS.prev + '</button>' : '') +
+              '<button type="button" class="gm-st-btn primary" id="karPauseBtn" title="Пауза / Продолжить для всех">' + (ng.isPaused ? ICONS.play : ICONS.pause) + '</button>' +
+              (isHost && qCount > 0 ? '<button type="button" class="gm-st-btn" id="karNextQueueBtn" title="Следующий из очереди">' + ICONS.next + '</button>' : '') +
+              '<div class="gm-vocal-mini">' +
+                VOCAL_MODES.map(function (m) {
+                  return '<button type="button" class="' + (stageState.vocalMode === m.id ? 'active' : '') + '" data-kar-live-vocal="' + m.id + '">' + m.shortLabel + '</button>';
                 }).join('') +
               '</div>' +
+              (isHost ? '<button type="button" class="gm-st-btn" id="karFinishSingingBtn" title="Завершить и перейти к голосованию">' + ICONS.trophy + '</button>' : '') +
+            '</div>' +
+          '</div>' +
+
+          /* RIGHT COLUMN: Hero Multi-Line Synced Lyrics */
+          '<div class="gm-prompter" id="karPrompter">' +
+            '<div class="gm-intro-bar hidden" id="karIntroBar"><div class="gm-intro-bar-fill" id="karIntroBarFill"></div></div>' +
+            '<div class="gm-prompter-rail" id="karPrompterRail">' +
+              buildPrompterRailHtml(snap, ng, API.me().playerId) +
             '</div>' +
           '</div>' +
         '</div>' +
+      '</div>' +
+
+      /* Frosted 3-Tab Party & Studio Drawer anchored above capsule */
+      '<div class="gm-stage-drawer' + (stageDrawerOpen ? '' : ' hidden') + '" id="gmStageDrawer">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+          '<div class="gm-subtabs">' +
+            '<button type="button" class="gm-subtab' + (stageDrawerTab === 'voice' ? ' active' : '') + '" data-gm-dtab="voice">Голос и FX</button>' +
+            '<button type="button" class="gm-subtab' + (stageDrawerTab === 'server' ? ' active' : '') + '" data-gm-dtab="server">Сервер и Синхрон</button>' +
+            '<button type="button" class="gm-subtab' + (stageDrawerTab === 'queue' ? ' active' : '') + '" data-gm-dtab="queue">Очередь и Раунд</button>' +
+          '</div>' +
+          '<button type="button" class="gm-ico-btn" id="gmStageDrawerClose" title="Закрыть">' + ICONS.chevDown + '</button>' +
+        '</div>' +
+        '<div id="gmStageDrawerBody"></div>' +
+      '</div>' +
+
+      /* Bottom-Center Floating Capsule (Exact Screenshot 1!) */
+      '<div class="gm-capsule' + (stageDrawerOpen ? ' open' : '') + '" id="gmStageCapsule">' +
+        '<button type="button" class="gm-cap-main" id="gmStageCapsuleToggle" title="Панель голоса, FX и очереди">' +
+          ICONS.chevUp + ICONS.users + '<span id="gmCapCount">' + pCount + '</span>' +
+        '</button>' +
+        '<span class="gm-cap-div"></span>' +
+        '<button type="button" class="gm-cap-btn' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1" title="Микрофон">' +
+          '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
+        '</button>' +
+        '<button type="button" class="gm-cap-btn" id="gmCapFxBtn" title="Голосовые эффекты">' +
+          '<span data-kar-fx-cur="1">' + API.esc(rtc.rouletteActive ? ('AUTO: ' + activePreset.label) : activePreset.label) + '</span>' +
+        '</button>' +
+        '<button type="button" class="gm-cap-btn" id="gmCapSrvBtn" title="Сервер голоса и пинг">' +
+          '<span class="kar-srv-dot" data-kar-srv-dot="1"></span>' +
+          '<span data-kar-voice-status="1">' + API.esc(computeVoiceStatusText()) + '</span>' +
+        '</button>' +
       '</div>';
 
-    bindCommonVoiceButtons(root);
+    root.appendChild(ov);
+    syncBodyStageOpenClass(!stageMinimized);
+    applyStageAmbientColor(tr);
+    bindCommonVoiceButtons(ov);
+    renderStageDrawerBody(snap, ng, isHost);
+    refreshVoiceUiBadges();
 
-    // Live 3-mode Track Switch (Rutube Original ↔ Studio Minus / Backing Volume / WebAudio Mid-Side DSP)
-    root.querySelectorAll('[data-kar-live-vocal]').forEach(function (btn) {
+    // Wire stage controls
+    var colBtn = ov.querySelector('#karStageCollapseBtn');
+    if (colBtn) colBtn.addEventListener('click', function () { API.sfx.click(); setStageMinimized(true); });
+    var chatBtn = ov.querySelector('#karStageChatBtn');
+    if (chatBtn) chatBtn.addEventListener('click', function () { API.sfx.click(); API.toggleDrawer(); });
+    var artBtn = ov.querySelector('#karStageArtistBtn');
+    if (artBtn) artBtn.addEventListener('click', function () {
+      openArtistDrilldown(tr.artist, '', tr.artworkUrl || '');
+    });
+    var vTog = ov.querySelector('#karToggleVideoBtn');
+    if (vTog) vTog.addEventListener('click', function () {
+      stageShowVideo = !stageShowVideo;
+      syncStageCoverVideoDom(false);
+    });
+
+    var pauseBtn = ov.querySelector('#karPauseBtn');
+    if (pauseBtn) pauseBtn.addEventListener('click', function () { API.sfx.click(); toggleGlobalPause(); });
+    var resAll = ov.querySelector('#karResumeAllBtn');
+    if (resAll) resAll.addEventListener('click', function () { API.sfx.click(); API.act('resume_track', {}); });
+    var rSong = ov.querySelector('#karRestartSongBtn');
+    if (rSong) rSong.addEventListener('click', function () { API.sfx.click(); API.act('sing_again', {}); });
+    var finBtn = ov.querySelector('#karFinishSingingBtn');
+    if (finBtn) finBtn.addEventListener('click', function () {
+      API.sfx.pop();
+      stopSingingLoop(true);
+      API.act('stop_to_vote', {});
+    });
+    var nxtQ = ov.querySelector('#karNextQueueBtn');
+    if (nxtQ) nxtQ.addEventListener('click', function () {
+      var curS = API.getSnap();
+      var curQ = (curS && curS.game && curS.game.queue) || [];
+      if (curQ[0]) loadAndSingTrack(curQ[0], curQ[0].queueId, false);
+    });
+
+    // Clickable razor-thin progress bar -> Global sync seek!
+    var progBar = ov.querySelector('#karProgressBar');
+    if (progBar) {
+      progBar.addEventListener('click', function (ev) {
+        var rect = progBar.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return;
+        var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+        API.sfx.click();
+        API.act('seek_track', { positionSec: Number((ratio * Math.max(1, stageState.durationSec)).toFixed(2)) });
+      });
+    }
+
+    // Delegated click-to-seek on ANY lyric line!
+    var railEl = ov.querySelector('#karPrompterRail');
+    if (railEl) {
+      railEl.addEventListener('click', function (ev) {
+        var row = ev.target && ev.target.closest ? ev.target.closest('.gm-lrow') : null;
+        if (!row) return;
+        var idx = parseInt(row.getAttribute('data-line-idx') || '-1', 10);
+        var curS = API.getSnap();
+        var curNg = curS && curS.game ? normGame(curS.game) : ng;
+        var lns = (curNg.track && curNg.track.lines) || [];
+        if (idx >= 0 && idx < lns.length) {
+          var targetPos = Math.max(0, Number((lns[idx].startSec - stageState.syncOffsetSec).toFixed(2)));
+          API.sfx.click();
+          API.act('seek_track', { positionSec: targetPos });
+        }
+      });
+    }
+
+    // Vocal mode pills (Плюс / Бэки / Минус)
+    ov.querySelectorAll('[data-kar-live-vocal]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var vm = btn.getAttribute('data-kar-live-vocal') || 'plus';
         applyVocalModeDsp(vm, false);
         API.sfx.click();
-        root.querySelectorAll('[data-kar-live-vocal]').forEach(function (b) {
+        ov.querySelectorAll('[data-kar-live-vocal]').forEach(function (b) {
           b.classList.toggle('active', b.getAttribute('data-kar-live-vocal') === vm);
         });
-        var curSnap = API.getSnap();
-        var curNg = curSnap && curSnap.game ? normGame(curSnap.game) : ng;
-        if (curNg.track && curNg.track.audioSource === 'rutube') {
-          syncStageRutubeVocalMode(curNg, true);
-        } else if (curNg.track && curNg.track.audioSource === 'youtube') {
-          syncStageYoutubeVocalMode(curNg, true);
-        } else {
-          var modeNames = { plus: 'Оригинал', backing: 'С бэками (DSP)', minus: 'Минус (Vocal Remover)' };
-          API.toast('Дорожка: ' + (modeNames[vm] || vm));
-        }
+        var curS = API.getSnap();
+        var curNg = curS && curS.game ? normGame(curS.game) : ng;
+        if (curNg.track && curNg.track.audioSource === 'rutube') syncStageRutubeVocalMode(curNg, true);
+        else if (curNg.track && curNg.track.audioSource === 'youtube') syncStageYoutubeVocalMode(curNg, true);
+        else API.toast('Дорожка: ' + (vm === 'minus' ? 'Минус (DSP)' : (vm === 'backing' ? 'С бэками' : 'Оригинал')));
         if (isHost) API.act('set_config', { vocalMode: vm });
       });
     });
 
-    // Fine Sync Nudge (±0.2с / ±0.5с + click to reset 0.0с)
-    var syncValEl = root.querySelector('#karLiveOffVal');
-    var applyOffset = function (nextOff) {
-      stageState.syncOffsetSec = Number(Math.max(-10, Math.min(60, nextOff)).toFixed(1));
-      if (syncValEl) syncValEl.textContent = fmtOffset(stageState.syncOffsetSec);
-      if (isHost) API.act('set_config', { lyricsOffsetSec: stageState.syncOffsetSec });
+    // Capsule & Drawer tabs
+    var toggleDrawer = function (forceOpen, tabId) {
+      if (tabId) stageDrawerTab = tabId;
+      stageDrawerOpen = forceOpen !== undefined ? forceOpen : !stageDrawerOpen;
+      var drw = ov.querySelector('#gmStageDrawer');
+      var cap = ov.querySelector('#gmStageCapsule');
+      if (drw) drw.classList.toggle('hidden', !stageDrawerOpen);
+      if (cap) cap.classList.toggle('open', stageDrawerOpen);
+      ov.classList.toggle('drawer-open', stageDrawerOpen);
+      ov.querySelectorAll('[data-gm-dtab]').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-gm-dtab') === stageDrawerTab);
+      });
+      if (stageDrawerOpen) {
+        var curS = API.getSnap();
+        var curNg = curS && curS.game ? normGame(curS.game) : ng;
+        renderStageDrawerBody(curS || snap, curNg, Boolean(curS && curS.hostId === API.me().playerId));
+      }
     };
-    root.querySelectorAll('[data-kar-off]').forEach(function (btn) {
+    var capTog = ov.querySelector('#gmStageCapsuleToggle');
+    if (capTog) capTog.addEventListener('click', function () { API.sfx.click(); toggleDrawer(); });
+    var drwClose = ov.querySelector('#gmStageDrawerClose');
+    if (drwClose) drwClose.addEventListener('click', function () { API.sfx.click(); toggleDrawer(false); });
+    var capFx = ov.querySelector('#gmCapFxBtn');
+    if (capFx) capFx.addEventListener('click', function () { API.sfx.click(); toggleDrawer(true, 'voice'); });
+    var capSrv = ov.querySelector('#gmCapSrvBtn');
+    if (capSrv) capSrv.addEventListener('click', function () { API.sfx.click(); toggleDrawer(true, 'server'); });
+    ov.querySelectorAll('[data-gm-dtab]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var delta = Number(btn.getAttribute('data-kar-off') || 0);
         API.sfx.click();
-        applyOffset(stageState.syncOffsetSec + delta);
+        toggleDrawer(true, btn.getAttribute('data-gm-dtab') || 'voice');
       });
     });
-    if (syncValEl) syncValEl.addEventListener('click', function () { API.sfx.click(); applyOffset(0); });
 
-    // Volume sliders
-    var tVol = root.querySelector('#karTrackVol');
-    var tVolVal = root.querySelector('#karTrackVolVal');
-    if (tVol) tVol.addEventListener('input', function () {
-      var v = Number(tVol.value);
-      setTrackMasterVolume(v / 100);
-      if (tVolVal) tVolVal.textContent = Math.round(v) + '%';
-    });
-    var vVol = root.querySelector('#karVoicesVol');
-    var vVolVal = root.querySelector('#karVoicesVolVal');
-    if (vVol) vVol.addEventListener('input', function () {
-      var v = Number(vVol.value);
-      setRemoteVoicesVolume(v / 100);
-      if (vVolVal) vVolVal.textContent = Math.round(v) + '%';
-    });
-
-    // Autoplay unlock button (HTML5 audio + WebRTC remote voices)
-    var unlockBtn = root.querySelector('#karUnlockAudioBtn');
+    var unlockBtn = ov.querySelector('#karUnlockAudioBtn');
     if (unlockBtn) {
       unlockBtn.addEventListener('click', function () {
         var ctx = getAudioCtx();
@@ -5763,75 +9046,14 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       });
     }
 
-    // Global synchronized pause / resume & seekable progress bar (available to ALL players!)
-    var pauseBtn = root.querySelector('#karPauseBtn');
-    if (pauseBtn) {
-      pauseBtn.addEventListener('click', function () {
-        API.sfx.click();
-        toggleGlobalPause();
-      });
-    }
-    var resumeAllBtn = root.querySelector('#karResumeAllBtn');
-    if (resumeAllBtn) {
-      resumeAllBtn.addEventListener('click', function () {
-        API.sfx.click();
-        API.act('resume_track', {});
-      });
-    }
-    var progBar = root.querySelector('#karProgressBar');
-    if (progBar) {
-      progBar.addEventListener('click', function (ev) {
-        var rect = progBar.getBoundingClientRect();
-        if (!rect || rect.width <= 0) return;
-        var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-        var targetSec = Number((ratio * Math.max(1, stageState.durationSec)).toFixed(2));
-        API.sfx.click();
-        API.act('seek_track', { positionSec: targetSec });
-      });
-    }
-
-    // Host controls
-    var rSong = root.querySelector('#karRestartSongBtn');
-    if (rSong) {
-      rSong.addEventListener('click', function () {
-        API.sfx.click();
-        API.act('sing_again', {});
-      });
-    }
-    var finBtn = root.querySelector('#karFinishSingingBtn');
-    if (finBtn) {
-      finBtn.addEventListener('click', function () {
-        API.sfx.pop();
-        stopSingingLoop(true);
-        API.act('stop_to_vote', {});
-      });
-    }
-
-    // Audience hype cheers
-    root.querySelectorAll('[data-kar-cheer]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var em = btn.getAttribute('data-kar-cheer') || '🔥';
-        API.sfx.pop();
-        spawnStageSparks(em, 10);
-        fetch('/api/games/karaoke/rooms/' + encodeURIComponent(API.boot.roomId) + '/react', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ playerId: API.me().playerId, emoji: em }),
-        }).catch(function () {});
-      });
-    });
-
     stageState.prompterRailSig = computePrompterRailSig(snap, ng);
     stageState.prompterFocusIdx = -1;
     stageState.lastIntroSec = -1;
     indexPrompterRows();
     requestAnimationFrame(function () {
       var mountLines = (tr && tr.lines) || [];
-      if (stageState.activeLineIdx >= 0) {
-        repositionPrompterRail(true);
-      } else {
-        syncPrompterRailState(-1, mountLines.length ? 0 : -1, mountLines, true);
-      }
+      if (stageState.activeLineIdx >= 0) repositionPrompterRail(true);
+      else syncPrompterRailState(-1, mountLines.length ? 0 : -1, mountLines, true);
     });
 
     stageState.seq = ng.playbackSeq;
@@ -5839,10 +9061,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     startSingingMedia(ng, false);
   }
 
-  // ── 12. VOTING & VELVET CHAMPAGNE GOLD PODIUM ──
+  // ── 16. VOTING & RESULTS PODIUM (GIGA MUSIC #08080a + #ffdb4d) ──
   function timerPillHtml(endsAtMs) {
     if (!endsAtMs) return '';
-    return '<span class="p-timer" style="background:rgba(240,198,116,0.12);border-color:rgba(240,198,116,0.4);color:#f0c674" data-countdown-ms="' + endsAtMs + '">' + API.fmtTimer(API.timeLeftSec(endsAtMs)) + '</span>';
+    return '<span class="p-timer" style="background:rgba(255,219,77,0.14);border-color:rgba(255,219,77,0.45);color:#ffdb4d" data-countdown-ms="' + endsAtMs + '">' + API.fmtTimer(API.timeLeftSec(endsAtMs)) + '</span>';
   }
 
   function buildCandidateList(snap, ng, meId) {
@@ -5854,8 +9076,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       for (var i = 0; i < lines.length; i++) {
         if (lines[i].singerId === p.playerId || lines[i].singerId === 'ALL') cnt += 1;
       }
-      var energy = (ng.energyScores && ng.energyScores[p.playerId]) ||
-        (p.playerId === meId ? stageState.energyScore : (68 + ((p.name.length * 11) % 28)));
+      var energy = (p.playerId === meId ? stageState.energyScore : (68 + ((p.name.length * 11) % 28)));
       return {
         playerId: p.playerId,
         name: p.name,
@@ -5868,197 +9089,188 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     });
   }
 
-  function renderVoting(root, snap, ng, isHost) {
+  function renderVoting(vp, snap, ng, isHost) {
     var meId = API.me().playerId;
     var candidates = buildCandidateList(snap, ng, meId);
     var votedCount = (ng.votedPlayerIds || []).length;
     var totalPlayers = (snap.players || []).length;
 
-    root.innerHTML =
-      '<div class="kar-wrap">' +
-        '<div class="kar-panel">' +
-          '<div class="kar-vote-head">' +
-            '<div>' +
-              '<div class="kar-kicker">Голосование клуба · Раунд ' + ng.roundNumber + '</div>' +
-              '<h1 class="kar-h1">Звезда выступления</h1>' +
-              '<div class="kar-sub">Проголосовали: <b style="color:var(--kar-ink,#faf6ef)">' + votedCount + ' / ' + totalPlayers + '</b> · Отдайте Золотой микрофон лучшему вокалисту</div>' +
-            '</div>' +
-            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
-              timerPillHtml(ng.phaseEndsAtMs) +
-              '<button type="button" class="kar-mic-toggle' + (rtc.micEnabled && !rtc.micMuted ? ' on' : (rtc.micEnabled ? ' muted' : '')) + '" data-kar-mic-toggle="1" style="flex:0 1 auto">' +
-                '<span class="kar-mic-left">' +
-                  '<span data-kar-mic-ico="1">' + ((rtc.micEnabled && rtc.micMuted) ? ICONS.micOff : ICONS.mic) + '</span>' +
-                  '<span data-kar-mic-lbl="1">' + (!rtc.micEnabled ? 'Включить микрофон' : (rtc.micMuted ? 'Микрофон на паузе' : 'В эфире (WebRTC)')) + '</span>' +
-                '</span>' +
-                '<span class="kar-mic-meter"><span class="kar-mic-meter-fill" data-kar-mic-fill="1"></span></span>' +
-              '</button>' +
-            '</div>' +
+    vp.innerHTML =
+      '<div class="gm-panel">' +
+        '<div class="gm-page-head" style="margin-bottom:14px">' +
+          '<div>' +
+            '<div style="font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:#ffdb4d">Голосование · Раунд ' + ng.roundNumber + '</div>' +
+            '<h1 class="gm-page-title" style="margin-top:4px">Звезда выступления</h1>' +
+            '<div class="gm-page-sub">Проголосовали: <b style="color:#ffffff">' + votedCount + ' / ' + totalPlayers + '</b> · Выберите лучшего вокалиста</div>' +
           '</div>' +
+          '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+            timerPillHtml(ng.phaseEndsAtMs) +
+          '</div>' +
+        '</div>' +
 
-          '<div class="kar-star-grid">' +
-            candidates.map(function (c) {
-              var picked = ng.myVote === c.playerId;
-              var canPick = c.canPick !== undefined ? c.canPick : (totalPlayers <= 1 || c.playerId !== meId);
-              var rawEn = c.peakEnergy || c.avgEnergy || c.energy || c.energyScore || 0;
-              var energyPct = Math.max(10, Math.min(100, Math.round(Number(rawEn) || 45)));
-              var linesNum = Number(c.assignedLines != null ? c.assignedLines : (c.linesCount || c.linesSung || 0));
-              return '<button type="button" class="kar-star-card' + (canPick ? ' clickable' : '') + (picked ? ' picked' : '') + '" data-kar-vote="' + API.esc(c.playerId) + '"' + (canPick ? '' : ' disabled') + '>' +
-                '<div class="p-between">' +
-                  '<span class="kar-av-ring" style="background:' + API.esc(c.color || '#e11d48') + ';width:42px;height:42px;font-size:21px">' + API.esc(c.avatar || '🎤') + '</span>' +
-                  '<span style="color:' + (picked ? '#f0c674' : 'var(--kar-dim,#746a7d)') + '">' + (picked ? ICONS.starFill : ICONS.star) + '</span>' +
-                '</div>' +
-                '<div style="font-family:var(--display);font-size:15.5px;font-weight:700;color:var(--kar-ink,#faf6ef)">' + API.esc(c.name) + '</div>' +
-                '<div class="kar-mono-stat">Строк: ' + linesNum + ' · Пик: ' + energyPct + '%' + (c.vocalPoints ? (' · +' + Number(c.vocalPoints)) : '') + '</div>' +
-                '<div class="kar-energy-track" style="width:100%"><div class="kar-energy-fill" style="width:' + energyPct + '%"></div></div>' +
-                '<div style="font-size:12px;font-weight:600;color:' + (picked ? '#f0c674' : 'var(--kar-muted,#a89eb0)') + '">' +
-                  (picked ? 'Голос отдан' : (canPick ? 'Отдать Золотой микрофон' : 'Ваше выступление')) +
-                '</div>' +
-              '</button>';
-            }).join('') +
-          '</div>' +
+        '<div class="gm-star-grid">' +
+          candidates.map(function (c) {
+            var picked = ng.myVote === c.playerId;
+            var canPick = c.canPick !== undefined ? c.canPick : (totalPlayers <= 1 || c.playerId !== meId);
+            var rawEn = c.peakEnergy || c.avgEnergy || c.energy || c.energyScore || 0;
+            var energyPct = Math.max(10, Math.min(100, Math.round(Number(rawEn) || 45)));
+            var linesNum = Number(c.assignedLines != null ? c.assignedLines : (c.linesCount || c.linesSung || 0));
+            var init = String(c.name || 'G').trim().slice(0, 1).toUpperCase() || 'G';
+            return '<button type="button" class="gm-star-card' + (canPick ? ' clickable' : '') + (picked ? ' picked' : '') + '" data-kar-vote="' + API.esc(c.playerId) + '"' + (canPick ? '' : ' disabled') + '>' +
+              '<div class="gm-card-h">' +
+                '<span class="kar-av-ring" style="background:' + API.esc(c.color || '#ffdb4d') + ';width:40px;height:40px;font-size:16px">' + API.esc(init) + '</span>' +
+                '<span style="color:' + (picked ? '#ffdb4d' : '#5c5c68') + '">' + (picked ? ICONS.starFill : ICONS.star) + '</span>' +
+              '</div>' +
+              '<div style="font-family:var(--display);font-size:15px;font-weight:800;color:#ffffff">' + API.esc(c.name) + '</div>' +
+              '<div style="font-family:var(--mono);font-size:11px;color:#8a8a96">Строк: ' + linesNum + ' · Пик: ' + energyPct + '%' + (c.vocalPoints ? (' · +' + Number(c.vocalPoints)) : '') + '</div>' +
+              '<div class="gm-energy-track"><div class="gm-energy-fill" style="width:' + energyPct + '%"></div></div>' +
+              '<div style="font-size:12px;font-weight:700;color:' + (picked ? '#ffdb4d' : '#a0a0ae') + '">' +
+                (picked ? 'Голос отдан' : (canPick ? 'Отдать голос' : 'Ваше выступление')) +
+              '</div>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
 
-          '<div style="display:flex;justify-content:center;margin-top:20px">' +
-            (isHost
-              ? '<button type="button" class="kar-stage-cta" id="karFinishVoteBtn" style="width:auto;padding:12px 28px">' + ICONS.trophy + '<span>Подвести итоги</span></button>'
-              : '<span class="kar-mono-stat">Итоги появятся, когда все проголосуют</span>') +
-          '</div>' +
+        '<div style="display:flex;justify-content:center;margin-top:22px">' +
+          (isHost
+            ? '<button type="button" class="gm-btn-yellow" id="karFinishVoteBtn">' + ICONS.trophy + '<span>Подвести итоги</span></button>'
+            : '<span style="font-family:var(--mono);font-size:11.5px;color:#8a8a96">Итоги появятся, когда все проголосуют</span>') +
         '</div>' +
       '</div>';
 
-    bindCommonVoiceButtons(root);
-
-    root.querySelectorAll('[data-kar-vote]').forEach(function (btn) {
+    vp.querySelectorAll('[data-kar-vote]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         playApplauseSfx();
         API.act('cast_vote', { targetPlayerId: btn.getAttribute('data-kar-vote') });
       });
     });
-
-    var fBtn = root.querySelector('#karFinishVoteBtn');
-    if (fBtn) {
-      fBtn.addEventListener('click', function () {
-        playApplauseSfx();
-        API.act('finish_voting', {});
-      });
-    }
+    var fBtn = vp.querySelector('#karFinishVoteBtn');
+    if (fBtn) fBtn.addEventListener('click', function () { playApplauseSfx(); API.act('finish_voting', {}); });
   }
 
-  function renderResults(root, snap, ng, isHost) {
+  function renderResults(vp, snap, ng, isHost) {
     var results = ng.roundResults || [];
     var board = ng.leaderboard || [];
     var tr = ng.track;
+    var q = ng.queue || [];
     var winners = results.filter(function (r) { return r.isStarWinner || r.isWinner || r.isStar || r.rank === 1; });
     if (!winners.length && results.length) winners = [results[0]];
 
     var podiumList = (board.length ? board : results).slice(0, 3);
     var podiumOrdered = podiumList.length >= 2 ? [podiumList[1], podiumList[0], podiumList[2]].filter(Boolean) : podiumList;
 
-    root.innerHTML =
-      '<div class="kar-wrap">' +
-        '<div class="kar-panel" style="display:flex;flex-direction:column;gap:20px">' +
-          '<div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px">' +
-            '<div class="kar-kicker">Итоги выступления · Раунд ' + ng.roundNumber + '</div>' +
-            '<h1 class="kar-h1">Подиум зала</h1>' +
-            (winners.length
-              ? '<div class="kar-sub">Золотой микрофон за <span style="color:var(--kar-ink,#faf6ef)">«' + API.esc(tr ? tr.title : 'композицию') + '»</span> — <b style="color:var(--kar-brass,#f0c674)">' +
-                  API.esc(winners.map(function (w) { return w.name; }).join(', ')) +
-                '</b></div>'
-              : '<div class="kar-sub">Выступление завершено — аплодисменты всем участникам!</div>') +
-          '</div>' +
+    vp.innerHTML =
+      '<div class="gm-panel" style="display:flex;flex-direction:column;gap:20px">' +
+        '<div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px">' +
+          '<div style="font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:#ffdb4d">Итоги раунда ' + ng.roundNumber + '</div>' +
+          '<h1 class="gm-page-title">Подиум Giga Music</h1>' +
+          (winners.length
+            ? '<div class="gm-page-sub">Звезда за <span style="color:#ffffff">«' + API.esc(tr ? tr.title : 'трек') + '»</span> — <b style="color:#ffdb4d">' +
+                API.esc(winners.map(function (w) { return w.name; }).join(', ')) +
+              '</b></div>'
+            : '<div class="gm-page-sub">Выступление завершено — аплодисменты всем!</div>') +
+        '</div>' +
 
-          (podiumOrdered.length
-            ? '<div class="kar-podium">' +
-                podiumOrdered.map(function (p, idx) {
-                  var rank = Number(p.rank || (podiumList.indexOf(p) + 1) || (idx + 1));
-                  var rCls = 'r' + Math.min(3, Math.max(1, rank));
-                  var matchedRes = null;
-                  for (var ri = 0; ri < results.length; ri++) {
-                    if (results[ri].playerId === p.playerId) { matchedRes = results[ri]; break; }
-                  }
-                  var en = Math.max(15, Math.min(100, Number((matchedRes && (matchedRes.peakEnergy || matchedRes.avgEnergy)) || p.peakEnergy || p.energy || (92 - rank * 6))));
-                  return '<div class="kar-pod ' + rCls + '">' +
-                    '<div class="kar-rank-num">#' + rank + ' МЕСТО</div>' +
-                    '<div style="font-size:34px;margin:8px 0 4px">' + API.esc(p.avatar || '🎤') + '</div>' +
-                    '<div style="font-family:var(--display);font-size:15px;font-weight:700;color:var(--kar-ink,#faf6ef)">' + API.esc(p.name) + '</div>' +
-                    '<div style="font-family:var(--mono);font-size:19px;font-weight:700;color:var(--kar-brass,#f0c674);margin-top:4px">' + Number(p.score != null ? p.score : (p.pointsEarned || 0)) + ' очк.</div>' +
-                    '<div class="kar-mono-stat" style="margin-top:4px">Звёзд: ' + Number(p.stars || 0) + ' · Драйв ' + en + '%</div>' +
-                    '<div class="kar-energy-track" style="width:100%;margin-top:8px"><div class="kar-energy-fill" style="width:' + en + '%"></div></div>' +
-                  '</div>';
-                }).join('') +
-              '</div>'
+        (podiumOrdered.length
+          ? '<div class="gm-podium">' +
+              podiumOrdered.map(function (p, idx) {
+                var rank = Number(p.rank || (podiumList.indexOf(p) + 1) || (idx + 1));
+                var rCls = 'r' + Math.min(3, Math.max(1, rank));
+                var matchedRes = null;
+                for (var ri = 0; ri < results.length; ri++) {
+                  if (results[ri].playerId === p.playerId) { matchedRes = results[ri]; break; }
+                }
+                var en = Math.max(15, Math.min(100, Number((matchedRes && (matchedRes.peakEnergy || matchedRes.avgEnergy)) || p.peakEnergy || (92 - rank * 6))));
+                var init = String(p.name || 'G').trim().slice(0, 1).toUpperCase() || 'G';
+                return '<div class="gm-pod ' + rCls + '">' +
+                  '<div style="font-family:var(--mono);font-size:11px;font-weight:800;color:' + (rank === 1 ? '#ffdb4d' : '#8a8a96') + '">#' + rank + ' МЕСТО</div>' +
+                  '<div style="display:grid;place-items:center;margin:10px 0 8px">' +
+                    '<span class="kar-av-ring" style="background:' + API.esc(p.color || '#ffdb4d') + ';width:46px;height:46px;font-size:18px">' + API.esc(init) + '</span>' +
+                  '</div>' +
+                  '<div style="font-family:var(--display);font-size:15px;font-weight:800;color:#ffffff">' + API.esc(p.name) + '</div>' +
+                  '<div style="font-family:var(--mono);font-size:20px;font-weight:800;color:#ffdb4d;margin-top:4px">' + Number(p.score != null ? p.score : (p.pointsEarned || 0)) + ' очк.</div>' +
+                  '<div style="font-family:var(--mono);font-size:11px;color:#8a8a96;margin-top:4px">Звёзд: ' + Number(p.stars || 0) + ' · Драйв ' + en + '%</div>' +
+                  '<div class="gm-energy-track" style="margin-top:8px"><div class="gm-energy-fill" style="width:' + en + '%"></div></div>' +
+                '</div>';
+              }).join('') +
+            '</div>'
+          : '') +
+
+        (results.length
+          ? '<div class="gm-star-grid" style="margin-top:0">' +
+              results.map(function (r) {
+                var isWin = Boolean(r.isStarWinner || r.isWinner || r.isStar || r.rank === 1);
+                var en = Math.max(12, Math.min(100, Number(r.peakEnergy || r.avgEnergy || 72)));
+                var cleanAward = stripLeadingSymbols(r.award || (isWin ? 'Звезда Караоке' : 'Вокалист'));
+                var init = String(r.name || 'G').trim().slice(0, 1).toUpperCase() || 'G';
+                return '<div class="gm-star-card' + (isWin ? ' winner' : '') + '">' +
+                  '<div class="gm-card-h">' +
+                    '<span class="kar-av-ring" style="background:' + API.esc(r.color || '#ffdb4d') + ';width:34px;height:34px;font-size:14px">' + API.esc(init) + '</span>' +
+                    '<span class="gm-tag lrc">' + API.esc(cleanAward) + '</span>' +
+                  '</div>' +
+                  '<div style="font-family:var(--display);font-size:14px;font-weight:800;color:#ffffff">' + API.esc(r.name) + '</div>' +
+                  '<div class="gm-energy-track"><div class="gm-energy-fill" style="width:' + en + '%"></div></div>' +
+                  '<div class="gm-card-h" style="font-family:var(--mono);font-size:11px;color:#8a8a96">' +
+                    '<span>Голосов: ' + Number(r.votes || 0) + ' · ' + en + '%</span>' +
+                    '<span style="color:#34d399;font-weight:800">+' + Number(r.pointsEarned || 0) + '</span>' +
+                  '</div>' +
+                '</div>';
+              }).join('') +
+            '</div>'
+          : '') +
+
+        '<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08)">' +
+          (isHost && q.length
+            ? '<button type="button" class="gm-btn-yellow" id="karNextQueuedResBtn">' + ICONS.next + '<span>Следующий из очереди: ' + API.esc(q[0].title) + '</span></button>'
             : '') +
-
-          (results.length
-            ? '<div class="kar-star-grid" style="margin-top:0">' +
-                results.map(function (r) {
-                  var isWin = Boolean(r.isStarWinner || r.isWinner || r.isStar || r.rank === 1);
-                  var en = Math.max(12, Math.min(100, Number(r.peakEnergy || r.avgEnergy || r.energy || 72)));
-                  return '<div class="kar-star-card' + (isWin ? ' winner' : '') + '">' +
-                    '<div class="p-between">' +
-                      '<span style="font-size:26px">' + API.esc(r.avatar || '🎤') + '</span>' +
-                      '<span class="kar-studio-tag">' + API.esc(r.award || r.badge || (isWin ? 'Звезда KTV' : 'Вокалист')) + '</span>' +
-                    '</div>' +
-                    '<div style="font-family:var(--display);font-size:14.5px;font-weight:700;color:var(--kar-ink,#faf6ef)">' + API.esc(r.name) + '</div>' +
-                    '<div class="kar-energy-track" style="width:100%"><div class="kar-energy-fill" style="width:' + en + '%"></div></div>' +
-                    '<div class="p-between kar-mono-stat">' +
-                      '<span>Голосов: ' + Number(r.votes || 0) + ' · ' + en + '%</span>' +
-                      '<span style="color:var(--kar-sage,#6ee7b7);font-weight:700">+' + Number(r.pointsEarned || 0) + '</span>' +
-                    '</div>' +
-                  '</div>';
-                }).join('') +
-              '</div>'
-            : '') +
-
-          '<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--kar-hair,rgba(255,244,228,0.08))">' +
-            (isHost
-              ? '<button type="button" class="kar-stage-cta" id="karSingAgainBtn" style="width:auto;padding:12px 24px">' + ICONS.mic + '<span>Выбрать следующую</span></button>' +
-                '<button type="button" class="kar-con-chip" id="karEncoreBtn" style="padding:10px 15px">' + ICONS.repeat + '<span>На бис</span></button>'
-              : '<span class="kar-mono-stat">Ожидаем следующую песню от хоста</span>') +
-            '<button type="button" class="kar-btn-brass" id="karApplauseBtn">Аплодисменты</button>' +
-          '</div>' +
+          (isHost
+            ? '<button type="button" class="gm-btn-yellow" id="karSingAgainBtn">' + ICONS.waveNav + '<span>В Giga Music</span></button>' +
+              '<button type="button" class="gm-btn-ghost" id="karEncoreBtn">' + ICONS.repeat + '<span>На бис</span></button>'
+            : '<span style="font-family:var(--mono);font-size:11.5px;color:#8a8a96">Ожидаем следующий трек от хоста</span>') +
+          '<button type="button" class="gm-btn-ghost" id="karApplauseBtn">' + ICONS.starFill + '<span>Аплодисменты</span></button>' +
         '</div>' +
       '</div>';
 
-    var againBtn = root.querySelector('#karSingAgainBtn');
-    if (againBtn) {
-      againBtn.addEventListener('click', function () {
-        API.sfx.day();
-        API.act('back_to_lobby', {});
-      });
-    }
-    var encoreBtn = root.querySelector('#karEncoreBtn');
-    if (encoreBtn) {
-      encoreBtn.addEventListener('click', function () {
-        API.sfx.reveal();
-        API.act('sing_again', {});
-      });
-    }
-    var appBtn = root.querySelector('#karApplauseBtn');
-    if (appBtn) {
-      appBtn.addEventListener('click', function () {
-        playApplauseSfx();
-        fetch('/api/games/karaoke/rooms/' + encodeURIComponent(API.boot.roomId) + '/react', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ playerId: API.me().playerId, emoji: '👏' }),
-        }).catch(function () {});
-      });
-    }
+    var nqBtn = vp.querySelector('#karNextQueuedResBtn');
+    if (nqBtn && q[0]) nqBtn.addEventListener('click', function () { loadAndSingTrack(q[0], q[0].queueId, false); });
+    var againBtn = vp.querySelector('#karSingAgainBtn');
+    if (againBtn) againBtn.addEventListener('click', function () { API.sfx.day(); API.act('back_to_lobby', {}); });
+    var encoreBtn = vp.querySelector('#karEncoreBtn');
+    if (encoreBtn) encoreBtn.addEventListener('click', function () { stageMinimized = false; API.sfx.reveal(); API.act('sing_again', {}); });
+    var appBtn = vp.querySelector('#karApplauseBtn');
+    if (appBtn) appBtn.addEventListener('click', function () { playApplauseSfx(); });
   }
 
-  // ── 13. Keyboard Shortcuts (Space = Global Pause/Resume, M = Mute/Unmute Mic during Singing) ──
+  // ── 17. Keyboard Shortcuts (Space = Global Pause/Resume, M = Mic Mute, Esc = Minimize/Close Drawer) ──
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     var snap = API.getSnap();
-    if (!snap || snap.gameId !== 'karaoke' || !snap.game || snap.game.phase !== 'singing') return;
+    if (!snap || snap.gameId !== 'karaoke' || !snap.game) return;
     var ae = document.activeElement;
     var tag = ae && ae.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ae && ae.isContentEditable)) return;
-    if ((e.code === 'Space' || e.key === ' ') && tag !== 'BUTTON' && tag !== 'A') {
-      e.preventDefault();
-      API.sfx.click();
-      toggleGlobalPause();
-      return;
+
+    if (snap.game.phase === 'singing') {
+      if (e.key === 'Escape') {
+        if (stageDrawerOpen) {
+          stageDrawerOpen = false;
+          var drw = document.getElementById('gmStageDrawer');
+          var cap = document.getElementById('gmStageCapsule');
+          var ovEsc = document.getElementById('karStageOverlay');
+          if (drw) drw.classList.add('hidden');
+          if (cap) cap.classList.remove('open');
+          if (ovEsc) ovEsc.classList.remove('drawer-open');
+        } else if (!stageMinimized) {
+          setStageMinimized(true);
+        }
+        return;
+      }
+      if ((e.code === 'Space' || e.key === ' ') && tag !== 'BUTTON' && tag !== 'A') {
+        e.preventDefault();
+        API.sfx.click();
+        toggleGlobalPause();
+        return;
+      }
     }
     if ((e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') && rtc.micEnabled) {
       e.preventDefault();
@@ -6070,7 +9282,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   });
 
-  // ── 14. Main Renderer & Lifecycle Dispatcher (lastSig Deduplication Excluding snap.chat!) ──
+  // ── 18. Main Lifecycle Dispatcher (Zero-Reset Shell + Persistent Fullscreen Stage!) ──
   function renderKaraoke(root, snap) {
     if (!snap || !snap.game) return;
     if (snap.serverNowMs && rtc.serverRttMs === null) {
@@ -6087,13 +9299,23 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     var me = API.me();
     var isHost = snap.hostId === me.playerId;
 
-    // Phase transitions & audio cues
+    // Ensure Giga Music persistent shell is mounted ONCE
+    if (!root.querySelector('#gmAppShell')) {
+      mountGigaShell(root, snap, ng, isHost);
+    }
+    syncSidebarProfileDom(snap);
+
+    // Phase transitions
     if (ng.phase !== lastPhase) {
       if (lastPhase === 'singing') {
         stopSingingLoop(true);
+        stageMinimized = false;
+        syncBodyStageOpenClass(false);
       }
       if (ng.phase === 'singing') {
+        stopCatalogPreview();
         stopTrackAudio();
+        stageMinimized = false;
         API.sfx.reveal();
       } else if (ng.phase === 'voting') {
         API.sfx.pop();
@@ -6103,26 +9325,31 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       lastPhase = ng.phase;
       mountedPhaseKey = '';
       lastSig = '';
+      renderActiveNavPane();
+      renderMiniPlayer(snap, ng, isHost);
     }
 
-    // SINGING PHASE: NEVER wipe active audio / Rutube / YouTube / WebRTC / canvas on chat or peer joins!
+    // SINGING PHASE: Keep #gmAppShell mounted underneath + mount/patch #karStageOverlay cleanly!
     if (ng.phase === 'singing') {
       var sKey = 'sing:' + ng.roundNumber + ':' + (ng.track ? (ng.track.id + ':' + ng.track.audioSource) : '') + ':' + (isHost ? 1 : 0);
-      if (mountedPhaseKey === sKey && root.querySelector('#karStageTheater')) {
+      var qBadgeS = document.getElementById('gmQueueBadge');
+      var qLenS = (ng.queue && ng.queue.length) || 0;
+      if (qBadgeS) { qBadgeS.textContent = String(qLenS); qBadgeS.classList.toggle('hidden', qLenS === 0); }
+      var capCnt = document.getElementById('gmCapCount');
+      if (capCnt) capCnt.textContent = String((snap.players && snap.players.length) || 1);
+
+      if (mountedPhaseKey === sKey && document.getElementById('karStageOverlay')) {
         if (ng.vocalMode !== stageState.vocalMode) {
           applyVocalModeDsp(ng.vocalMode, false);
-          root.querySelectorAll('[data-kar-live-vocal]').forEach(function (b) {
+          document.querySelectorAll('[data-kar-live-vocal]').forEach(function (b) {
             b.classList.toggle('active', b.getAttribute('data-kar-live-vocal') === ng.vocalMode);
           });
-          if (ng.track && ng.track.audioSource === 'rutube') {
-            syncStageRutubeVocalMode(ng, false);
-          } else if (ng.track && ng.track.audioSource === 'youtube') {
-            syncStageYoutubeVocalMode(ng, false);
-          }
+          if (ng.track && ng.track.audioSource === 'rutube') syncStageRutubeVocalMode(ng, false);
+          else if (ng.track && ng.track.audioSource === 'youtube') syncStageYoutubeVocalMode(ng, false);
         }
         if (Math.abs((ng.offsetSec || 0) - stageState.syncOffsetSec) > 0.05) {
           stageState.syncOffsetSec = ng.offsetSec || 0;
-          var oEl = root.querySelector('#karLiveOffVal');
+          var oEl = document.getElementById('karLiveOffVal');
           if (oEl) oEl.textContent = fmtOffset(stageState.syncOffsetSec);
         }
         if (ng.playbackSeq !== stageState.seq) {
@@ -6131,67 +9358,47 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         } else if (ng.syncRev !== stageState.appliedSyncRev || Boolean(ng.isPaused) !== stageState.globalPaused) {
           applyGlobalPlaybackSync(ng);
         }
-        var dockEl = root.querySelector('#karSingersDock');
+        var dockEl = document.getElementById('karSingersDock');
         if (dockEl && dockEl.querySelectorAll('[data-kar-singer]').length !== (snap.players || []).length) {
           dockEl.innerHTML = buildSingersDockHtml(snap);
+        }
+        if (stageDrawerOpen && stageDrawerTab === 'queue') {
+          var qSig = (ng.queue || []).map(function (qi) { return qi.queueId; }).join(',');
+          if (qSig !== lastSig) {
+            lastSig = qSig;
+            renderStageDrawerBody(snap, ng, isHost);
+          }
         }
         return;
       }
       mountedPhaseKey = sKey;
       mountSingingStage(root, snap, ng, isHost);
+      renderMiniPlayer(snap, ng, isHost);
       return;
     }
 
-    // LOBBY PHASE: patch dynamic sections in place so #karSearchInput, drafts & roles drawer are NEVER wiped!
-    if (ng.phase === 'lobby') {
-      var lobSig = JSON.stringify({
-        h: isHost,
-        r: ng.roundNumber,
-        as: ng.assignmentSeed,
-        dm: ng.distributionMode,
-        vm: ng.vocalMode,
-        off: ng.offsetSec,
-        ed: ng.effectiveDurationSec,
-        tr: ng.track
-          ? (
-              ng.track.id + ':' + ng.track.title + ':' + ng.track.audioSource + ':' +
-              ng.track.rutubeId + ':' + ng.track.rutubeMinusId + ':' + ng.track.youtubeId + ':' + ng.track.youtubeMinusId + ':' +
-              ng.track.durationSec + ':' + ng.track.lines.length + ':' +
-              ng.track.lines.map(function (l) { return l.singerId + (l.challenge ? '!' : ''); }).join(',')
-            )
-          : '',
-        pl: (snap.players || []).map(function (p) { return p.playerId + ':' + p.name + ':' + p.avatar; }),
-      });
-      if (lobSig === lastSig) return;
-      lastSig = lobSig;
-      var lobKey = 'lobby:' + ng.roundNumber + ':' + (isHost ? 1 : 0);
-      if (mountedPhaseKey === lobKey && root.querySelector('#karDeckPanel')) {
-        patchLobbyInPlace(root, snap, ng, isHost);
-        return;
-      }
-      mountedPhaseKey = lobKey;
-      renderLobby(root, snap, ng, isHost);
-      return;
-    }
-
-    // VOTING & RESULTS: clean signature deduplication excluding snap.chat
-    mountedPhaseKey = '';
-    var sig = JSON.stringify({
+    // LOBBY / VOTING / RESULTS: deduplicate by relevant state signature (excludes snap.chat!)
+    var stateSig = JSON.stringify({
       p: ng.phase,
       h: isHost,
       me: me.playerId,
       r: ng.roundNumber,
+      as: ng.assignmentSeed,
+      dm: ng.distributionMode,
+      vm: ng.vocalMode,
+      ex: ng.expressMode,
+      off: ng.offsetSec,
+      tr: ng.track ? (ng.track.id + ':' + ng.track.audioSource + ':' + ng.track.lines.length) : '',
+      q: (ng.queue || []).map(function (qi) { return qi.queueId; }),
       mv: ng.myVote,
       vp: ng.votedPlayerIds,
       rr: ng.roundResults,
       lb: ng.leaderboard,
-      pl: (snap.players || []).map(function (p) { return p.playerId + ':' + p.name + ':' + p.avatar; }),
+      pl: (snap.players || []).map(function (p) { return p.playerId + ':' + p.name; }),
     });
-    if (sig === lastSig) return;
-    lastSig = sig;
-
-    if (ng.phase === 'voting') renderVoting(root, snap, ng, isHost);
-    else if (ng.phase === 'results') renderResults(root, snap, ng, isHost);
+    if (stateSig === lastSig) return;
+    lastSig = stateSig;
+    patchGigaShellInPlace(snap, ng, isHost);
   }
 
   if (typeof API.onCustomEvent === 'function') {
@@ -6205,6 +9412,13 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   API.registerRenderer('karaoke', {
     render: renderKaraoke,
     onTick: function () {
+      if (document.body && document.body.getAttribute('data-game') !== 'karaoke') {
+        syncBodyStageOpenClass(false);
+        stopCatalogPreview();
+        stopWaveAnim();
+        if (stageState.playing) stopSingingLoop(true);
+        return;
+      }
       if (rtc.micEnabled) {
         sampleVoiceLevels();
         document.querySelectorAll('[data-kar-mic-fill]').forEach(function (f) {

@@ -1,5 +1,6 @@
 import { createReadStream, createWriteStream, existsSync, readFileSync } from 'node:fs';
 import { lstat, mkdir, open, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -346,6 +347,20 @@ interface ParsedZipEntry {
 const appStates = new Map<string, CraftAppStatus>();
 const inFlightInstalls = new Map<string, Promise<CraftAppStatus>>();
 const lastMarkerTouchAt = new Map<string, number>();
+const resolvedDataDirOverrides = new Map<string, string>();
+
+const FALLBACK_CRAFT_DATA_DIR = path.join(os.tmpdir(), 'gigastudio-data');
+
+function isFsPermissionError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = (err as { code?: unknown }).code;
+  return code === 'EACCES' || code === 'EROFS' || code === 'EPERM';
+}
+
+function resolveEffectiveDataDir(dataDir: string): string {
+  const normalized = path.resolve(dataDir);
+  return resolvedDataDirOverrides.get(normalized) ?? normalized;
+}
 
 function roundMb(bytes: number): number {
   if (!Number.isFinite(bytes) || bytes <= 0) return 0;
@@ -362,11 +377,11 @@ function makeStateKey(dataDir: string, appId: CraftProAppId): string {
 }
 
 export function getCraftAppDir(dataDir: string, appId: CraftProAppId): string {
-  return path.resolve(dataDir, CRAFT_WEB_DIR, appId);
+  return path.resolve(resolveEffectiveDataDir(dataDir), CRAFT_WEB_DIR, appId);
 }
 
 function getCraftCacheRoot(dataDir: string): string {
-  return path.resolve(dataDir, CRAFT_WEB_DIR);
+  return path.resolve(resolveEffectiveDataDir(dataDir), CRAFT_WEB_DIR);
 }
 
 function readValidMarkerSync(dataDir: string, appId: CraftProAppId): CraftReadyMarker | null {
@@ -932,15 +947,36 @@ async function downloadZipToFile(
 async function runCraftAppInstall(dataDir: string, appId: CraftProAppId): Promise<CraftAppStatus> {
   const app = CRAFT_PRO_APPS_BY_ID[appId];
   const key = makeStateKey(dataDir, appId);
-  const cacheRoot = getCraftCacheRoot(dataDir);
-  const appRoot = getCraftAppDir(dataDir, appId);
   const nonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const tmpZipPath = path.join(cacheRoot, `.download-${appId}-${nonce}.zip`);
-  const stagingDir = path.join(cacheRoot, `.staging-${appId}-${nonce}`);
-  const oldBackupDir = path.join(cacheRoot, `.old-${appId}-${nonce}`);
+  let cacheRoot = getCraftCacheRoot(dataDir);
+  let appRoot = getCraftAppDir(dataDir, appId);
+  let tmpZipPath = '';
+  let stagingDir = '';
+  let oldBackupDir = '';
 
   try {
-    await mkdir(cacheRoot, { recursive: true });
+    const probePath = path.join(cacheRoot, `.write-probe-${nonce}`);
+    try {
+      await mkdir(cacheRoot, { recursive: true });
+      await writeFile(probePath, 'ok', 'utf8');
+      await rm(probePath, { force: true }).catch(() => {});
+    } catch (fsErr) {
+      if (!isFsPermissionError(fsErr)) {
+        throw fsErr;
+      }
+      const fallbackDir = path.resolve(FALLBACK_CRAFT_DATA_DIR);
+      if (resolveEffectiveDataDir(dataDir) === fallbackDir) {
+        throw fsErr;
+      }
+      resolvedDataDirOverrides.set(path.resolve(dataDir), fallbackDir);
+      cacheRoot = getCraftCacheRoot(dataDir);
+      appRoot = getCraftAppDir(dataDir, appId);
+      await mkdir(cacheRoot, { recursive: true });
+    }
+
+    tmpZipPath = path.join(cacheRoot, `.download-${appId}-${nonce}.zip`);
+    stagingDir = path.join(cacheRoot, `.staging-${appId}-${nonce}`);
+    oldBackupDir = path.join(cacheRoot, `.old-${appId}-${nonce}`);
 
     // 1. Скачивание официального web-zip с GitHub Releases (прогресс 0% -> 80%)
     const zipUrl = getCraftAppZipUrl(app);
@@ -1052,9 +1088,9 @@ async function runCraftAppInstall(dataDir: string, appId: CraftProAppId): Promis
     appStates.set(key, errorStatus);
     return errorStatus;
   } finally {
-    await rm(tmpZipPath, { force: true }).catch(() => {});
-    await rm(stagingDir, { recursive: true, force: true }).catch(() => {});
-    await rm(oldBackupDir, { recursive: true, force: true }).catch(() => {});
+    if (tmpZipPath) await rm(tmpZipPath, { force: true }).catch(() => {});
+    if (stagingDir) await rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+    if (oldBackupDir) await rm(oldBackupDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 

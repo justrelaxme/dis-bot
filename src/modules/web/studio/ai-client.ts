@@ -174,11 +174,54 @@ async function callGroqTextAssist(
 }
 
 const POLLINATIONS_MODELS = ['openai', 'mistral', 'llama', 'deepseek'] as const;
+const POLLINATIONS_GET_MAX_PROMPT_CHARS = 1800;
+
+function isPollinationsErrorPayload(text: string): boolean {
+  return /^(?:error\b|402\b|429\b|important notice\b)|payment required|rate limit exceeded|enter\.pollinations\.ai/i.test(
+    text,
+  );
+}
+
+async function callPollinationsGetAssist(
+  systemPrompt: string,
+  userText: string,
+): Promise<string | null> {
+  const prompt = `${systemPrompt}\n\n${userText}`;
+  if (prompt.length > POLLINATIONS_GET_MAX_PROMPT_CHARS) {
+    return null;
+  }
+  try {
+    const seed = Math.floor(Math.random() * 1_000_000) + 1;
+    const url = `${POLLINATIONS_TEXT_ENDPOINT}${encodeURIComponent(prompt)}?model=openai&seed=${seed}`;
+    const response = await fetchWithTimeout(
+      url,
+      {
+        method: 'GET',
+        headers: {
+          accept: 'text/plain, application/json',
+        },
+      },
+      POLLINATIONS_TIMEOUT_MS,
+    );
+    if (!response.ok) return null;
+    const rawBody = await response.text();
+    const contentType = response.headers.get('content-type') ?? '';
+    const extracted = extractPollinationsText(rawBody, contentType);
+    if (extracted && !isPollinationsErrorPayload(extracted)) {
+      return extracted;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 async function callPollinationsTextAssist(
   systemPrompt: string,
   userText: string,
 ): Promise<string | null> {
+  let triedGetFallback = false;
+
   for (const model of POLLINATIONS_MODELS) {
     try {
       const seed = Math.floor(Math.random() * 1_000_000) + 1;
@@ -202,17 +245,32 @@ async function callPollinationsTextAssist(
         POLLINATIONS_TIMEOUT_MS,
       );
 
+      if (response.status === 402 || response.status === 429) {
+        if (!triedGetFallback) {
+          triedGetFallback = true;
+          const getResult = await callPollinationsGetAssist(systemPrompt, userText);
+          if (getResult) return getResult;
+        }
+        continue;
+      }
+
       if (!response.ok) continue;
       const rawBody = await response.text();
       const contentType = response.headers.get('content-type') ?? '';
       const extracted = extractPollinationsText(rawBody, contentType);
-      if (extracted && !/^error\b|payment required|rate limit/i.test(extracted)) {
+      if (extracted && !isPollinationsErrorPayload(extracted)) {
         return extracted;
       }
     } catch {
       // try next free model
     }
   }
+
+  if (!triedGetFallback) {
+    const getResult = await callPollinationsGetAssist(systemPrompt, userText);
+    if (getResult) return getResult;
+  }
+
   return null;
 }
 

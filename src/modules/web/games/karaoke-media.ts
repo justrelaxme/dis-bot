@@ -35,6 +35,7 @@ export interface KaraokeLine {
   section: KaraokeLineSection;
   assignedTo?: string | 'ALL';
   challengeTag?: string;
+  fxTag?: string;
 }
 
 export interface KaraokeTrackCandidate {

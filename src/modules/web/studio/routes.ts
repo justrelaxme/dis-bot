@@ -1,5 +1,5 @@
 import { lookup } from 'node:dns/promises';
-import { accessSync, constants as fsConstants, createReadStream, mkdirSync } from 'node:fs';
+import { createReadStream, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
@@ -294,37 +294,151 @@ interface IceServerConfig {
   credential?: string;
 }
 
+interface VoiceServerProfile {
+  id: 'auto' | 'ru' | 'eu' | 'relay' | 'wss';
+  label: string;
+  desc: string;
+  transportPolicy: 'all' | 'relay';
+  mode: 'auto' | 'webrtc' | 'wss';
+  iceServers: IceServerConfig[];
+}
+
+const STUN_CLOUDFLARE: IceServerConfig = { urls: 'stun:stun.cloudflare.com:3478' };
+const STUN_SIPNET_RU: IceServerConfig = { urls: 'stun:stun.sipnet.ru:3478' };
+const STUN_SIPNET_NET: IceServerConfig = { urls: 'stun:stun.sipnet.net:3478' };
+const STUN_TWILIO: IceServerConfig = { urls: 'stun:global.stun.twilio.com:3478' };
+const STUN_TONLINE_DE: IceServerConfig = { urls: 'stun:stun.t-online.de:3478' };
+const STUN_ZADARMA: IceServerConfig = { urls: 'stun:stun.zadarma.com:3478' };
+
 const DEFAULT_STUN_SERVERS: readonly IceServerConfig[] = [
-  { urls: 'stun:stun.cloudflare.com:3478' },
-  { urls: 'stun:stun.sipnet.ru:3478' },
-  { urls: 'stun:stun.sipnet.net:3478' },
+  STUN_CLOUDFLARE,
+  STUN_SIPNET_RU,
+  STUN_SIPNET_NET,
+  STUN_TWILIO,
+  STUN_TONLINE_DE,
+  STUN_ZADARMA,
 ];
+
+const PUBLIC_TURN_FALLBACK: IceServerConfig = {
+  urls: [
+    'turn:openrelay.metered.ca:80?transport=tcp',
+    'turns:openrelay.metered.ca:443?transport=tcp',
+  ],
+  username: 'openrelayproject',
+  credential: 'openrelayproject',
+};
+
 const TURN_URL_RE = /^turns?:[^\s,]+$/i;
 
-function buildWebRtcIceConfig(): { hasTurn: boolean; iceServers: IceServerConfig[] } {
-  const iceServers: IceServerConfig[] = DEFAULT_STUN_SERVERS.map((entry) => ({ urls: entry.urls }));
+function cloneIceServer(entry: IceServerConfig): IceServerConfig {
+  return {
+    urls: Array.isArray(entry.urls) ? [...entry.urls] : entry.urls,
+    ...(entry.username !== undefined ? { username: entry.username } : {}),
+    ...(entry.credential !== undefined ? { credential: entry.credential } : {}),
+  };
+}
+
+function cloneIceServers(entries: readonly IceServerConfig[]): IceServerConfig[] {
+  return entries.map(cloneIceServer);
+}
+
+function buildWebRtcIceConfig(): {
+  hasTurn: boolean;
+  iceServers: IceServerConfig[];
+  profiles: VoiceServerProfile[];
+} {
+  const turnServers: IceServerConfig[] = [];
   const rawTurn = (process.env['STUDIO_TURN_URLS'] ?? process.env['STUDIO_TURN_URL'] ?? '').trim();
-  if (!rawTurn) {
-    return { hasTurn: false, iceServers };
-  }
-  const seen = new Set<string>();
-  const turnUrls: string[] = [];
-  for (const part of rawTurn.split(',')) {
-    const candidate = part.trim();
-    if (candidate && TURN_URL_RE.test(candidate) && !seen.has(candidate)) {
-      seen.add(candidate);
-      turnUrls.push(candidate);
+  if (rawTurn) {
+    const seen = new Set<string>();
+    const turnUrls: string[] = [];
+    for (const part of rawTurn.split(',')) {
+      const candidate = part.trim();
+      if (candidate && TURN_URL_RE.test(candidate) && !seen.has(candidate)) {
+        seen.add(candidate);
+        turnUrls.push(candidate);
+      }
+    }
+    if (turnUrls.length > 0) {
+      turnServers.push({
+        urls: turnUrls.length === 1 ? turnUrls[0]! : turnUrls,
+        username:
+          process.env['STUDIO_TURN_USERNAME']?.trim() ||
+          process.env['STUDIO_TURN_USER']?.trim() ||
+          '',
+        credential:
+          process.env['STUDIO_TURN_CREDENTIAL']?.trim() ||
+          process.env['STUDIO_TURN_CRED']?.trim() ||
+          '',
+      });
     }
   }
-  if (turnUrls.length === 0) {
-    return { hasTurn: false, iceServers };
+
+  const disablePublicTurn = (process.env['DISABLE_PUBLIC_TURN'] ?? '').trim().toLowerCase() === 'true';
+  if (!disablePublicTurn) {
+    turnServers.push(cloneIceServer(PUBLIC_TURN_FALLBACK));
   }
-  iceServers.push({
-    urls: turnUrls.length === 1 ? turnUrls[0]! : turnUrls,
-    username: process.env['STUDIO_TURN_USER']?.trim() || '',
-    credential: process.env['STUDIO_TURN_CRED']?.trim() || '',
-  });
-  return { hasTurn: true, iceServers };
+
+  const allIceServers = cloneIceServers([...DEFAULT_STUN_SERVERS, ...turnServers]);
+  const profiles: VoiceServerProfile[] = [
+    {
+      id: 'auto',
+      label: 'Авто (лучший)',
+      desc: 'Умный выбор: P2P → TURN → WSS',
+      transportPolicy: 'all',
+      mode: 'auto',
+      iceServers: cloneIceServers([...DEFAULT_STUN_SERVERS, ...turnServers]),
+    },
+    {
+      id: 'ru',
+      label: 'РФ · Москва',
+      desc: 'Приоритет российских STUN/маршрутов',
+      transportPolicy: 'all',
+      mode: 'webrtc',
+      iceServers: cloneIceServers([
+        STUN_SIPNET_RU,
+        STUN_SIPNET_NET,
+        STUN_ZADARMA,
+        STUN_CLOUDFLARE,
+        ...turnServers,
+      ]),
+    },
+    {
+      id: 'eu',
+      label: 'Европа · EU',
+      desc: 'Cloudflare + DE + Global Anycast',
+      transportPolicy: 'all',
+      mode: 'webrtc',
+      iceServers: cloneIceServers([
+        STUN_CLOUDFLARE,
+        STUN_TONLINE_DE,
+        STUN_TWILIO,
+        ...turnServers,
+      ]),
+    },
+    {
+      id: 'relay',
+      label: 'TURN Реле (как Discord)',
+      desc: 'Обход строгого NAT и мобильных сетей',
+      transportPolicy: 'relay',
+      mode: 'webrtc',
+      iceServers: cloneIceServers([...turnServers, STUN_CLOUDFLARE]),
+    },
+    {
+      id: 'wss',
+      label: 'Сервер · WSS (TCP)',
+      desc: 'Прямой бинарный поток через сервер сайта',
+      transportPolicy: 'all',
+      mode: 'wss',
+      iceServers: [],
+    },
+  ];
+
+  return {
+    hasTurn: turnServers.length > 0,
+    iceServers: allIceServers,
+    profiles,
+  };
 }
 
 const HF_ALLOWED_REPOS: ReadonlySet<string> = new Set([
@@ -917,11 +1031,14 @@ function resolveWritableCraftDataDir(preferred?: string): string {
 
   for (const dir of candidates) {
     try {
-      mkdirSync(dir, { recursive: true });
-      accessSync(dir, fsConstants.W_OK);
+      const craftWebDir = path.join(dir, 'craft-web');
+      mkdirSync(craftWebDir, { recursive: true });
+      const probePath = path.join(craftWebDir, `.write-probe-${process.pid}`);
+      writeFileSync(probePath, 'ok', 'utf8');
+      unlinkSync(probePath);
       return dir;
     } catch {
-      // e.g. EACCES on read-only /opt/app in Docker non-root runtime — fall back to os.tmpdir()
+      // e.g. EACCES, EROFS, EPERM on read-only /opt/app in Docker non-root runtime — fall back to os.tmpdir()
     }
   }
   return path.join(os.tmpdir(), 'gigastudio-data');
@@ -988,7 +1105,12 @@ export function registerStudioRoutes(
     const config = buildWebRtcIceConfig();
     return reply
       .header('cache-control', 'private, max-age=300')
-      .send({ ok: true, hasTurn: config.hasTurn, iceServers: config.iceServers });
+      .send({
+        ok: true,
+        hasTurn: config.hasTurn,
+        iceServers: config.iceServers,
+        profiles: config.profiles,
+      });
   });
 
   // ── Same-Origin HuggingFace AI Model Proxy (strict 4-repo allowlist, streaming) ──

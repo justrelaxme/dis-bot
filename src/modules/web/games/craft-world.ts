@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -297,7 +298,7 @@ export class CraftWorldManager {
   private readonly clients = new Set<CraftSseClient>();
   private readonly chat: CraftChatMessage[] = [];
   private readonly blockRate = new Map<string, { windowStartMs: number; count: number }>();
-  private readonly saveFilePath: string;
+  private saveFilePath: string;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly cleanupTimer: ReturnType<typeof setInterval>;
   private saveInFlight: Promise<void> | null = null;
@@ -534,29 +535,45 @@ export class CraftWorldManager {
     }
   }
 
+  private loadFromFileSync(filePath: string): void {
+    if (!existsSync(filePath)) return;
+    const raw = readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<PersistedCraftFile> | null;
+    if (!parsed || typeof parsed !== 'object' || !parsed.diffs || typeof parsed.diffs !== 'object') {
+      return;
+    }
+    for (const [key, val] of Object.entries(parsed.diffs)) {
+      if (this.diffs.size >= CRAFT_MAX_EDITS) break;
+      const m = COORD_KEY_RE.exec(key);
+      if (!m) continue;
+      const x = Number(m[1]);
+      const y = Number(m[2]);
+      const z = Number(m[3]);
+      const blockId = Number(val);
+      if (!isInWorldBounds(x, y, z)) continue;
+      if (!Number.isInteger(blockId) || blockId < 0 || blockId > 10) continue;
+      if (blockId !== (this.baseGrid[gridIndex(x, y, z)] ?? 0)) {
+        this.diffs.set(`${x},${y},${z}`, blockId);
+      }
+    }
+  }
+
   private loadSync(): void {
     try {
-      if (!existsSync(this.saveFilePath)) return;
-      const raw = readFileSync(this.saveFilePath, 'utf8');
-      const parsed = JSON.parse(raw) as Partial<PersistedCraftFile> | null;
-      if (!parsed || typeof parsed !== 'object' || !parsed.diffs || typeof parsed.diffs !== 'object') {
-        return;
-      }
-      for (const [key, val] of Object.entries(parsed.diffs)) {
-        if (this.diffs.size >= CRAFT_MAX_EDITS) break;
-        const m = COORD_KEY_RE.exec(key);
-        if (!m) continue;
-        const x = Number(m[1]);
-        const y = Number(m[2]);
-        const z = Number(m[3]);
-        const blockId = Number(val);
-        if (!isInWorldBounds(x, y, z)) continue;
-        if (!Number.isInteger(blockId) || blockId < 0 || blockId > 10) continue;
-        if (blockId !== (this.baseGrid[gridIndex(x, y, z)] ?? 0)) {
-          this.diffs.set(`${x},${y},${z}`, blockId);
+      this.loadFromFileSync(this.saveFilePath);
+    } catch (err) {
+      const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+      if (code === 'EACCES' || code === 'EROFS' || code === 'EPERM') {
+        const fallbackPath = join(tmpdir(), 'gigacraft-data', 'gigacraft-world.json');
+        if (resolve(this.saveFilePath) !== resolve(fallbackPath)) {
+          this.saveFilePath = fallbackPath;
+          try {
+            this.loadFromFileSync(this.saveFilePath);
+          } catch {
+            // Изящный fallback в память, если резервный файл недоступен.
+          }
         }
       }
-    } catch {
       // Изящный fallback в память, если файл повреждён или недоступен.
     }
   }
@@ -588,18 +605,34 @@ export class CraftWorldManager {
     };
     const serialized = JSON.stringify(payload);
 
+    const writeWorldFile = async (targetPath: string): Promise<void> => {
+      const dir = dirname(targetPath);
+      await mkdir(dir, { recursive: true });
+      const tmpPath = `${targetPath}.tmp`;
+      await writeFile(tmpPath, serialized, 'utf8');
+      try {
+        await rename(tmpPath, targetPath);
+      } catch {
+        await writeFile(targetPath, serialized, 'utf8');
+      }
+    };
+
     const task = (async () => {
       try {
-        const dir = dirname(this.saveFilePath);
-        await mkdir(dir, { recursive: true });
-        const tmpPath = `${this.saveFilePath}.tmp`;
-        await writeFile(tmpPath, serialized, 'utf8');
-        try {
-          await rename(tmpPath, this.saveFilePath);
-        } catch {
-          await writeFile(this.saveFilePath, serialized, 'utf8');
+        await writeWorldFile(this.saveFilePath);
+      } catch (err) {
+        const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+        const isPermErr = code === 'EACCES' || code === 'EROFS' || code === 'EPERM';
+        const fallbackPath = join(tmpdir(), 'gigacraft-data', 'gigacraft-world.json');
+        if (isPermErr && resolve(this.saveFilePath) !== resolve(fallbackPath)) {
+          this.saveFilePath = fallbackPath;
+          try {
+            await writeWorldFile(this.saveFilePath);
+            return;
+          } catch {
+            // Резервный каталог в os.tmpdir() тоже недоступен — переходим в память.
+          }
         }
-      } catch {
         // Если ФС доступна только для чтения — продолжаем работать в оперативной памяти.
         this.readOnlyFs = true;
       }

@@ -88,6 +88,11 @@ import {
 } from './hub-core.js';
 import { EMBEDDED_ARENA_BY_SLUG, renderEmbeddedArenaPage, renderGamesHubPage } from './hub-page.js';
 import {
+  fetchKaraokeArtistTracks,
+  fetchKaraokeDiscoverPage,
+  fetchKaraokeQuickPreview,
+} from './karaoke-discover.js';
+import {
   BUILTIN_KARAOKE_PRESETS,
   formatKaraokeVoiceSse,
   getKaraokeAudio,
@@ -102,6 +107,7 @@ import {
   searchKaraokeTracks,
   type KaraokeVoicePeerClient,
 } from './karaoke-media.js';
+import { attachKaraokeVoiceWs } from './karaoke-voice-ws.js';
 import {
   fetchAutoMusicPool,
   fetchSiqFromUrl,
@@ -392,6 +398,7 @@ export function registerGamesHubRoutes(
     );
   }
 
+  const closeVoiceWs = attachKaraokeVoiceWs(server);
   const activeCleanups = new Set<() => void>();
   const arcadeCoopRooms = new Map<string, ArcadeCoopRoom>();
 
@@ -469,6 +476,7 @@ export function registerGamesHubRoutes(
       }
     }
     arcadeCoopRooms.clear();
+    closeVoiceWs();
     karaokeVoiceHub.closeAll();
     hub.destroy();
   });
@@ -761,6 +769,66 @@ export function registerGamesHubRoutes(
     });
   });
 
+  server.get<{ Querystring: { vibe?: string; page?: string; pageSize?: string; seed?: string } }>(
+    '/api/games/karaoke/discover',
+    async (request, reply) => {
+      const vibe = typeof request.query.vibe === 'string' ? request.query.vibe.trim().slice(0, 32) : undefined;
+      const rawPage = request.query.page !== undefined ? Number(request.query.page) : Number.NaN;
+      const rawPageSize = request.query.pageSize !== undefined ? Number(request.query.pageSize) : Number.NaN;
+      const rawSeed = request.query.seed !== undefined ? Number(request.query.seed) : Number.NaN;
+      const result = await fetchKaraokeDiscoverPage({
+        ...(vibe ? { vibe } : {}),
+        ...(Number.isFinite(rawPage) ? { page: rawPage } : {}),
+        ...(Number.isFinite(rawPageSize) ? { pageSize: rawPageSize } : {}),
+        ...(Number.isFinite(rawSeed) ? { seed: rawSeed } : {}),
+      });
+      return reply.header('cache-control', 'public, max-age=120').send({
+        ok: true,
+        ...result,
+      });
+    },
+  );
+
+  server.get<{ Querystring: { artistId?: string; name?: string; page?: string } }>(
+    '/api/games/karaoke/artist-tracks',
+    async (request, reply) => {
+      const artistId =
+        typeof request.query.artistId === 'string' ? request.query.artistId.trim().slice(0, 24) : undefined;
+      const artistName =
+        typeof request.query.name === 'string' ? request.query.name.trim().slice(0, 80) : undefined;
+      const rawPage = request.query.page !== undefined ? Number(request.query.page) : Number.NaN;
+      const result = await fetchKaraokeArtistTracks({
+        ...(artistId ? { artistId } : {}),
+        ...(artistName ? { artistName } : {}),
+        ...(Number.isFinite(rawPage) ? { page: rawPage } : {}),
+      });
+      return reply.header('cache-control', 'public, max-age=180').send({
+        ok: true,
+        ...result,
+      });
+    },
+  );
+
+  server.get<{ Querystring: { q?: string } }>(
+    '/api/games/karaoke/quick-preview',
+    async (request, reply) => {
+      const q = String(request.query.q ?? '').trim().slice(0, 100);
+      const hit = q ? await fetchKaraokeQuickPreview(q) : null;
+      if (!hit) {
+        return reply.header('cache-control', 'public, max-age=300').send({
+          ok: false,
+          previewUrl: '',
+        });
+      }
+      return reply.header('cache-control', 'public, max-age=300').send({
+        ok: true,
+        previewUrl: hit.previewUrl,
+        artworkUrl: hit.artworkUrl,
+        durationSec: hit.durationSec,
+      });
+    },
+  );
+
   server.get<{ Querystring: { artist?: string; title?: string; duration?: string } }>(
     '/api/games/karaoke/resolve-full',
     async (request, reply) => {
@@ -824,6 +892,9 @@ export function registerGamesHubRoutes(
     serveKaraokeProxy(request.query.url, request.headers.range, reply),
   );
   server.get<{ Querystring: { url?: string } }>('/api/games/karaoke/audio-proxy', async (request, reply) =>
+    serveKaraokeProxy(request.query.url, request.headers.range, reply),
+  );
+  server.get<{ Querystring: { url?: string } }>('/api/games/karaoke/preview-proxy', async (request, reply) =>
     serveKaraokeProxy(request.query.url, request.headers.range, reply),
   );
 
