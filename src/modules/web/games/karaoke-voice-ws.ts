@@ -9,12 +9,18 @@ import { isValidKaraokePeerId, sanitizeKaraokeVoiceRoomId } from './karaoke-medi
  * Zero-dependency RFC 6455 binary WebSocket voice relay for Karaoke rooms.
  *
  * Wire protocol (binary frames, opcode 0x02):
- * - Client -> Server `0x01` (Audio): `[0x01][uint32BE seq][uint16BE sampleRate][raw ulaw 16..2048B]`
+ * - Client -> Server `0x01` (Audio ulaw8): `[0x01][uint32BE seq][uint16BE sampleRate][raw ulaw 16..4096B]`
  *   -> Server -> Other peers: `[0x01][1B peerIdLen][peerId utf8][uint32BE seq][uint16BE sampleRate][raw ulaw]`
  * - Client -> Server `0x02` (Ping):  `[0x02][float64BE clientMs]`
  *   -> Server -> Sender only: `[0x03][float64BE clientMs][float64BE serverNowMs]`
  * - Client -> Server `0x04` (Meta):  `[0x04][utf8 json <= 256B]`
  *   -> Server -> Other peers: `[0x04][1B peerIdLen][peerId utf8][utf8 json]`
+ * - Client -> Server `0x05` (Audio PCM16): `[0x05][uint32BE seq][uint16BE sampleRate][Int16LE PCM]`
+ *   -> Server -> Other peers: `[0x05][1B peerIdLen][peerId utf8][uint32BE seq][uint16BE sampleRate][Int16LE PCM]`
+ * - Client -> Server `0x06` (Direct WebRTC Signal): `[0x06][1B toPeerIdLen][toPeerId utf8][utf8 json]`
+ *   -> Server -> Target peer only: `[0x06][1B fromPeerIdLen][fromPeerId utf8][utf8 json]`
+ * - Client -> Server `0x07` (Audio 10ms 24kHz IMA-ADPCM): `[0x07][uint32BE seq][uint16BE sampleRate][ADPCM frame]`
+ *   -> Server -> Other peers: `[0x07][1B peerIdLen][peerId utf8][uint32BE seq][uint16BE sampleRate][ADPCM frame]`
  */
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -22,17 +28,18 @@ const VOICE_WS_PATH_RE = /^\/api\/games\/karaoke\/rooms\/([^/]+)\/(?:voice-ws|vo
 
 const MAX_WS_ROOMS = 40;
 const MAX_WS_PEERS_PER_ROOM = 12;
-const MAX_WS_PAYLOAD_BYTES = 8192;
+const MAX_WS_PAYLOAD_BYTES = 16_384;
 const MAX_RX_BUFFER_BYTES = 32_768;
 const MAX_SOCKET_BACKPRESSURE_BYTES = 65_536;
 const WS_KEEPALIVE_INTERVAL_MS = 20_000;
 const WS_DEAD_PEER_TIMEOUT_MS = 45_000;
 
 const MIN_AUDIO_FRAME_BYTES = 23; // 1 (type) + 4 (seq) + 2 (sampleRate) + 16 (min audio)
-const MAX_AUDIO_FRAME_BYTES = 4103; // 1 (type) + 4 (seq) + 2 (sampleRate) + 4096 (max ulaw/pcm16)
+const MAX_AUDIO_FRAME_BYTES = 4103; // 1 (type) + 4 (seq) + 2 (sampleRate) + 4096 (max ulaw/pcm16/adpcm)
 const MIN_SAMPLE_RATE = 8000;
 const MAX_SAMPLE_RATE = 48_000;
 const MAX_META_JSON_BYTES = 256;
+const MAX_SIGNAL_JSON_BYTES = 16_000;
 
 const OP_CONT = 0x00;
 const OP_TEXT = 0x01;
@@ -46,6 +53,8 @@ export const KARAOKE_WS_MSG_PING = 0x02;
 export const KARAOKE_WS_MSG_PONG = 0x03;
 export const KARAOKE_WS_MSG_META = 0x04;
 export const KARAOKE_WS_MSG_PCM16 = 0x05;
+export const KARAOKE_WS_MSG_SIGNAL = 0x06;
+export const KARAOKE_WS_MSG_ADPCM = 0x07;
 
 interface WsPeer {
   readonly roomId: string;
@@ -183,7 +192,11 @@ export function attachKaraokeVoiceWs(server: FastifyInstance): () => void {
     if (payload.length === 0) return;
     const msgType = payload[0];
 
-    if (msgType === KARAOKE_WS_MSG_AUDIO || msgType === KARAOKE_WS_MSG_PCM16) {
+    if (
+      msgType === KARAOKE_WS_MSG_AUDIO ||
+      msgType === KARAOKE_WS_MSG_PCM16 ||
+      msgType === KARAOKE_WS_MSG_ADPCM
+    ) {
       if (payload.length < MIN_AUDIO_FRAME_BYTES || payload.length > MAX_AUDIO_FRAME_BYTES) {
         return;
       }
@@ -201,6 +214,29 @@ export function attachKaraokeVoiceWs(server: FastifyInstance): () => void {
 
       const outFrame = encodeWsFrame(OP_BINARY, outPayload);
       broadcastToOthers(peer.roomId, peer.peerId, outFrame);
+      return;
+    }
+
+    if (msgType === KARAOKE_WS_MSG_SIGNAL) {
+      if (payload.length < 5) return;
+      const toLen = payload[1]!;
+      if (toLen < 1 || payload.length <= 2 + toLen) return;
+      const jsonLen = payload.length - 2 - toLen;
+      if (jsonLen < 2 || jsonLen > MAX_SIGNAL_JSON_BYTES) return;
+      const toPeerId = payload.subarray(2, 2 + toLen).toString('utf8');
+      if (!toPeerId || toPeerId === peer.peerId) return;
+      const room = rooms.get(peer.roomId);
+      if (!room) return;
+      const target = room.get(toPeerId);
+      if (!target) return;
+
+      const fromIdLen = peer.peerIdBuf.length;
+      const outPayload = Buffer.allocUnsafe(2 + fromIdLen + jsonLen);
+      outPayload[0] = KARAOKE_WS_MSG_SIGNAL;
+      outPayload[1] = fromIdLen;
+      peer.peerIdBuf.copy(outPayload, 2);
+      payload.copy(outPayload, 2 + fromIdLen, 2 + toLen);
+      writeFrameSafe(target, encodeWsFrame(OP_BINARY, outPayload), false);
       return;
     }
 

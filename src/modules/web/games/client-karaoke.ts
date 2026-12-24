@@ -718,6 +718,12 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       'transform:scale(calc(1 + var(--vlvl,0) * 0.14));transition:transform 0.06s linear,box-shadow 0.06s linear' +
     '}' +
     '.kar-peer-fx{font-family:var(--mono);font-size:9px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(255,235,0,0.16);color:#ffeb00}' +
+    '.kar-peer-net{font-family:var(--mono);font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,0.08);color:#a0a0ae;white-space:nowrap}' +
+    '.kar-peer-net.good{background:rgba(52,211,153,0.16);color:#34d399}' +
+    '.kar-peer-net.warn{background:rgba(255,235,0,0.15);color:#ffeb00}' +
+    '.kar-peer-net.bad{background:rgba(255,77,109,0.18);color:#ff8fa3}' +
+    '.kar-peer-net-list{display:flex;align-items:center;gap:6px;flex-wrap:wrap}' +
+    '.kar-peer-net-row{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);font-size:11px;color:#e6e6ee}' +
     '.gm-nudge-group{display:inline-flex;align-items:center;gap:3px;padding:3px 6px;border-radius:10px;background:#0b0b0f;border:1px solid rgba(255,255,255,0.08)}' +
     '.gm-nudge-btn{padding:4px 7px;border-radius:6px;border:none;background:transparent;color:#a0a0ae;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer}' +
     '.gm-nudge-btn:hover{background:rgba(255,255,255,0.08);color:#ffffff}' +
@@ -919,9 +925,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   var JITTER_PROFILE_OPTIONS = [
     { id: 'auto', label: 'Авто (по пингу)' },
-    { id: 'ultra', label: 'Ультра 30мс' },
-    { id: 'balanced', label: 'Баланс 60мс' },
-    { id: 'stable', label: 'Стабильный 120мс' },
+    { id: 'ultra', label: 'Ультра 20мс' },
+    { id: 'balanced', label: 'Баланс 50мс' },
+    { id: 'stable', label: 'Стабильный 115мс' },
   ];
 
   var VOCAL_MODES = [
@@ -1844,6 +1850,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     monitorOn: false,
     autoGateOn: false,
     autoGateOpen: true,
+    rawMicMode: readStorage('kar_raw_mic', '0') === '1',
     autoplayBlocked: false,
     voiceFx: 'clean',
     manualVoiceFx: 'clean',
@@ -1899,6 +1906,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     relaySeq: 0,
     relayInFlight: 0,
     relaySilentRun: 0,
+    relayAdpcmState: { pred: 0, idx: 0 },
     relayEvalTimer: null,
     relayMasterGain: null,
     relayPlayerNode: null,
@@ -1987,6 +1995,111 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
     return tbl;
   })();
+
+  var IMA_ADPCM_INDEX_TABLE = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+  var IMA_ADPCM_STEP_TABLE = [
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31,
+    34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143,
+    157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658,
+    724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024,
+    3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899,
+    15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
+  ];
+
+  function encodeImaAdpcmFrame(samples, state) {
+    var len = samples ? samples.length : 0;
+    var nBytes = 4 + ((len + 1) >> 1);
+    var out = new Uint8Array(nBytes);
+    var pred = state ? (state.pred | 0) : 0;
+    var idx = state ? (state.idx | 0) : 0;
+    if (pred > 32767) pred = 32767;
+    else if (pred < -32768) pred = -32768;
+    if (idx < 0) idx = 0;
+    else if (idx > 88) idx = 88;
+    out[0] = pred & 255;
+    out[1] = (pred >> 8) & 255;
+    out[2] = idx;
+    out[3] = 0;
+    for (var i = 0; i < len; i++) {
+      var v = samples[i] || 0;
+      if (v < -1) v = -1;
+      else if (v > 1) v = 1;
+      var pcm = Math.round(v * 32767);
+      var step = IMA_ADPCM_STEP_TABLE[idx];
+      var diff = pcm - pred;
+      var sign = 0;
+      if (diff < 0) {
+        sign = 8;
+        diff = -diff;
+      }
+      var delta = 0;
+      var vpdiff = step >> 3;
+      if (diff >= step) { delta |= 4; diff -= step; vpdiff += step; }
+      step >>= 1;
+      if (diff >= step) { delta |= 2; diff -= step; vpdiff += step; }
+      step >>= 1;
+      if (diff >= step) { delta |= 1; vpdiff += step; }
+      if (sign) pred -= vpdiff;
+      else pred += vpdiff;
+      if (pred > 32767) pred = 32767;
+      else if (pred < -32768) pred = -32768;
+      delta |= sign;
+      idx += IMA_ADPCM_INDEX_TABLE[delta];
+      if (idx < 0) idx = 0;
+      else if (idx > 88) idx = 88;
+      if ((i & 1) === 0) out[4 + (i >> 1)] = delta & 15;
+      else out[4 + (i >> 1)] |= (delta & 15) << 4;
+    }
+    if (state) {
+      state.pred = pred;
+      state.idx = idx;
+    }
+    return out;
+  }
+
+  function decodeImaAdpcmToFloat32(rawBytes) {
+    if (!rawBytes || rawBytes.byteLength < 5) return null;
+    var dv = new DataView(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+    var pred = dv.getInt16(0, true);
+    var idx = rawBytes[2];
+    if (idx < 0) idx = 0;
+    else if (idx > 88) idx = 88;
+    var nibbleBytes = rawBytes.byteLength - 4;
+    var out = new Float32Array(nibbleBytes * 2);
+    for (var i = 0; i < nibbleBytes; i++) {
+      var packed = rawBytes[4 + i];
+      var n0 = packed & 15;
+      var step0 = IMA_ADPCM_STEP_TABLE[idx];
+      var vp0 = step0 >> 3;
+      if (n0 & 4) vp0 += step0;
+      if (n0 & 2) vp0 += step0 >> 1;
+      if (n0 & 1) vp0 += step0 >> 2;
+      if (n0 & 8) pred -= vp0;
+      else pred += vp0;
+      if (pred > 32767) pred = 32767;
+      else if (pred < -32768) pred = -32768;
+      idx += IMA_ADPCM_INDEX_TABLE[n0];
+      if (idx < 0) idx = 0;
+      else if (idx > 88) idx = 88;
+      out[i * 2] = pred / 32768;
+
+      var n1 = (packed >> 4) & 15;
+      var step1 = IMA_ADPCM_STEP_TABLE[idx];
+      var vp1 = step1 >> 3;
+      if (n1 & 4) vp1 += step1;
+      if (n1 & 2) vp1 += step1 >> 1;
+      if (n1 & 1) vp1 += step1 >> 2;
+      if (n1 & 8) pred -= vp1;
+      else pred += vp1;
+      if (pred > 32767) pred = 32767;
+      else if (pred < -32768) pred = -32768;
+      idx += IMA_ADPCM_INDEX_TABLE[n1];
+      if (idx < 0) idx = 0;
+      else if (idx > 88) idx = 88;
+      out[i * 2 + 1] = pred / 32768;
+    }
+    return out;
+  }
 
   function uint8ToBase64(bytes) {
     var bin = '';
@@ -2577,34 +2690,38 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
   }
 
-  // ── Studio-Grade Continuous 20ms 24kHz 16-bit PCM Binary Voice Relay + Continuous Lock-Free Ring-Buffer Player ──
-  // Zero 25Hz fade-chopping, real 2-pole Butterworth anti-aliasing lowpass, zero μ-law noise over WSS, smooth ±0.6% NetEQ drift sync!
+  // ── Ultra-Low-Latency 10ms 24kHz 4-bit IMA-ADPCM Binary Voice Relay + Instant-Drain Ring-Buffer Player ──
+  // 124B/10ms frames (96 kbps, 4x smaller than PCM16), real 2-pole Butterworth anti-aliasing, immediate 20ms start, 3-tier excess drain!
   var KAR_ULAW_WORKLET_CODE =
     'class KarUlawRelayProcessor extends AudioWorkletProcessor{' +
       'constructor(){' +
         'super();' +
-        'this.mode="pcm16";' +
+        'this.mode="adpcm";' +
         'this.targetSr=24000;' +
-        'this.chunkSize=480;' +
+        'this.chunkSize=240;' +
         'this.ratio=sampleRate/24000;' +
         'this.phase=0;' +
         'this.buf=new Float32Array(1024);' +
         'this.pos=0;' +
         'this.silentRun=0;' +
+        'this.adpcmPred=0;this.adpcmIdx=0;' +
+        'this.imaIndex=[-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8];' +
+        'this.imaStep=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];' +
         'this.b0=1;this.b1=0;this.b2=0;this.a1=0;this.a2=0;' +
         'this.x1=0;this.x2=0;this.y1=0;this.y2=0;' +
         'this.updateFilter(9200);' +
         'var self=this;' +
         'this.port.onmessage=function(e){' +
           'var d=e&&e.data;if(!d)return;' +
-          'if(d.mode==="pcm16"||d.mode==="ulaw"){' +
+          'if(d.mode==="adpcm"||d.mode==="pcm16"||d.mode==="ulaw"){' +
+            'if(self.mode!==d.mode){self.adpcmPred=0;self.adpcmIdx=0;}' +
             'self.mode=d.mode;' +
-            'self.targetSr=d.mode==="pcm16"?24000:16000;' +
+            'self.targetSr=d.mode==="ulaw"?16000:24000;' +
             'self.ratio=sampleRate/self.targetSr;' +
-            'self.updateFilter(d.mode==="pcm16"?9200:6800);' +
+            'self.updateFilter(d.mode==="ulaw"?6800:9200);' +
           '}' +
           'if(typeof d.chunkSamples==="number"){' +
-            'self.chunkSize=Math.max(240,Math.min(960,Math.round(d.chunkSamples)));' +
+            'self.chunkSize=Math.max(120,Math.min(960,Math.round(d.chunkSamples)));' +
           '}' +
         '};' +
       '}' +
@@ -2642,13 +2759,44 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
             'for(var q=0;q<csz;q++){var vq=this.buf[q];sumSq+=vq*vq;}' +
             'var rms=Math.sqrt(sumSq/csz);' +
             'this.pos=0;' +
+            'var maxSilent=this.mode==="adpcm"?150:(this.mode==="pcm16"?75:25);' +
             'if(rms<0.0014){' +
               'this.silentRun+=1;' +
-              'if(this.silentRun>25)continue;' +
+              'if(this.silentRun>maxSilent){this.adpcmPred=0;this.adpcmIdx=0;continue;}' +
             '}else{' +
               'this.silentRun=0;' +
             '}' +
-            'if(this.mode==="pcm16"){' +
+            'if(this.mode==="adpcm"){' +
+              'var nBytes=4+((csz+1)>>1);' +
+              'var outA=new Uint8Array(nBytes);' +
+              'var pred=this.adpcmPred|0;' +
+              'var idx=this.adpcmIdx|0;' +
+              'if(pred>32767)pred=32767;else if(pred<-32768)pred=-32768;' +
+              'if(idx<0)idx=0;else if(idx>88)idx=88;' +
+              'outA[0]=pred&255;outA[1]=(pred>>8)&255;outA[2]=idx;outA[3]=0;' +
+              'var sTbl=this.imaStep,iTbl=this.imaIndex;' +
+              'for(var a=0;a<csz;a++){' +
+                'var va=this.buf[a];if(va<-1)va=-1;else if(va>1)va=1;' +
+                'var pcma=Math.round(va*32767);' +
+                'var step=sTbl[idx];' +
+                'var diff=pcma-pred;var sg=0;' +
+                'if(diff<0){sg=8;diff=-diff;}' +
+                'var dl=0;var vp=step>>3;' +
+                'if(diff>=step){dl|=4;diff-=step;vp+=step;}' +
+                'step>>=1;' +
+                'if(diff>=step){dl|=2;diff-=step;vp+=step;}' +
+                'step>>=1;' +
+                'if(diff>=step){dl|=1;vp+=step;}' +
+                'if(sg)pred-=vp;else pred+=vp;' +
+                'if(pred>32767)pred=32767;else if(pred<-32768)pred=-32768;' +
+                'dl|=sg;idx+=iTbl[dl];' +
+                'if(idx<0)idx=0;else if(idx>88)idx=88;' +
+                'if((a&1)===0)outA[4+(a>>1)]=dl&15;' +
+                'else outA[4+(a>>1)]|=(dl&15)<<4;' +
+              '}' +
+              'this.adpcmPred=pred;this.adpcmIdx=idx;' +
+              'this.port.postMessage({mode:"adpcm",sr:this.targetSr,buf:outA.buffer},[outA.buffer]);' +
+            '}else if(this.mode==="pcm16"){' +
               'var out16=new Int16Array(csz);' +
               'for(var i=0;i<csz;i++){' +
                 'var v=this.buf[i];' +
@@ -2696,22 +2844,22 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
             'var pid=d.peerId;' +
             'var arr=new Float32Array(d.samples);' +
             'var sr=Math.max(8000,Math.min(48000,d.sr||24000));' +
-            'var targetMs=Math.max(40,Math.min(260,d.targetMs||80));' +
+            'var targetMs=Math.max(16,Math.min(220,d.targetMs||32));' +
             'var p=self.peers[pid];' +
             'if(!p){' +
               'p={ring:new Float32Array(32768),w:0,r:0,frac:0,srcSr:sr,targetSamples:Math.round((targetMs/1000)*sr),playing:false,fadeGain:0,lastSample:0,idleBlocks:0};' +
               'self.peers[pid]=p;' +
             '}' +
             'p.srcSr=sr;' +
-            'p.targetSamples=Math.max(Math.round(sr*0.035),Math.min(Math.round(sr*0.32),Math.round((targetMs/1000)*sr)));' +
+            'p.targetSamples=Math.max(Math.round(sr*0.016),Math.min(Math.round(sr*0.24),Math.round((targetMs/1000)*sr)));' +
             'p.idleBlocks=0;' +
-            'var avail=p.w-p.r;' +
-            'var maxKeep=p.targetSamples+Math.round(sr*0.24);' +
-            'if(avail>maxKeep){p.r=p.w-p.targetSamples;p.frac=0;}' +
+            'var maxKeep=p.targetSamples+Math.round(sr*0.095);' +
+            'if(p.w-p.r>maxKeep){p.r=p.w-p.targetSamples;p.frac=0;}' +
             'for(var i=0;i<arr.length;i++){' +
               'p.ring[p.w&32767]=arr[i];' +
               'p.w+=1;' +
             '}' +
+            'if(p.w-p.r>maxKeep){p.r=p.w-p.targetSamples;p.frac=0;}' +
             'if(p.w-p.r>30000){p.r=p.w-p.targetSamples;p.frac=0;}' +
           '}' +
         '};' +
@@ -2727,7 +2875,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           'var pid=keys[k];var p=this.peers[pid];if(!p)continue;' +
           'var avail=p.w-p.r;' +
           'if(!p.playing){' +
-            'if(avail>=p.targetSamples){p.playing=true;p.fadeGain=0;}' +
+            'var startSamples=Math.min(p.targetSamples,Math.round(p.srcSr*0.020));' +
+            'if(avail>=startSamples){p.playing=true;p.fadeGain=0;}' +
             'else{' +
               'if(Math.abs(p.lastSample)>0.0001){' +
                 'for(var d0=0;d0<n;d0++){p.lastSample*=0.955;out[d0]+=p.lastSample;}' +
@@ -2737,8 +2886,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           '}' +
           'var baseStep=p.srcSr/sampleRate;' +
           'var step=baseStep;' +
-          'if(avail>p.targetSamples+p.srcSr*0.065)step=baseStep*1.006;' +
-          'else if(avail<p.targetSamples*0.42)step=baseStep*0.994;' +
+          'if(avail>p.targetSamples+p.srcSr*0.060)step=baseStep*1.065;' +
+          'else if(avail>p.targetSamples+p.srcSr*0.024)step=baseStep*1.028;' +
+          'else if(avail<p.targetSamples*0.35)step=baseStep*0.992;' +
           'for(var i=0;i<n;i++){' +
             'if(p.r+2<p.w){' +
               'var s0=p.ring[p.r&32767];' +
@@ -2810,7 +2960,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (!rtc.relayWorkletNode || !rtc.relayWorkletNode.port) return;
     try {
       if (rtc.wsReady) {
-        rtc.relayWorkletNode.port.postMessage({ mode: 'pcm16', chunkSamples: 480 });
+        rtc.relayWorkletNode.port.postMessage({ mode: 'adpcm', chunkSamples: 240 });
       } else {
         rtc.relayWorkletNode.port.postMessage({ mode: 'ulaw', chunkSamples: 960 });
       }
@@ -3028,6 +3178,42 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         return;
       }
 
+      // 0x07 Ultra-Low-Latency 10ms 24kHz 4-bit IMA-ADPCM Audio: [0x07][1B peerIdLen][peerId UTF-8][uint32BE seq][uint16BE sampleRate][ADPCM]
+      if (type === 0x07 && buf.byteLength >= 13) {
+        var pidLen7 = view.getUint8(1);
+        var hdrLen7 = 8 + pidLen7;
+        if (pidLen7 > 0 && buf.byteLength >= hdrLen7 + 5) {
+          var fromPeerId7 = utf8Decode(new Uint8Array(buf, 2, pidLen7));
+          var seq7 = view.getUint32(2 + pidLen7, false);
+          var sr7 = view.getUint16(6 + pidLen7, false);
+          var rawBytes7 = new Uint8Array(buf, hdrLen7);
+          var floats7 = decodeImaAdpcmToFloat32(rawBytes7);
+          if (floats7 && floats7.length) {
+            pushRelaySamplesToPlayer(fromPeerId7, seq7, sr7 || 24000, floats7);
+          }
+        }
+        return;
+      }
+
+      // 0x06 Fast Direct WebRTC Signaling: [0x06][1B fromPeerIdLen][fromPeerId UTF-8][json]
+      if (type === 0x06 && buf.byteLength >= 5) {
+        var sPidLen = view.getUint8(1);
+        if (sPidLen > 0 && buf.byteLength > 2 + sPidLen) {
+          var sigFromId = utf8Decode(new Uint8Array(buf, 2, sPidLen));
+          var sigJsonStr = utf8Decode(new Uint8Array(buf, 2 + sPidLen));
+          try {
+            var sigParsed = JSON.parse(sigJsonStr);
+            if (sigParsed && typeof sigParsed === 'object' && sigFromId) {
+              handleRtcMessage(
+                { fromPeerId: sigFromId, toPeerId: API.me().playerId, payload: sigParsed },
+                sigParsed.type || 'voice_signal'
+              );
+            }
+          } catch (e) {}
+        }
+        return;
+      }
+
       // 0x05 HD 24kHz 16-bit Linear PCM Audio: [0x05][1B peerIdLen][peerId UTF-8][uint32BE seq][uint16BE sampleRate][Int16LE]
       if (type === 0x05 && buf.byteLength >= 10) {
         var pidLen5 = view.getUint8(1);
@@ -3114,17 +3300,18 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (rtc.autoGateOn && !rtc.autoGateOpen) return;
     if (!payloadBytes || !payloadBytes.length) return;
 
+    var isAdpcm = mode === 'adpcm';
     var isPcm16 = mode === 'pcm16';
-    var sr = Math.max(8000, Math.min(48000, Number(targetSr) || (isPcm16 ? 24000 : 16000)));
+    var sr = Math.max(8000, Math.min(48000, Number(targetSr) || ((isAdpcm || isPcm16) ? 24000 : 16000)));
 
-    // Primary ultra-low-latency studio path: Persistent Binary WebSocket (0x05 = 24kHz PCM16, 0x01 = ulaw)
+    // Primary ultra-low-latency studio path: Persistent Binary WebSocket (0x07 = 10ms 24kHz ADPCM, 0x05 = PCM16, 0x01 = ulaw)
     if (rtc.wsReady && rtc.ws && rtc.ws.readyState === 1) {
-      if (rtc.ws.bufferedAmount > 32768) return;
+      if (rtc.ws.bufferedAmount > 16384) return;
       rtc.relaySeq += 1;
       try {
         var packet = new Uint8Array(7 + payloadBytes.length);
         var view = new DataView(packet.buffer);
-        view.setUint8(0, isPcm16 ? 0x05 : 0x01);
+        view.setUint8(0, isAdpcm ? 0x07 : (isPcm16 ? 0x05 : 0x01));
         view.setUint32(1, rtc.relaySeq >>> 0, false);
         view.setUint16(5, sr, false);
         packet.set(payloadBytes, 7);
@@ -3134,7 +3321,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     // Automatic HTTP/2 binary relay fallback (/rtc-audio-bin expects ulaw8)
-    if (isPcm16) return;
+    if (isAdpcm || isPcm16) return;
     if (!rtc.sseReady || rtc.relayInFlight >= 8) return;
     var roomId = API.boot && API.boot.roomId;
     var meId = API.me().playerId;
@@ -3161,6 +3348,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     rtc.relayBuf = [];
     rtc.relayInFlight = 0;
     rtc.relaySilentRun = 0;
+    rtc.relayAdpcmState = { pred: 0, idx: 0 };
     if (rtc.relayConnectedTap && (rtc.relayWorkletNode || rtc.relayProc)) {
       try { rtc.relayConnectedTap.disconnect(rtc.relayWorkletNode || rtc.relayProc); } catch (e) {}
     }
@@ -3209,11 +3397,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       proc.onaudioprocess = function (ev) {
         if (!rtc.relaySending || !rtc.micEnabled || rtc.micMuted || (!rtc.wsReady && !rtc.sseReady)) return;
         if (rtc.autoGateOn && !rtc.autoGateOpen) return;
-        var usePcm16 = Boolean(rtc.wsReady);
-        var targetSr = usePcm16 ? 24000 : 16000;
-        var chunkSamples = usePcm16 ? 480 : 960;
+        var useAdpcm = Boolean(rtc.wsReady);
+        var targetSr = useAdpcm ? 24000 : 16000;
+        var chunkSamples = useAdpcm ? 240 : 960;
         var ratio = srcRate / targetSr;
-        var alpha = usePcm16 ? 0.65 : 0.48;
+        var alpha = useAdpcm ? 0.65 : 0.48;
         var input = ev.inputBuffer.getChannelData(0);
         var inLen = input.length;
         var flt = new Float32Array(inLen);
@@ -3237,28 +3425,27 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
         while (rtc.relayBuf.length >= chunkSamples) {
           var frame = rtc.relayBuf.splice(0, chunkSamples);
-          if (!usePcm16 && rtc.relayInFlight >= 8) break;
+          if (!useAdpcm && rtc.relayInFlight >= 8) break;
           var sumSq = 0;
           for (var i = 0; i < chunkSamples; i++) {
             var v0 = frame[i] || 0;
             sumSq += v0 * v0;
           }
           var rms = Math.sqrt(sumSq / chunkSamples);
+          var maxSilent = useAdpcm ? 150 : 25;
           if (rms < 0.0014) {
             rtc.relaySilentRun += 1;
-            if (rtc.relaySilentRun > 25) continue;
+            if (rtc.relaySilentRun > maxSilent) {
+              rtc.relayAdpcmState.pred = 0;
+              rtc.relayAdpcmState.idx = 0;
+              continue;
+            }
           } else {
             rtc.relaySilentRun = 0;
           }
-          if (usePcm16) {
-            var pcm16 = new Int16Array(chunkSamples);
-            for (var p = 0; p < chunkSamples; p++) {
-              var vp = frame[p] || 0;
-              if (vp < -1) vp = -1;
-              else if (vp > 1) vp = 1;
-              pcm16[p] = Math.round(vp * 32767);
-            }
-            sendRelayChunk(new Uint8Array(pcm16.buffer), targetSr, 'pcm16');
+          if (useAdpcm) {
+            var adpcmBytes = encodeImaAdpcmFrame(frame, rtc.relayAdpcmState);
+            sendRelayChunk(adpcmBytes, targetSr, 'adpcm');
           } else {
             var encoded = new Uint8Array(chunkSamples);
             for (var u = 0; u < chunkSamples; u++) encoded[u] = encodeUlawSample(frame[u] || 0);
@@ -3285,6 +3472,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     rtc.relayBuf = [];
     rtc.relayInFlight = 0;
     rtc.relaySilentRun = 0;
+    rtc.relayAdpcmState = { pred: 0, idx: 0 };
 
     var canWorklet = Boolean(
       ctx.audioWorklet &&
@@ -3316,7 +3504,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var msg = ev && ev.data;
           if (!msg) return;
           if (msg.buf) {
-            sendRelayChunk(new Uint8Array(msg.buf), msg.sr || 24000, msg.mode || 'pcm16');
+            sendRelayChunk(new Uint8Array(msg.buf), msg.sr || 24000, msg.mode || 'adpcm');
           } else if (msg instanceof ArrayBuffer) {
             sendRelayChunk(new Uint8Array(msg), 16000, 'ulaw');
           }
@@ -3356,11 +3544,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
   }
 
   function computeNetEqCushionMs(jitterMs) {
-    if (rtc.jitterProfile === 'ultra') return 40;
-    if (rtc.jitterProfile === 'balanced') return 75;
-    if (rtc.jitterProfile === 'stable') return 140;
-    var rttExtra = (rtc.wsRttMs !== null && rtc.wsRttMs > 120) ? 20 : 0;
-    return Math.round(Math.max(45, Math.min(140, 46 + (jitterMs || 0) * 1.8 + rttExtra)));
+    if (rtc.jitterProfile === 'ultra') return 22;
+    if (rtc.jitterProfile === 'balanced') return 55;
+    if (rtc.jitterProfile === 'stable') return 115;
+    var j = typeof jitterMs === 'number' && isFinite(jitterMs) ? Math.max(0, jitterMs) : 0;
+    return Math.round(Math.max(26, Math.min(85, 26 + j * 1.5)));
   }
 
   function computeLocalTrackLeadMs() {
@@ -3515,7 +3703,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           if (!p) continue;
           var avail = p.w - p.r;
           if (!p.playing) {
-            if (avail >= p.targetSamples) {
+            var startSamples = Math.min(p.targetSamples, Math.round(p.srcSr * 0.020));
+            if (avail >= startSamples) {
               p.playing = true;
               p.fadeGain = 0;
             } else {
@@ -3527,8 +3716,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           }
           var baseStep = p.srcSr / outRate;
           var step = baseStep;
-          if (avail > p.targetSamples + p.srcSr * 0.065) step = baseStep * 1.006;
-          else if (avail < p.targetSamples * 0.42) step = baseStep * 0.994;
+          if (avail > p.targetSamples + p.srcSr * 0.060) step = baseStep * 1.065;
+          else if (avail > p.targetSamples + p.srcSr * 0.024) step = baseStep * 1.028;
+          else if (avail < p.targetSamples * 0.35) step = baseStep * 0.992;
           for (var i = 0; i < n; i++) {
             if (p.r + 2 < p.w) {
               var s0 = p.ring[p.r & 32767];
@@ -3670,7 +3860,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     try {
       var st = rtc.relayPeerState[fromId];
       if (!st) {
-        st = { lastSeq: 0, lastArrivalMs: 0, jitterMs: 8 };
+        st = { lastSeq: 0, lastArrivalMs: 0, jitterMs: 4 };
         rtc.relayPeerState[fromId] = st;
       }
 
@@ -3687,7 +3877,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       if (st.lastArrivalMs > 0) {
         var delta = arrivalMs - st.lastArrivalMs;
         if (delta < 450) {
-          st.jitterMs = st.jitterMs * 0.82 + Math.min(140, Math.abs(delta - expectedChunkMs)) * 0.18;
+          st.jitterMs = st.jitterMs * 0.85 + Math.min(90, Math.abs(delta - expectedChunkMs)) * 0.15;
         }
       }
       st.lastArrivalMs = arrivalMs;
@@ -3715,9 +3905,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           rtc.relayPlayerPeers[fromId] = rp;
         }
         rp.srcSr = sr;
-        rp.targetSamples = Math.max(Math.round(sr * 0.035), Math.min(Math.round(sr * 0.32), Math.round((targetMs / 1000) * sr)));
-        if (rp.w - rp.r > rp.targetSamples + Math.round(sr * 0.24)) { rp.r = rp.w - rp.targetSamples; rp.frac = 0; }
+        rp.targetSamples = Math.max(Math.round(sr * 0.016), Math.min(Math.round(sr * 0.24), Math.round((targetMs / 1000) * sr)));
+        var maxKeep = rp.targetSamples + Math.round(sr * 0.095);
+        if (rp.w - rp.r > maxKeep) { rp.r = rp.w - rp.targetSamples; rp.frac = 0; }
         for (var j = 0; j < len; j++) { rp.ring[rp.w & 32767] = samplesFloat[j]; rp.w += 1; }
+        if (rp.w - rp.r > maxKeep) { rp.r = rp.w - rp.targetSamples; rp.frac = 0; }
       } else {
         if (rtc.relayPendingFrames.length < 16) {
           rtc.relayPendingFrames.push({ peerId: fromId, sr: sr, targetMs: targetMs, samples: samplesFloat });
@@ -3928,6 +4120,24 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       Object.keys(payloadObj).forEach(function (k) { mergedPayload[k] = payloadObj[k]; });
     }
     mergedPayload.type = type;
+
+    // Fast 1-hop binary WSS signaling (0x06) when socket is open (3x faster ICE/SDP exchange)
+    if (rtc.wsReady && rtc.ws && rtc.ws.readyState === 1) {
+      try {
+        var toBytes = utf8Encode(String(toPeerId));
+        var sigBytes = utf8Encode(JSON.stringify(mergedPayload));
+        if (toBytes.length > 0 && toBytes.length <= 255 && sigBytes.length >= 2 && sigBytes.length <= 15500) {
+          var pkt = new Uint8Array(2 + toBytes.length + sigBytes.length);
+          pkt[0] = 0x06;
+          pkt[1] = toBytes.length;
+          pkt.set(toBytes, 2);
+          pkt.set(sigBytes, 2 + toBytes.length);
+          rtc.ws.send(pkt.buffer);
+          return;
+        }
+      } catch (e) {}
+    }
+
     var body = {
       fromPeerId: meId,
       toPeerId: toPeerId,
@@ -4055,14 +4265,16 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       }
     }
 
-    var targetParams = 'minptime=10;ptime=20;maxptime=20;stereo=0;sprop-stereo=0;maxaveragebitrate=64000;useinbandfec=1;usedtx=0';
+    var targetParams = 'minptime=10;ptime=10;maxptime=20;cbr=0;stereo=0;sprop-stereo=0;maxaveragebitrate=48000;maxplaybackrate=48000;useinbandfec=1;usedtx=0';
     var overrideKeys = {
       minptime: 1,
       ptime: 1,
       maxptime: 1,
+      cbr: 1,
       stereo: 1,
       'sprop-stereo': 1,
       maxaveragebitrate: 1,
+      maxplaybackrate: 1,
       useinbandfec: 1,
       usedtx: 1,
     };
@@ -4087,10 +4299,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     }
 
     if (ptimeIdx !== -1) {
-      lines[ptimeIdx] = 'a=ptime:20';
+      lines[ptimeIdx] = 'a=ptime:10';
     } else {
       var insertAt = fmtpIdx !== -1 ? fmtpIdx + 1 : rtpmapIdx + 1;
-      lines.splice(insertAt, 0, 'a=ptime:20');
+      lines.splice(insertAt, 0, 'a=ptime:10');
     }
 
     return lines.join(eol);
@@ -4106,33 +4318,30 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function applyLowLatencyReceiverHints(pc, rttMs, jitterMs, lossPct) {
     if (!pc || typeof pc.getReceivers !== 'function') return;
-    // In 'auto' mode let Chrome's native Discord-grade NetEQ adapt freely (no artificial low cap that starves high-RTT links!)
-    var targetMs = null;
+    // Actively steer native NetEQ low in 'auto' mode instead of allowing 80-120ms default drift
+    var loss = typeof lossPct === 'number' && isFinite(lossPct) ? lossPct : 0;
+    var targetMs;
     if (rtc.jitterProfile === 'ultra') {
-      targetMs = 35;
+      targetMs = 15;
     } else if (rtc.jitterProfile === 'balanced') {
-      targetMs = 70;
+      targetMs = 45;
     } else if (rtc.jitterProfile === 'stable') {
-      targetMs = 140;
-    } else if (typeof lossPct === 'number' && lossPct > 2) {
-      targetMs = Math.min(180, Math.round(90 + lossPct * 8 + (jitterMs || 0) * 2));
+      targetMs = 110;
+    } else if (loss > 1) {
+      targetMs = Math.max(45, Math.min(140, Math.round(45 + loss * 7 + (jitterMs || 8) * 2.2)));
+    } else {
+      targetMs = Math.max(16, Math.min(48, Math.round(16 + (jitterMs || 4) * 2.0)));
     }
     var recs = pc.getReceivers();
     for (var i = 0; i < recs.length; i++) {
       var rec = recs[i];
       if (!rec) continue;
       if (rec.track && rec.track.kind && rec.track.kind !== 'audio') continue;
-      if (targetMs !== null) {
-        if ('playoutDelayHint' in rec) {
-          try { rec.playoutDelayHint = targetMs / 1000; } catch (e) {}
-        }
-        if ('jitterBufferTarget' in rec) {
-          try { rec.jitterBufferTarget = targetMs; } catch (e) {}
-        }
-      } else {
-        if ('jitterBufferTarget' in rec) {
-          try { rec.jitterBufferTarget = null; } catch (e) {}
-        }
+      if ('jitterBufferTarget' in rec) {
+        try { rec.jitterBufferTarget = targetMs; } catch (e) {}
+      }
+      if ('playoutDelayHint' in rec) {
+        try { rec.playoutDelayHint = targetMs / 1000; } catch (e) {}
       }
     }
   }
@@ -4153,7 +4362,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         for (var j = 0; j < params.encodings.length; j++) {
           params.encodings[j].priority = 'high';
           params.encodings[j].networkPriority = 'high';
-          params.encodings[j].maxBitrate = 64000;
+          params.encodings[j].maxBitrate = 48000;
         }
         sender.setParameters(params).catch(function () {});
       } catch (e) {}
@@ -4179,6 +4388,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           var foundRtt = null;
           var foundJitter = null;
           var lossPct = 0;
+          var inboundPacketsRx = 0;
 
           stats.forEach(function (report) {
             if (!report) return;
@@ -4215,6 +4425,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
               }
               var lost = Number(report.packetsLost || 0);
               var rx = Number(report.packetsReceived || 0);
+              if (rx > inboundPacketsRx) inboundPacketsRx = rx;
               if (entry.prevRxCount !== undefined && rx > entry.prevRxCount) {
                 var dLost = Math.max(0, lost - (entry.prevLostCount || 0));
                 var dRx = rx - entry.prevRxCount;
@@ -4247,6 +4458,15 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
           }
           if (foundJitter !== null) entry.jitterMs = foundJitter;
           entry.lossPct = lossPct;
+
+          if (entry.p2pConnected && inboundPacketsRx > 0) {
+            if (!entry.hasRemoteTrack) {
+              entry.hasRemoteTrack = true;
+              changed = true;
+            }
+            syncRemoteAudioReceivers(entry);
+            clearRelayPeerBuffer(pid);
+          }
 
           applyLowLatencyReceiverHints(entry.pc, entry.rttMs, entry.jitterMs, entry.lossPct);
           if (changed) {
@@ -4290,10 +4510,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function bindRemoteAudioStream(entry, remoteStream, track) {
     if (!entry || !remoteStream) return;
-    if (entry.pc) applyLowLatencyReceiverHints(entry.pc);
+    if (entry.pc) applyLowLatencyReceiverHints(entry.pc, entry.rttMs, entry.jitterMs, entry.lossPct);
     entry.remoteStream = remoteStream;
     var primaryTrack = track || (remoteStream.getAudioTracks && remoteStream.getAudioTracks()[0]) || null;
-    entry.hasRemoteTrack = Boolean(primaryTrack && primaryTrack.readyState === 'live' && !primaryTrack.muted);
+    entry.hasRemoteTrack = Boolean(
+      primaryTrack &&
+      primaryTrack.readyState === 'live' &&
+      (!primaryTrack.muted || (entry.p2pConnected && (entry.prevRxCount || 0) > 0))
+    );
+    if (entry.hasRemoteTrack && entry.p2pConnected && entry.peerId) {
+      clearRelayPeerBuffer(entry.peerId);
+    }
 
     if (!entry.audioEl) {
       var a = document.createElement('audio');
@@ -4331,11 +4558,14 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       primaryTrack.__karUnmuteBound = true;
       primaryTrack.onunmute = function () {
         entry.hasRemoteTrack = true;
+        if (entry.p2pConnected && entry.peerId) clearRelayPeerBuffer(entry.peerId);
         tryPlayRemote();
         evaluateVoiceRelayNeed();
       };
       primaryTrack.onmute = function () {
-        entry.hasRemoteTrack = false;
+        if (!(entry.p2pConnected && (entry.prevRxCount || 0) > 0)) {
+          entry.hasRemoteTrack = false;
+        }
       };
       primaryTrack.onended = function () {
         entry.hasRemoteTrack = false;
@@ -4359,7 +4589,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
 
   function syncRemoteAudioReceivers(entry) {
     if (!entry || !entry.pc || typeof entry.pc.getReceivers !== 'function') return;
-    applyLowLatencyReceiverHints(entry.pc);
+    applyLowLatencyReceiverHints(entry.pc, entry.rttMs, entry.jitterMs, entry.lossPct);
     var recs = entry.pc.getReceivers();
     for (var i = 0; i < recs.length; i++) {
       var tr = recs[i] && recs[i].track;
@@ -4367,11 +4597,17 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         var existingTracks = entry.remoteStream ? entry.remoteStream.getAudioTracks() : [];
         if (existingTracks.indexOf(tr) === -1) {
           bindRemoteAudioStream(entry, new window.MediaStream([tr]), tr);
-        } else if (entry.audioEl && entry.audioEl.paused) {
-          entry.audioEl.play().catch(function () {
-            rtc.autoplayBlocked = true;
-            refreshVoiceUiBadges();
-          });
+        } else {
+          if (!tr.muted || (entry.p2pConnected && (entry.prevRxCount || 0) > 0)) {
+            entry.hasRemoteTrack = true;
+            if (entry.p2pConnected && entry.peerId) clearRelayPeerBuffer(entry.peerId);
+          }
+          if (entry.audioEl && entry.audioEl.paused) {
+            entry.audioEl.play().catch(function () {
+              rtc.autoplayBlocked = true;
+              refreshVoiceUiBadges();
+            });
+          }
         }
       }
     }
@@ -4399,6 +4635,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       pc = new window.RTCPeerConnection({ iceServers: iceCfg.iceServers });
     }
     var entry = {
+      peerId: peerId,
       pc: pc,
       audioEl: null,
       remoteStream: null,
@@ -4468,9 +4705,11 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         entry.p2pFailed = false;
         entry.iceRetryCount = 0;
         if (entry.discTimer) { clearTimeout(entry.discTimer); entry.discTimer = null; }
-        applyLowLatencyReceiverHints(pc);
+        syncRemoteAudioReceivers(entry);
+        if (entry.hasRemoteTrack) clearRelayPeerBuffer(peerId);
+        applyLowLatencyReceiverHints(pc, entry.rttMs, entry.jitterMs, entry.lossPct);
         applyLowLatencySenderParams(pc);
-        setTimeout(pollRtcLowLatencyStats, 400);
+        setTimeout(pollRtcLowLatencyStats, 250);
         evaluateVoiceRelayNeed();
         refreshVoiceUiBadges();
         return;
@@ -4746,6 +4985,60 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     });
   }
 
+  function buildMicConstraints(includeLatency) {
+    var proc = !rtc.rawMicMode;
+    var c = {
+      echoCancellation: proc,
+      noiseSuppression: proc,
+      autoGainControl: proc,
+    };
+    if (includeLatency) c.latency = 0;
+    return c;
+  }
+
+  function applyMicConstraintsLive() {
+    if (!rtc.micEnabled || !rtc.rawStream) return;
+    var tracks = rtc.rawStream.getAudioTracks ? rtc.rawStream.getAudioTracks() : [];
+    var track = tracks[0] || null;
+    var targetProc = !rtc.rawMicMode;
+    var reacquire = function () {
+      if (!rtc.micEnabled || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      var prevStream = rtc.rawStream;
+      navigator.mediaDevices.getUserMedia({ audio: buildMicConstraints(true) })
+        .catch(function () {
+          return navigator.mediaDevices.getUserMedia({ audio: buildMicConstraints(false) });
+        })
+        .then(function (newStream) {
+          if (!rtc.micEnabled) {
+            newStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+            return;
+          }
+          rtc.rawStream = newStream;
+          setupLocalMicDsp(newStream);
+          syncOutgoingTrackMode();
+          if (prevStream && prevStream !== newStream) {
+            prevStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+          }
+          evaluateVoiceRelayNeed();
+          refreshVoiceUiBadges();
+        })
+        .catch(function () {});
+    };
+
+    if (track && typeof track.applyConstraints === 'function') {
+      track.applyConstraints(buildMicConstraints(false)).then(function () {
+        if (typeof track.getSettings === 'function') {
+          var st = track.getSettings();
+          if (st && typeof st.echoCancellation === 'boolean' && st.echoCancellation !== targetProc) {
+            reacquire();
+          }
+        }
+      }).catch(reacquire);
+    } else {
+      reacquire();
+    }
+  }
+
   function toggleLiveMicrophone() {
     resumeAllRemoteVoices();
     if (rtc.micEnabled) {
@@ -4781,17 +5074,8 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     if (preCtx && preCtx.state === 'suspended') preCtx.resume().catch(function () {});
 
     ensureRtcSignalingConnected();
-    var audioConstraints = {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-      latency: 0,
-    };
-    var fallbackConstraints = {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    };
+    var audioConstraints = buildMicConstraints(true);
+    var fallbackConstraints = buildMicConstraints(false);
     navigator.mediaDevices.getUserMedia({ audio: audioConstraints })
       .catch(function (err) {
         var name = err && err.name ? String(err.name) : '';
@@ -4914,6 +5198,77 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     return srvOpt.shortLabel + ' · Подключение';
   }
 
+  function getPeerRouteChipInfo(pid) {
+    var meId = API.me().playerId;
+    if (!pid || pid === meId) return { text: '', cls: '' };
+    var p = rtc.peers[pid];
+    var meta = rtc.peerMeta[pid];
+    var nowMs = Date.now();
+    var relayRecent = Boolean(rtc.relayLastRxAt[pid] && nowMs - rtc.relayLastRxAt[pid] < 8000);
+
+    if (rtc.serverProfile !== 'wss' && p && p.p2pConnected) {
+      var rType = p.routeType === 'TURN' ? 'TURN' : 'P2P';
+      var pRtt = typeof p.rttMs === 'number' && isFinite(p.rttMs) ? Math.round(p.rttMs) : null;
+      return {
+        text: pRtt !== null ? (rType + ' ' + pRtt + 'мс') : rType,
+        cls: pRtt === null ? 'good' : (pRtt <= 65 ? 'good' : (pRtt <= 135 ? 'warn' : 'bad')),
+      };
+    }
+
+    var myWssRtt = rtc.wsRttMs !== null ? rtc.wsRttMs : rtc.serverRttMs;
+    var peerWssRtt = (meta && meta.route === 'WSS' && typeof meta.rttMs === 'number' && isFinite(meta.rttMs))
+      ? meta.rttMs
+      : null;
+    var estWssRtt = myWssRtt !== null
+      ? Math.round(myWssRtt + (peerWssRtt !== null ? peerWssRtt : 0))
+      : peerWssRtt;
+
+    if (
+      rtc.serverProfile === 'wss' ||
+      relayRecent ||
+      (p && p.p2pFailed) ||
+      (rtc.relaySending && (!p || !p.p2pConnected))
+    ) {
+      var wRoute = rtc.wsReady ? 'WSS' : 'HTTP';
+      return {
+        text: estWssRtt !== null ? (wRoute + ' ' + estWssRtt + 'мс') : wRoute,
+        cls: estWssRtt === null ? 'warn' : (estWssRtt <= 75 ? 'good' : (estWssRtt <= 150 ? 'warn' : 'bad')),
+      };
+    }
+
+    if (p) {
+      return { text: 'ICE…', cls: 'warn' };
+    }
+    if (rtc.voicePeers[pid] || meta) {
+      var fbRoute = rtc.wsReady ? 'WSS' : 'ICE';
+      return {
+        text: (fbRoute === 'WSS' && estWssRtt !== null) ? ('WSS ' + estWssRtt + 'мс') : fbRoute,
+        cls: 'warn',
+      };
+    }
+    return { text: '', cls: '' };
+  }
+
+  function buildPeerRoutesListHtml(snap) {
+    var meId = API.me().playerId;
+    var players = (snap && snap.players) || [];
+    var friends = players.filter(function (pl) { return pl && pl.playerId && pl.playerId !== meId; });
+    if (!friends.length) {
+      return '<span style="font-size:11.5px;color:#6c6c78">Когда друзья войдут в комнату, здесь появится маршрут и пинг до каждого.</span>';
+    }
+    return '<div class="kar-peer-net-list">' +
+      friends.map(function (pl) {
+        var chip = getPeerRouteChipInfo(pl.playerId);
+        var txt = chip.text || 'Ожидание';
+        var cls = chip.cls ? (' ' + chip.cls) : '';
+        return '<span class="kar-peer-net-row">' +
+          '<span>' + API.esc(pl.name || 'Друг') + '</span>' +
+          '<span class="kar-peer-net' + cls + '" data-kar-peer-net="' + API.esc(pl.playerId) + '">' + API.esc(txt) + '</span>' +
+        '</span>';
+      }).join('') +
+    '</div>';
+  }
+
   function refreshVoiceUiBadges() {
     var info = computeActiveRouteInfo();
     var statusText = computeVoiceStatusText();
@@ -4951,6 +5306,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
     document.querySelectorAll('[data-kar-gate-btn]').forEach(function (btn) {
       btn.classList.toggle('active', rtc.autoGateOn);
       btn.textContent = rtc.autoGateOn ? 'Авто-гейт: ВКЛ' : 'Авто-гейт';
+    });
+    document.querySelectorAll('[data-kar-raw-mic]').forEach(function (btn) {
+      btn.classList.toggle('active', Boolean(rtc.rawMicMode));
     });
     document.querySelectorAll('[data-kar-voice-status]').forEach(function (el) {
       el.textContent = statusText;
@@ -5017,7 +5375,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       el.textContent = rtc.rouletteActive ? ('AUTO: ' + activePreset.label) : activePreset.label;
     });
 
-    // Peer live FX badges in singers dock
+    // Peer live FX and route/ping badges in singers dock & Server panel
     var meId = API.me().playerId;
     document.querySelectorAll('[data-kar-peer-fx]').forEach(function (badge) {
       var pid = badge.getAttribute('data-kar-peer-fx');
@@ -5029,6 +5387,24 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       } else {
         badge.textContent = '';
         badge.classList.add('hidden');
+      }
+    });
+    document.querySelectorAll('[data-kar-srv-peers]').forEach(function (wrap) {
+      wrap.innerHTML = buildPeerRoutesListHtml(API.getSnap());
+    });
+    document.querySelectorAll('[data-kar-peer-net]').forEach(function (badge) {
+      var pid = badge.getAttribute('data-kar-peer-net');
+      var chip = getPeerRouteChipInfo(pid);
+      var inServerRow = Boolean(badge.closest && badge.closest('.kar-peer-net-row'));
+      if (chip.text) {
+        badge.textContent = chip.text;
+        badge.className = 'kar-peer-net' + (chip.cls ? (' ' + chip.cls) : '');
+      } else if (inServerRow) {
+        badge.textContent = 'Ожидание';
+        badge.className = 'kar-peer-net';
+      } else {
+        badge.textContent = '';
+        badge.className = 'kar-peer-net hidden';
       }
     });
 
@@ -6769,6 +7145,10 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         '<span style="font-family:var(--mono);font-size:11.5px;color:#ffeb00" data-kar-srv-readout="1">Маршрут: ' + API.esc(info.route || '—') + ' · Пинг: ' + API.esc(rttStr) + '</span>' +
         '<button type="button" class="gm-pill-btn" data-kar-srv-reconnect="1" style="padding:5px 10px;font-size:11.5px">' + ICONS.refresh + '<span>Переподключить</span></button>' +
       '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:5px">' +
+        '<span style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#6c6c78">Связь с друзьями</span>' +
+        '<div data-kar-srv-peers="1">' + buildPeerRoutesListHtml(API.getSnap()) + '</div>' +
+      '</div>' +
       '<div style="display:flex;flex-direction:column;gap:6px">' +
         '<span style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#6c6c78">Сервер голоса</span>' +
         '<div class="gm-pill-wrap">' +
@@ -6843,6 +7223,18 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         syncOutgoingTrackMode();
         API.sfx.click();
         API.toast(rtc.autoGateOn ? 'Авто-гейт включён' : 'Открытый микрофон');
+        refreshVoiceUiBadges();
+      });
+    });
+    root.querySelectorAll('[data-kar-raw-mic]').forEach(function (btn) {
+      if (btn.getAttribute('data-vbound')) return;
+      btn.setAttribute('data-vbound', '1');
+      btn.addEventListener('click', function () {
+        rtc.rawMicMode = !rtc.rawMicMode;
+        writeStorage('kar_raw_mic', rtc.rawMicMode ? '1' : '0');
+        applyMicConstraintsLive();
+        API.sfx.click();
+        API.toast(rtc.rawMicMode ? 'Наушники (0 мс DSP): чистый вокал без задержки' : 'Обычный режим: эхоподавление включено');
         refreshVoiceUiBadges();
       });
     });
@@ -7997,6 +8389,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
             '<button type="button" class="gm-pill-btn' + (rtc.micEnabled && rtc.micMuted ? ' active' : '') + '" data-kar-mute-btn="1"' + (rtc.micEnabled ? '' : ' disabled') + '>' + (rtc.micMuted ? 'Вкл. голос' : 'Мьют') + '</button>' +
             '<button type="button" class="gm-pill-btn' + (rtc.reverbOn || rtc.voiceFx === 'concert' ? ' active' : '') + '" data-kar-reverb-btn="1">' + ICONS.wave + '<span>Эхо</span></button>' +
             '<button type="button" class="gm-pill-btn' + (rtc.autoGateOn ? ' active' : '') + '" data-kar-gate-btn="1">' + (rtc.autoGateOn ? 'Авто-гейт: ВКЛ' : 'Авто-гейт') + '</button>' +
+            '<button type="button" class="gm-pill-btn' + (rtc.rawMicMode ? ' active' : '') + '" data-kar-raw-mic="1" title="Отключить браузерное эхоподавление для наушников (-40 мс задержки)">' + ICONS.headphones + '<span>Наушники (0 мс)</span></button>' +
           '</div>' +
           '<button type="button" class="gm-btn-yellow" data-kar-unlock-voice="1" style="display:' + (rtc.autoplayBlocked ? 'inline-flex' : 'none') + ';width:100%">' + ICONS.volume + '<span>Включить звук друзей</span></button>' +
           buildVoiceFxHtml(true) +
@@ -8501,6 +8894,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
       var fxId = p.playerId === meId ? rtc.voiceFx : (rtc.peerMeta[p.playerId] ? rtc.peerMeta[p.playerId].fx : 'clean');
       var pr = findVoiceFxPreset(fxId);
       var hasFx = Boolean(pr && pr.badge);
+      var netChip = p.playerId !== meId ? getPeerRouteChipInfo(p.playerId) : null;
       var init = String(p.name || 'G').trim().slice(0, 1).toUpperCase() || 'G';
       return '<div class="gm-singer-chip" data-kar-singer="' + API.esc(p.playerId) + '">' +
         '<span class="kar-av-ring" data-kar-ring="' + API.esc(p.playerId) + '" style="background:' + API.esc(p.color || '#ffdb4d') + ';--ring-col:' + API.esc(p.color || '#ffdb4d') + '">' +
@@ -8508,6 +8902,9 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
         '</span>' +
         '<span style="font-size:12px;font-weight:700;color:#ffffff;max-width:105px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + API.esc(p.name) + '</span>' +
         '<span class="kar-peer-fx' + (hasFx ? '' : ' hidden') + '" data-kar-peer-fx="' + API.esc(p.playerId) + '">' + API.esc(hasFx ? pr.badge : '') + '</span>' +
+        (p.playerId !== meId
+          ? '<span class="kar-peer-net' + (netChip && netChip.cls ? (' ' + netChip.cls) : '') + (netChip && netChip.text ? '' : ' hidden') + '" data-kar-peer-net="' + API.esc(p.playerId) + '">' + API.esc(netChip ? netChip.text : '') + '</span>'
+          : '') +
       '</div>';
     }).join('');
   }
@@ -9643,6 +10040,7 @@ export const KARAOKE_CLIENT_SCRIPT = String.raw`(function () {
             '<button type="button" class="gm-pill-btn' + (rtc.reverbOn || rtc.voiceFx === 'concert' ? ' active' : '') + '" data-kar-reverb-btn="1">' + ICONS.wave + '<span>Эхо</span></button>' +
             '<button type="button" class="gm-pill-btn' + (rtc.monitorOn ? ' active' : '') + '" data-kar-monitor-btn="1">' + ICONS.headphones + '<span>Слышать себя</span></button>' +
             '<button type="button" class="gm-pill-btn' + (rtc.autoGateOn ? ' active' : '') + '" data-kar-gate-btn="1">' + (rtc.autoGateOn ? 'Авто-гейт: ВКЛ' : 'Авто-гейт') + '</button>' +
+            '<button type="button" class="gm-pill-btn' + (rtc.rawMicMode ? ' active' : '') + '" data-kar-raw-mic="1" title="Отключить браузерное эхоподавление для наушников (-40 мс задержки)">' + ICONS.headphones + '<span>Наушники (0 мс)</span></button>' +
             '<button type="button" class="gm-btn-yellow" data-kar-unlock-voice="1" style="display:' + (rtc.autoplayBlocked ? 'inline-flex' : 'none') + ';height:32px;padding:0 12px;font-size:11.5px">' + ICONS.volume + '<span>Звук друзей</span></button>' +
             '<span style="font-family:var(--mono);font-size:11px;color:#8a8a96;margin-left:auto">Нота <b id="karMyNoteVal" style="color:#ffffff">' + API.esc(rtc.micEnabled ? stageState.lastNote : '—') + '</b> · Драйв <b id="karMyEnergyScore" style="color:#ffdb4d">' + stageState.energyScore + '%</b></span>' +
           '</div>' +

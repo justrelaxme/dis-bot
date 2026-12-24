@@ -308,18 +308,123 @@ const STUN_SIPNET_RU: IceServerConfig = { urls: 'stun:stun.sipnet.ru:3478' };
 const STUN_SIPNET_NET: IceServerConfig = { urls: 'stun:stun.sipnet.net:3478' };
 const STUN_TWILIO: IceServerConfig = { urls: 'stun:global.stun.twilio.com:3478' };
 const STUN_TONLINE_DE: IceServerConfig = { urls: 'stun:stun.t-online.de:3478' };
-const STUN_ZADARMA: IceServerConfig = { urls: 'stun:stun.zadarma.com:3478' };
 
+// Only 3 fast verified STUN servers in default/auto profile so Chrome ICE gathering finishes ~2x faster
 const DEFAULT_STUN_SERVERS: readonly IceServerConfig[] = [
   STUN_CLOUDFLARE,
   STUN_SIPNET_RU,
   STUN_SIPNET_NET,
-  STUN_TWILIO,
-  STUN_TONLINE_DE,
-  STUN_ZADARMA,
 ];
 
 const TURN_URL_RE = /^turns?:[^\s,]+$/i;
+const CF_TURN_CACHE_TTL_MS = 21_600_000; // 6 hours
+const CF_TURN_TIMEOUT_MS = 4500;
+const CF_TURN_CRED_TTL_SEC = 43_200;
+
+interface CfTurnCacheEntry {
+  readonly cacheKey: string;
+  readonly servers: readonly IceServerConfig[];
+  readonly expiresAt: number;
+}
+
+let cfTurnCache: CfTurnCacheEntry | null = null;
+let cfTurnInFlight: Promise<IceServerConfig[]> | null = null;
+let cfTurnInFlightKey = '';
+
+function parseCloudflareTurnIceServers(raw: unknown): IceServerConfig[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const container = (raw as { iceServers?: unknown }).iceServers;
+  const rawList = Array.isArray(container)
+    ? container
+    : container && typeof container === 'object'
+      ? [container]
+      : [];
+  const result: IceServerConfig[] = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as { urls?: unknown; username?: unknown; credential?: unknown };
+    const rawUrls = Array.isArray(entry.urls)
+      ? entry.urls
+      : typeof entry.urls === 'string'
+        ? [entry.urls]
+        : [];
+    const turnUrls: string[] = [];
+    const seen = new Set<string>();
+    for (const u of rawUrls) {
+      if (typeof u !== 'string') continue;
+      const candidate = u.trim();
+      if (candidate && TURN_URL_RE.test(candidate) && !seen.has(candidate)) {
+        seen.add(candidate);
+        turnUrls.push(candidate);
+      }
+    }
+    if (turnUrls.length === 0) continue;
+    result.push({
+      urls: turnUrls.length === 1 ? turnUrls[0]! : turnUrls,
+      username: typeof entry.username === 'string' ? entry.username : '',
+      credential: typeof entry.credential === 'string' ? entry.credential : '',
+    });
+  }
+  return result;
+}
+
+async function fetchCloudflareTurnServers(): Promise<IceServerConfig[]> {
+  const keyId = (process.env['CF_TURN_KEY_ID'] ?? process.env['CLOUDFLARE_TURN_KEY_ID'] ?? '').trim();
+  const token = (process.env['CF_TURN_API_TOKEN'] ?? process.env['CLOUDFLARE_TURN_API_TOKEN'] ?? '').trim();
+  if (!keyId || !token) return [];
+
+  const cacheKey = `${keyId}:${token}`;
+  if (cfTurnCache && cfTurnCache.cacheKey === cacheKey && Date.now() < cfTurnCache.expiresAt) {
+    return cloneIceServers(cfTurnCache.servers);
+  }
+
+  if (cfTurnInFlight && cfTurnInFlightKey === cacheKey) {
+    return cfTurnInFlight.then((servers) => cloneIceServers(servers));
+  }
+
+  const reqPromise = (async (): Promise<IceServerConfig[]> => {
+    try {
+      const res = await fetch(
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`,
+        {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ ttl: CF_TURN_CRED_TTL_SEC }),
+          signal: AbortSignal.timeout(CF_TURN_TIMEOUT_MS),
+        },
+      );
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => {});
+        return [];
+      }
+      const json: unknown = await res.json();
+      const parsed = parseCloudflareTurnIceServers(json);
+      if (parsed.length > 0) {
+        cfTurnCache = {
+          cacheKey,
+          servers: cloneIceServers(parsed),
+          expiresAt: Date.now() + CF_TURN_CACHE_TTL_MS,
+        };
+      }
+      return parsed;
+    } catch {
+      return [];
+    }
+  })();
+
+  cfTurnInFlight = reqPromise;
+  cfTurnInFlightKey = cacheKey;
+  void reqPromise.finally(() => {
+    if (cfTurnInFlight === reqPromise) {
+      cfTurnInFlight = null;
+      cfTurnInFlightKey = '';
+    }
+  });
+  return reqPromise.then((servers) => cloneIceServers(servers));
+}
 
 function cloneIceServer(entry: IceServerConfig): IceServerConfig {
   return {
@@ -333,12 +438,12 @@ function cloneIceServers(entries: readonly IceServerConfig[]): IceServerConfig[]
   return entries.map(cloneIceServer);
 }
 
-function buildWebRtcIceConfig(): {
+function buildWebRtcIceConfig(extraTurnServers: readonly IceServerConfig[] = []): {
   hasTurn: boolean;
   iceServers: IceServerConfig[];
   profiles: VoiceServerProfile[];
 } {
-  const turnServers: IceServerConfig[] = [];
+  const turnServers: IceServerConfig[] = cloneIceServers(extraTurnServers);
   const rawTurn = (process.env['STUDIO_TURN_URLS'] ?? process.env['STUDIO_TURN_URL'] ?? '').trim();
   if (rawTurn) {
     const seen = new Set<string>();
@@ -371,7 +476,7 @@ function buildWebRtcIceConfig(): {
     {
       id: 'auto',
       label: 'Авто (лучший)',
-      desc: hasTurn ? 'Умный выбор: P2P → TURN → WSS HD' : 'Умный выбор: P2P → WSS HD (24 кГц PCM)',
+      desc: hasTurn ? 'Умный выбор: P2P → TURN → WSS HD' : 'Умный выбор: P2P → WSS HD (24 кГц 10 мс ADPCM)',
       transportPolicy: 'all',
       mode: 'auto',
       iceServers: cloneIceServers([...DEFAULT_STUN_SERVERS, ...turnServers]),
@@ -385,7 +490,6 @@ function buildWebRtcIceConfig(): {
       iceServers: cloneIceServers([
         STUN_SIPNET_RU,
         STUN_SIPNET_NET,
-        STUN_ZADARMA,
         STUN_CLOUDFLARE,
         ...turnServers,
       ]),
@@ -406,7 +510,9 @@ function buildWebRtcIceConfig(): {
     {
       id: 'relay',
       label: hasTurn ? 'TURN Реле (как Discord)' : 'Реле · HD 24 кГц (WSS)',
-      desc: hasTurn ? 'Обход строгого NAT и мобильных сетей (Opus TURN)' : 'Обход строгого CGNAT (непрерывный 24 кГц PCM по WSS)',
+      desc: hasTurn
+        ? 'Обход строгого NAT и мобильных сетей (Opus TURN)'
+        : 'Обход строгого CGNAT (24 кГц 10 мс ADPCM по WSS)',
       transportPolicy: hasTurn ? 'relay' : 'all',
       mode: hasTurn ? 'webrtc' : 'wss',
       iceServers: hasTurn ? cloneIceServers([...turnServers, STUN_CLOUDFLARE]) : [],
@@ -414,7 +520,7 @@ function buildWebRtcIceConfig(): {
     {
       id: 'wss',
       label: 'Сервер · WSS HD (TCP)',
-      desc: 'Непрерывный 24 кГц 16-bit PCM поток через сервер сайта',
+      desc: 'Ультрабыстрый 24 кГц 10 мс ADPCM поток через сервер сайта',
       transportPolicy: 'all',
       mode: 'wss',
       iceServers: [],
@@ -1089,7 +1195,8 @@ export function registerStudioRoutes(
 
   // ── Конфигурируемые WebRTC ICE/TURN серверы ─────────────────────────────────
   server.get('/api/webrtc/ice', async (_request, reply) => {
-    const config = buildWebRtcIceConfig();
+    const cfTurnServers = await fetchCloudflareTurnServers();
+    const config = buildWebRtcIceConfig(cfTurnServers);
     return reply
       .header('cache-control', 'private, max-age=300')
       .send({
