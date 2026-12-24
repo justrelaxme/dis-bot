@@ -82,21 +82,56 @@ const MODES: readonly ModeDef[] = [
   { id: 'web', label: 'Веб', icon: ICONS.modeWeb },
 ];
 
+function gameMarkSvg(inner: string): string {
+  return `<svg class="gs-game-ico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+}
+
+const GAME_MARKS: Record<SearchGameId, string> = {
+  auto: gameMarkSvg(
+    '<circle cx="8" cy="8" r="5.5"/><line x1="8" y1="1.5" x2="8" y2="3.8"/><line x1="8" y1="12.2" x2="8" y2="14.5"/><line x1="1.5" y1="8" x2="3.8" y2="8"/><line x1="12.2" y1="8" x2="14.5" y2="8"/><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/>',
+  ),
+  dota2: gameMarkSvg(
+    '<rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.4"/><line x1="4.4" y1="4.4" x2="11.6" y2="11.6" stroke-width="2"/><circle cx="11.1" cy="4.9" r="1.25" fill="currentColor" stroke="none"/><path d="M4.2 10.6L6.6 12.2H4.2Z" fill="currentColor" stroke="none"/>',
+  ),
+  deadlock: gameMarkSvg(
+    '<path d="M1.8 8C3.6 4.7 6 3.5 8 3.5C10 3.5 12.4 4.7 14.2 8C12.4 11.3 10 12.5 8 12.5C6 12.5 3.6 11.3 1.8 8Z"/><path d="M8 5.4L9.4 8L8 10.6L6.6 8Z" fill="currentColor" stroke="none"/><line x1="8" y1="1.3" x2="8" y2="2.5"/><line x1="8" y1="13.5" x2="8" y2="14.7"/>',
+  ),
+  cs2: gameMarkSvg(
+    '<circle cx="8" cy="8" r="4.4"/><line x1="8" y1="1.4" x2="8" y2="4.4"/><line x1="8" y1="11.6" x2="8" y2="14.6"/><line x1="1.4" y1="8" x2="4.4" y2="8"/><line x1="11.6" y1="8" x2="14.6" y2="8"/><rect x="7.2" y="7.2" width="1.6" height="1.6" fill="currentColor" stroke="none"/>',
+  ),
+  valorant: gameMarkSvg(
+    '<path d="M2.2 3.5L7.6 12.6H9.9L4.5 3.5H2.2Z" fill="currentColor" stroke="none"/><path d="M13.8 3.5L10.3 9.4H12.5L13.8 7.2V3.5Z" fill="currentColor" stroke="none"/>',
+  ),
+  genshin: gameMarkSvg(
+    '<path d="M8 1.4L9.7 6.3L14.6 8L9.7 9.7L8 14.6L6.3 9.7L1.4 8L6.3 6.3Z" fill="currentColor" stroke="none"/>',
+  ),
+  tarkov: gameMarkSvg(
+    '<path d="M4.2 2.2H11.8L13.5 4V13.8H2.5V4L4.2 2.2Z"/><circle cx="8" cy="4.9" r="0.95" fill="currentColor" stroke="none"/><line x1="5.2" y1="9.2" x2="10.8" y2="9.2"/><line x1="8" y1="6.8" x2="8" y2="11.6"/>',
+  ),
+  minecraft: gameMarkSvg(
+    '<polygon points="8 1.8 13.6 4.9 13.6 11.1 8 14.2 2.4 11.1 2.4 4.9"/><polyline points="2.4 4.9 8 8 13.6 4.9"/><line x1="8" y1="8" x2="8" y2="14.2"/>',
+  ),
+  poe2: gameMarkSvg(
+    '<circle cx="8" cy="8" r="5.8"/><polygon points="8 3.7 11.2 8 8 12.3 4.8 8" fill="currentColor" stroke="none"/><circle cx="3.2" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="12.8" cy="8" r="1.1" fill="currentColor" stroke="none"/>',
+  ),
+};
+
 interface GameDef {
   id: SearchGameId;
   label: string;
+  mark: string;
 }
 
 const GAMES: readonly GameDef[] = [
-  { id: 'auto', label: 'Любая' },
-  { id: 'dota2', label: 'Dota 2' },
-  { id: 'deadlock', label: 'Deadlock' },
-  { id: 'cs2', label: 'CS2' },
-  { id: 'valorant', label: 'Valorant' },
-  { id: 'genshin', label: 'Genshin' },
-  { id: 'tarkov', label: 'Tarkov' },
-  { id: 'minecraft', label: 'Minecraft' },
-  { id: 'poe2', label: 'PoE 2' },
+  { id: 'auto', label: 'Любая', mark: GAME_MARKS.auto },
+  { id: 'dota2', label: 'Dota 2', mark: GAME_MARKS.dota2 },
+  { id: 'deadlock', label: 'Deadlock', mark: GAME_MARKS.deadlock },
+  { id: 'cs2', label: 'CS2', mark: GAME_MARKS.cs2 },
+  { id: 'valorant', label: 'Valorant', mark: GAME_MARKS.valorant },
+  { id: 'genshin', label: 'Genshin', mark: GAME_MARKS.genshin },
+  { id: 'tarkov', label: 'Tarkov', mark: GAME_MARKS.tarkov },
+  { id: 'minecraft', label: 'Minecraft', mark: GAME_MARKS.minecraft },
+  { id: 'poe2', label: 'PoE 2', mark: GAME_MARKS.poe2 },
 ];
 
 interface StarterDef {
@@ -111,27 +146,35 @@ interface StarterDef {
 const STARTERS: readonly StarterDef[] = [
   {
     tag: 'DOTA 2 · BUILD',
-    title: 'Dota 2 · Pudge билд и винрейт',
-    query: 'Dota 2 Pudge билд и винрейт',
+    title: 'Dota 2 · Pudge билд и контрпики',
+    query: 'Dota 2 Pudge билд и контрпики',
     game: 'dota2',
     mode: 'build',
-    icon: ICONS.modeBuild,
+    icon: GAME_MARKS.dota2,
   },
   {
-    tag: 'DEADLOCK · PATCH',
-    title: 'Deadlock · последний патч и мета',
-    query: 'Deadlock последний патч и мета',
+    tag: 'DEADLOCK · BUILD',
+    title: 'Deadlock · Haze билд и матчапы',
+    query: 'Deadlock Haze билд и матчапы',
     game: 'deadlock',
-    mode: 'patch',
-    icon: ICONS.modePatch,
+    mode: 'build',
+    icon: GAME_MARKS.deadlock,
+  },
+  {
+    tag: 'VALORANT · BUILD',
+    title: 'Valorant · Jett абилки и оружие',
+    query: 'Valorant Jett абилки и оружие',
+    game: 'valorant',
+    mode: 'build',
+    icon: GAME_MARKS.valorant,
   },
   {
     tag: 'CS2 · FPS',
-    title: 'CS2 · фикс FPS и лагов 2026',
-    query: 'CS2 фикс FPS и лагов 2026',
+    title: 'CS2 · фикс FPS и лагов',
+    query: 'CS2 фикс FPS и лагов',
     game: 'cs2',
     mode: 'fps',
-    icon: ICONS.modeFps,
+    icon: GAME_MARKS.cs2,
   },
   {
     tag: 'GENSHIN · BUILD',
@@ -139,7 +182,7 @@ const STARTERS: readonly StarterDef[] = [
     query: 'Genshin Impact билд Арлекино',
     game: 'genshin',
     mode: 'build',
-    icon: ICONS.modeBuild,
+    icon: GAME_MARKS.genshin,
   },
   {
     tag: 'STEAM · DEALS',
@@ -148,14 +191,6 @@ const STARTERS: readonly StarterDef[] = [
     game: 'auto',
     mode: 'deals',
     icon: ICONS.modeDeals,
-  },
-  {
-    tag: 'TARKOV · GUIDE',
-    title: 'Tarkov · карта Таможни и ключи',
-    query: 'Tarkov карта Таможни и ключи',
-    game: 'tarkov',
-    mode: 'guide',
-    icon: ICONS.modeGuide,
   },
 ];
 
@@ -234,7 +269,161 @@ body {
 }
 a { color: inherit; text-decoration: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
-.gs-ico { display: inline-block; flex: 0 0 auto; vertical-align: middle; }
+.gs-ico, .gs-game-ico, .gs-prov-ico { display: inline-block; flex: 0 0 auto; vertical-align: middle; }
+#gigaAiWidgetRoot { display: none !important; }
+
+/* ── Fixed-Slot Resilient Image Pattern (Zero Broken Images / Zero CLS) ── */
+.gs-img-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: linear-gradient(150deg, #161722 0%, #0d0d14 100%);
+  border: 1px solid var(--line-hi);
+  vertical-align: middle;
+}
+.gs-img-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gs-img-slot img[hidden],
+.gs-img-slot.is-fb img {
+  display: none !important;
+}
+.gs-img-slot.is-fb {
+  background:
+    radial-gradient(circle at 28% 24%, rgba(255, 219, 77, 0.11), transparent 68%),
+    linear-gradient(155deg, #181926 0%, #0d0d13 100%);
+  border-color: var(--line-hi);
+}
+.gs-img-slot.is-fb::after {
+  content: attr(data-fb);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+  line-height: 1;
+  text-transform: uppercase;
+  user-select: none;
+}
+.gs-slot-portrait-169 {
+  width: 116px;
+  height: 65px;
+  border-radius: 9px;
+}
+.gs-slot-portrait-169 img { object-position: center 22%; }
+.gs-slot-portrait-169.is-fb::after { font-size: 14px; color: var(--gold); }
+.gs-slot-portrait-11 {
+  width: 64px;
+  height: 64px;
+  border-radius: 9px;
+}
+.gs-slot-portrait-11 img { object-position: center 18%; }
+.gs-slot-portrait-11.is-fb::after { font-size: 13px; color: var(--gold); }
+.gs-slot-badge {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 0;
+  background: transparent;
+}
+.gs-slot-badge img { object-fit: contain; }
+.gs-slot-badge.is-fb { background: rgba(255, 255, 255, 0.08); }
+.gs-slot-badge.is-fb::after { font-size: 7.5px; }
+.gs-slot-abil {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: #12131c;
+}
+.gs-slot-abil img { object-fit: contain; padding: 1px; }
+.gs-slot-abil.is-fb::after { font-size: 9.5px; }
+.gs-slot-item-43 {
+  width: 44px;
+  height: 32px;
+  border-radius: 5px;
+  background: #0f1018;
+}
+.gs-slot-item-43 img { object-fit: cover; }
+.gs-slot-item-43.is-fb::after { font-size: 9.5px; color: var(--gold); }
+.gs-slot-item-11 {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: #0f1018;
+}
+.gs-slot-item-11 img { object-fit: contain; padding: 2px; }
+.gs-slot-item-11.is-fb::after { font-size: 9.5px; color: var(--gold); }
+.gs-slot-mu-169 {
+  width: 36px;
+  height: 20px;
+  border-radius: 4px;
+}
+.gs-slot-mu-169.is-fb::after { font-size: 8px; }
+.gs-slot-mu-11 {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+.gs-slot-mu-11 img { object-position: center 20%; }
+.gs-slot-mu-11.is-fb::after { font-size: 8.5px; }
+.gs-slot-src-thumb {
+  width: 44px;
+  height: 28px;
+  border-radius: 5px;
+  border-color: var(--line);
+}
+.gs-slot-src-thumb.is-fb::after { font-size: 8px; }
+.gs-slot-steam {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 460 / 215;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.gs-slot-steam.is-fb::after { font-size: 16px; letter-spacing: 0.12em; color: var(--muted); }
+.gs-slot-deal {
+  width: 40px;
+  height: 24px;
+  border-radius: 4px;
+  border-color: var(--line);
+}
+.gs-slot-deal.is-fb::after { font-size: 8px; }
+.gs-slot-dota {
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+}
+.gs-slot-dota.is-fb::after { font-size: 11px; color: var(--gold); }
+.gs-slot-shot {
+  width: 64px;
+  height: 40px;
+  border-radius: 6px;
+}
+.gs-slot-chip {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  border-color: var(--line);
+}
+.gs-slot-rail-ent {
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
+}
+.gs-slot-rail-ent-169 {
+  width: 64px;
+  height: 36px;
+  border-radius: 7px;
+}
+.gs-slot-rail-ent.is-fb::after,
+.gs-slot-rail-ent-169.is-fb::after { font-size: 11px; color: var(--gold); }
 
 /* ── Topbar (52px) ── */
 .gs-top {
@@ -391,9 +580,9 @@ body.is-thread .gs-new-btn { display: inline-flex; }
 
 /* ── State 1: Landing Hero ── */
 .gs-landing {
-  max-width: 780px;
+  max-width: 840px;
   margin: 0 auto;
-  padding: clamp(22px, 4.4vh, 46px) 18px 40px;
+  padding: clamp(20px, 3.8vh, 42px) 18px 36px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -509,13 +698,10 @@ body.is-thread .gs-landing { display: none; }
 }
 .gs-img-chip.on { display: inline-flex; }
 .gs-img-thumb {
-  width: 34px;
-  height: 34px;
-  border-radius: 7px;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  background: #09090c;
-  border: 1px solid var(--line);
-  flex: 0 0 auto;
+  display: block;
 }
 .gs-img-meta {
   display: flex;
@@ -707,7 +893,7 @@ body.is-thread .gs-landing { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   margin-top: 12px;
   overflow-x: auto;
   padding: 2px 0;
@@ -716,29 +902,42 @@ body.is-thread .gs-landing { display: none; }
 .gs-games::-webkit-scrollbar { display: none; }
 .gs-game-pill {
   flex: 0 0 auto;
-  height: 28px;
-  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 10px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-2);
   font-family: var(--display);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+.gs-game-pill .gs-game-ico {
+  color: var(--muted);
+  transition: color 0.14s;
 }
 .gs-game-pill:hover {
   border-color: var(--line-hi);
   color: var(--ink);
   background: var(--surface-2);
 }
+.gs-game-pill:hover .gs-game-ico {
+  color: var(--gold);
+}
 .gs-game-pill.active {
   background: var(--ink);
   color: #09090c;
   border-color: transparent;
   font-weight: 800;
+}
+.gs-game-pill.active .gs-game-ico {
+  color: #09090c;
 }
 
 /* 6 Starter Cards (2x3 desktop grid) */
@@ -871,7 +1070,7 @@ body.is-thread .gs-landing { display: none; }
   display: none;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 22px clamp(14px, 2.6vw, 28px) 152px;
+  padding: 22px clamp(14px, 2.6vw, 28px) 168px;
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: 28px;
   align-items: start;
@@ -996,11 +1195,11 @@ body.is-thread .gs-workspace { display: grid; }
   border-radius: 999px;
 }
 .gs-src-card {
-  flex: 0 0 212px;
+  flex: 0 0 226px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 6px;
+  gap: 7px;
   padding: 9px 11px;
   border-radius: 10px;
   border: 1px solid var(--line);
@@ -1038,20 +1237,41 @@ body.is-thread .gs-workspace { display: grid; }
   color: var(--cyan);
 }
 .gs-kind-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-family: var(--mono);
   font-size: 9.5px;
   font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 2px 6px;
+  border-radius: 5px;
   border: 1px solid var(--line);
   background: var(--surface-2);
   color: var(--ink-2);
   white-space: nowrap;
+  max-width: 162px;
+  overflow: hidden;
+}
+.gs-kind-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .gs-kind-pill.steam { color: var(--cyan); border-color: var(--cyan-line); background: var(--cyan-soft); }
 .gs-kind-pill.dota { color: var(--gold); border-color: var(--gold-line); background: var(--gold-soft); }
+.gs-kind-pill.deadlock { color: #f5b971; border-color: rgba(245, 185, 113, 0.34); background: rgba(245, 185, 113, 0.11); }
+.gs-kind-pill.valorant { color: var(--danger); border-color: var(--danger-line); background: var(--danger-soft); }
 .gs-kind-pill.deals { color: var(--emerald); border-color: var(--emerald-line); background: var(--emerald-soft); }
+.gs-kind-pill.wiki { color: #cbd5e1; border-color: rgba(203, 213, 225, 0.24); background: rgba(203, 213, 225, 0.08); }
+.gs-src-body {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
 .gs-src-title {
+  flex: 1 1 auto;
+  min-width: 0;
   font-family: var(--display);
   font-size: 12px;
   font-weight: 600;
@@ -1062,14 +1282,699 @@ body.is-thread .gs-workspace { display: grid; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.gs-src-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
 .gs-src-domain {
   font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.gs-src-date {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Main Column Pro Build & Matchup Telemetry Board ── */
+.gs-tboard {
+  position: relative;
+  margin: 0 0 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line-hi);
+  background: linear-gradient(180deg, #14141c 0%, #101016 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 219, 77, 0.14);
+  font-variant-numeric: tabular-nums;
+  overflow: visible;
+}
+.gs-tb-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 13px 13px 0 0;
+  background:
+    radial-gradient(65% 120% at 0% 0%, rgba(255, 219, 77, 0.055), transparent 65%),
+    rgba(255, 255, 255, 0.015);
+}
+.gs-tb-ident {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.gs-tb-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gs-tb-name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+.gs-tb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid var(--line-hi);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+.gs-tb-badge.tone-str { color: #f87171; background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.34); }
+.gs-tb-badge.tone-agi { color: var(--emerald); background: var(--emerald-soft); border-color: var(--emerald-line); }
+.gs-tb-badge.tone-int,
+.gs-tb-badge.tone-cyan { color: var(--cyan); background: var(--cyan-soft); border-color: var(--cyan-line); }
+.gs-tb-badge.tone-uni,
+.gs-tb-badge.tone-gold { color: var(--gold); background: var(--gold-soft); border-color: var(--gold-line); }
+.gs-tb-sub {
+  font-size: 12px;
+  color: var(--ink-2);
+  line-height: 1.3;
+}
+.gs-tb-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.gs-tb-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* Abilities Row + Crisp Hover Popover */
+.gs-tb-abilities {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+.gs-abil-tile {
+  position: relative;
+  display: inline-flex;
+  border-radius: 7px;
+  outline: none;
+  cursor: default;
+}
+.gs-abil-tile:hover .gs-slot-abil,
+.gs-abil-tile:focus-visible .gs-slot-abil {
+  border-color: var(--gold-line);
+  box-shadow: 0 0 0 2px rgba(255, 219, 77, 0.16);
+}
+.gs-abil-key {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 15px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(9, 9, 12, 0.94);
+  border: 1px solid var(--line-hi);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 12px;
+  text-align: center;
+  color: var(--gold);
+  pointer-events: none;
+}
+.gs-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  transform: translate(-50%, 4px);
+  width: max-content;
+  min-width: 150px;
+  max-width: 248px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #0c0c12;
+  border: 1px solid var(--line-hi);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.78);
+  text-align: left;
+  z-index: 48;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.13s ease, transform 0.13s ease, visibility 0.13s;
+}
+.gs-abil-tile:hover .gs-tip,
+.gs-abil-tile:focus-visible .gs-tip,
+.gs-item-tile:hover .gs-tip,
+.gs-item-tile:focus-visible .gs-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.gs-abil-tile:first-child .gs-tip {
+  left: 0;
+  transform: translate(0, 4px);
+}
+.gs-abil-tile:first-child:hover .gs-tip,
+.gs-abil-tile:first-child:focus-visible .gs-tip {
+  transform: translate(0, 0);
+}
+.gs-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.gs-tip-title {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
+}
+.gs-tip-badge {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.gs-tip-stat {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--cyan);
+  margin-bottom: 3px;
+}
+.gs-tip-desc {
+  font-size: 11px;
+  line-height: 1.42;
+  color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* KPI Strip */
+.gs-tb-kpis {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gs-tb-kpis.grid-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(88px, 1fr));
+}
+.gs-kpi {
+  min-width: 82px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(9, 9, 12, 0.56);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.gs-kpi-lbl {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.gs-kpi-val {
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.gs-kpi-val.tone-good { color: var(--emerald); }
+.gs-kpi-val.tone-bad { color: var(--danger); }
+.gs-kpi-val.tone-gold { color: var(--gold); }
+.gs-kpi-sub {
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Section Headers Inside Telemetry Board */
+.gs-tb-sec {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.gs-tb-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.gs-tb-sec-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
   font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.gs-tb-sec-hint {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+/* Dota 2 5-Bracket WR Sparkbar */
+.gs-rank-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.gs-rank-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.gs-rank-val {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-2);
+  line-height: 1;
+}
+.gs-rank-val.good { color: var(--emerald); }
+.gs-rank-val.bad { color: var(--danger); }
+.gs-rank-plot {
+  position: relative;
+  width: 100%;
+  height: 44px;
+  padding: 0 18%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 6px;
+  background: rgba(9, 9, 12, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.045);
+}
+.gs-rank-ref {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 50%;
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+.gs-rank-bar {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 34px;
+  min-height: 4px;
+  border-radius: 4px 4px 1px 1px;
+  background: var(--ink-2);
+  transition: opacity 0.15s;
+}
+.gs-rank-bar.good { background: var(--emerald); }
+.gs-rank-bar.bad { background: var(--danger); }
+.gs-rank-lbl {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.gs-rank-picks {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: rgba(123, 125, 142, 0.78);
+  line-height: 1;
+}
+
+/* 4-Phase Illustrated Build Progression Grid */
+.gs-phases-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 9px;
+}
+.gs-phases-grid.cols-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gs-phases-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+  .gs-phases-grid.cols-3,
+  .gs-phases-grid.cols-4 {
+    grid-template-columns: 1fr;
+  }
+}
+.gs-phase-col {
+  padding: 9px;
+  border-radius: 10px;
+  background: rgba(9, 9, 12, 0.46);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.gs-phase-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--display);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 0;
+}
+.gs-phase-step {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
+  color: var(--gold);
+}
+.gs-phase-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gs-phase-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 6px;
+}
+.gs-item-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px 5px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  text-align: center;
+  outline: none;
+  transition: border-color 0.14s, background 0.14s;
+}
+.gs-item-tile:hover,
+.gs-item-tile:focus-visible {
+  border-color: var(--gold-line);
+  background: var(--surface-3);
+}
+.gs-item-ico-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.gs-item-cost {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(9, 9, 12, 0.90);
+  border: 1px solid rgba(255, 219, 77, 0.28);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--gold);
+  pointer-events: none;
+}
+.gs-item-name {
+  width: 100%;
+  font-family: var(--display);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.22;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gs-item-stat {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1.1;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.gs-phase-col:first-child .gs-item-tile:nth-child(odd) .gs-tip {
+  left: 0;
+  transform: translate(0, 4px);
+}
+.gs-phase-col:first-child .gs-item-tile:nth-child(odd):hover .gs-tip,
+.gs-phase-col:first-child .gs-item-tile:nth-child(odd):focus-visible .gs-tip {
+  transform: translate(0, 0);
+}
+.gs-phase-col:last-child .gs-item-tile:nth-child(even) .gs-tip {
+  left: auto;
+  right: 0;
+  transform: translate(0, 4px);
+}
+.gs-phase-col:last-child .gs-item-tile:nth-child(even):hover .gs-tip,
+.gs-phase-col:last-child .gs-item-tile:nth-child(even):focus-visible .gs-tip {
+  transform: translate(0, 0);
+}
+
+/* Interactive Matchup Proof Matrix */
+.gs-mu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.gs-mu-grid.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.gs-mu-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.gs-mu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.gs-mu-head-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gs-mu-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+.gs-mu-dot.good { background: var(--emerald); box-shadow: 0 0 8px rgba(52, 211, 153, 0.55); }
+.gs-mu-dot.bad { background: var(--danger); box-shadow: 0 0 8px rgba(251, 113, 133, 0.55); }
+.gs-mu-dot.syn { background: var(--cyan); box-shadow: 0 0 8px rgba(56, 189, 248, 0.55); }
+.gs-mu-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.045);
+  background: rgba(9, 9, 12, 0.42);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, transform 0.1s;
+}
+.gs-mu-row:hover {
+  background: var(--surface-2);
+  border-color: var(--line-hi);
+  transform: translateY(-1px);
+}
+.gs-mu-panel.good .gs-mu-row:hover { border-color: var(--emerald-line); }
+.gs-mu-panel.bad .gs-mu-row:hover { border-color: var(--danger-line); }
+.gs-mu-synergy .gs-mu-row:hover { border-color: var(--cyan-line); }
+.gs-mu-mid {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gs-mu-name-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.gs-mu-name {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gs-mu-games {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.gs-mu-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.gs-mu-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ink-2);
+}
+.gs-mu-fill.good { background: var(--emerald); }
+.gs-mu-fill.bad { background: var(--danger); }
+.gs-mu-fill.syn { background: var(--cyan); }
+.gs-mu-nums {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.gs-mu-wr {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ffffff;
+  min-width: 40px;
+  text-align: right;
+}
+.gs-mu-delta {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  min-width: 44px;
+  text-align: center;
+}
+.gs-mu-delta.pos {
+  color: var(--emerald);
+  background: var(--emerald-soft);
+  border: 1px solid var(--emerald-line);
+}
+.gs-mu-delta.neg {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-line);
+}
+.gs-mu-delta.neu {
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.gs-mu-synergy {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.gs-mu-syn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* Telemetry Board Footer */
+.gs-tb-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 0 0 13px 13px;
+  background: rgba(9, 9, 12, 0.44);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.gs-tb-foot-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gs-tb-src-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--cyan);
+  font-weight: 700;
+  transition: color 0.14s;
+}
+.gs-tb-src-link:hover { color: var(--gold); }
 
 /* Loading Skeleton */
 .gs-loading-box {
@@ -1463,6 +2368,35 @@ body.is-thread .gs-workspace { display: grid; }
   flex-direction: column;
   gap: 14px;
   min-width: 0;
+  padding-bottom: 92px;
+}
+.gs-rail-ent-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.gs-rail-ent-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.gs-rail-ent-name {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gs-rail-ent-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .gs-hud-card {
   border-radius: 13px;
@@ -1483,6 +2417,11 @@ body.is-thread .gs-workspace { display: grid; }
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
+}
+.gs-hud-head > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .gs-hud-body {
   padding: 12px 13px;
@@ -1846,14 +2785,13 @@ body.is-thread .gs-workspace { display: grid; }
   bottom: 0;
   z-index: 35;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(9, 9, 12, 0) 0%, rgba(9, 9, 12, 0.92) 34%, #09090c 100%);
-  padding-top: 22px;
+  background: transparent;
 }
 body.is-thread .gs-dock { display: block; }
 .gs-dock-grid {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 clamp(14px, 2.6vw, 28px) 14px;
+  padding: 0 clamp(14px, 2.6vw, 28px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: 28px;
@@ -1861,6 +2799,15 @@ body.is-thread .gs-dock { display: block; }
 .gs-dock-col {
   pointer-events: auto;
   position: relative;
+  padding: 20px 0 14px;
+}
+.gs-dock-col::before {
+  content: '';
+  position: absolute;
+  inset: 0 -10px 0 -10px;
+  background: linear-gradient(180deg, rgba(9, 9, 12, 0) 0%, rgba(9, 9, 12, 0.92) 36%, #09090c 100%);
+  pointer-events: none;
+  z-index: -1;
 }
 .gs-dock .gs-composer {
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
@@ -1951,12 +2898,20 @@ body.is-thread .gs-dock { display: block; }
   .gs-games { justify-content: flex-start; }
   .gs-composer-foot { flex-wrap: wrap; }
   .gs-skel-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gs-tb-hero { grid-template-columns: auto minmax(0, 1fr); }
+  .gs-tb-kpis { grid-column: 1 / -1; justify-content: flex-start; }
+  .gs-phases-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .gs-mu-grid,
+  .gs-mu-syn-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
   .gs-starters { grid-template-columns: minmax(0, 1fr); }
   .gs-engine-pill { display: none; }
   .gs-new-btn span { display: none; }
   .gs-new-btn { padding: 0 8px; }
+  .gs-phases-grid { grid-template-columns: minmax(0, 1fr); }
 }
 `;
 
@@ -2003,7 +2958,31 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
     external: '<svg class="gs-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
     layers: '<svg class="gs-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
     tag: '<svg class="gs-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
-    globe: '<svg class="gs-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg>'
+    globe: '<svg class="gs-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/></svg>',
+    chart: '<svg class="gs-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="20" x2="20" y2="20"/><rect x="5" y="12" width="3" height="8" rx="0.8"/><rect x="10.5" y="7" width="3" height="13" rx="0.8"/><rect x="16" y="4" width="3" height="16" rx="0.8"/></svg>',
+    matchup: '<svg class="gs-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/><path d="M5 14l4 4"/><path d="M7 17l-3 3"/></svg>'
+  };
+
+  var GAME_MARKS = {
+    dota2: '<svg class="gs-game-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.4"/><line x1="4.4" y1="4.4" x2="11.6" y2="11.6" stroke-width="2"/><circle cx="11.1" cy="4.9" r="1.25" fill="currentColor" stroke="none"/><path d="M4.2 10.6L6.6 12.2H4.2Z" fill="currentColor" stroke="none"/></svg>',
+    deadlock: '<svg class="gs-game-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 8C3.6 4.7 6 3.5 8 3.5C10 3.5 12.4 4.7 14.2 8C12.4 11.3 10 12.5 8 12.5C6 12.5 3.6 11.3 1.8 8Z"/><path d="M8 5.4L9.4 8L8 10.6L6.6 8Z" fill="currentColor" stroke="none"/></svg>',
+    cs2: '<svg class="gs-game-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4.4"/><line x1="8" y1="1.4" x2="8" y2="4.4"/><line x1="8" y1="11.6" x2="8" y2="14.6"/><line x1="1.4" y1="8" x2="4.4" y2="8"/><line x1="11.6" y1="8" x2="14.6" y2="8"/></svg>',
+    valorant: '<svg class="gs-game-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.2 3.5L7.6 12.6H9.9L4.5 3.5H2.2Z" fill="currentColor"/><path d="M13.8 3.5L10.3 9.4H12.5L13.8 7.2V3.5Z" fill="currentColor"/></svg>',
+    genshin: '<svg class="gs-game-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.4L9.7 6.3L14.6 8L9.7 9.7L8 14.6L6.3 9.7L1.4 8L6.3 6.3Z" fill="currentColor"/></svg>',
+    tarkov: '<svg class="gs-game-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 2.2H11.8L13.5 4V13.8H2.5V4L4.2 2.2Z"/><line x1="5.2" y1="9.2" x2="10.8" y2="9.2"/><line x1="8" y1="6.8" x2="8" y2="11.6"/></svg>',
+    minecraft: '<svg class="gs-game-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="8 1.8 13.6 4.9 13.6 11.1 8 14.2 2.4 11.1 2.4 4.9"/><polyline points="2.4 4.9 8 8 13.6 4.9"/><line x1="8" y1="8" x2="8" y2="14.2"/></svg>',
+    poe2: '<svg class="gs-game-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><polygon points="8 3.7 11.2 8 8 12.3 4.8 8" fill="currentColor" stroke="none"/></svg>'
+  };
+
+  var PROVIDER_MARKS = {
+    steam: '<svg class="gs-prov-ico" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.6" cy="5.4" r="2.7"/><circle cx="4.8" cy="11.2" r="2"/><line x1="8.7" y1="7.3" x2="6.2" y2="9.8"/><line x1="1.8" y1="8.8" x2="3.2" y2="10.2"/></svg>',
+    opendota: '<svg class="gs-prov-ico" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.2"/><line x1="4.5" y1="4.5" x2="11.5" y2="11.5" stroke-width="2"/><circle cx="11" cy="5" r="1.2" fill="currentColor" stroke="none"/></svg>',
+    deadlock: '<svg class="gs-prov-ico" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 8C3.6 4.8 6 3.6 8 3.6C10 3.6 12.4 4.8 14.2 8C12.4 11.2 10 12.4 8 12.4C6 12.4 3.6 11.2 1.8 8Z"/><circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/></svg>',
+    valorant: '<svg class="gs-prov-ico" width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.2 3.5L7.6 12.6H9.9L4.5 3.5H2.2Z" fill="currentColor"/><path d="M13.8 3.5L10.3 9.4H12.5L13.8 7.2V3.5Z" fill="currentColor"/></svg>',
+    wiki: '<svg class="gs-prov-ico" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.2H7C7.6 3.2 8 3.6 8 4.2V13.2C8 12.5 7.4 12 6.7 12H2.5V3.2Z"/><path d="M13.5 3.2H9C8.4 3.2 8 3.6 8 4.2V13.2C8 12.5 8.6 12 9.3 12H13.5V3.2Z"/></svg>',
+    deals: '<svg class="gs-prov-ico" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.8 8.9L8.9 13.8a1.4 1.4 0 0 1-2 0L2.2 9.1V2.2h6.9l4.7 4.7a1.4 1.4 0 0 1 0 2z"/><circle cx="5.4" cy="5.4" r="0.9" fill="currentColor" stroke="none"/></svg>',
+    reddit: '<svg class="gs-prov-ico" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9.2" r="4.5"/><path d="M8 4.7L9.5 2.4L12.2 3"/><circle cx="6.4" cy="9" r="0.8" fill="currentColor" stroke="none"/><circle cx="9.6" cy="9" r="0.8" fill="currentColor" stroke="none"/></svg>',
+    web: '<svg class="gs-prov-ico" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><line x1="2.2" y1="8" x2="13.8" y2="8"/><path d="M8 2.2a8.2 8.2 0 0 1 0 11.6a8.2 8.2 0 0 1 0-11.6"/></svg>'
   };
 
   function el(id) { return document.getElementById(id); }
@@ -2036,9 +3015,66 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
     return '';
   }
 
+  function makeMonogram(text) {
+    var clean = String(text || '')
+      .replace(/['"\x60.,:;!?()[\]{}\\/_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) return 'IMG';
+    var words = clean.split(' ');
+    if (words.length >= 2) {
+      var acc = '';
+      for (var i = 0; i < words.length && acc.length < 3; i++) {
+        if (words[i]) acc += words[i].charAt(0);
+      }
+      if (acc.length >= 2) return acc.toUpperCase();
+    }
+    return clean.replace(/\s+/g, '').slice(0, 3).toUpperCase();
+  }
+
+  function renderImgSlot(url, alt, slotClass, fallbackLabel) {
+    var safe = safeImgSrc(url);
+    var fb = String(fallbackLabel || makeMonogram(alt || '')).trim().slice(0, 4).toUpperCase() || 'IMG';
+    var cls = 'gs-img-slot' + (slotClass ? ' ' + slotClass : '');
+    if (!safe) {
+      return '<span class="' + escHtml(cls) + ' is-fb" data-fb="' + escHtml(fb) + '" role="img" aria-label="' + escHtml(alt || fb) + '"></span>';
+    }
+    return (
+      '<span class="' + escHtml(cls) + '" data-fb="' + escHtml(fb) + '">' +
+        '<img src="' + escHtml(safe) + '" alt="' + escHtml(alt || '') + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.hidden=true;if(this.parentElement)this.parentElement.classList.add(\'is-fb\');">' +
+      '</span>'
+    );
+  }
+
   function formatInt(n) {
     var num = Math.round(Number(n) || 0);
     return String(num).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  function formatCompact(n) {
+    var num = Number(n) || 0;
+    if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+    return String(Math.round(num));
+  }
+
+  function formatGamesRu(n) {
+    var num = Math.abs(Math.round(Number(n) || 0));
+    var mod100 = num % 100;
+    var mod10 = num % 10;
+    var word = 'игр';
+    if (mod100 < 11 || mod100 > 14) {
+      if (mod10 === 1) word = 'игра';
+      else if (mod10 >= 2 && mod10 <= 4) word = 'игры';
+    }
+    return formatInt(num) + ' ' + word;
+  }
+
+  function normalizePct(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var n = Number(v);
+    if (!isFinite(n)) return null;
+    return (n > 0 && n <= 1) ? (n * 100) : n;
   }
 
   function formatBytes(b) {
@@ -2237,12 +3273,19 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
       if (!t.chip) continue;
       if (img) {
         t.chip.classList.add('on');
-        if (t.thumb) t.thumb.src = img.dataUrl;
+        if (t.thumb) {
+          t.thumb.hidden = false;
+          if (t.thumb.parentElement) t.thumb.parentElement.classList.remove('is-fb');
+          t.thumb.src = img.dataUrl;
+        }
         if (t.sub) t.sub.textContent = 'Gemini Vision · ' + formatBytes(img.sizeBytes);
         if (t.btn) t.btn.classList.add('has-img');
       } else {
         t.chip.classList.remove('on');
-        if (t.thumb) t.thumb.removeAttribute('src');
+        if (t.thumb) {
+          t.thumb.removeAttribute('src');
+          t.thumb.hidden = false;
+        }
         if (t.btn) t.btn.classList.remove('has-img');
       }
     }
@@ -2405,25 +3448,89 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
     }, 220);
   }
 
-  /* ── Markdown & Citations Renderer ── */
+  /* ── Markdown, Provider Marks & Citations Renderer ── */
   function kindBadgeClass(kind) {
     var k = String(kind || '').toLowerCase();
     if (k.indexOf('steam') >= 0) return 'steam';
     if (k.indexOf('dota') >= 0 || k.indexOf('opendota') >= 0) return 'dota';
+    if (k.indexOf('deadlock') >= 0) return 'deadlock';
+    if (k.indexOf('valorant') >= 0) return 'valorant';
     if (k.indexOf('deal') >= 0 || k.indexOf('cheap') >= 0) return 'deals';
+    if (k.indexOf('wiki') >= 0) return 'wiki';
     return '';
   }
 
-  function kindLabel(kind) {
+  function providerMarkFor(kind, domain) {
     var k = String(kind || '').toLowerCase();
+    var d = String(domain || '').toLowerCase();
+    if (k.indexOf('steam') >= 0 || d.indexOf('steampowered') >= 0 || d.indexOf('steamcommunity') >= 0 || d.indexOf('steamstatic') >= 0 || d.indexOf('akamaihd.net') >= 0) {
+      return PROVIDER_MARKS.steam;
+    }
+    if (k.indexOf('dota') >= 0 || d.indexOf('opendota') >= 0 || d.indexOf('dotabuff') >= 0 || d.indexOf('dota2protracker') >= 0) {
+      return PROVIDER_MARKS.opendota;
+    }
+    if (k.indexOf('deadlock') >= 0 || d.indexOf('deadlock') >= 0) {
+      return PROVIDER_MARKS.deadlock;
+    }
+    if (k.indexOf('valorant') >= 0 || d.indexOf('valorant') >= 0 || d.indexOf('vlr.gg') >= 0) {
+      return PROVIDER_MARKS.valorant;
+    }
+    if (k.indexOf('deal') >= 0 || k.indexOf('cheap') >= 0 || d.indexOf('cheapshark') >= 0) {
+      return PROVIDER_MARKS.deals;
+    }
+    if (k.indexOf('wiki') >= 0 || d.indexOf('wiki') >= 0 || d.indexOf('liquipedia') >= 0 || d.indexOf('fandom.com') >= 0) {
+      return PROVIDER_MARKS.wiki;
+    }
+    if (k === 'reddit' || d.indexOf('reddit.com') >= 0) {
+      return PROVIDER_MARKS.reddit;
+    }
+    return PROVIDER_MARKS.web;
+  }
+
+  function cleanProvider(domain, kind) {
+    var k = String(kind || '').toLowerCase();
+    var rawDom = String(domain || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^(www|m)\./, '');
     if (k === 'steam_news' || k === 'steam-news') return 'Steam News';
-    if (k === 'steam' || k === 'steam_store') return 'Steam';
+    if (k === 'steam_store' || k === 'steam') return 'Steam Store';
     if (k === 'opendota') return 'OpenDota';
-    if (k === 'wiki') return 'Wiki';
-    if (k === 'deals' || k === 'cheapshark') return 'Deals';
-    if (k === 'reddit') return 'Reddit';
-    if (k === 'web') return 'Web';
-    return kind ? String(kind) : 'Source';
+    if (k === 'deadlock_api') return 'Deadlock API';
+    if (k === 'valorant_api') return 'Valorant API';
+    if (k === 'cheapshark' || k === 'deals') return 'CheapShark';
+    if (k === 'wikipedia') return 'Wikipedia';
+    if (rawDom.indexOf('akamaihd.net') >= 0 || rawDom.indexOf('steamstatic.com') >= 0 || rawDom.indexOf('steamusercontent.com') >= 0) return 'Steam';
+    if (rawDom.indexOf('store.steampowered.com') >= 0) return 'Steam Store';
+    if (rawDom.indexOf('steamcommunity.com') >= 0) return 'Steam Community';
+    if (rawDom.indexOf('opendota.com') >= 0) return 'OpenDota';
+    if (rawDom.indexOf('deadlock-api.com') >= 0) return 'Deadlock API';
+    if (rawDom.indexOf('valorant-api.com') >= 0) return 'Valorant API';
+    if (rawDom.indexOf('cheapshark.com') >= 0) return 'CheapShark';
+    if (rawDom.indexOf('liquipedia.net') >= 0) return 'Liquipedia';
+    if (rawDom.indexOf('wikipedia.org') >= 0) return 'Wikipedia';
+    if (rawDom.indexOf('dota2protracker.com') >= 0) return 'Dota2ProTracker';
+    if (rawDom.indexOf('dotabuff.com') >= 0) return 'Dotabuff';
+    if (rawDom.indexOf('reddit.com') >= 0) return 'Reddit';
+    if (rawDom.indexOf('hltv.org') >= 0) return 'HLTV';
+    if (rawDom.indexOf('vlr.gg') >= 0) return 'VLR.gg';
+    if (rawDom.indexOf('deadlock.wiki') >= 0) return 'Deadlock Wiki';
+    if (rawDom.indexOf('minecraft.wiki') >= 0) return 'Minecraft Wiki';
+    if (rawDom.indexOf('poe2wiki.net') >= 0 || rawDom.indexOf('poewiki.net') >= 0) return 'PoE 2 Wiki';
+    if (rawDom.indexOf('escapefromtarkov.fandom.com') >= 0) return 'Tarkov Wiki';
+    if (rawDom.indexOf('genshin-impact.fandom.com') >= 0) return 'Genshin Wiki';
+    if (rawDom.indexOf('dota2.fandom.com') >= 0) return 'Dota 2 Wiki';
+    if (rawDom.indexOf('valorant.fandom.com') >= 0) return 'Valorant Wiki';
+    if (k === 'wiki') return rawDom || 'Wiki';
+    return rawDom || (kind ? String(kind) : 'Web');
+  }
+
+  function cleanHostForDisplay(domain, kind, provLabel) {
+    var raw = String(domain || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+    if (!raw || raw.indexOf('akamaihd.net') >= 0 || raw.indexOf('steamstatic.com') >= 0 || raw.indexOf('steamusercontent.com') >= 0 || raw.indexOf('cloudfront.net') >= 0 || raw.indexOf('fastly.net') >= 0) {
+      return provLabel || cleanProvider(domain, kind);
+    }
+    if (raw === 'api.opendota.com') return 'opendota.com';
+    if (raw === 'media.valorant-api.com') return 'valorant-api.com';
+    if (raw === 'assets.deadlock-api.com' || raw === 'api.deadlock-api.com') return 'deadlock-api.com';
+    return raw;
   }
 
   function buildSourcesMap(sources) {
@@ -2457,8 +3564,9 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
         var n = parseInt(parts[i].trim(), 10);
         if (!n || n < 1 || n > 30) return full;
         var src = sourceMap[n];
+        var srcProv = src ? (src.providerLabel || cleanProvider(src.domain, src.kind)) : '';
         var tip = src
-          ? ('[' + n + '] ' + src.title + (src.domain ? ' (' + src.domain + ')' : ''))
+          ? ('[' + n + '] ' + src.title + (srcProv ? ' (' + srcProv + ')' : ''))
           : ('Источник [' + n + ']');
         chips.push(
           '<button type="button" class="gs-cite" data-cite-turn="' + escHtml(turnId) + '" data-cite-idx="' + n + '" title="' + escHtml(tip) + '">' + n + '</button>'
@@ -2625,12 +3733,343 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
     return opts.join('');
   }
 
+  function badgeToneClass(tone) {
+    var t = String(tone || '').toLowerCase();
+    if (t === 'str' || t === 'agi' || t === 'int' || t === 'uni' || t === 'cyan' || t === 'gold') {
+      return ' tone-' + t;
+    }
+    return '';
+  }
+
+  function kpiToneClass(tone) {
+    var t = String(tone || '').toLowerCase();
+    if (t === 'good' || t === 'bad' || t === 'gold') return ' tone-' + t;
+    return '';
+  }
+
+  function renderMatchupRow(m, toneCls, entityName) {
+    if (!m || !m.name) return '';
+    var wr = normalizePct(m.winRate);
+    var trackPct = wr != null ? Math.max(6, Math.min(100, ((wr - 40) / 22) * 100)).toFixed(1) : '50';
+    var slotCls = m.portraitRatio === '1:1' ? 'gs-slot-mu-11' : 'gs-slot-mu-169';
+    var pivot = m.pivotQuery || ((entityName ? entityName + ' vs ' : '') + m.name);
+    var deltaHtml = '';
+    if (typeof m.deltaPct === 'number' && isFinite(m.deltaPct)) {
+      var dCls = m.deltaPct > 0.05 ? 'pos' : (m.deltaPct < -0.05 ? 'neg' : 'neu');
+      var dTxt = (m.deltaPct > 0 ? '+' : '') + m.deltaPct.toFixed(1) + '%';
+      deltaHtml = '<span class="gs-mu-delta ' + dCls + '">' + escHtml(dTxt) + '</span>';
+    }
+    var gamesHtml = (typeof m.matches === 'number' && isFinite(m.matches) && m.matches > 0)
+      ? '<span class="gs-mu-games">' + escHtml(formatGamesRu(m.matches)) + '</span>'
+      : '';
+    return (
+      '<button type="button" class="gs-mu-row" data-pivot-query="' + escHtml(pivot) + '" title="' + escHtml('Разобрать матчап: ' + pivot) + '">' +
+        renderImgSlot(m.portraitUrl, m.name, slotCls, makeMonogram(m.name)) +
+        '<div class="gs-mu-mid">' +
+          '<div class="gs-mu-name-row">' +
+            '<span class="gs-mu-name">' + escHtml(m.name) + '</span>' +
+            gamesHtml +
+          '</div>' +
+          '<div class="gs-mu-track"><div class="gs-mu-fill ' + toneCls + '" style="width:' + trackPct + '%"></div></div>' +
+        '</div>' +
+        '<div class="gs-mu-nums">' +
+          '<span class="gs-mu-wr">' + (wr != null ? wr.toFixed(1) + '%' : '—') + '</span>' +
+          deltaHtml +
+        '</div>' +
+      '</button>'
+    );
+  }
+
+  function renderTelemetryBoard(tel, turnId) {
+    if (!tel || !tel.name) return '';
+
+    var portraitCls = tel.portraitRatio === '16:9' ? 'gs-slot-portrait-169' : 'gs-slot-portrait-11';
+    var portraitHtml = renderImgSlot(tel.portraitUrl, tel.name, portraitCls, makeMonogram(tel.name));
+
+    var badgeHtml = '';
+    if (tel.badge && tel.badge.label) {
+      var bIcon = tel.badge.iconUrl
+        ? renderImgSlot(tel.badge.iconUrl, tel.badge.label, 'gs-slot-badge', makeMonogram(tel.badge.label))
+        : '';
+      badgeHtml =
+        '<span class="gs-tb-badge' + badgeToneClass(tel.badge.tone) + '">' +
+          bIcon +
+          '<span>' + escHtml(tel.badge.label) + '</span>' +
+        '</span>';
+    }
+
+    var tagsHtml = '';
+    if (Array.isArray(tel.tags) && tel.tags.length > 0) {
+      var tChips = [];
+      var tLim = Math.min(tel.tags.length, 6);
+      for (var ti = 0; ti < tLim; ti++) {
+        if (tel.tags[ti]) tChips.push('<span class="gs-tb-tag">' + escHtml(tel.tags[ti]) + '</span>');
+      }
+      if (tChips.length) tagsHtml = '<div class="gs-tb-tags">' + tChips.join('') + '</div>';
+    }
+
+    var abilHtml = '';
+    if (Array.isArray(tel.abilities) && tel.abilities.length > 0) {
+      var aTiles = [];
+      var aLim = Math.min(tel.abilities.length, 8);
+      for (var ai = 0; ai < aLim; ai++) {
+        var ab = tel.abilities[ai];
+        if (!ab || !ab.name) continue;
+        var aTitleAttr = (ab.key ? '[' + ab.key + '] ' : '') + ab.name + (ab.desc ? ' — ' + ab.desc : '');
+        aTiles.push(
+          '<div class="gs-abil-tile" tabindex="0" title="' + escHtml(aTitleAttr) + '">' +
+            renderImgSlot(ab.iconUrl, ab.name, 'gs-slot-abil', ab.key || makeMonogram(ab.name)) +
+            (ab.key ? '<span class="gs-abil-key">' + escHtml(ab.key) + '</span>' : '') +
+            '<div class="gs-tip" role="tooltip">' +
+              '<div class="gs-tip-head">' +
+                '<span class="gs-tip-title">' + escHtml(ab.name) + '</span>' +
+                (ab.key ? '<span class="gs-tip-badge">' + escHtml(ab.key) + '</span>' : '') +
+              '</div>' +
+              (ab.desc ? '<div class="gs-tip-desc">' + escHtml(ab.desc) + '</div>' : '') +
+            '</div>' +
+          '</div>'
+        );
+      }
+      if (aTiles.length) abilHtml = '<div class="gs-tb-abilities">' + aTiles.join('') + '</div>';
+    }
+
+    var kpisHtml = '';
+    if (Array.isArray(tel.kpis) && tel.kpis.length > 0) {
+      var kTiles = [];
+      var kLim = Math.min(tel.kpis.length, 4);
+      for (var ki = 0; ki < kLim; ki++) {
+        var k = tel.kpis[ki];
+        if (!k || !k.label) continue;
+        kTiles.push(
+          '<div class="gs-kpi">' +
+            '<span class="gs-kpi-lbl">' + escHtml(k.label) + '</span>' +
+            '<span class="gs-kpi-val' + kpiToneClass(k.tone) + '">' + escHtml(k.value || '—') + '</span>' +
+            (k.sub ? '<span class="gs-kpi-sub">' + escHtml(k.sub) + '</span>' : '') +
+          '</div>'
+        );
+      }
+      if (kTiles.length) {
+        var kCls = 'gs-tb-kpis' + (kTiles.length >= 4 ? ' grid-2x2' : '');
+        kpisHtml = '<div class="' + kCls + '">' + kTiles.join('') + '</div>';
+      }
+    }
+
+    var heroHtml =
+      '<div class="gs-tb-hero">' +
+        portraitHtml +
+        '<div class="gs-tb-ident">' +
+          '<div class="gs-tb-title-row">' +
+            '<h3 class="gs-tb-name">' + escHtml(tel.name) + '</h3>' +
+            badgeHtml +
+          '</div>' +
+          (tel.subtitle ? '<div class="gs-tb-sub">' + escHtml(tel.subtitle) + '</div>' : '') +
+          tagsHtml +
+          abilHtml +
+        '</div>' +
+        kpisHtml +
+      '</div>';
+
+    var ranksHtml = '';
+    if (Array.isArray(tel.rankBrackets) && tel.rankBrackets.length > 0) {
+      var rCols = [];
+      for (var ri = 0; ri < tel.rankBrackets.length; ri++) {
+        var br = tel.rankBrackets[ri];
+        if (!br || !br.label) continue;
+        var wrVal = normalizePct(br.winRate);
+        if (wrVal == null) continue;
+        var rTone = wrVal >= 50 ? ' good' : (wrVal < 48 ? ' bad' : '');
+        var hPct = Math.max(8, Math.min(100, ((wrVal - 42) / 16) * 100)).toFixed(1);
+        var picksTip = (typeof br.picks === 'number' && br.picks > 0)
+          ? (' (' + formatInt(br.picks) + ' пиков)')
+          : '';
+        rCols.push(
+          '<div class="gs-rank-col" title="' + escHtml(br.label + ': ' + wrVal.toFixed(1) + '%' + picksTip) + '">' +
+            '<span class="gs-rank-val' + rTone + '">' + wrVal.toFixed(1) + '%</span>' +
+            '<div class="gs-rank-plot">' +
+              '<span class="gs-rank-ref" aria-hidden="true"></span>' +
+              '<div class="gs-rank-bar' + rTone + '" style="height:' + hPct + '%"></div>' +
+            '</div>' +
+            '<span class="gs-rank-lbl">' + escHtml(br.label) + '</span>' +
+            ((typeof br.picks === 'number' && br.picks > 0) ? '<span class="gs-rank-picks">' + escHtml(formatCompact(br.picks)) + '</span>' : '') +
+          '</div>'
+        );
+      }
+      if (rCols.length) {
+        ranksHtml =
+          '<div class="gs-tb-sec gs-tb-ranks">' +
+            '<div class="gs-tb-sec-head">' +
+              '<span class="gs-tb-sec-title">' + SVG.chart + '<span>Винрейт по рангам</span></span>' +
+              '<span class="gs-tb-sec-hint">Пунктир = 50%</span>' +
+            '</div>' +
+            '<div class="gs-rank-grid" style="grid-template-columns:repeat(' + rCols.length + ',minmax(0,1fr))">' +
+              rCols.join('') +
+            '</div>' +
+          '</div>';
+      }
+    }
+
+    var phasesHtml = '';
+    if (Array.isArray(tel.phases) && tel.phases.length > 0) {
+      var pCols = [];
+      for (var pi = 0; pi < tel.phases.length; pi++) {
+        var ph = tel.phases[pi];
+        if (!ph || !Array.isArray(ph.items) || ph.items.length === 0) continue;
+        var stepStr = (pi + 1 < 10 ? '0' : '') + (pi + 1);
+        var phLabel = String(ph.label || ('Стадия ' + (pi + 1)));
+        var hasPrefix = /^\d{1,2}[\s.:-]/.test(phLabel);
+        var itemTiles = [];
+        for (var ii = 0; ii < ph.items.length; ii++) {
+          var it = ph.items[ii];
+          if (!it || !it.name) continue;
+          var iSlot = it.ratio === '4:3' ? 'gs-slot-item-43' : 'gs-slot-item-11';
+          var hasCost = typeof it.cost === 'number' && isFinite(it.cost) && it.cost > 0;
+          var costTxt = hasCost ? String(Math.round(it.cost)) : '';
+          var iTipAttr = it.name +
+            (hasCost ? ' (' + costTxt + ')' : '') +
+            (it.statText ? ' · ' + it.statText : '') +
+            (it.desc ? ' — ' + it.desc : '');
+          itemTiles.push(
+            '<div class="gs-item-tile" tabindex="0" title="' + escHtml(iTipAttr) + '">' +
+              '<div class="gs-item-ico-wrap">' +
+                renderImgSlot(it.iconUrl, it.name, iSlot, makeMonogram(it.name)) +
+                (hasCost ? '<span class="gs-item-cost">' + escHtml(costTxt) + '</span>' : '') +
+              '</div>' +
+              '<div class="gs-item-name">' + escHtml(it.name) + '</div>' +
+              (it.statText ? '<div class="gs-item-stat">' + escHtml(it.statText) + '</div>' : '') +
+              '<div class="gs-tip" role="tooltip">' +
+                '<div class="gs-tip-head">' +
+                  '<span class="gs-tip-title">' + escHtml(it.name) + '</span>' +
+                  (hasCost ? '<span class="gs-tip-badge">' + escHtml(costTxt) + '</span>' : '') +
+                '</div>' +
+                (it.statText ? '<div class="gs-tip-stat">' + escHtml(it.statText) + '</div>' : '') +
+                (it.desc ? '<div class="gs-tip-desc">' + escHtml(it.desc) + '</div>' : '') +
+              '</div>' +
+            '</div>'
+          );
+        }
+        if (itemTiles.length) {
+          pCols.push(
+            '<div class="gs-phase-col">' +
+              '<div class="gs-phase-head">' +
+                (!hasPrefix ? '<span class="gs-phase-step">' + stepStr + '</span>' : '') +
+                '<span class="gs-phase-lbl">' + escHtml(phLabel) + '</span>' +
+              '</div>' +
+              '<div class="gs-phase-items">' + itemTiles.join('') + '</div>' +
+            '</div>'
+          );
+        }
+      }
+      if (pCols.length) {
+        var phasesCls = 'gs-phases-grid' + (pCols.length === 4 ? ' cols-4' : pCols.length === 3 ? ' cols-3' : '');
+        phasesHtml =
+          '<div class="gs-tb-sec gs-tb-phases">' +
+            '<div class="gs-tb-sec-head">' +
+              '<span class="gs-tb-sec-title">' + SVG.layers + '<span>Сборка по стадиям (живая статистика)</span></span>' +
+              '<span class="gs-tb-sec-hint">Наведи на слот для деталей</span>' +
+            '</div>' +
+            '<div class="' + phasesCls + '">' + pCols.join('') + '</div>' +
+          '</div>';
+      }
+    }
+
+    var strong = Array.isArray(tel.strongAgainst) ? tel.strongAgainst.filter(function (x) { return x && x.name; }) : [];
+    var counters = Array.isArray(tel.counters) ? tel.counters.filter(function (x) { return x && x.name; }) : [];
+    var synergies = Array.isArray(tel.synergies) ? tel.synergies.filter(function (x) { return x && x.name; }) : [];
+    var hasMatchups = strong.length > 0 || counters.length > 0 || synergies.length > 0;
+    var matchupsHtml = '';
+    if (hasMatchups) {
+      var panelsHtml = '';
+      if (strong.length > 0 || counters.length > 0) {
+        var gridCls = 'gs-mu-grid' + ((strong.length === 0 || counters.length === 0) ? ' single' : '');
+        var leftPanel = '';
+        if (strong.length > 0) {
+          var sRows = [];
+          for (var si = 0; si < strong.length; si++) {
+            sRows.push(renderMatchupRow(strong[si], 'good', tel.name));
+          }
+          leftPanel =
+            '<div class="gs-mu-panel good">' +
+              '<div class="gs-mu-head">' +
+                '<span class="gs-mu-head-l"><span class="gs-mu-dot good"></span><span>Силён против</span></span>' +
+                '<span>' + strong.length + '</span>' +
+              '</div>' +
+              sRows.join('') +
+            '</div>';
+        }
+        var rightPanel = '';
+        if (counters.length > 0) {
+          var cRows = [];
+          for (var ci = 0; ci < counters.length; ci++) {
+            cRows.push(renderMatchupRow(counters[ci], 'bad', tel.name));
+          }
+          rightPanel =
+            '<div class="gs-mu-panel bad">' +
+              '<div class="gs-mu-head">' +
+                '<span class="gs-mu-head-l"><span class="gs-mu-dot bad"></span><span>Контрпики / Опасны</span></span>' +
+                '<span>' + counters.length + '</span>' +
+              '</div>' +
+              cRows.join('') +
+            '</div>';
+        }
+        panelsHtml = '<div class="' + gridCls + '">' + leftPanel + rightPanel + '</div>';
+      }
+
+      var synHtml = '';
+      if (synergies.length > 0) {
+        var synRows = [];
+        for (var syi = 0; syi < synergies.length; syi++) {
+          synRows.push(renderMatchupRow(synergies[syi], 'syn', tel.name));
+        }
+        synHtml =
+          '<div class="gs-mu-synergy">' +
+            '<div class="gs-mu-head">' +
+              '<span class="gs-mu-head-l"><span class="gs-mu-dot syn"></span><span>Лучшие синергии в паре</span></span>' +
+              '<span>' + synergies.length + '</span>' +
+            '</div>' +
+            '<div class="gs-mu-syn-grid">' + synRows.join('') + '</div>' +
+          '</div>';
+      }
+
+      matchupsHtml =
+        '<div class="gs-tb-sec gs-tb-matchups">' +
+          '<div class="gs-tb-sec-head">' +
+            '<span class="gs-tb-sec-title">' + SVG.matchup + '<span>Матрица матчапов и контрпиков</span></span>' +
+            '<span class="gs-tb-sec-hint">Клик по герою — разбор пары</span>' +
+          '</div>' +
+          panelsHtml +
+          synHtml +
+        '</div>';
+    }
+
+    var srcLabel = tel.sourceLabel || cleanProvider('', tel.gameId === 'dota2' ? 'opendota' : (tel.gameId === 'deadlock' ? 'deadlock_api' : (tel.gameId === 'valorant' ? 'valorant_api' : 'web')));
+    var srcHref = safeHref(tel.sourceUrl);
+    var gameMark = GAME_MARKS[tel.gameId] || '';
+    var footRight = srcHref !== '#'
+      ? '<a class="gs-tb-src-link" href="' + escHtml(srcHref) + '" target="_blank" rel="noopener noreferrer"><span>Данные: ' + escHtml(srcLabel) + '</span>' + SVG.external + '</a>'
+      : '<span>Данные: ' + escHtml(srcLabel) + '</span>';
+
+    return (
+      '<section class="gs-tboard" id="tboard-' + escHtml(turnId) + '" aria-label="' + escHtml('Телеметрия: ' + tel.name) + '">' +
+        heroHtml +
+        ranksHtml +
+        phasesHtml +
+        matchupsHtml +
+        '<div class="gs-tb-foot">' +
+          '<span class="gs-tb-foot-l">' + gameMark + '<span>' + (hasMatchups ? 'Клик по сопернику откроет разбор матчапа в треде' : 'Живая игровая телеметрия') + '</span></span>' +
+          footRight +
+        '</div>' +
+      '</section>'
+    );
+  }
+
   function renderTurnHtml(turn, idx) {
     var qTag = idx === 0 ? 'h1' : 'h2';
     var res = turn.result;
+    var detectedGameId = (res && res.detectedGame) ? res.detectedGame : (turn.game || 'auto');
     var gameLabel = res && res.detectedGameLabel
       ? res.detectedGameLabel
       : (turn.game && turn.game !== 'auto' ? (GAME_LABELS[turn.game] || turn.game) : '');
+    var gameMark = GAME_MARKS[detectedGameId] || '';
     var modeLabel = MODE_LABELS[(res && res.mode) || turn.mode] || '';
     var telLabel = '';
     if (res) {
@@ -2643,13 +4082,13 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
       '<div class="gs-turn-head" data-activate-hud="' + escHtml(turn.id) + '">' +
         '<' + qTag + ' class="gs-turn-q">' + escHtml(turn.query) + '</' + qTag + '>' +
         '<div class="gs-turn-meta">' +
-          (gameLabel ? '<span class="gs-pill game">' + escHtml(gameLabel) + '</span>' : '') +
+          (gameLabel ? '<span class="gs-pill game">' + gameMark + '<span>' + escHtml(gameLabel) + '</span></span>' : '') +
           (modeLabel ? '<span class="gs-pill">' + escHtml(modeLabel) + '</span>' : '') +
           ((res && res.usedVision) || turn.imagePreviewUrl ? '<span class="gs-pill vision">Gemini Vision</span>' : '') +
           (telLabel ? '<span class="gs-pill tel">' + escHtml(telLabel) + '</span>' : '') +
         '</div>' +
         (turn.imagePreviewUrl
-          ? '<div class="gs-turn-shot"><img src="' + escHtml(safeImgSrc(turn.imagePreviewUrl)) + '" alt="Скриншот запроса"><span>Прикреплённый скриншот</span></div>'
+          ? '<div class="gs-turn-shot">' + renderImgSlot(turn.imagePreviewUrl, 'Скриншот запроса', 'gs-slot-shot', 'IMG') + '<span>Прикреплённый скриншот</span></div>'
           : '') +
       '</div>';
 
@@ -2658,12 +4097,12 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
       var steps = turn.imagePreviewUrl
         ? [
             'Анализирую скриншот (' + modelName + ' Vision)...',
-            'Собираю Steam, OpenDota и Wiki...',
+            'Собираю Steam, OpenDota, API игр и Wiki...',
             'Формирую разбор и рекомендации...'
           ]
         : [
-            'Собираю Steam, OpenDota и Wiki...',
-            'Проверяю патчи, цены и источники...',
+            'Собираю Steam, OpenDota, API игр и Wiki...',
+            'Загружаю билды, контрпики, патчи и цены...',
             'Синтез ответа ' + modelName + '...'
           ];
       var stepText = steps[turn.stepIndex % steps.length];
@@ -2703,14 +4142,27 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
       for (var sIdx = 0; sIdx < sources.length; sIdx++) {
         var s = sources[sIdx];
         var kCls = kindBadgeClass(s.kind);
+        var provLbl = s.providerLabel || cleanProvider(s.domain, s.kind);
+        var provMark = providerMarkFor(s.kind, s.domain);
+        var hostTxt = cleanHostForDisplay(s.domain, s.kind, provLbl);
+        var thumbHtml = s.thumbnailUrl
+          ? renderImgSlot(s.thumbnailUrl, s.title || provLbl, 'gs-slot-src-thumb', makeMonogram(provLbl))
+          : '';
+        var pubDate = s.publishedAt ? formatDateShort(s.publishedAt) : '';
         cards.push(
           '<a class="gs-src-card" data-src-card="' + escHtml(turn.id) + '-' + Number(s.index) + '" href="' + escHtml(safeHref(s.url)) + '" target="_blank" rel="noopener noreferrer">' +
             '<div class="gs-src-top">' +
               '<span class="gs-src-idx">' + Number(s.index) + '</span>' +
-              '<span class="gs-kind-pill' + (kCls ? ' ' + kCls : '') + '">' + escHtml(kindLabel(s.kind)) + '</span>' +
+              '<span class="gs-kind-pill' + (kCls ? ' ' + kCls : '') + '">' + provMark + '<span>' + escHtml(provLbl) + '</span></span>' +
             '</div>' +
-            '<div class="gs-src-title">' + escHtml(s.title || s.domain || 'Источник') + '</div>' +
-            '<div class="gs-src-domain">' + escHtml(s.domain || '') + '</div>' +
+            '<div class="gs-src-body">' +
+              '<div class="gs-src-title">' + escHtml(s.title || provLbl || 'Источник') + '</div>' +
+              thumbHtml +
+            '</div>' +
+            '<div class="gs-src-foot">' +
+              '<span class="gs-src-domain">' + escHtml(hostTxt) + '</span>' +
+              (pubDate ? '<span class="gs-src-date">' + escHtml(pubDate) + '</span>' : '') +
+            '</div>' +
           '</a>'
         );
       }
@@ -2719,6 +4171,7 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="gs-sources-strip">' + cards.join('') + '</div>';
     }
 
+    var telemetryHtml = (res && res.telemetry) ? renderTelemetryBoard(res.telemetry, turn.id) : '';
     var answerHtml = renderMarkdown(res ? res.answer : '', turn.id, sources);
 
     var discordConnected = !!state.status.discordConnected;
@@ -2773,6 +4226,7 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
       '<article class="gs-turn" id="turn-' + escHtml(turn.id) + '">' +
         headHtml +
         sourcesHtml +
+        telemetryHtml +
         answerHtml +
         actionsHtml +
         followHtml +
@@ -2802,7 +4256,6 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
 
   function renderSteamHud(card) {
     if (!card) return '';
-    var imgSrc = safeImgSrc(card.headerImage);
     var hasPlayers = typeof card.currentPlayers === 'number' && card.currentPlayers >= 0;
     var disc = typeof card.discountPercent === 'number' && card.discountPercent > 0 ? Math.round(card.discountPercent) : 0;
     var patchHtml = '';
@@ -2822,7 +4275,7 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
     var steamHref = safeHref(card.steamUrl);
     return (
       '<section class="gs-hud-card">' +
-        (imgSrc ? '<div class="gs-steam-img-wrap"><img class="gs-steam-img" src="' + escHtml(imgSrc) + '" alt="' + escHtml(card.title || '') + '" loading="lazy" onerror="this.parentElement.style.display=\'none\'"></div>' : '') +
+        renderImgSlot(card.headerImage, card.title || 'Steam', 'gs-slot-steam', makeMonogram(card.title || 'STEAM')) +
         '<div class="gs-hud-body">' +
           '<h3 class="gs-steam-title">' + escHtml(card.title || 'Steam') + '</h3>' +
           '<div class="gs-steam-stats">' +
@@ -2840,6 +4293,32 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
     );
   }
 
+  function renderCompactEntityHud(tel) {
+    if (!tel || !tel.name) return '';
+    var slotCls = tel.portraitRatio === '16:9' ? 'gs-slot-rail-ent-169' : 'gs-slot-rail-ent';
+    var srcHref = safeHref(tel.sourceUrl);
+    var srcLbl = tel.sourceLabel || 'Телеметрия';
+    var gameLbl = GAME_LABELS[tel.gameId] || tel.gameId || 'Игра';
+    var gameMark = GAME_MARKS[tel.gameId] || '';
+    return (
+      '<section class="gs-hud-card">' +
+        '<div class="gs-hud-head"><span>' + gameMark + ' ' + escHtml(gameLbl) + '</span><span>' + escHtml(srcLbl) + '</span></div>' +
+        '<div class="gs-hud-body">' +
+          '<div class="gs-rail-ent-top">' +
+            renderImgSlot(tel.portraitUrl, tel.name, slotCls, makeMonogram(tel.name)) +
+            '<div class="gs-rail-ent-info">' +
+              '<div class="gs-rail-ent-name">' + escHtml(tel.name) + '</div>' +
+              (tel.subtitle ? '<div class="gs-rail-ent-sub">' + escHtml(tel.subtitle) + '</div>' : '') +
+            '</div>' +
+          '</div>' +
+          (srcHref !== '#'
+            ? '<a class="gs-hud-cta" href="' + escHtml(srcHref) + '" target="_blank" rel="noopener noreferrer"><span>Открыть ' + escHtml(srcLbl) + '</span>' + SVG.external + '</a>'
+            : '') +
+        '</div>' +
+      '</section>'
+    );
+  }
+
   function attrMeta(primaryAttr) {
     var a = String(primaryAttr || '').toLowerCase();
     if (a === 'str' || a === 'strength') return { cls: 'gs-attr-str', label: 'STR' };
@@ -2851,7 +4330,6 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
   function renderDotaHud(meta) {
     if (!meta) return '';
     var attr = attrMeta(meta.primaryAttr);
-    var iconSrc = safeImgSrc(meta.heroIconUrl);
     var roles = Array.isArray(meta.roles) ? meta.roles : [];
     var rolesHtml = '';
     if (roles.length) {
@@ -2862,12 +4340,8 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
       rolesHtml = '<div class="gs-roles">' + rChips.join('') + '</div>';
     }
 
-    function normWr(v) {
-      if (typeof v !== 'number' || !isFinite(v)) return null;
-      return (v > 0 && v <= 1) ? (v * 100) : v;
-    }
-    var proWr = normWr(meta.proWinRate);
-    var pubWr = normWr(meta.pubWinRate);
+    var proWr = normalizePct(meta.proWinRate);
+    var pubWr = normalizePct(meta.pubWinRate);
     function wrCls(v) {
       if (v == null) return '';
       if (v >= 50) return ' good';
@@ -2906,7 +4380,7 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
         '<div class="gs-hud-head"><span>' + SVG.layers + ' OpenDota Meta</span><span>HERO #' + Number(meta.heroId || 0) + '</span></div>' +
         '<div class="gs-hud-body">' +
           '<div class="gs-dota-top">' +
-            (iconSrc ? '<img class="gs-dota-ico" src="' + escHtml(iconSrc) + '" alt="' + escHtml(meta.heroName || '') + '" loading="lazy" onerror="this.style.display=\'none\'">' : '') +
+            renderImgSlot(meta.heroIconUrl, meta.heroName || 'Hero', 'gs-slot-dota', makeMonogram(meta.heroName || 'HR')) +
             '<div style="min-width:0">' +
               '<div class="gs-dota-name-row">' +
                 '<span class="gs-dota-name">' + escHtml(meta.heroName || 'Hero') + '</span>' +
@@ -2941,7 +4415,6 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
     var lim = Math.min(deals.length, 6);
     for (var i = 0; i < lim; i++) {
       var d = deals[i];
-      var thumb = safeImgSrc(d.thumb);
       var pctNum = Number(d.savingsPct);
       var pct = isFinite(pctNum) && pctNum > 0 ? Math.round(pctNum) : 0;
       var cheapNum = Number(d.cheapestPriceUsd);
@@ -2953,7 +4426,7 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
       rows.push(
         '<a class="gs-deal-row" href="' + escHtml(safeHref(d.dealUrl)) + '" target="_blank" rel="noopener noreferrer">' +
           '<div class="gs-deal-l">' +
-            (thumb ? '<img class="gs-deal-thumb" src="' + escHtml(thumb) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '') +
+            renderImgSlot(d.thumb, d.title || 'Deal', 'gs-slot-deal', makeMonogram(d.title || 'DEAL')) +
             '<div class="gs-deal-info">' +
               '<div class="gs-deal-title">' + escHtml(d.title || 'Deal') + '</div>' +
               (d.storeName || retailStr
@@ -2983,14 +4456,17 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
     for (var i = 0; i < sources.length; i++) {
       var s = sources[i];
       var kCls = kindBadgeClass(s.kind);
+      var provLbl = s.providerLabel || cleanProvider(s.domain, s.kind);
+      var provMark = providerMarkFor(s.kind, s.domain);
+      var hostTxt = cleanHostForDisplay(s.domain, s.kind, provLbl);
       items.push(
         '<a class="gs-rail-src-item" data-rail-src="' + escHtml(turn.id) + '-' + Number(s.index) + '" href="' + escHtml(safeHref(s.url)) + '" target="_blank" rel="noopener noreferrer">' +
           '<div class="gs-rail-src-top">' +
             '<span class="gs-src-idx">' + Number(s.index) + '</span>' +
-            '<span class="gs-kind-pill' + (kCls ? ' ' + kCls : '') + '">' + escHtml(kindLabel(s.kind)) + '</span>' +
-            '<span class="gs-rail-src-dom">' + escHtml(s.domain || '') + '</span>' +
+            '<span class="gs-kind-pill' + (kCls ? ' ' + kCls : '') + '">' + provMark + '<span>' + escHtml(provLbl) + '</span></span>' +
+            '<span class="gs-rail-src-dom">' + escHtml(hostTxt) + '</span>' +
           '</div>' +
-          '<div class="gs-rail-src-title">' + escHtml(s.title || s.url || 'Источник') + '</div>' +
+          '<div class="gs-rail-src-title">' + escHtml(s.title || provLbl || 'Источник') + '</div>' +
           (s.snippet ? '<div class="gs-rail-src-snip">' + escHtml(s.snippet) + '</div>' : '') +
         '</a>'
       );
@@ -3021,7 +4497,11 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
     var res = hudTurn.result;
     var parts = [];
     if (res.gameCard) parts.push(renderSteamHud(res.gameCard));
-    if (res.dotaMeta) parts.push(renderDotaHud(res.dotaMeta));
+    if (res.telemetry && !res.gameCard) {
+      parts.push(renderCompactEntityHud(res.telemetry));
+    } else if (!res.telemetry && res.dotaMeta) {
+      parts.push(renderDotaHud(res.dotaMeta));
+    }
     if (Array.isArray(res.deals) && res.deals.length > 0) parts.push(renderDealsHud(res.deals));
     parts.push(renderSourcesDirectoryHud(hudTurn));
     rail.innerHTML = parts.join('');
@@ -3143,12 +4623,12 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
       var steps = turn.imagePreviewUrl
         ? [
             'Анализирую скриншот (' + modelName + ' Vision)...',
-            'Собираю Steam, OpenDota и Wiki...',
+            'Собираю Steam, OpenDota, API игр и Wiki...',
             'Формирую разбор и рекомендации...'
           ]
         : [
-            'Собираю Steam, OpenDota и Wiki...',
-            'Проверяю патчи, цены и источники...',
+            'Собираю Steam, OpenDota, API игр и Wiki...',
+            'Загружаю билды, контрпики, патчи и цены...',
             'Синтез ответа ' + modelName + '...'
           ];
       stepSpan.textContent = steps[turn.stepIndex % steps.length];
@@ -3612,6 +5092,13 @@ const SEARCH_CLIENT_SCRIPT = String.raw`(function () {
       return;
     }
 
+    var pivotBtn = e.target.closest ? e.target.closest('[data-pivot-query]') : null;
+    if (pivotBtn) {
+      var pq = pivotBtn.getAttribute('data-pivot-query') || '';
+      if (pq) runSearch(pq, { fresh: false, fromDock: true });
+      return;
+    }
+
     var followBtn = e.target.closest ? e.target.closest('[data-followup-q]') : null;
     if (followBtn) {
       var fq = followBtn.getAttribute('data-followup-q') || '';
@@ -3702,7 +5189,7 @@ export function renderGigaSearchPage(options: GigaSearchPageOptions = {}): strin
 
   const gamePillsHtml = GAMES.map(
     (g) =>
-      `<button type="button" class="gs-game-pill${g.id === initialGame ? ' active' : ''}" data-gs-game="${g.id}">${escape(g.label)}</button>`,
+      `<button type="button" class="gs-game-pill${g.id === initialGame ? ' active' : ''}" data-gs-game="${g.id}">${g.mark}<span>${escape(g.label)}</span></button>`,
   ).join('');
 
   const dockModeOptionsHtml = MODES.map(
@@ -3771,7 +5258,7 @@ ${FONT_LINKS}
 <main class="gs-landing" id="gsLanding">
   <section class="gs-hero-head">
     <h1>Игровой поиск без воды</h1>
-    <p>Билды, патчи, live-онлайн Steam, OpenDota, скидки и разбор скринов (<kbd>Ctrl+V</kbd>)</p>
+    <p>Билды, контрпики, live-телеметрия Steam · OpenDota · Deadlock · Valorant, скидки и скрины (<kbd>Ctrl+V</kbd>)</p>
   </section>
 
   <section class="gs-composer-wrap">
@@ -3788,7 +5275,7 @@ ${FONT_LINKS}
         <span class="gs-slash-hint" aria-hidden="true">/</span>
       </div>
       <div class="gs-img-chip" id="gsLandingImgChip">
-        <img class="gs-img-thumb" id="gsLandingImgThumb" alt="Превью скриншота">
+        <span class="gs-img-slot gs-slot-chip" data-fb="IMG"><img class="gs-img-thumb" id="gsLandingImgThumb" alt="Превью скриншота" onerror="this.onerror=null;this.hidden=true;if(this.parentElement)this.parentElement.classList.add('is-fb');"></span>
         <div class="gs-img-meta">
           <span class="gs-img-title">Скриншот прикреплён</span>
           <span class="gs-img-sub" id="gsLandingImgSub">Gemini Vision</span>
@@ -3847,7 +5334,7 @@ ${FONT_LINKS}
           <span class="gs-slash-hint" aria-hidden="true">/</span>
         </div>
         <div class="gs-img-chip" id="gsDockImgChip">
-          <img class="gs-img-thumb" id="gsDockImgThumb" alt="Превью скриншота">
+          <span class="gs-img-slot gs-slot-chip" data-fb="IMG"><img class="gs-img-thumb" id="gsDockImgThumb" alt="Превью скриншота" onerror="this.onerror=null;this.hidden=true;if(this.parentElement)this.parentElement.classList.add('is-fb');"></span>
           <div class="gs-img-meta">
             <span class="gs-img-title">Скриншот прикреплён</span>
             <span class="gs-img-sub" id="gsDockImgSub">Gemini Vision</span>

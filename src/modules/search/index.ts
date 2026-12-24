@@ -153,8 +153,13 @@ export function createSearchModule(deps?: SearchModuleDeps): BotModule {
           })
           .setTimestamp();
 
-        if (isSafeHttpUrl(result.gameCard?.headerImage)) {
-          embed.setThumbnail(result.gameCard.headerImage);
+        const thumbnailCandidate = isSafeHttpUrl(result.telemetry?.portraitUrl)
+          ? result.telemetry.portraitUrl
+          : isSafeHttpUrl(result.gameCard?.headerImage)
+            ? result.gameCard.headerImage
+            : undefined;
+        if (thumbnailCandidate) {
+          embed.setThumbnail(thumbnailCandidate);
         }
 
         if (result.gameCard?.currentPlayers !== undefined) {
@@ -174,7 +179,62 @@ export function createSearchModule(deps?: SearchModuleDeps): BotModule {
           });
         }
 
-        if (result.dotaMeta) {
+        if (result.telemetry) {
+          const tm = result.telemetry;
+          if (tm.kpis.length > 0) {
+            const kpiLines = tm.kpis
+              .slice(0, 3)
+              .map((k) => `${k.label}: **${k.value}**${k.sub ? ` (${k.sub})` : ''}`);
+            embed.addFields({
+              name: `Мета / KPI · ${truncateText(tm.name, 40)}`,
+              value: truncateText(kpiLines.join('\n'), 1000),
+              inline: true,
+            });
+          }
+
+          if (tm.strongAgainst && tm.strongAgainst.length > 0) {
+            const strongLines = tm.strongAgainst.slice(0, 3).map((m) => `${m.name} — **${m.winRate}%**`);
+            embed.addFields({
+              name: 'Силён против',
+              value: truncateText(strongLines.join('\n'), 1000),
+              inline: true,
+            });
+          }
+
+          if (tm.counters && tm.counters.length > 0) {
+            const counterLines = tm.counters.slice(0, 3).map((m) => `${m.name} — **${m.winRate}%**`);
+            embed.addFields({
+              name: 'Контрпики',
+              value: truncateText(counterLines.join('\n'), 1000),
+              inline: true,
+            });
+          }
+
+          if (tm.phases && tm.phases.length > 0) {
+            const midLatePhases = tm.phases.filter((p) => p.id === 'mid' || p.id === 'late');
+            const selectedPhases = midLatePhases.length > 0 ? midLatePhases : tm.phases;
+            const costUnit = tm.gameId === 'dota2' ? 'г' : tm.gameId === 'deadlock' ? ' душ' : ' кр.';
+            const seenItems = new Set<string>();
+            const coreParts: string[] = [];
+            for (const ph of selectedPhases) {
+              for (const item of ph.items) {
+                const key = item.name.toLowerCase();
+                if (seenItems.has(key)) continue;
+                seenItems.add(key);
+                coreParts.push(`${item.name}${item.cost ? ` (${item.cost}${costUnit})` : ''}`);
+                if (coreParts.length >= 6) break;
+              }
+              if (coreParts.length >= 6) break;
+            }
+            if (coreParts.length > 0) {
+              embed.addFields({
+                name: 'Кор-сборка',
+                value: truncateText(coreParts.join(' · '), 1000),
+                inline: false,
+              });
+            }
+          }
+        } else if (result.dotaMeta) {
           const dm = result.dotaMeta;
           const wrParts: string[] = [];
           if (dm.pubWinRate !== undefined) wrParts.push(`Пабы: **${dm.pubWinRate}%**`);
@@ -205,7 +265,8 @@ export function createSearchModule(deps?: SearchModuleDeps): BotModule {
         const topSources = result.sources.filter((s) => isSafeHttpUrl(s.url)).slice(0, 3);
         if (topSources.length > 0) {
           const sourceLines = topSources.map(
-            (s) => `\`[${s.index}]\` [${truncateText(s.title.replace(/[[\]]/g, ''), 72)}](${s.url}) (${s.domain})`,
+            (s) =>
+              `\`[${s.index}]\` [${truncateText(s.title.replace(/[[\]]/g, ''), 72)}](${s.url}) (${s.providerLabel || s.domain})`,
           );
           embed.addFields({
             name: 'Источники',
