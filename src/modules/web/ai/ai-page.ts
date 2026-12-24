@@ -35,6 +35,7 @@ const ICONS = {
   radio: svgIcon('<circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/>', 16),
   code: svgIcon('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>', 16),
   sliders: svgIcon('<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>', 14),
+  search: svgIcon('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 13),
 };
 
 const AI_PAGE_STYLE = `
@@ -1725,6 +1726,7 @@ ${FONT_LINKS}
       </div>
       <div class="ai-topbar-badges">
         <span class="ai-badge" id="aiActiveModeBadge">Универсальный</span>
+        <a class="ai-badge" href="/search">${ICONS.search}<span>Giga Search</span></a>
         <a class="ai-badge" href="/studio">${ICONS.sliders}<span>GigaStudio</span></a>
       </div>
     </header>

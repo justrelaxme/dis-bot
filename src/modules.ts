@@ -8,6 +8,7 @@ import { createNewsModule } from './modules/news/index.js';
 import { createModerationModule } from './modules/moderation/index.js';
 import { createPredictionsModule } from './modules/predictions/index.js';
 import { createProgressionModule } from './modules/progression/index.js';
+import { createSearchModule } from './modules/search/index.js';
 import { createTournamentsModule } from './modules/tournaments/index.js';
 import { createGrantsService } from './modules/web/grants.js';
 import { createWelcomeModule } from './modules/welcome/index.js';
@@ -54,6 +55,9 @@ export function buildModules(identityDeps: IdentityModuleDeps): BotModule[] {
     createWelcomeModule({ db: identityDeps.db, cache: identityDeps.cache }),
     createNewsModule({ db: identityDeps.db, cache: identityDeps.cache, config: identityDeps.config }),
     createExtrasModule({ db: identityDeps.db, cache: identityDeps.cache, config: identityDeps.config }),
+    createSearchModule({
+      ...(identityDeps.config.PUBLIC_BASE_URL ? { publicBaseUrl: identityDeps.config.PUBLIC_BASE_URL } : {}),
+    }),
     createMaintenanceModule({ config: identityDeps.config, db: identityDeps.db }),
   ];
 }

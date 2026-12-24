@@ -36,6 +36,7 @@ import {
 } from './render.js';
 import { listVerifiedSteamClubLinks, loadServerClubReport, renderDeadlockClubPage } from './deadlock-club.js';
 import { registerAiAssistantRoutes } from './ai/routes.js';
+import { registerGigaSearchRoutes } from './search/routes.js';
 import { registerAppsRoutes } from './apps-page.js';
 import { registerGamesHubRoutes } from './games/routes.js';
 import { registerKrillionRoutes } from './krillion-routes.js';
@@ -172,6 +173,12 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
   });
   registerAiAssistantRoutes(server, {
     hub,
+    guildId: deps.guildId,
+    ...(deps.discordClient ? { discordClient: deps.discordClient } : {}),
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+    logger: deps.logger,
+  });
+  registerGigaSearchRoutes(server, {
     guildId: deps.guildId,
     ...(deps.discordClient ? { discordClient: deps.discordClient } : {}),
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
