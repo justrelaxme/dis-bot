@@ -408,7 +408,7 @@ export function renderRazryvPage(options: RazryvPageOptions): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Razryv v${escape(version)} — Скачать для Windows и Android</title>
-<meta name="description" content="Razryv v${escape(version)} — быстрый доступ к Discord и YouTube в один клик для Windows и Android.">
+<meta name="description" content="Razryv v${escape(version)} — лёгкая локальная утилита на Rust для сетевой диагностики (DNS/DoH/TLS/QUIC) и оптимизации TCP/TLS-соединений. Windows и Android.">
 ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/razryv`)}">` : ''}
 <meta name="theme-color" content="#111317">
 <link rel="icon" type="image/svg+xml" href="${RAZRYV_FAVICON}">
@@ -428,7 +428,7 @@ ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/razryv`)}">` 
 <main class="rz-wrap">
   <section class="rz-hero">
     <h1 class="rz-title">Razryv</h1>
-    <p class="rz-sub">Доступ к Discord и YouTube в один клик. Простой интерфейс без консоли, скриптов и сложных настроек.</p>
+    <p class="rz-sub">Лёгкая локальная утилита для сетевой диагностики и оптимизации TCP/TLS-соединений. Работает полностью на устройстве — без внешних серверов и телеметрии.</p>
   </section>
 
   <section class="rz-grid" aria-label="Скачать Razryv">
@@ -494,9 +494,10 @@ ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/razryv`)}">` 
       </div>
 
       <div class="rz-meta-foot">
-        <span>Без корневых сертификатов и телеметрии · SmartScreen: «Подробнее → Выполнить» · Android: dev.razryv.app (v2+v3)</span>
+        <span>MIT · «как есть» (AS-IS) · без телеметрии и корневых сертификатов · SmartScreen: «Подробнее → Выполнить» · Android: dev.razryv.app (v2+v3)</span>
         <a href="/api/razryv/release" target="_blank" rel="noopener noreferrer">release.json</a>
       </div>
+      <p class="rz-meta-foot" style="margin:0;font-family:var(--body);line-height:1.45">Программа предназначена для диагностики связности и локальной оптимизации TCP/TLS. Пользователь самостоятельно отвечает за соблюдение законодательства своей юрисдикции.</p>
     </div>
   </details>
 </main>
