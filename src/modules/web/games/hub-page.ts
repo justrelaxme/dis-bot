@@ -2474,7 +2474,10 @@ ${FONT_LINKS}
     </a>
   </div>
   <nav class="hub-nav">
-    <a class="hub-chip" href="/search">${HUB_SVG.search}<span>Giga Search</span></a>
+    <a class="hub-chip" href="/games/geo">${HUB_SVG.globe}<span>GeoDuel</span></a>
+    <a class="hub-chip" href="/bracket">${HUB_SVG.flame}<span>Битвы</span></a>
+    <a class="hub-chip" href="/comics">${HUB_SVG.palette}<span>Комиксы</span></a>
+    <a class="hub-chip" href="/search">${HUB_SVG.search}<span>Поиск</span></a>
     <a class="hub-chip" href="/arcade">${HUB_SVG.joystick}<span>Аркада</span></a>
     <a class="hub-chip" href="/studio">${HUB_SVG.clapper}<span>Студия</span></a>
     <a class="hub-chip" href="/apps">${HUB_SVG.download}<span>Софт</span></a>

@@ -119,6 +119,10 @@ function getRequestOrigin(request: FastifyRequest): string | undefined {
 function isExcludedFromWidgetInjection(rawUrl: string): boolean {
   const path = (rawUrl.split('?')[0] ?? '').toLowerCase();
   if (path === '/ai' || path.startsWith('/ai/')) return true;
+  if (path === '/search' || path.startsWith('/search/')) return true;
+  if (path === '/games/geo' || path.startsWith('/games/geo/')) return true;
+  if (path === '/bracket' || path.startsWith('/bracket/')) return true;
+  if (path === '/comics' || path.startsWith('/comics/')) return true;
   if (path === '/studio/craft' || path.startsWith('/studio/craft/')) return true;
   if (path.startsWith('/games/arena/')) return true;
   if (path.startsWith('/api/')) return true;

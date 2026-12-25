@@ -5242,8 +5242,10 @@ ${FONT_LINKS}
   <div class="gs-top-r">
     <nav class="gs-nav" aria-label="Разделы портала">
       <a class="gs-nav-link" href="/games" title="Игры">${ICONS.gamepad}<span>Игры</span></a>
+      <a class="gs-nav-link" href="/games/geo" title="GeoDuel">${ICONS.modeWeb}<span>GeoDuel</span></a>
+      <a class="gs-nav-link" href="/bracket" title="Битвы">${ICONS.modeBuild}<span>Битвы</span></a>
+      <a class="gs-nav-link" href="/comics" title="Комиксы">${ICONS.image}<span>Комиксы</span></a>
       <a class="gs-nav-link" href="/games/karaoke" title="Караоке">${ICONS.mic}<span>Караоке</span></a>
-      <a class="gs-nav-link" href="/studio" title="Студия">${ICONS.sliders}<span>Студия</span></a>
       <a class="gs-nav-link" href="/ai" title="Giga AI">${ICONS.spark}<span>Giga AI</span></a>
     </nav>
     <div class="gs-engine-pill" id="gsEnginePill" title="Статус поискового движка">
