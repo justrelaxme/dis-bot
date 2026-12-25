@@ -494,7 +494,7 @@ ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/razryv`)}">` 
       </div>
 
       <div class="rz-meta-foot">
-        <span>Android: dev.razryv.app · arm64-v8a · API 24–34 · APK v2+v3</span>
+        <span>Без корневых сертификатов и телеметрии · SmartScreen: «Подробнее → Выполнить» · Android: dev.razryv.app (v2+v3)</span>
         <a href="/api/razryv/release" target="_blank" rel="noopener noreferrer">release.json</a>
       </div>
     </div>
