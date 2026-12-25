@@ -123,6 +123,7 @@ function isExcludedFromWidgetInjection(rawUrl: string): boolean {
   if (path === '/games/geo' || path.startsWith('/games/geo/')) return true;
   if (path === '/bracket' || path.startsWith('/bracket/')) return true;
   if (path === '/comics' || path.startsWith('/comics/')) return true;
+  if (path === '/razryv' || path.startsWith('/razryv/')) return true;
   if (path === '/studio/craft' || path.startsWith('/studio/craft/')) return true;
   if (path.startsWith('/games/arena/')) return true;
   if (path.startsWith('/api/')) return true;

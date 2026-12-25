@@ -2481,6 +2481,7 @@ ${FONT_LINKS}
     <a class="hub-chip" href="/arcade">${HUB_SVG.joystick}<span>Аркада</span></a>
     <a class="hub-chip" href="/studio">${HUB_SVG.clapper}<span>Студия</span></a>
     <a class="hub-chip" href="/apps">${HUB_SVG.download}<span>Софт</span></a>
+    <a class="hub-chip" href="/razryv">${HUB_SVG.download}<span>Razryv</span></a>
   </nav>
 </header>
 

@@ -7,6 +7,13 @@ import { SERVER_CREDIT } from './art.js';
 import { buildAmbientAndTrophyModule } from './backdrop-3d.js';
 import { buildThreeImportMap } from './greta-stage.js';
 import { scanModelInventory } from './models.js';
+import {
+  RAZRYV_ARTIFACTS,
+  RAZRYV_BY_FILENAME,
+  RAZRYV_VERSION,
+  resolveRazryvArtifact,
+  streamRazryvBinary,
+} from './razryv/routes.js';
 import { escape } from './render.js';
 
 export type AppDiscipline = 'deadlock' | 'dota2' | 'valorant' | 'genshin' | 'multi' | 'cs2' | 'network' | 'tools';
@@ -1557,6 +1564,26 @@ function renderTopbar(readyCount: number, draftUrl?: string | null): string {
 </header>`;
 }
 
+function renderRazryvAppsBanner(): string {
+  const win = resolveRazryvArtifact(RAZRYV_ARTIFACTS[0]!);
+  const android = resolveRazryvArtifact(RAZRYV_ARTIFACTS[1]!);
+  return `<section aria-label="Razryv v${escape(RAZRYV_VERSION)}" style="margin:0 0 1.4rem;padding:18px 20px;border-radius:12px;background:#1A1E26;border:1px solid #29303D;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+  <div style="min-width:240px;flex:1 1 360px">
+    <div style="display:inline-flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:#93C5FD;text-transform:uppercase;letter-spacing:0.06em">
+      <span style="width:7px;height:7px;border-radius:50%;background:#22C55E;display:inline-block"></span>
+      <span>Razryv v${escape(RAZRYV_VERSION)} · Windows x64 + Android APK</span>
+    </div>
+    <h2 style="margin:6px 0 4px;font-size:18px;font-weight:700;color:#F3F4F6;letter-spacing:-0.02em">Нативный DPI-bypass на Rust без консоли и прав админа</h2>
+    <p style="margin:0;font-size:13px;line-height:1.45;color:#9CA3AF">2 экрана («Подключение» в 1 клик + «Диагностика»), локальный прокси для Windows (${escape(win.sizeLabel)}) и no-root VpnService для Android (${escape(android.sizeLabel)}).</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <a href="/downloads/razryv.exe" download="razryv.exe" style="display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:8px;background:#3B82F6;color:#FFFFFF;font-size:13px;font-weight:600;text-decoration:none;border:1px solid #3B82F6">Windows .exe (${escape(win.sizeLabel)})</a>
+    <a href="/downloads/razryv-android.apk" download="razryv-android.apk" style="display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:8px;background:#111317;color:#F3F4F6;font-size:13px;font-weight:600;text-decoration:none;border:1px solid #29303D">Android .apk (${escape(android.sizeLabel)})</a>
+    <a href="/razryv" style="display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 13px;border-radius:8px;background:#111317;color:#93C5FD;font-size:13px;font-weight:600;text-decoration:none;border:1px solid #29303D">Инструкция и SHA-256 →</a>
+  </div>
+</section>`;
+}
+
 export function renderAppsDownloadPage(options: {
   apps: readonly ResolvedAppBinary[];
   draftUrl?: string | null;
@@ -1630,6 +1657,8 @@ ${renderTopbar(readyCount, options.draftUrl)}
     </div>
     <a class="btn-pri${primary.available ? '' : ' disabled'}" ${primaryAttrs}>⬇ Скачать ${escape(primary.spec.name)}</a>
   </section>
+
+  ${renderRazryvAppsBanner()}
 
   <div class="filters" role="tablist" aria-label="Фильтр по игре">
     <button type="button" class="flt-btn on" data-app-flt="all">Все</button>
@@ -2258,6 +2287,10 @@ export function registerAppsRoutes(
   });
 
   server.get<{ Params: { file: string } }>('/downloads/:file', async (request, reply) => {
+    const razryvSpec = RAZRYV_BY_FILENAME.get(request.params.file);
+    if (razryvSpec) {
+      return streamRazryvBinary(reply, razryvSpec, dir);
+    }
     const spec = BY_FILENAME.get(request.params.file);
     if (!spec) return reply.code(404).send({ error: 'Unknown download artifact.' });
     const fullPath = path.join(dir, spec.fileName);

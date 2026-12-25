@@ -40,6 +40,7 @@ import { registerBracketRoutes } from './bracket/routes.js';
 import { registerComicsRoutes } from './comics/routes.js';
 import { registerGeoDuelRoutes } from './geo/routes.js';
 import { registerGigaSearchRoutes } from './search/routes.js';
+import { registerRazryvRoutes } from './razryv/routes.js';
 import { registerAppsRoutes } from './apps-page.js';
 import { registerGamesHubRoutes } from './games/routes.js';
 import { registerKrillionRoutes } from './krillion-routes.js';
@@ -165,6 +166,9 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
   registerAppsRoutes(server, {
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
     resolveDraftUrl: resolveDeadlockDraftUrl,
+  });
+  registerRazryvRoutes(server, {
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
   registerKrillionRoutes(server, {
     db,
