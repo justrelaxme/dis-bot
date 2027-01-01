@@ -40,6 +40,7 @@ import { registerBracketRoutes } from './bracket/routes.js';
 import { registerComicsRoutes } from './comics/routes.js';
 import { registerGeoDuelRoutes } from './geo/routes.js';
 import { registerGigaSearchRoutes } from './search/routes.js';
+import { registerCurioRoutes } from './curio/routes.js';
 import { registerRazryvRoutes } from './razryv/routes.js';
 import { registerAppsRoutes } from './apps-page.js';
 import { registerGamesHubRoutes } from './games/routes.js';
@@ -168,6 +169,9 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
     resolveDraftUrl: resolveDeadlockDraftUrl,
   });
   registerRazryvRoutes(server, {
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  registerCurioRoutes(server, {
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
   registerKrillionRoutes(server, {

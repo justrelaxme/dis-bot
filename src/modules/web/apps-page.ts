@@ -8,6 +8,12 @@ import { buildAmbientAndTrophyModule } from './backdrop-3d.js';
 import { buildThreeImportMap } from './greta-stage.js';
 import { scanModelInventory } from './models.js';
 import {
+  CURIO_FILENAME,
+  CURIO_VERSION,
+  resolveCurioArtifact,
+  streamCurioBinary,
+} from './curio/routes.js';
+import {
   RAZRYV_ARTIFACTS,
   RAZRYV_BY_FILENAME,
   RAZRYV_VERSION,
@@ -1567,7 +1573,8 @@ function renderTopbar(readyCount: number, draftUrl?: string | null): string {
 function renderRazryvAppsBanner(): string {
   const win = resolveRazryvArtifact(RAZRYV_ARTIFACTS[0]!);
   const android = resolveRazryvArtifact(RAZRYV_ARTIFACTS[1]!);
-  return `<section aria-label="Razryv v${escape(RAZRYV_VERSION)}" style="margin:0 0 1.4rem;padding:18px 20px;border-radius:12px;background:#1A1E26;border:1px solid #29303D;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+  const curio = resolveCurioArtifact();
+  return `<section aria-label="Razryv v${escape(RAZRYV_VERSION)}" style="margin:0 0 1rem;padding:18px 20px;border-radius:12px;background:#1A1E26;border:1px solid #29303D;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
   <div style="min-width:220px;flex:1 1 320px">
     <h2 style="margin:0 0 4px;font-size:18px;font-weight:700;color:#F3F4F6;letter-spacing:-0.02em">Razryv v${escape(RAZRYV_VERSION)}</h2>
     <p style="margin:0;font-size:13.5px;line-height:1.45;color:#9CA3AF">Локальная сетевая диагностика и оптимизация TCP/TLS-соединений — для Windows и Android.</p>
@@ -1576,6 +1583,16 @@ function renderRazryvAppsBanner(): string {
     <a href="/downloads/razryv.exe" download="razryv.exe" style="display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:8px;background:#3B82F6;color:#FFFFFF;font-size:13px;font-weight:600;text-decoration:none">Windows (${escape(win.sizeLabel)})</a>
     <a href="/downloads/razryv-android.apk" download="razryv-android.apk" style="display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:8px;background:#111317;color:#F3F4F6;font-size:13px;font-weight:600;text-decoration:none;border:1px solid #29303D">Android (${escape(android.sizeLabel)})</a>
     <a href="/razryv" style="display:inline-flex;align-items:center;height:38px;padding:0 13px;border-radius:8px;background:#111317;color:#93C5FD;font-size:13px;font-weight:600;text-decoration:none;border:1px solid #29303D">Подробнее</a>
+  </div>
+</section>
+<section aria-label="Curio Lens v${escape(CURIO_VERSION)}" style="margin:0 0 1.4rem;padding:18px 20px;border-radius:12px;background:#1A1E26;border:1px solid #29303D;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+  <div style="min-width:220px;flex:1 1 320px">
+    <h2 style="margin:0 0 4px;font-size:18px;font-weight:700;color:#F3F4F6;letter-spacing:-0.02em">Curio Lens v${escape(CURIO_VERSION)} · Deadlock</h2>
+    <p style="margin:0;font-size:13.5px;line-height:1.45;color:#9CA3AF">Поминутный Big Data советник контр-закупа (причинный WPA, DXGI Tab-скан и click-through оверлей).</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <a href="/downloads/curio-lens.exe" download="curio-lens.exe" style="display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:8px;background:#3B82F6;color:#FFFFFF;font-size:13px;font-weight:600;text-decoration:none">Windows (${escape(curio.sizeLabel)})</a>
+    <a href="/curio" style="display:inline-flex;align-items:center;height:38px;padding:0 13px;border-radius:8px;background:#111317;color:#93C5FD;font-size:13px;font-weight:600;text-decoration:none;border:1px solid #29303D">Подробнее</a>
   </div>
 </section>`;
 }
@@ -2283,6 +2300,9 @@ export function registerAppsRoutes(
   });
 
   server.get<{ Params: { file: string } }>('/downloads/:file', async (request, reply) => {
+    if (request.params.file === CURIO_FILENAME) {
+      return streamCurioBinary(reply, dir);
+    }
     const razryvSpec = RAZRYV_BY_FILENAME.get(request.params.file);
     if (razryvSpec) {
       return streamRazryvBinary(reply, razryvSpec, dir);
