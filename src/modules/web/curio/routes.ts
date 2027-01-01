@@ -4,11 +4,11 @@ import path from 'node:path';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { renderCurioPage, type CurioArtifactInfo } from './curio-page.js';
 
-export const CURIO_VERSION = '0.2.0';
+export const CURIO_VERSION = '0.3.0';
 export const CURIO_FILENAME = 'curio-lens.exe';
 export const CURIO_CONTENT_TYPE = 'application/vnd.microsoft.portable-executable';
-const EXPECTED_BYTES = 11_420_672;
-const EXPECTED_SHA256 = '95600A25963E17FB5812C851593B17EDFF6402C1AF429684BE0326969F7108A2';
+const EXPECTED_BYTES = 11_724_800;
+const EXPECTED_SHA256 = '30DE7DC63A84A94A38A7AD32407F081DF8F210E295EC19A1339FA0C17699E013';
 
 interface CachedHash {
   readonly mtimeMs: number;

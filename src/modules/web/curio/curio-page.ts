@@ -387,8 +387,8 @@ export function renderCurioPage(options: CurioPageOptions): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Curio Lens v${escape(version)} — Big Data советник закупа и разбор билдов Deadlock</title>
-<meta name="description" content="Curio Lens v${escape(version)} — нативный Rust-советник контр-закупа Deadlock: 3-шаговый план покупок, пост-матч аудит билда, визуальный калибратор CV и авто-синк живого матча.">
+<title>Curio Lens v${escape(version)} — Big Data советник закупа, скаут лобби и мета Deadlock</title>
+<meta name="description" content="Curio Lens v${escape(version)} — нативный Rust-советник контр-закупа Deadlock: скаут лобби 6v6, 3-шаговый план, пост-матч аудит, личная мета, авто-подгонка CV и 1-клик SHA-256 апдейтер.">
 ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/curio`)}">` : ''}
 <meta name="theme-color" content="#111317">
 <link rel="icon" type="image/svg+xml" href="${CURIO_FAVICON}">
@@ -408,7 +408,7 @@ ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/curio`)}">` :
 <main class="cl-wrap">
   <section class="cl-hero">
     <h1 class="cl-title">Curio Lens</h1>
-    <p class="cl-sub">Big Data советник закупа для Deadlock: 3-шаговый маршрут покупок, разбор билдов после матча, визуальный калибратор CV и авто-синк живого матча.</p>
+    <p class="cl-sub">Big Data советник закупа для Deadlock: скаут лобби 6v6, 3-шаговый маршрут, разбор билдов, личная мета против хай-эло и click-through оверлей.</p>
   </section>
 
   <section class="cl-card">
@@ -427,27 +427,27 @@ ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/curio`)}">` :
 
     <div class="cl-pillars">
       <div class="cl-pillar">
-        <b>3-шаговый план закупа</b>
-        <span>Причинный WPA по матчам Phantom+ / Eternus строит маршрут 1 → 2 → 3 с учётом 12 слотов, 4 активок, апгрейдов и нетворса.</span>
+        <b>Скаут лобби 6v6 и 3-шаговый план</b>
+        <span>Оценивает угрозу всех 6 врагов по WR, K/D и SPM, взвешивает контр-закуп и строит маршрут 1 → 2 → 3 под 12 слотов и 4 активки.</span>
       </div>
       <div class="cl-pillar">
-        <b>Пост-матч аудит билда</b>
-        <span>Поминутный разбор твоих матчей: оценка билда в %, оптимальные замены и потеря винрейта на каждой покупке.</span>
+        <b>Профиль: аудит и личная мета</b>
+        <span>Поминутный разбор покупок с оценкой билда в % плюс сравнение твоего винрейта на героях против хай-эло меты.</span>
       </div>
       <div class="cl-pillar">
-        <b>Визуальный калибратор CV</b>
-        <span>Настройка 6 зон ROI мышкой по экрану или Ctrl+V, встроенный OCR таймера и душ, 2-кадровый фильтр и 1-клик правка слотов.</span>
+        <b>Авто-подгонка CV и OCR</b>
+        <span>1-клик калибровка 6 зон ROI по экрану или Ctrl+V, устойчивое распознавание иконок, OCR таймера/душ и 2-кадровый фильтр.</span>
       </div>
       <div class="cl-pillar">
-        <b>Авто-синк и оверлей (F8 / F9)</b>
-        <span>Сам подтягивает живой матч каждые 30с. Click-through оверлей с полосой автоскрытия, пином (F8) и кнопкой «Купил».</span>
+        <b>Оверлей (F8 / F9) и SHA-256 апдейтер</b>
+        <span>Автозапуск в трей, авто-синк матча каждые 30с, оверлей с автоскрытием и кнопкой «Купил», обновление в 1 клик.</span>
       </div>
     </div>
 
     <ol class="cl-steps">
-      <li><span class="cl-step-num">1</span><span>Скачай и запусти <strong>curio-lens.exe</strong> — portable-файл, установка и права администратора не нужны.</span></li>
-      <li><span class="cl-step-num">2</span><span>В запущенном Deadlock живой матч подтянется сам (или открой <strong>«Разбор матчей»</strong> для истории); нажми <strong>F9</strong> для оверлея поверх Borderless Windowed.</span></li>
-      <li><span class="cl-step-num">3</span><span>Жми <strong>Tab</strong> или <strong>F10</strong> (либо <strong>Ctrl+V</strong> для скрина) для обновления слотов, <strong>F8</strong> — чтобы закрепить оверлей и отмечать покупки в 1 клик.</span></li>
+      <li><span class="cl-step-num">1</span><span>Скачай и запусти <strong>curio-lens.exe</strong> — portable-файл без прав администратора; при желании включи автозапуск в трей в «Опциях».</span></li>
+      <li><span class="cl-step-num">2</span><span>В запущенном Deadlock матч и <strong>«Скаут лобби»</strong> подтянутся сами; нажми <strong>F9</strong> для оверлея поверх Borderless Windowed.</span></li>
+      <li><span class="cl-step-num">3</span><span>Жми <strong>Tab</strong> или <strong>F10</strong> (либо <strong>Ctrl+V</strong> для калибровки) для обновления слотов, <strong>F8</strong> — чтобы закрепить оверлей и отмечать покупки в 1 клик.</span></li>
     </ol>
   </section>
 
