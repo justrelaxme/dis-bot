@@ -203,7 +203,7 @@ button { font: inherit; color: inherit; }
 
 .cl-pillars {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 @media (max-width: 680px) {
@@ -387,8 +387,8 @@ export function renderCurioPage(options: CurioPageOptions): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Curio Lens v${escape(version)} — Поминутный Big Data советник закупа Deadlock</title>
-<meta name="description" content="Curio Lens v${escape(version)} — нативный Rust-советник контр-закупа Deadlock по миллионам хай-эло матчей с пассивным Tab-сканером и оверлеем.">
+<title>Curio Lens v${escape(version)} — Big Data советник закупа и разбор билдов Deadlock</title>
+<meta name="description" content="Curio Lens v${escape(version)} — нативный Rust-советник контр-закупа Deadlock: 3-шаговый план покупок, пост-матч аудит билда, визуальный калибратор CV и авто-синк живого матча.">
 ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/curio`)}">` : ''}
 <meta name="theme-color" content="#111317">
 <link rel="icon" type="image/svg+xml" href="${CURIO_FAVICON}">
@@ -408,7 +408,7 @@ ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/curio`)}">` :
 <main class="cl-wrap">
   <section class="cl-hero">
     <h1 class="cl-title">Curio Lens</h1>
-    <p class="cl-sub">Поминутный Big Data советник закупа для Deadlock: показывает реальный прирост винрейта каждого слота прямо под твой текущий билд и врагов.</p>
+    <p class="cl-sub">Big Data советник закупа для Deadlock: 3-шаговый маршрут покупок, разбор билдов после матча, визуальный калибратор CV и авто-синк живого матча.</p>
   </section>
 
   <section class="cl-card">
@@ -427,23 +427,27 @@ ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/curio`)}">` :
 
     <div class="cl-pillars">
       <div class="cl-pillar">
-        <b>Причинный WPA за 0.3 мс</b>
-        <span>Считает WR по миллионам матчей Phantom+ / Eternus с учётом минуты, перевеса, синергии и 12 слотов / 4 активок.</span>
+        <b>3-шаговый план закупа</b>
+        <span>Причинный WPA по матчам Phantom+ / Eternus строит маршрут 1 → 2 → 3 с учётом 12 слотов, 4 активок, апгрейдов и нетворса.</span>
       </div>
       <div class="cl-pillar">
-        <b>Живой матч и Tab-скан</b>
-        <span>Сам подтягивает твой живой матч из Steam, а в игре сканирует слоты по экрану (DXGI, без чтения памяти).</span>
+        <b>Пост-матч аудит билда</b>
+        <span>Поминутный разбор твоих матчей: оценка билда в %, оптимальные замены и потеря винрейта на каждой покупке.</span>
       </div>
       <div class="cl-pillar">
-        <b>Лёгкий оверлей и Lab</b>
-        <span>Click-through оверлей поверх Borderless (F9) не забирает фокус, плюс лаборатория с графиком пиков WR(t).</span>
+        <b>Визуальный калибратор CV</b>
+        <span>Настройка 6 зон ROI мышкой по экрану или Ctrl+V, встроенный OCR таймера и душ, 2-кадровый фильтр и 1-клик правка слотов.</span>
+      </div>
+      <div class="cl-pillar">
+        <b>Авто-синк и оверлей (F8 / F9)</b>
+        <span>Сам подтягивает живой матч каждые 30с. Click-through оверлей с полосой автоскрытия, пином (F8) и кнопкой «Купил».</span>
       </div>
     </div>
 
     <ol class="cl-steps">
-      <li><span class="cl-step-num">1</span><span>Скачай и запусти <strong>curio-lens.exe</strong> — установка и права администратора не нужны.</span></li>
-      <li><span class="cl-step-num">2</span><span>Нажми <strong>«Найти мой матч»</strong> (или выбери героя и врагов в Lab), нажми <strong>F9</strong> для оверлея поверх игры (режим Borderless Windowed).</span></li>
-      <li><span class="cl-step-num">3</span><span>В матче нажми <strong>Tab</strong> или <strong>F10</strong> (или вставь скрин <strong>Ctrl+V</strong>) — программа обновит угрозы врагов и подскажет топ-3 покупки.</span></li>
+      <li><span class="cl-step-num">1</span><span>Скачай и запусти <strong>curio-lens.exe</strong> — portable-файл, установка и права администратора не нужны.</span></li>
+      <li><span class="cl-step-num">2</span><span>В запущенном Deadlock живой матч подтянется сам (или открой <strong>«Разбор матчей»</strong> для истории); нажми <strong>F9</strong> для оверлея поверх Borderless Windowed.</span></li>
+      <li><span class="cl-step-num">3</span><span>Жми <strong>Tab</strong> или <strong>F10</strong> (либо <strong>Ctrl+V</strong> для скрина) для обновления слотов, <strong>F8</strong> — чтобы закрепить оверлей и отмечать покупки в 1 клик.</span></li>
     </ol>
   </section>
 
