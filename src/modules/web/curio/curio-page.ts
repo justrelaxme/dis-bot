@@ -388,7 +388,7 @@ export function renderCurioPage(options: CurioPageOptions): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Curio Lens v${escape(version)} — Big Data советник закупа, скаут лобби и мета Deadlock</title>
-<meta name="description" content="Curio Lens v${escape(version)} — нативный Rust-советник контр-закупа Deadlock: скаут лобби 6v6, 3-шаговый план, пост-матч аудит, личная мета, авто-подгонка CV и 1-клик SHA-256 апдейтер.">
+<meta name="description" content="Curio Lens v${escape(version)} — нативный Rust-советник контр-закупа Deadlock: скаут лобби 6v6 с контр-слотами, 3-шаговый план, быстрый Ctrl+K, аудит билда, личная мета, калибратор CV и оверлей.">
 ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/curio`)}">` : ''}
 <meta name="theme-color" content="#111317">
 <link rel="icon" type="image/svg+xml" href="${CURIO_FAVICON}">
@@ -408,7 +408,7 @@ ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/curio`)}">` :
 <main class="cl-wrap">
   <section class="cl-hero">
     <h1 class="cl-title">Curio Lens</h1>
-    <p class="cl-sub">Big Data советник закупа для Deadlock: скаут лобби 6v6, 3-шаговый маршрут, разбор билдов, личная мета против хай-эло и click-through оверлей.</p>
+    <p class="cl-sub">Big Data советник закупа для Deadlock: скаут лобби 6v6 с контр-слотами, 3-шаговый маршрут, быстрый Ctrl+K, разбор билдов, личная мета и click-through оверлей.</p>
   </section>
 
   <section class="cl-card">
@@ -427,27 +427,27 @@ ${baseUrl ? `<meta property="og:url" content="${escape(`${baseUrl}/curio`)}">` :
 
     <div class="cl-pillars">
       <div class="cl-pillar">
-        <b>Скаут лобби 6v6 и 3-шаговый план</b>
-        <span>Оценивает угрозу всех 6 врагов по WR, K/D и SPM, взвешивает контр-закуп и строит маршрут 1 → 2 → 3 под 12 слотов и 4 активки.</span>
+        <b>Скаут лобби 6v6 и контр-план</b>
+        <span>Оценивает угрозы врагов (7 тиров), показывает 4-осевой профиль урона, топ-3 контр-слота и 3-шаговый маршрут 1 → 2 → 3.</span>
+      </div>
+      <div class="cl-pillar">
+        <b>Лаборатория: Ctrl+K и WR(t)</b>
+        <span>Мгновенный поиск героев и слотов по Ctrl+K, фильтры по бюджету, вкладки 1–4, пресеты фаз и интерактивный график WR(t).</span>
       </div>
       <div class="cl-pillar">
         <b>Профиль: аудит и личная мета</b>
-        <span>Поминутный разбор покупок с оценкой билда в % плюс сравнение твоего винрейта на героях против хай-эло меты.</span>
+        <span>Поминутный разбор покупок с фильтрами побед/поражений, сравнение с хай-эло метой и переход к билду героя в 1 клик.</span>
       </div>
       <div class="cl-pillar">
-        <b>Авто-подгонка CV и OCR</b>
-        <span>1-клик калибровка 6 зон ROI по экрану или Ctrl+V, устойчивое распознавание иконок, OCR таймера/душ и 2-кадровый фильтр.</span>
-      </div>
-      <div class="cl-pillar">
-        <b>Оверлей (F8 / F9) и SHA-256 апдейтер</b>
-        <span>Автозапуск в трей, авто-синк матча каждые 30с, оверлей с автоскрытием и кнопкой «Купил», обновление в 1 клик.</span>
+        <b>Калибратор CV, оверлей и апдейтер</b>
+        <span>3-шаговая авто-подгонка ROI, оверлей с полосой готовности слота #1 (F8 / F9), автозапуск в трей и 1-клик SHA-256 апдейтер.</span>
       </div>
     </div>
 
     <ol class="cl-steps">
-      <li><span class="cl-step-num">1</span><span>Скачай и запусти <strong>curio-lens.exe</strong> — portable-файл без прав администратора; при желании включи автозапуск в трей в «Опциях».</span></li>
+      <li><span class="cl-step-num">1</span><span>Скачай и запусти <strong>curio-lens.exe</strong> — portable-файл без прав администратора; автозапуск в трей и апдейтер встроены.</span></li>
       <li><span class="cl-step-num">2</span><span>В запущенном Deadlock матч и <strong>«Скаут лобби»</strong> подтянутся сами; нажми <strong>F9</strong> для оверлея поверх Borderless Windowed.</span></li>
-      <li><span class="cl-step-num">3</span><span>Жми <strong>Tab</strong> или <strong>F10</strong> (либо <strong>Ctrl+V</strong> для калибровки) для обновления слотов, <strong>F8</strong> — чтобы закрепить оверлей и отмечать покупки в 1 клик.</span></li>
+      <li><span class="cl-step-num">3</span><span>Жми <strong>Tab</strong> / <strong>F10</strong> для скана слотов, <strong>F8</strong> — для пина и 1-клик покупок, <strong>1–4</strong> и <strong>Ctrl+K</strong> — для быстрой навигации в окне.</span></li>
     </ol>
   </section>
 

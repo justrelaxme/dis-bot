@@ -1588,7 +1588,7 @@ function renderRazryvAppsBanner(): string {
 <section aria-label="Curio Lens v${escape(CURIO_VERSION)}" style="margin:0 0 1.4rem;padding:18px 20px;border-radius:12px;background:#1A1E26;border:1px solid #29303D;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
   <div style="min-width:220px;flex:1 1 320px">
     <h2 style="margin:0 0 4px;font-size:18px;font-weight:700;color:#F3F4F6;letter-spacing:-0.02em">Curio Lens v${escape(CURIO_VERSION)} · Deadlock</h2>
-    <p style="margin:0;font-size:13.5px;line-height:1.45;color:#9CA3AF">Big Data советник закупа: скаут лобби 6v6, 3-шаговый план, аудит билда, личная мета, авто-калибровка CV и 1-клик SHA-256 апдейтер.</p>
+    <p style="margin:0;font-size:13.5px;line-height:1.45;color:#9CA3AF">Big Data советник закупа: скаут лобби 6v6 с контр-слотами, 3-шаговый план, быстрый Ctrl+K, аудит, личная мета, калибратор CV и оверлей.</p>
   </div>
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
     <a href="/downloads/curio-lens.exe" download="curio-lens.exe" style="display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:8px;background:#3B82F6;color:#FFFFFF;font-size:13px;font-weight:600;text-decoration:none">Windows (${escape(curio.sizeLabel)})</a>
