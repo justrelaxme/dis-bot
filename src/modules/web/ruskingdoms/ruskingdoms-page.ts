@@ -172,8 +172,11 @@ body{margin:0;background:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(225,29
 .tabs{display:flex;gap:8px}
 .tab-btn{padding:7px 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;font-weight:600;font-size:13px}
 .tab-btn.on{background:var(--cyan);color:#05101d;border-color:var(--cyan)}
-.canvas-box{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#07111f}
-canvas{display:block;width:100%;height:360px}
+.canvas-box{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#061121}
+canvas{display:block;width:100%;height:460px;cursor:crosshair}
+.map-tip{position:absolute;pointer-events:none;display:none;max-width:280px;padding:10px 12px;border-radius:10px;background:rgba(5,10,22,.94);border:1px solid rgba(245,158,11,.55);box-shadow:0 12px 30px rgba(0,0,0,.6);font-size:12px;color:#f1f5fc;z-index:5}
+.map-tip b{color:#fbbf24;display:block;margin-bottom:2px;font-size:13px}
+.map-tip small{color:#94a3b8;display:block;line-height:1.35}
 .cap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .rk-cap-card{padding:14px;border-radius:14px;border:1px solid var(--line);border-top:3px solid var(--cap);background:rgba(5,8,18,.6)}
 .rk-cap-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
@@ -236,7 +239,8 @@ canvas{display:block;width:100%;height:360px}
       </div>
     </div>
     <div class="canvas-box">
-      <canvas id="rkMap" width="1120" height="360"></canvas>
+      <canvas id="rkMap" width="1120" height="460"></canvas>
+      <div id="mapTip" class="map-tip"></div>
     </div>
     <div class="keys">
       <span class="kbadge"><kbd>K</kbd> Карта России</span>
@@ -263,7 +267,7 @@ canvas{display:block;width:100%;height:360px}
     <div class="steps">
       <div class="step"><b>1. Скачай клиентский пакет</b><p>Нажми кнопку «Скачать клиент и установить за 1 клик», распакуй ZIP и запусти <code>install_client.bat</code>.</p></div>
       <div class="step"><b>2. Автоустановка Fabric 1.20.1</b><p>Скрипт сам найдёт Java 17, установит Fabric Loader + Fabric API, положит мод в <code>mods</code> и добавит сервер.</p></div>
-      <div class="step"><b>3. Врывайся в игру</b><p>Запусти профиль <code>fabric-loader-1.20.1</code>, пропиши <code>/rus give</code> и <code>/rus build moscow</code> (или зайди на сервер)!</p></div>
+      <div class="step"><b>3. Сразу король на карте России</b><p>Запусти игру: встретит фирменное меню «Королевства Руси», при входе в мир сразу откроется выбор одного из 5 королевств — тебя перенесёт в живую столицу с жителями, производством и стартовым набором!</p></div>
     </div>
   </section>
 </main>
@@ -282,31 +286,72 @@ canvas{display:block;width:100%;height:360px}
   }
 
   const canvas = document.getElementById('rkMap');
+  const tipEl = document.getElementById('mapTip');
   const ctx = canvas ? canvas.getContext('2d') : null;
   let mode = 'russia';
+  let hovered = null;
+
+  // Authentic Russian Federation geographic landmass silhouette (Baltic, Kola, Arctic/Yamal/Taimyr, Siberia, Far East, Black/Caspian, Steppe)
+  const russiaPoly = [
+    [0.03,0.41],[0.05,0.29],[0.09,0.22],[0.12,0.12],[0.18,0.09],[0.23,0.16],[0.29,0.13],[0.36,0.15],
+    [0.44,0.12],[0.50,0.14],[0.54,0.07],[0.60,0.05],[0.64,0.11],[0.71,0.08],[0.79,0.06],[0.87,0.08],
+    [0.95,0.12],[0.98,0.24],[0.97,0.44],[0.95,0.64],[0.91,0.77],[0.84,0.82],[0.76,0.86],[0.66,0.89],
+    [0.57,0.84],[0.48,0.77],[0.39,0.78],[0.32,0.86],[0.24,0.84],[0.18,0.76],[0.12,0.79],[0.06,0.71],[0.03,0.56]
+  ];
+  const uralPts = [[0.45,0.14],[0.455,0.26],[0.46,0.39],[0.455,0.52],[0.445,0.64],[0.435,0.74]];
+  const rivers = [
+    { name: 'Москва', pts: [[0.10,0.41],[0.14,0.44],[0.19,0.49],[0.21,0.56]] },
+    { name: 'Волга', pts: [[0.09,0.30],[0.16,0.33],[0.27,0.47],[0.36,0.58],[0.35,0.70],[0.32,0.84]] },
+    { name: 'Кама', pts: [[0.44,0.40],[0.43,0.54],[0.36,0.58]] },
+    { name: 'Обь', pts: [[0.68,0.85],[0.67,0.72],[0.62,0.52],[0.55,0.24],[0.49,0.25],[0.52,0.11]] },
+    { name: 'Иртыш', pts: [[0.56,0.76],[0.54,0.68],[0.50,0.54],[0.47,0.41],[0.47,0.25]] },
+    { name: 'Енисей', pts: [[0.86,0.81],[0.84,0.61],[0.86,0.49],[0.86,0.28],[0.84,0.11]] },
+  ];
   const capitals = [
-    { name: 'Москва', x: 0.14, y: 0.44, c: '#C8102E', r: 9 },
-    { name: 'Казань', x: 0.36, y: 0.58, c: '#00A859', r: 9 },
-    { name: 'Сургут', x: 0.55, y: 0.24, c: '#2563EB', r: 9 },
-    { name: 'Новосибирск', x: 0.67, y: 0.72, c: '#7C3AED', r: 9 },
-    { name: 'Красноярск', x: 0.86, y: 0.49, c: '#0D9488', r: 9 },
+    { name: 'Москва', kingdom: 'Московское Царство', desc: 'Треугольный Кремль, Спасская башня, Василий Блаженный, ГУМ, Москва-Сити, Зарядье', x: 0.14, y: 0.44, c: '#C8102E', r: 9.5, type: 'Столица' },
+    { name: 'Казань', kingdom: 'Казанское Королевство', desc: 'Белокаменный Кремль, Кул-Шариф, Сююмбике, Дворец Земледельцев, Чаша, Миллениум', x: 0.36, y: 0.58, c: '#00A859', r: 9.5, type: 'Столица' },
+    { name: 'Сургут', kingdom: 'Сургутская Республика', desc: 'Югорский вантовый мост, нефтепромысел, ГРЭС, Преображенский собор, Старый Сургут', x: 0.55, y: 0.24, c: '#2563EB', r: 9.5, type: 'Столица' },
+    { name: 'Новосибирск', kingdom: 'Новосибирский Технополис', desc: 'НОВАТ с серебряным куполом, красный Бугринский мост, Академгородок, Технопарк «Гуси»', x: 0.67, y: 0.72, c: '#7C3AED', r: 9.5, type: 'Столица' },
+    { name: 'Красноярск', kingdom: 'Красноярское Вече', desc: 'Коммунальный мост через о. Отдыха, Красноярская ГЭС, скалы «Столбы», часовня Параскевы', x: 0.86, y: 0.49, c: '#0D9488', r: 9.5, type: 'Столица' },
   ];
   const towns = [
-    ['Тверь',0.08,0.31,'#C8102E'],['Владимир',0.22,0.41,'#C8102E'],['Тула',0.15,0.62,'#C8102E'],['Рязань',0.21,0.56,'#C8102E'],['Бородино',0.09,0.49,'#C8102E'],
-    ['Н.Новгород',0.27,0.48,'#00A859'],['Наб.Челны',0.43,0.55,'#00A859'],['Свияжск',0.32,0.64,'#00A859'],['Елабуга',0.42,0.46,'#00A859'],['Арск',0.38,0.49,'#00A859'],
-    ['Нижневартовск',0.63,0.20,'#2563EB'],['Ханты-Мансийск',0.47,0.25,'#2563EB'],['Нефтеюганск',0.52,0.32,'#2563EB'],['Тобольск',0.47,0.41,'#2563EB'],['Фёдоровский',0.57,0.14,'#2563EB'],
-    ['Томск',0.71,0.56,'#7C3AED'],['Омск',0.54,0.68,'#7C3AED'],['Барнаул',0.68,0.84,'#7C3AED'],['Бердск',0.64,0.78,'#7C3AED'],['Колывань',0.63,0.63,'#7C3AED'],
-    ['Ачинск',0.79,0.51,'#0D9488'],['Канск',0.93,0.47,'#0D9488'],['Дивногорск',0.84,0.60,'#0D9488'],['Енисейск',0.86,0.28,'#0D9488'],['Шушенское',0.86,0.75,'#0D9488'],
+    ['Тверь',0.09,0.31,'#C8102E','Город · Московское Царство','Северо-западный форпост на Волге'],
+    ['Владимир',0.21,0.41,'#C8102E','Город · Московское Царство','Золотые ворота и ремёсла'],
+    ['Тула',0.15,0.61,'#C8102E','Крепость · Московское Царство','Оружейная кузница и кремль'],
+    ['Рязань',0.21,0.56,'#C8102E','Город · Московское Царство','Житница Оки'],
+    ['с. Бородино',0.09,0.49,'#C8102E','Село · Московское Царство','Поле славы, обелиск и пашни'],
+    ['Н.Новгород',0.27,0.47,'#00A859','Город · Казанское Королевство','Волжская ярмарка и пристань'],
+    ['Наб.Челны',0.42,0.55,'#00A859','Город · Казанское Королевство','Автозавод и Кама'],
+    ['Свияжск',0.32,0.64,'#00A859','Крепость · Казанское Королевство','Остров-крепость'],
+    ['Елабуга',0.41,0.46,'#00A859','Село · Казанское Королевство','Купеческая слобода'],
+    ['с. Арск',0.37,0.49,'#00A859','Село · Казанское Королевство','Хлебный край Поволжья'],
+    ['Нижневартовск',0.63,0.20,'#2563EB','Нефтепосёлок · Сургут','Самотлорская нефть и вышки'],
+    ['Ханты-Мансийск',0.47,0.25,'#2563EB','Город · Сургут','Слияние Оби и Иртыша'],
+    ['Нефтеюганск',0.52,0.32,'#2563EB','Нефтепосёлок · Сургут','Нефтепромысел Югры'],
+    ['Тобольск',0.47,0.41,'#2563EB','Крепость · Сургут','Белокаменный сибирский кремль'],
+    ['п. Фёдоровский',0.57,0.14,'#2563EB','Село · Сургут','Северное месторождение'],
+    ['Томск',0.71,0.56,'#7C3AED','Город · Новосибирск','Сибирские университеты и терема'],
+    ['Омск',0.54,0.68,'#7C3AED','Крепость · Новосибирск','Иртышская крепость и Транссиб'],
+    ['Барнаул',0.68,0.84,'#7C3AED','Город · Новосибирск','Алтайское зерно'],
+    ['Бердск',0.64,0.78,'#7C3AED','Село · Новосибирск','Берег Обского моря'],
+    ['с. Колывань',0.63,0.63,'#7C3AED','Село · Новосибирск','Сибирский тракт'],
+    ['Ачинск',0.79,0.51,'#0D9488','Город · Красноярск','Глинозём и Транссиб'],
+    ['Канск',0.93,0.47,'#0D9488','Город · Красноярск','Восточный тракт'],
+    ['Дивногорск',0.83,0.61,'#0D9488','Крепость · Красноярск','Плотина Красноярской ГЭС'],
+    ['Енисейск',0.86,0.28,'#0D9488','Город · Красноярск','Северный форпост Енисея'],
+    ['с. Шушенское',0.86,0.75,'#0D9488','Село · Красноярск','Южные пашни Саян'],
   ];
+  const railRoute = [[0.14,0.44],[0.21,0.41],[0.27,0.47],[0.36,0.58],[0.42,0.55],[0.54,0.68],[0.67,0.72],[0.79,0.51],[0.86,0.49],[0.93,0.47]];
+  const northRoute = [[0.36,0.58],[0.47,0.41],[0.47,0.25],[0.52,0.32],[0.55,0.24],[0.63,0.20],[0.71,0.56],[0.67,0.72]];
   const systems = [
-    { name: 'Орбита Земли', x: 0.12, y: 0.50, c: '#38BDF8' },
-    { name: 'Луна «Селена»', x: 0.23, y: 0.34, c: '#CBD5E1' },
-    { name: 'Марс «Красная Сибирь»', x: 0.36, y: 0.62, c: '#F97316' },
-    { name: 'Пояс «Урал-Орбита»', x: 0.49, y: 0.30, c: '#A8A29E' },
-    { name: 'Титан «Сургут-Газ»', x: 0.61, y: 0.68, c: '#F59E0B' },
-    { name: 'Проксима «Казань»', x: 0.72, y: 0.34, c: '#10B981' },
-    { name: 'Сириус «Академ»', x: 0.82, y: 0.60, c: '#8B5CF6' },
-    { name: 'Альфа Центавра', x: 0.92, y: 0.38, c: '#14B8A6' },
+    { name: 'Орбита Земли', desc: 'Стартовый док всех 5 держав • Титан + Гелий-3', x: 0.11, y: 0.50, c: '#38BDF8' },
+    { name: 'Луна «Селена»', desc: 'Месторождения Гелия-3 для орбитального флота', x: 0.22, y: 0.34, c: '#CBD5E1' },
+    { name: 'Марс «Красная Сибирь»', desc: 'Купольные колонии и добыча титана', x: 0.35, y: 0.64, c: '#F97316' },
+    { name: 'Пояс «Урал-Орбита»', desc: 'Астероидные шахты титана и верфи', x: 0.48, y: 0.30, c: '#A8A29E' },
+    { name: 'Титан «Сургут-Газ»', desc: 'Углеводородные моря и криотопливо', x: 0.60, y: 0.68, c: '#F59E0B' },
+    { name: 'Проксима «Казань-Звезда»', desc: 'Межзвёздный торговый форпост', x: 0.72, y: 0.34, c: '#10B981' },
+    { name: 'Сириус «Академ-Орбита»', desc: 'Орбитальный научный кластер и антиматерия', x: 0.83, y: 0.62, c: '#8B5CF6' },
+    { name: 'Альфа Центавра «Новый Енисей»', desc: 'Галактический рубеж • редкая антиматерия', x: 0.93, y: 0.38, c: '#14B8A6' },
   ];
 
   function draw() {
@@ -314,56 +359,167 @@ canvas{display:block;width:100%;height:360px}
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0, 0, w, h);
     if (mode === 'russia') {
-      const g = ctx.createLinearGradient(0, 0, w, h);
-      g.addColorStop(0, '#091526'); g.addColorStop(1, '#0d1f33');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      // Stylized rivers
-      ctx.strokeStyle = 'rgba(56,189,248,0.28)'; ctx.lineWidth = 3;
-      [[[0.30,0.18],[0.36,0.58],[0.31,0.92]],[[0.55,0.08],[0.55,0.24],[0.67,0.72],[0.69,0.92]],[[0.86,0.08],[0.86,0.49],[0.84,0.88]]].forEach(pts => {
-        ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0]*w, p[1]*h) : ctx.moveTo(p[0]*w, p[1]*h)); ctx.stroke();
+      // Deep Arctic / Black / Caspian Sea ocean backdrop
+      const ocean = ctx.createLinearGradient(0, 0, 0, h);
+      ocean.addColorStop(0, '#040e1d'); ocean.addColorStop(0.5, '#07172b'); ocean.addColorStop(1, '#051020');
+      ctx.fillStyle = ocean; ctx.fillRect(0, 0, w, h);
+
+      // Subtle lat/lon cartographic grid
+      ctx.strokeStyle = 'rgba(148,163,184,0.08)'; ctx.lineWidth = 1;
+      for (let gx = 1; gx < 10; gx++) { ctx.beginPath(); ctx.moveTo(gx*w/10, 0); ctx.lineTo(gx*w/10, h); ctx.stroke(); }
+      for (let gy = 1; gy < 6; gy++) { ctx.beginPath(); ctx.moveTo(0, gy*h/6); ctx.lineTo(w, gy*h/6); ctx.stroke(); }
+
+      // Clipped Russian Federation landmass with climate zones & oblast territory shading
+      ctx.save();
+      ctx.beginPath();
+      russiaPoly.forEach((p, i) => i ? ctx.lineTo(p[0]*w, p[1]*h) : ctx.moveTo(p[0]*w, p[1]*h));
+      ctx.closePath();
+      const land = ctx.createLinearGradient(0, 0, w, h);
+      land.addColorStop(0, '#163029'); land.addColorStop(0.38, '#17362e'); land.addColorStop(0.75, '#1d332d'); land.addColorStop(1, '#26342a');
+      ctx.fillStyle = land; ctx.fill();
+      ctx.clip();
+
+      // Northern Arctic tundra snow band
+      const snow = ctx.createLinearGradient(0, 0, 0, h * 0.34);
+      snow.addColorStop(0, 'rgba(186,230,253,0.22)'); snow.addColorStop(1, 'rgba(186,230,253,0)');
+      ctx.fillStyle = snow; ctx.fillRect(0, 0, w, h * 0.34);
+
+      // Kingdom regional oblast influence zones
+      capitals.forEach(c => {
+        const rg = ctx.createRadialGradient(c.x*w, c.y*h, 12, c.x*w, c.y*h, 165);
+        rg.addColorStop(0, c.c + '58'); rg.addColorStop(0.65, c.c + '22'); rg.addColorStop(1, c.c + '00');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(c.x*w, c.y*h, 165, 0, Math.PI*2); ctx.fill();
       });
-      // Trans-Siberian rail
-      ctx.strokeStyle = 'rgba(245,158,11,0.45)'; ctx.setLineDash([6, 4]); ctx.lineWidth = 2;
-      ctx.beginPath(); capitals.forEach((c, i) => i ? ctx.lineTo(c.x*w, c.y*h) : ctx.moveTo(c.x*w, c.y*h)); ctx.stroke();
+
+      // Ural mountain range ridge
+      ctx.strokeStyle = 'rgba(203,213,225,0.38)'; ctx.lineWidth = 5;
+      ctx.beginPath(); uralPts.forEach((p, i) => i ? ctx.lineTo(p[0]*w, p[1]*h) : ctx.moveTo(p[0]*w, p[1]*h)); ctx.stroke();
+      ctx.fillStyle = 'rgba(226,232,240,0.55)'; ctx.font = '10px Inter,sans-serif';
+      uralPts.forEach(p => ctx.fillText('▲', p[0]*w - 4, p[1]*h + 3));
+      ctx.fillStyle = 'rgba(226,232,240,0.45)'; ctx.font = 'bold 10px monospace'; ctx.fillText('УРАЛЬСКИЕ ГОРЫ', 0.415*w, 0.21*h);
+
+      // Lake Baikal
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0.925*w, 0.72*h); ctx.quadraticCurveTo(0.95*w, 0.65*h, 0.96*w, 0.59*h); ctx.stroke();
+
+      // Detailed Russian river network
+      rivers.forEach(rv => {
+        ctx.strokeStyle = 'rgba(56,189,248,0.55)'; ctx.lineWidth = rv.name === 'Москва' || rv.name === 'Кама' ? 1.8 : 2.8;
+        ctx.beginPath(); rv.pts.forEach((p, i) => i ? ctx.lineTo(p[0]*w, p[1]*h) : ctx.moveTo(p[0]*w, p[1]*h)); ctx.stroke();
+        const mid = rv.pts[Math.floor(rv.pts.length / 2)];
+        ctx.fillStyle = 'rgba(125,211,252,0.72)'; ctx.font = 'italic 10px Inter,sans-serif';
+        ctx.fillText(rv.name, mid[0]*w + 5, mid[1]*h - 4);
+      });
+      ctx.restore();
+
+      // Sea labels
+      ctx.fillStyle = 'rgba(125,211,252,0.35)'; ctx.font = 'bold 10px monospace';
+      ctx.fillText('БАРЕНЦЕВО И КАРСКОЕ МОРЯ', 0.26*w, 0.07*h);
+      ctx.fillText('ЧЁРНОЕ МОРЕ', 0.05*w, 0.88*h);
+      ctx.fillText('КАСПИЙСКОЕ МОРЕ', 0.23*w, 0.94*h);
+
+      // Golden Russian Federation border outline
+      ctx.beginPath();
+      russiaPoly.forEach((p, i) => i ? ctx.lineTo(p[0]*w, p[1]*h) : ctx.moveTo(p[0]*w, p[1]*h));
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(245,158,11,0.75)'; ctx.lineWidth = 2.2; ctx.stroke();
+
+      // Trans-Siberian Railway + Northern Oil Corridor
+      ctx.strokeStyle = 'rgba(245,158,11,0.72)'; ctx.setLineDash([7, 4]); ctx.lineWidth = 2.2;
+      ctx.beginPath(); railRoute.forEach((p, i) => i ? ctx.lineTo(p[0]*w, p[1]*h) : ctx.moveTo(p[0]*w, p[1]*h)); ctx.stroke();
+      ctx.strokeStyle = 'rgba(148,163,184,0.42)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); northRoute.forEach((p, i) => i ? ctx.lineTo(p[0]*w, p[1]*h) : ctx.moveTo(p[0]*w, p[1]*h)); ctx.stroke();
       ctx.setLineDash([]);
-      // Influence halos
-      capitals.forEach(c => {
-        const rg = ctx.createRadialGradient(c.x*w, c.y*h, 4, c.x*w, c.y*h, 110);
-        rg.addColorStop(0, c.c + '44'); rg.addColorStop(1, c.c + '00');
-        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(c.x*w, c.y*h, 110, 0, Math.PI*2); ctx.fill();
-      });
-      // 25 Towns & Villages
+
+      // 25 Regional Cities, Fortresses, Oil Towns & Villages
       towns.forEach(t => {
-        ctx.fillStyle = t[3]; ctx.beginPath(); ctx.arc(t[1]*w, t[2]*h, 3.6, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = 'rgba(226,232,240,0.75)'; ctx.font = '11px Inter,sans-serif'; ctx.fillText(t[0], t[1]*w + 6, t[2]*h + 3);
+        const isH = hovered && hovered.name === t[0];
+        ctx.fillStyle = '#07111f'; ctx.beginPath(); ctx.arc(t[1]*w, t[2]*h, isH ? 6.5 : 4.8, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = isH ? '#fbbf24' : t[3]; ctx.beginPath(); ctx.arc(t[1]*w, t[2]*h, isH ? 4.8 : 3.4, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = isH ? '#ffffff' : 'rgba(226,232,240,0.82)'; ctx.font = (isH ? 'bold ' : '') + '11px Inter,sans-serif';
+        ctx.fillText(t[0], t[1]*w + 7, t[2]*h + 3);
       });
-      // 5 Capitals
+
+      // 5 Major Capitals
       capitals.forEach(c => {
-        ctx.fillStyle = c.c; ctx.beginPath(); ctx.arc(c.x*w, c.y*h, c.r, 0, Math.PI*2); ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px Inter,sans-serif'; ctx.fillText('★ ' + c.name, c.x*w + 13, c.y*h + 4);
+        const isH = hovered && hovered.name === c.name;
+        ctx.fillStyle = '#050812'; ctx.beginPath(); ctx.arc(c.x*w, c.y*h, c.r + (isH ? 4 : 2), 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = c.c; ctx.beginPath(); ctx.arc(c.x*w, c.y*h, c.r + (isH ? 1.5 : 0), 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = isH ? '#fbbf24' : '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.arc(c.x*w, c.y*h, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13.5px Inter,sans-serif';
+        ctx.fillText('★ ' + c.name, c.x*w + 13, c.y*h + 4);
       });
     } else {
       ctx.fillStyle = '#03050d'; ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 120; i++) {
+      for (let i = 0; i < 160; i++) {
         const sx = (i * 97) % w, sy = (i * 53) % h;
         ctx.fillStyle = 'rgba(255,255,255,' + (0.2 + (i % 5) * 0.14) + ')';
-        ctx.fillRect(sx, sy, 1.5, 1.5);
+        ctx.fillRect(sx, sy, 1.6, 1.6);
       }
-      ctx.strokeStyle = 'rgba(56,189,248,0.28)'; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(56,189,248,0.34)'; ctx.lineWidth = 1.8;
       ctx.beginPath(); systems.forEach((s, i) => i ? ctx.lineTo(s.x*w, s.y*h) : ctx.moveTo(s.x*w, s.y*h)); ctx.stroke();
       systems.forEach((s, idx) => {
-        const rg = ctx.createRadialGradient(s.x*w, s.y*h, 4, s.x*w, s.y*h, 46);
-        rg.addColorStop(0, s.c + '66'); rg.addColorStop(1, s.c + '00');
-        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(s.x*w, s.y*h, 46, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(s.x*w, s.y*h, 11, 0, Math.PI*2); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(s.x*w, s.y*h, 20, 7, 0.25, 0, Math.PI*2); ctx.stroke();
+        const isH = hovered && hovered.name === s.name;
+        const rg = ctx.createRadialGradient(s.x*w, s.y*h, 4, s.x*w, s.y*h, isH ? 62 : 48);
+        rg.addColorStop(0, s.c + '77'); rg.addColorStop(1, s.c + '00');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(s.x*w, s.y*h, isH ? 62 : 48, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(s.x*w, s.y*h, isH ? 13 : 11, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = isH ? '#fbbf24' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.ellipse(s.x*w, s.y*h, 22, 7.5, 0.25, 0, Math.PI*2); ctx.stroke();
         ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 12px Inter,sans-serif';
-        ctx.fillText(s.name, s.x*w - 42, s.y*h + (idx % 2 === 0 ? -18 : 26));
+        ctx.fillText(s.name, s.x*w - 44, s.y*h + (idx % 2 === 0 ? -19 : 28));
       });
     }
   }
   draw();
+
+  if (canvas && tipEl) {
+    canvas.addEventListener('mousemove', (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const nx = (ev.clientX - rect.left) / rect.width;
+      const ny = (ev.clientY - rect.top) / rect.height;
+      let found = null;
+      if (mode === 'russia') {
+        for (const c of capitals) {
+          if (Math.hypot((nx - c.x) * rect.width, (ny - c.y) * rect.height) < 16) {
+            found = { name: c.name, sub: c.type + ' · ' + c.kingdom, desc: c.desc };
+            break;
+          }
+        }
+        if (!found) {
+          for (const t of towns) {
+            if (Math.hypot((nx - t[1]) * rect.width, (ny - t[2]) * rect.height) < 12) {
+              found = { name: t[0], sub: t[4], desc: t[5] };
+              break;
+            }
+          }
+        }
+      } else {
+        for (const s of systems) {
+          if (Math.hypot((nx - s.x) * rect.width, (ny - s.y) * rect.height) < 20) {
+            found = { name: s.name, sub: 'Галактическая система', desc: s.desc };
+            break;
+          }
+        }
+      }
+      hovered = found;
+      draw();
+      if (found) {
+        tipEl.textContent = '';
+        const b = document.createElement('b'); b.textContent = found.name;
+        const s1 = document.createElement('small'); s1.textContent = found.sub;
+        const s2 = document.createElement('small'); s2.textContent = found.desc;
+        tipEl.append(b, s1, s2);
+        tipEl.style.display = 'block';
+        tipEl.style.left = Math.min(rect.width - 260, Math.max(8, ev.clientX - rect.left + 14)) + 'px';
+        tipEl.style.top = Math.min(rect.height - 80, Math.max(8, ev.clientY - rect.top + 14)) + 'px';
+      } else {
+        tipEl.style.display = 'none';
+      }
+    });
+    canvas.addEventListener('mouseleave', () => { hovered = null; tipEl.style.display = 'none'; draw(); });
+  }
 
   document.querySelectorAll('[data-map-mode]').forEach(btn => {
     btn.addEventListener('click', () => {

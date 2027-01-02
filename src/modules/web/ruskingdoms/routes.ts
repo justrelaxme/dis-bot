@@ -26,8 +26,8 @@ export const RUSKINGDOMS_ARTIFACTS: readonly RusKingdomsStaticSpec[] = [
     fileName: 'ruskingdoms-client-pack.zip',
     downloadUrl: '/downloads/ruskingdoms-client-pack.zip',
     contentType: 'application/zip',
-    expectedSizeBytes: 892_046,
-    expectedSha256: '38FFF0EAE0E6CEE39BF0DEEF5EB3703D6AE946FF713E96D76B9632760EBA1871',
+    expectedSizeBytes: 905_304,
+    expectedSha256: '479FFA467F155AC5F135507DAE8A29D3F9C8698AE0371AB864332CD12617E156',
     requirements: 'Windows 10/11 · сам проверит Java 17, поставит Fabric 1.20.1 + Fabric API + мод и пропишет сервер.',
   },
   {
@@ -37,8 +37,8 @@ export const RUSKINGDOMS_ARTIFACTS: readonly RusKingdomsStaticSpec[] = [
     fileName: 'ruskingdoms-1.0.0.jar',
     downloadUrl: '/downloads/ruskingdoms-1.0.0.jar',
     contentType: 'application/java-archive',
-    expectedSizeBytes: 879_846,
-    expectedSha256: 'BBB67B2B8286BFA788F9DFD417DE1AB1F2A81B091F4C3C3686137267BF01739A',
+    expectedSizeBytes: 893_104,
+    expectedSha256: 'ECC1C4087DCBA449F1906CD1CD3C6F844D0A86F6743D7503D2A65BAD361D5E7D',
     requirements: 'Для готовой сборки Fabric 1.20.1 + Fabric API 0.92.2+ (клиент и сервер).',
   },
   {
