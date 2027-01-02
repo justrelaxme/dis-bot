@@ -1581,15 +1581,15 @@ function renderRazryvAppsBanner(): string {
   const win = resolveRazryvArtifact(RAZRYV_ARTIFACTS[0]!);
   const android = resolveRazryvArtifact(RAZRYV_ARTIFACTS[1]!);
   const curio = resolveCurioArtifact();
-  const rkClient = resolveRusKingdomsArtifact(RUSKINGDOMS_ARTIFACTS[0]!);
+  const rkLauncher = resolveRusKingdomsArtifact(RUSKINGDOMS_ARTIFACTS[0]!);
   const rkJar = resolveRusKingdomsArtifact(RUSKINGDOMS_ARTIFACTS[1]!);
   return `<section aria-label="Королевства Руси v${escape(RUSKINGDOMS_VERSION)}" style="margin:0 0 1rem;padding:18px 20px;border-radius:12px;background:linear-gradient(135deg,rgba(200,16,46,.16),#1A1E26 52%,rgba(14,165,233,.14));border:1px solid rgba(245,158,11,.38);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
   <div style="min-width:220px;flex:1 1 320px">
-    <h2 style="margin:0 0 4px;font-size:18px;font-weight:700;color:#F3F4F6;letter-spacing:-0.02em">Королевства Руси v${escape(RUSKINGDOMS_VERSION)} · Minecraft 1.20.1 Fabric</h2>
-    <p style="margin:0;font-size:13.5px;line-height:1.45;color:#CBD5E1">5 столиц и 25 сёл России, HOI4, Mount &amp; Blade, 10 видов 3D-транспорта, космос и звездолёты — установка в 1 клик + Rust сервер-бот.</p>
+    <h2 style="margin:0 0 4px;font-size:18px;font-weight:700;color:#F3F4F6;letter-spacing:-0.02em">Королевства Руси v${escape(RUSKINGDOMS_VERSION)} AAA + NFS · Автономный лаунчер</h2>
+    <p style="margin:0;font-size:13.5px;line-height:1.45;color:#CBD5E1">Не нужен Minecraft и сторонние лаунчеры: скачай 1 файл и играй! 5 столиц и 25 городов с 7-полосными трассами, 34 тачки NFS Underground/Most Wanted + тюнинг-гараж, HOI4, Mount &amp; Blade и космос.</p>
   </div>
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-    <a href="/downloads/ruskingdoms-client-pack.zip" download="ruskingdoms-client-pack.zip" style="display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:8px;background:#F59E0B;color:#090D16;font-size:13px;font-weight:700;text-decoration:none">Клиент 1-клик (${escape(rkClient.sizeLabel)})</a>
+    <a href="/downloads/RusKingdoms-Launcher.exe" download="RusKingdoms-Launcher.exe" style="display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:8px;background:#F59E0B;color:#090D16;font-size:13px;font-weight:700;text-decoration:none">▶ Лаунчер игры (${escape(rkLauncher.sizeLabel)})</a>
     <a href="/downloads/ruskingdoms-1.0.0.jar" download="ruskingdoms-1.0.0.jar" style="display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:8px;background:#111317;color:#F3F4F6;font-size:13px;font-weight:600;text-decoration:none;border:1px solid #29303D">Мод .jar (${escape(rkJar.sizeLabel)})</a>
     <a href="/ruskingdoms" style="display:inline-flex;align-items:center;height:38px;padding:0 13px;border-radius:8px;background:#111317;color:#FCD34D;font-size:13px;font-weight:600;text-decoration:none;border:1px solid #29303D">Открыть портал</a>
   </div>

@@ -4,10 +4,10 @@ import path from 'node:path';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { renderRusKingdomsPage, type RusKingdomsArtifactInfo } from './ruskingdoms-page.js';
 
-export const RUSKINGDOMS_VERSION = '2.0.0';
+export const RUSKINGDOMS_VERSION = '2.1.0';
 
 export interface RusKingdomsStaticSpec {
-  readonly id: 'client-pack' | 'mod-jar' | 'rust-server';
+  readonly id: 'launcher' | 'client-pack' | 'mod-jar' | 'rust-server';
   readonly title: string;
   readonly badge: string;
   readonly fileName: string;
@@ -20,37 +20,48 @@ export interface RusKingdomsStaticSpec {
 
 export const RUSKINGDOMS_ARTIFACTS: readonly RusKingdomsStaticSpec[] = [
   {
-    id: 'client-pack',
-    title: 'Клиентский пакет v2.0 AAA (1 клик)',
-    badge: 'ZIP · Fabric 1.20.1 + Sodium/Iris/Better Combat + 3D',
-    fileName: 'ruskingdoms-client-pack.zip',
-    downloadUrl: '/downloads/ruskingdoms-client-pack.zip',
-    contentType: 'application/zip',
-    expectedSizeBytes: 1_309_010,
-    expectedSha256: 'C679B2DE142A45E9BC6EC2119E5FBF60B40DBD4F0E20B88CCF4F8551DA0EE2D6',
-    requirements: 'Windows 10/11 · сам проверит Java 17, поставит Fabric 1.20.1 + мод + AAA Graphics Pack (Sodium, Iris, Better Combat, 3D Skin Layers, Shaders) и профиль -Xmx4G.',
+    id: 'launcher',
+    title: 'Автономный лаунчер игры v2.1 (1 клик)',
+    badge: 'Windows x64 · Без Minecraft и TLauncher · Всё само',
+    fileName: 'RusKingdoms-Launcher.exe',
+    downloadUrl: '/downloads/RusKingdoms-Launcher.exe',
+    contentType: 'application/vnd.microsoft.portable-executable',
+    expectedSizeBytes: 2_635_776,
+    expectedSha256: '8480132C15E8CCC7127B8B4611765747D9432CE964A4F8014FE2C69B2B714553',
+    requirements: 'Для чистого ПК без игры: скачай 1 файл, введи ник и нажми «ИГРАТЬ» — сам установит Java 17, движок 1.20.1, Fabric, мод v2.1 NFS, шейдеры и сразу запустит игру!',
   },
   {
     id: 'mod-jar',
-    title: 'Мод «Королевства Руси» v2.0 (.jar)',
-    badge: 'Minecraft 1.20.1 · 32x32 HD + Custom OGG',
+    title: 'Мод «Королевства Руси» v2.1 NFS (.jar)',
+    badge: 'MC 1.20.1 Fabric · 44 авто NFS + Трассы + Космос',
     fileName: 'ruskingdoms-1.0.0.jar',
     downloadUrl: '/downloads/ruskingdoms-1.0.0.jar',
     contentType: 'application/java-archive',
-    expectedSizeBytes: 1_287_328,
-    expectedSha256: '0DBDAB9BF53882F9341022F0D1D6039CBCC1D11BCE926A6E49BE041971981FEC',
-    requirements: 'Для готовой сборки Fabric 1.20.1 + Fabric API 0.92.2+ (6 кварталов Lv.1–5, 12 квестов, события CK3, войны за ресурсы и космос).',
+    expectedSizeBytes: 1_333_701,
+    expectedSha256: '182D6838E9ABA73E108A9B9CE45D143B5DEF083D2886619F3AF3ECA486CB5A9B',
+    requirements: 'Автообновляется лаунчером автоматически. Для ручной установки нужен Fabric 1.20.1 + Fabric API 0.92.2+.',
   },
   {
     id: 'rust-server',
-    title: 'Rust Сервер-Бот и Шлюз v2.0',
+    title: 'Rust Сервер-Бот и Шлюз v2.1',
     badge: 'Windows x64 · ~5 МБ RAM · 0 зависимостей',
     fileName: 'rus-kingdoms-server.exe',
     downloadUrl: '/downloads/rus-kingdoms-server.exe',
     contentType: 'application/vnd.microsoft.portable-executable',
     expectedSizeBytes: 881_152,
     expectedSha256: 'D47F91AD37633B9C57950CADAC729A2B807C6C0EFD27A9B69838424CF310465A',
-    requirements: 'MC Protocol 763 прокси/шлюз, веб-портал с живыми картами, бот Telegram/Discord и раздача v2.0 AAA клиента.',
+    requirements: 'MC Protocol 763 прокси/шлюз, веб-портал с живыми картами, бот Telegram/Discord и раздача клиента.',
+  },
+  {
+    id: 'client-pack',
+    title: 'ZIP-установщик для своего лаунчера',
+    badge: 'ZIP · Резервный установщик в .minecraft',
+    fileName: 'ruskingdoms-client-pack.zip',
+    downloadUrl: '/downloads/ruskingdoms-client-pack.zip',
+    contentType: 'application/zip',
+    expectedSizeBytes: 1_309_010,
+    expectedSha256: 'C679B2DE142A45E9BC6EC2119E5FBF60B40DBD4F0E20B88CCF4F8551DA0EE2D6',
+    requirements: 'Опционально — если вы уже пользуетесь сторонним лаунчером Minecraft и хотите добавить профиль в .minecraft.',
   },
 ];
 
@@ -164,14 +175,16 @@ export function registerRusKingdomsRoutes(
   options: RegisterRusKingdomsRoutesOptions = {},
 ): void {
   const dir = options.downloadsDir ?? defaultDownloadsDir();
-  const clientPackSpec = RUSKINGDOMS_ARTIFACTS[0]!;
+  const launcherSpec = RUSKINGDOMS_ARTIFACTS[0]!;
   const modJarSpec = RUSKINGDOMS_ARTIFACTS[1]!;
   const rustServerSpec = RUSKINGDOMS_ARTIFACTS[2]!;
+  const clientPackSpec = RUSKINGDOMS_ARTIFACTS[3]!;
 
   server.get('/ruskingdoms', async (_request, reply) => {
-    const clientPack = resolveRusKingdomsArtifact(clientPackSpec, dir);
+    const launcher = resolveRusKingdomsArtifact(launcherSpec, dir);
     const modJar = resolveRusKingdomsArtifact(modJarSpec, dir);
     const rustServer = resolveRusKingdomsArtifact(rustServerSpec, dir);
+    const clientPack = resolveRusKingdomsArtifact(clientPackSpec, dir);
     const mcAddress =
       options.mcAddress?.trim() ||
       process.env['RUSKINGDOMS_MC_ADDRESS']?.trim() ||
@@ -179,6 +192,7 @@ export function registerRusKingdomsRoutes(
 
     const html = renderRusKingdomsPage({
       version: RUSKINGDOMS_VERSION,
+      launcher,
       clientPack,
       modJar,
       rustServer,
@@ -209,7 +223,8 @@ export function registerRusKingdomsRoutes(
       capitals: 5,
       settlements: 30,
       starSystems: 8,
-      vehicles: 10,
+      vehicles: 44,
+      nfsCars: 34,
       technologies: 30,
       focuses: 21,
       quests: 12,
@@ -229,6 +244,7 @@ export function registerRusKingdomsRoutes(
         'ComplementaryReimagined',
       ],
       artifacts: {
+        launcher: resolveRusKingdomsArtifact(launcherSpec, dir),
         clientPack: resolveRusKingdomsArtifact(clientPackSpec, dir),
         modJar: resolveRusKingdomsArtifact(modJarSpec, dir),
         rustServer: resolveRusKingdomsArtifact(rustServerSpec, dir),
@@ -236,6 +252,9 @@ export function registerRusKingdomsRoutes(
     });
   });
 
+  server.get('/ruskingdoms/download/launcher', async (_request, reply) =>
+    streamRusKingdomsBinary(reply, launcherSpec, dir),
+  );
   server.get('/ruskingdoms/download/client', async (_request, reply) =>
     streamRusKingdomsBinary(reply, clientPackSpec, dir),
   );

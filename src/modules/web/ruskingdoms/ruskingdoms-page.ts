@@ -1,7 +1,7 @@
 import { escape } from '../render.js';
 
 export interface RusKingdomsArtifactInfo {
-  readonly id: 'client-pack' | 'mod-jar' | 'rust-server';
+  readonly id: 'launcher' | 'client-pack' | 'mod-jar' | 'rust-server';
   readonly title: string;
   readonly badge: string;
   readonly fileName: string;
@@ -17,6 +17,7 @@ export interface RusKingdomsArtifactInfo {
 
 export interface RusKingdomsPageData {
   readonly version: string;
+  readonly launcher: RusKingdomsArtifactInfo;
   readonly clientPack: RusKingdomsArtifactInfo;
   readonly modJar: RusKingdomsArtifactInfo;
   readonly rustServer: RusKingdomsArtifactInfo;
@@ -75,24 +76,42 @@ const AAA_FEATURES: readonly AaaFeatureItem[] = [
     detail: 'Бои с космическими боссами-дредноутами, звёздные флоты в 8 системах, лазерные залпы и орбитальные десанты.',
   },
   {
+    icon: '🏎',
+    tag: 'NFS 44 Cars',
+    title: 'Все тачки NFS Underground & Most Wanted + Тюнинг [U]',
+    detail: '34 легенды NFS (BMW M3 GTR, Skyline R34, Supra MK4, RX-7, 350Z, Mustang GT, Gallardo, Carrera GT, Viper, Evo VIII, WRX STI) + 16 цветов, 8 винилов, неон, спойлеры, Widebody, N2O и дрифт!',
+  },
+  {
+    icon: '🛣',
+    tag: 'Motorways',
+    title: '7-полосные трассы, мосты и тоннели между всеми 30 городами',
+    detail: 'Широкие федеральные асфальтовые магистрали с белой разметкой, фонарями, тоннелями сквозь горы, мостами, порталами и придорожными пит-стопами для гонок на 300+ км/ч.',
+  },
+  {
     icon: '⚡',
-    tag: 'Modrinth Auto',
-    title: '1-Click AAA Graphics Pack',
-    detail: 'Автоустановка Sodium + Iris + Indium + Better Combat + PlayerAnimator + 3D Skin Layers + EMF/ETF + Complementary Shaders.',
+    tag: '1-Click Launcher',
+    title: 'Автономный лаунчер — игра без Minecraft и TLauncher',
+    detail: 'Скачай один .exe с сайта, введи ник и нажми «ИГРАТЬ»: сам скачает Java 17, движок, Fabric, свежий мод, Sodium + Iris + Better Combat + шейдеры и откроет игру!',
   },
 ];
 
 const VEHICLES_LIST: readonly { name: string; domain: string; speed: string; price: string; armed: boolean }[] = [
-  { name: 'Аурус Сенат VIP', domain: 'Авто', speed: '174 км/ч', price: '8 000 ₽', armed: false },
-  { name: 'Гелендваген Люкс', domain: 'Внедорожник', speed: '150 км/ч', price: '6 000 ₽', armed: false },
-  { name: 'Спорткар Маруся GT', domain: 'Суперкар', speed: '234 км/ч', price: '12 000 ₽', armed: false },
-  { name: 'Броневик «Тигр»', domain: 'Броня', speed: '138 км/ч', price: '7 500 ₽', armed: true },
-  { name: 'Мега-яхта «Олигарх»', domain: 'Яхта', speed: '162 км/ч', price: '18 000 ₽', armed: false },
-  { name: 'Катер «Метеор»', domain: 'Речной флот', speed: '198 км/ч', price: '9 500 ₽', armed: true },
-  { name: 'Вертолёт «Ансат VIP»', domain: 'Вертолёт', speed: '216 км/ч', price: '22 000 ₽', armed: false },
-  { name: 'Ударный Ка-52', domain: 'Боевой VTOL', speed: '228 км/ч', price: '28 000 ₽', armed: true },
-  { name: 'Бизнес-джет VIP', domain: 'Авиация', speed: '342 км/ч', price: '35 000 ₽', armed: false },
-  { name: 'Истребитель Су-57', domain: 'Сверхзвук', speed: '402 км/ч', price: '45 000 ₽', armed: true },
+  { name: 'BMW M3 GTR (E46) MW #1', domain: 'Most Wanted', speed: '169→340 км/ч', price: '16 500 ₽', armed: false },
+  { name: 'Nissan Skyline GT-R R34', domain: 'Underground', speed: '168→338 км/ч', price: '16 000 ₽', armed: false },
+  { name: 'Porsche Carrera GT', domain: 'Most Wanted', speed: '181→364 км/ч', price: '24 000 ₽', armed: false },
+  { name: 'Lamborghini Murciélago', domain: 'Most Wanted', speed: '179→358 км/ч', price: '22 000 ₽', armed: false },
+  { name: 'Toyota Supra MK4 (2JZ)', domain: 'Underground', speed: '166→332 км/ч', price: '15 200 ₽', armed: false },
+  { name: 'Nissan 350Z (Rachel UG2)', domain: 'Underground', speed: '157→315 км/ч', price: '13 200 ₽', armed: false },
+  { name: 'Mazda RX-7 FD3S', domain: 'Underground', speed: '163→326 км/ч', price: '14 200 ₽', armed: false },
+  { name: 'Ford Mustang GT (Razor)', domain: 'Most Wanted', speed: '148→296 км/ч', price: '11 500 ₽', armed: false },
+  { name: 'Dodge Viper SRT-10 (#4)', domain: 'Most Wanted', speed: '166→332 км/ч', price: '16 000 ₽', armed: false },
+  { name: 'Subaru WRX STI / Evo VIII', domain: 'Underground', speed: '160→320 км/ч', price: '13 500 ₽', armed: false },
+  { name: 'Аурус Сенат VIP', domain: 'Люкс VIP', speed: '104→210 км/ч', price: '8 000 ₽', armed: false },
+  { name: 'Броневик «Тигр»', domain: 'Броня', speed: '83 км/ч', price: '7 500 ₽', armed: true },
+  { name: 'Мега-яхта «Олигарх»', domain: 'Яхта', speed: '97 км/ч', price: '18 000 ₽', armed: false },
+  { name: 'Ударный Ка-52', domain: 'Боевой VTOL', speed: '137 км/ч', price: '28 000 ₽', armed: true },
+  { name: 'Бизнес-джет VIP', domain: 'Авиация', speed: '205 км/ч', price: '35 000 ₽', armed: false },
+  { name: 'Истребитель Су-57', domain: 'Сверхзвук', speed: '241 км/ч', price: '45 000 ₽', armed: true },
 ];
 
 const CAPITALS_LIST: readonly {
@@ -290,11 +309,11 @@ canvas{display:block;width:100%;height:460px;cursor:crosshair}
 
 <main class="wrap">
   <section class="hero">
-    <div class="eyebrow">Minecraft 1.20.1 Fabric · v${escape(data.version)} AAA · 32x32 HD + Custom OGG + Sodium/Iris/Better Combat</div>
+    <div class="eyebrow">Автономная игра v${escape(data.version)} AAA + NFS Edition · 44 авто · 30 городов · Космос · Запуск без Minecraft</div>
     <h1>Королевства Руси v${escape(data.version)} AAA</h1>
-    <p>Гранд-стратегия в Minecraft: 5 детализированных столиц с моментальной коронацией + 25 поселений и основание новых городов, 6 физических кварталов и заводов (Lv.1–5), 12-квестовая кампания и 3-вариантные события CK3/HOI4, войны за ресурсы и марш армий по всей России, 32x32 HD-арт, кастомный OGG-звук, космические боссы-дредноуты и 1-клик автоустановщик AAA-графики.</p>
+    <p>Полноценная гранд-стратегия и автосимулятор на базе Minecraft 1.20.1: <strong>не нужен ни Minecraft, ни TLauncher, ни Java</strong> — скачай 1 автономный лаунчер, введи ник и нажми «ИГРАТЬ»! 5 реальных столиц и 25 поселений России, соединённых 7-полосными асфальтовыми магистралями с мостами и тоннелями, 34 легенды NFS Underground &amp; Most Wanted + живой Тюнинг-Гараж [U] (покраска, 8 винилов, неон, спойлеры, Widebody, нитро N2O и дрифт), войны за ресурсы, 6 кварталов развития, 12 квестов и космические сражения.</p>
     <div class="hero-actions">
-      <a class="rk-btn rk-btn-pri${data.clientPack.available ? '' : ' rk-disabled'}" href="${escape(data.clientPack.downloadUrl)}" download="${escape(data.clientPack.fileName)}">⬇ Скачать клиент v${escape(data.version)} AAA за 1 клик (${escape(data.clientPack.sizeLabel)})</a>
+      <a class="rk-btn rk-btn-pri${data.launcher.available ? '' : ' rk-disabled'}" href="${escape(data.launcher.downloadUrl)}" download="${escape(data.launcher.fileName)}">▶ Скачать автономный лаунчер игры (${escape(data.launcher.sizeLabel)})</a>
       <div class="ip-box">
         <span>Сервер MC:</span>
         <strong id="mcAddr">${escape(data.mcAddress)}</strong>
@@ -304,7 +323,7 @@ canvas{display:block;width:100%;height:460px;cursor:crosshair}
   </section>
 
   <section class="grid-3">
-    ${renderArtifactCard(data.clientPack, true)}
+    ${renderArtifactCard(data.launcher, true)}
     ${renderArtifactCard(data.modJar, false)}
     ${renderArtifactCard(data.rustServer, false)}
   </section>
@@ -333,9 +352,10 @@ canvas{display:block;width:100%;height:460px;cursor:crosshair}
       <span class="kbadge"><kbd>K</kbd> Карта России</span>
       <span class="kbadge"><kbd>J</kbd> Совет / HOI4 / ЦБ / Политика</span>
       <span class="kbadge"><kbd>M</kbd> Галактическая карта</span>
-      <span class="kbadge"><kbd>V</kbd> Автосалон, авиация и верфь</span>
+      <span class="kbadge"><kbd>V</kbd> Автосалон NFS (44 авто)</span>
+      <span class="kbadge"><kbd>U</kbd> Тюнинг-Гараж NFS</span>
       <span class="kbadge"><kbd>F6–F8</kbd> Приказы дружине M&amp;B</span>
-      <span class="kbadge"><kbd>R</kbd> Форсаж · <kbd>G</kbd> Автопилот к городу</span>
+      <span class="kbadge"><kbd>R</kbd> Нитро N2O · <kbd>Space</kbd> Дрифт · <kbd>G</kbd> Автопилот</span>
     </div>
   </section>
 
@@ -345,23 +365,23 @@ canvas{display:block;width:100%;height:460px;cursor:crosshair}
   </section>
 
   <section class="sec">
-    <div class="sec-head"><h2>10 видов 3D-транспорта (заправка нефтью, автопилот, форсаж)</h2></div>
+    <div class="sec-head"><h2>44 вида 3D-транспорта: все легенды NFS Underground &amp; Most Wanted + VIP, Яхты и Авиация</h2></div>
     <div class="veh-grid">${vehiclesHtml}</div>
   </section>
 
   <section class="sec">
     <div class="sec-head">
-      <h2>Как быстро запустить и играть</h2>
-      <span class="aaa-mode-badge">⚡ AAA Graphics Mode · Автоустановка шейдеров и анимаций</span>
+      <h2>Запуск на чистом ПК за 3 шага (ничего стороннего качать не нужно!)</h2>
+      <span class="aaa-mode-badge">★ 1 файл · Встроенная установка Java 17 + движка + шейдеров</span>
     </div>
     <div class="steps">
-      <div class="step"><b>1. Скачай клиентский пакет v${escape(data.version)}</b><p>Нажми кнопку «Скачать клиент v${escape(data.version)} AAA за 1 клик», распакуй ZIP и запусти <code>install_client.bat</code>.</p></div>
-      <div class="step"><b>2. Автоустановка Fabric + AAA Pack</b><p>Скрипт найдёт Java 17, поставит Fabric 1.20.1, мод, Sodium + Iris + Indium + Better Combat + 3D Skin Layers + шейдеры и создаст профиль «Королевства Руси AAA (1.20.1)» с <code>-Xmx4G</code>.</p></div>
-      <div class="step"><b>3. Мгновенная коронация в столице</b><p>Выбери профиль AAA в лаунчере: откроется фирменное меню Руси, при входе в мир — выбор 1 из 5 королевств, готовая площадь столицы, 12 квестов, 6 кварталов застройки и отправка армий по всей карте!</p></div>
+      <div class="step"><b>1. Скачай RusKingdoms-Launcher.exe</b><p>Нажми золотую кнопку «Скачать автономный лаунчер игры» выше — это единственный файл, который нужен с сайта.</p></div>
+      <div class="step"><b>2. Запусти и введи имя правителя</b><p>Откроется фирменный лаунчер «Королевства Руси». Впиши ник, выбери объём RAM (4 ГБ рекомендуется) и оставь галочку «AAA Графика и Анимации».</p></div>
+      <div class="step"><b>3. Нажми «▶ ИГРАТЬ»</b><p>Лаунчер сам скачает всё нужное (Java 17, движок, Fabric, свежий мод, Sodium, Iris, Better Combat, шейдеры) и сразу откроет игру! Повторные запуски — за 3 секунды.</p></div>
     </div>
     <div class="aaa-mode-bar">
-      <span><strong>AAA Graphics Mode:</strong> <code>install_client.bat</code> ставит графический пакет автоматически (офлайн-устойчиво); для минимального режима запустите <code>install_client.bat -SkipAaaGraphics</code>.</span>
-      <span class="aaa-mode-badge">Профиль: Королевства Руси AAA (1.20.1) · -Xmx4G</span>
+      <span><strong>Автообновление:</strong> при каждом выходе новой версии мода лаунчер сам докачает обновление с сайта по SHA-256.</span>
+      <span class="aaa-mode-badge">Резервный ZIP: <a href="${escape(data.clientPack.downloadUrl)}" style="color:#86efac">${escape(data.clientPack.fileName)}</a></span>
     </div>
   </section>
 </main>
