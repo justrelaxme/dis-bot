@@ -42,6 +42,7 @@ import { registerGeoDuelRoutes } from './geo/routes.js';
 import { registerGigaSearchRoutes } from './search/routes.js';
 import { registerCurioRoutes } from './curio/routes.js';
 import { registerRazryvRoutes } from './razryv/routes.js';
+import { registerRusKingdomsRoutes } from './ruskingdoms/routes.js';
 import { registerAppsRoutes } from './apps-page.js';
 import { registerGamesHubRoutes } from './games/routes.js';
 import { registerKrillionRoutes } from './krillion-routes.js';
@@ -169,6 +170,9 @@ export function registerWebRoutes(server: FastifyInstance, deps: WebRoutesDeps):
     resolveDraftUrl: resolveDeadlockDraftUrl,
   });
   registerRazryvRoutes(server, {
+    ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
+  });
+  registerRusKingdomsRoutes(server, {
     ...(deps.publicBaseUrl ? { publicBaseUrl: deps.publicBaseUrl } : {}),
   });
   registerCurioRoutes(server, {
