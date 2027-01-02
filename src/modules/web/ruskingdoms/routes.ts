@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { renderRusKingdomsPage, type RusKingdomsArtifactInfo } from './ruskingdoms-page.js';
 
-export const RUSKINGDOMS_VERSION = '1.0.0';
+export const RUSKINGDOMS_VERSION = '2.0.0';
 
 export interface RusKingdomsStaticSpec {
   readonly id: 'client-pack' | 'mod-jar' | 'rust-server';
@@ -21,36 +21,36 @@ export interface RusKingdomsStaticSpec {
 export const RUSKINGDOMS_ARTIFACTS: readonly RusKingdomsStaticSpec[] = [
   {
     id: 'client-pack',
-    title: 'Клиентский пакет (1 клик)',
-    badge: 'ZIP · Автоустановка Fabric 1.20.1 + Мод',
+    title: 'Клиентский пакет v2.0 AAA (1 клик)',
+    badge: 'ZIP · Fabric 1.20.1 + Sodium/Iris/Better Combat + 3D',
     fileName: 'ruskingdoms-client-pack.zip',
     downloadUrl: '/downloads/ruskingdoms-client-pack.zip',
     contentType: 'application/zip',
-    expectedSizeBytes: 905_304,
-    expectedSha256: '479FFA467F155AC5F135507DAE8A29D3F9C8698AE0371AB864332CD12617E156',
-    requirements: 'Windows 10/11 · сам проверит Java 17, поставит Fabric 1.20.1 + Fabric API + мод и пропишет сервер.',
+    expectedSizeBytes: 1_309_010,
+    expectedSha256: 'C679B2DE142A45E9BC6EC2119E5FBF60B40DBD4F0E20B88CCF4F8551DA0EE2D6',
+    requirements: 'Windows 10/11 · сам проверит Java 17, поставит Fabric 1.20.1 + мод + AAA Graphics Pack (Sodium, Iris, Better Combat, 3D Skin Layers, Shaders) и профиль -Xmx4G.',
   },
   {
     id: 'mod-jar',
-    title: 'Мод «Королевства Руси» (.jar)',
-    badge: 'Minecraft 1.20.1 · Fabric Loader',
+    title: 'Мод «Королевства Руси» v2.0 (.jar)',
+    badge: 'Minecraft 1.20.1 · 32x32 HD + Custom OGG',
     fileName: 'ruskingdoms-1.0.0.jar',
     downloadUrl: '/downloads/ruskingdoms-1.0.0.jar',
     contentType: 'application/java-archive',
-    expectedSizeBytes: 893_104,
-    expectedSha256: 'ECC1C4087DCBA449F1906CD1CD3C6F844D0A86F6743D7503D2A65BAD361D5E7D',
-    requirements: 'Для готовой сборки Fabric 1.20.1 + Fabric API 0.92.2+ (клиент и сервер).',
+    expectedSizeBytes: 1_287_328,
+    expectedSha256: '0DBDAB9BF53882F9341022F0D1D6039CBCC1D11BCE926A6E49BE041971981FEC',
+    requirements: 'Для готовой сборки Fabric 1.20.1 + Fabric API 0.92.2+ (6 кварталов Lv.1–5, 12 квестов, события CK3, войны за ресурсы и космос).',
   },
   {
     id: 'rust-server',
-    title: 'Rust Сервер-Бот и Шлюз',
+    title: 'Rust Сервер-Бот и Шлюз v2.0',
     badge: 'Windows x64 · ~5 МБ RAM · 0 зависимостей',
     fileName: 'rus-kingdoms-server.exe',
     downloadUrl: '/downloads/rus-kingdoms-server.exe',
     contentType: 'application/vnd.microsoft.portable-executable',
-    expectedSizeBytes: 868_864,
-    expectedSha256: '6FE027019A0481EC1444C79F53BC12A0FFF95DBB25F5628CB2CBFB77A446A118',
-    requirements: 'MC Protocol 763 прокси/шлюз, веб-портал с картами, бот Telegram/Discord и раздача клиента.',
+    expectedSizeBytes: 881_152,
+    expectedSha256: 'D47F91AD37633B9C57950CADAC729A2B807C6C0EFD27A9B69838424CF310465A',
+    requirements: 'MC Protocol 763 прокси/шлюз, веб-портал с живыми картами, бот Telegram/Discord и раздача v2.0 AAA клиента.',
   },
 ];
 
@@ -212,6 +212,22 @@ export function registerRusKingdomsRoutes(
       vehicles: 10,
       technologies: 30,
       focuses: 21,
+      quests: 12,
+      events: 8,
+      districts: 6,
+      bosses: 3,
+      textureResolution: '32x32',
+      graphicsPack: [
+        'Sodium',
+        'Iris',
+        'Indium',
+        'BetterCombat',
+        'PlayerAnimator',
+        '3DSkinLayers',
+        'EMF',
+        'ETF',
+        'ComplementaryReimagined',
+      ],
       artifacts: {
         clientPack: resolveRusKingdomsArtifact(clientPackSpec, dir),
         modJar: resolveRusKingdomsArtifact(modJarSpec, dir),

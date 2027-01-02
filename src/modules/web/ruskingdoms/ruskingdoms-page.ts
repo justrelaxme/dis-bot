@@ -24,6 +24,64 @@ export interface RusKingdomsPageData {
   readonly publicBaseUrl: string | null;
 }
 
+interface AaaFeatureItem {
+  readonly icon: string;
+  readonly tag: string;
+  readonly title: string;
+  readonly detail: string;
+}
+
+const AAA_FEATURES: readonly AaaFeatureItem[] = [
+  {
+    icon: '🏛',
+    tag: 'UI / UX',
+    title: 'Standalone Menu',
+    detail: 'Фирменное главное меню RusTitleScreen с гербом Руси и мгновенным переходом в кампанию без серого ванильного GUI.',
+  },
+  {
+    icon: '👑',
+    tag: '1-Click Start',
+    title: 'Instant Coronation & New Cities',
+    detail: 'Моментальная коронация на уже отстроенной площади 1 из 5 столиц + основание собственных новых городов в любой точке карты.',
+  },
+  {
+    icon: '⚔',
+    tag: 'Grand Strategy',
+    title: 'Resource Wars & Remote Armies',
+    detail: 'Живые войны за нефть, сталь, зерно и титан, волны вторжений с военными трофеями и отправка армий через всю Россию.',
+  },
+  {
+    icon: '🏗',
+    tag: 'City Builder',
+    title: '6 Districts & Factories (Lv.1–5)',
+    detail: 'Физическое строительство и улучшение 6 кварталов (жильё, заводы, НПЗ, банки, наука, оборона) прямо в мире Minecraft.',
+  },
+  {
+    icon: '📜',
+    tag: 'CK3 / HOI4',
+    title: '12-Quest Campaign & Decision Events',
+    detail: 'Сюжетная кампания из 12 квестов и интерактивные 3-вариантные события политики, казны, стабильности и дипломатии.',
+  },
+  {
+    icon: '🎨',
+    tag: 'HD Assets',
+    title: '32x32 HD Art & Custom OGG Audio',
+    detail: 'Процедурные HD-текстуры 32x32, 64x64 скины солдат/граждан и синтезированная OGG-озвучка фанфар, пушек и маршей.',
+  },
+  {
+    icon: '🚀',
+    tag: 'Space Endgame',
+    title: 'Space Boss Dreadnoughts',
+    detail: 'Бои с космическими боссами-дредноутами, звёздные флоты в 8 системах, лазерные залпы и орбитальные десанты.',
+  },
+  {
+    icon: '⚡',
+    tag: 'Modrinth Auto',
+    title: '1-Click AAA Graphics Pack',
+    detail: 'Автоустановка Sodium + Iris + Indium + Better Combat + PlayerAnimator + 3D Skin Layers + EMF/ETF + Complementary Shaders.',
+  },
+];
+
 const VEHICLES_LIST: readonly { name: string; domain: string; speed: string; price: string; armed: boolean }[] = [
   { name: 'Аурус Сенат VIP', domain: 'Авто', speed: '174 км/ч', price: '8 000 ₽', armed: false },
   { name: 'Гелендваген Люкс', domain: 'Внедорожник', speed: '150 км/ч', price: '6 000 ₽', armed: false },
@@ -98,6 +156,17 @@ function renderArtifactCard(a: RusKingdomsArtifactInfo, primary: boolean): strin
 }
 
 export function renderRusKingdomsPage(data: RusKingdomsPageData): string {
+  const aaaFeaturesHtml = AAA_FEATURES.map(
+    (f) => `<article class="rk-feat-card">
+      <div class="rk-feat-top">
+        <span class="rk-feat-ico">${f.icon}</span>
+        <span class="rk-feat-tag">${escape(f.tag)}</span>
+      </div>
+      <h3>${escape(f.title)}</h3>
+      <p>${escape(f.detail)}</p>
+    </article>`,
+  ).join('');
+
   const capitalsHtml = CAPITALS_LIST.map(
     (c) => `<div class="rk-cap-card" style="--cap:${c.color}">
       <div class="rk-cap-head">
@@ -166,6 +235,16 @@ body{margin:0;background:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(225,29
 .rk-btn-pri{background:linear-gradient(135deg,#f59e0b,#ea580c);border-color:transparent;color:#080c14}
 .rk-btn-pri:hover{filter:brightness(1.08)}
 .rk-disabled{opacity:.45;pointer-events:none}
+.rk-feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.rk-feat-card{padding:15px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(150deg,rgba(245,158,11,.07),rgba(5,8,18,.68));transition:border-color .15s ease,transform .15s ease}
+.rk-feat-card:hover{border-color:rgba(245,158,11,.45);transform:translateY(-2px)}
+.rk-feat-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.rk-feat-ico{font-size:18px}
+.rk-feat-tag{font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.35);color:#fde68a}
+.rk-feat-card h3{margin:0 0 6px;font-size:14.5px;color:#fff}
+.rk-feat-card p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
+.aaa-mode-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 15px;border-radius:12px;border:1px solid rgba(56,189,248,.35);background:rgba(14,165,233,.09);font-size:12.5px}
+.aaa-mode-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.45);color:#86efac;font-family:var(--mono);font-size:11px;font-weight:700}
 .sec{margin-bottom:26px;padding:22px;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
 .sec-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .sec h2{margin:0;font-size:20px}
@@ -206,16 +285,16 @@ canvas{display:block;width:100%;height:460px;cursor:crosshair}
     <a class="chip" href="/apps">Софт</a>
     <a class="chip on" href="/ruskingdoms">Королевства Руси</a>
   </div>
-  <span id="livePill" class="live-pill">MC 1.20.1 Fabric · v${escape(data.version)}</span>
+  <span id="livePill" class="live-pill">MC 1.20.1 Fabric · v${escape(data.version)} AAA</span>
 </header>
 
 <main class="wrap">
   <section class="hero">
-    <div class="eyebrow">Minecraft 1.20.1 Fabric · HOI4 + Mount &amp; Blade + Космос · Кооп-фракции</div>
-    <h1>Королевства Руси v${escape(data.version)}</h1>
-    <p>5 детализированных столиц России по реальной географии (Москва, Казань, Сургут, Новосибирск, Красноярск) + 25 окружающих городов и сёл, кооперативные фракции для нескольких игроков, политика и 6 валют с ЦБ, 21 фокус HOI4, отряды и осады Mount &amp; Blade, 10 видов 3D-транспорта, отдельное измерение Космоса и пилотируемые звездолёты.</p>
+    <div class="eyebrow">Minecraft 1.20.1 Fabric · v${escape(data.version)} AAA · 32x32 HD + Custom OGG + Sodium/Iris/Better Combat</div>
+    <h1>Королевства Руси v${escape(data.version)} AAA</h1>
+    <p>Гранд-стратегия в Minecraft: 5 детализированных столиц с моментальной коронацией + 25 поселений и основание новых городов, 6 физических кварталов и заводов (Lv.1–5), 12-квестовая кампания и 3-вариантные события CK3/HOI4, войны за ресурсы и марш армий по всей России, 32x32 HD-арт, кастомный OGG-звук, космические боссы-дредноуты и 1-клик автоустановщик AAA-графики.</p>
     <div class="hero-actions">
-      <a class="rk-btn rk-btn-pri${data.clientPack.available ? '' : ' rk-disabled'}" href="${escape(data.clientPack.downloadUrl)}" download="${escape(data.clientPack.fileName)}">⬇ Скачать клиент и установить за 1 клик (${escape(data.clientPack.sizeLabel)})</a>
+      <a class="rk-btn rk-btn-pri${data.clientPack.available ? '' : ' rk-disabled'}" href="${escape(data.clientPack.downloadUrl)}" download="${escape(data.clientPack.fileName)}">⬇ Скачать клиент v${escape(data.version)} AAA за 1 клик (${escape(data.clientPack.sizeLabel)})</a>
       <div class="ip-box">
         <span>Сервер MC:</span>
         <strong id="mcAddr">${escape(data.mcAddress)}</strong>
@@ -228,6 +307,14 @@ canvas{display:block;width:100%;height:460px;cursor:crosshair}
     ${renderArtifactCard(data.clientPack, true)}
     ${renderArtifactCard(data.modJar, false)}
     ${renderArtifactCard(data.rustServer, false)}
+  </section>
+
+  <section class="sec">
+    <div class="sec-head">
+      <h2>Главные возможности v${escape(data.version)} AAA</h2>
+      <span class="aaa-mode-badge">★ 32x32 HD · OGG SFX · Sodium + Iris + Better Combat + 3D</span>
+    </div>
+    <div class="rk-feat-grid">${aaaFeaturesHtml}</div>
   </section>
 
   <section class="sec">
@@ -263,11 +350,18 @@ canvas{display:block;width:100%;height:460px;cursor:crosshair}
   </section>
 
   <section class="sec">
-    <div class="sec-head"><h2>Как быстро запустить и играть</h2></div>
+    <div class="sec-head">
+      <h2>Как быстро запустить и играть</h2>
+      <span class="aaa-mode-badge">⚡ AAA Graphics Mode · Автоустановка шейдеров и анимаций</span>
+    </div>
     <div class="steps">
-      <div class="step"><b>1. Скачай клиентский пакет</b><p>Нажми кнопку «Скачать клиент и установить за 1 клик», распакуй ZIP и запусти <code>install_client.bat</code>.</p></div>
-      <div class="step"><b>2. Автоустановка Fabric 1.20.1</b><p>Скрипт сам найдёт Java 17, установит Fabric Loader + Fabric API, положит мод в <code>mods</code> и добавит сервер.</p></div>
-      <div class="step"><b>3. Сразу король на карте России</b><p>Запусти игру: встретит фирменное меню «Королевства Руси», при входе в мир сразу откроется выбор одного из 5 королевств — тебя перенесёт в живую столицу с жителями, производством и стартовым набором!</p></div>
+      <div class="step"><b>1. Скачай клиентский пакет v${escape(data.version)}</b><p>Нажми кнопку «Скачать клиент v${escape(data.version)} AAA за 1 клик», распакуй ZIP и запусти <code>install_client.bat</code>.</p></div>
+      <div class="step"><b>2. Автоустановка Fabric + AAA Pack</b><p>Скрипт найдёт Java 17, поставит Fabric 1.20.1, мод, Sodium + Iris + Indium + Better Combat + 3D Skin Layers + шейдеры и создаст профиль «Королевства Руси AAA (1.20.1)» с <code>-Xmx4G</code>.</p></div>
+      <div class="step"><b>3. Мгновенная коронация в столице</b><p>Выбери профиль AAA в лаунчере: откроется фирменное меню Руси, при входе в мир — выбор 1 из 5 королевств, готовая площадь столицы, 12 квестов, 6 кварталов застройки и отправка армий по всей карте!</p></div>
+    </div>
+    <div class="aaa-mode-bar">
+      <span><strong>AAA Graphics Mode:</strong> <code>install_client.bat</code> ставит графический пакет автоматически (офлайн-устойчиво); для минимального режима запустите <code>install_client.bat -SkipAaaGraphics</code>.</span>
+      <span class="aaa-mode-badge">Профиль: Королевства Руси AAA (1.20.1) · -Xmx4G</span>
     </div>
   </section>
 </main>
